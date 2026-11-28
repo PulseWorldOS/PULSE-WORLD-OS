@@ -3343,7 +3343,7 @@ function formatPortScanText(scanResult) {
 
 async function renderActiveSockets(details) {
   securityinnerpanel = document.getElementById("security-inner-panel");
-  securityinnerpanel.textContent = 'Scanning...';
+  if (!Readable) securityinnerpanel.textContent = 'Scanning...';
   securityinnerpanel.style.pointerEvents = "none";
 
   if (details.length === 0) {
@@ -3355,13 +3355,12 @@ async function renderActiveSockets(details) {
   let Readable = null;
   if (details !== ActiveWebSocketsAIResponse) {
     Readable = formatPortScanText(details);
-    securityinnerpanel.textContent = securityinnerpanel.textContent + Readable; 
   } else {
     Readable = details;
-    securityinnerpanel.textContent = Readable;  
   }
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
+  securityinnerpanel.textContent = securityinnerpanel.textContent + Readable;  
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {
