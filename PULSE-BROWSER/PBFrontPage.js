@@ -3355,12 +3355,14 @@ async function renderActiveSockets(details) {
   let Readable = null;
   if (details !== ActiveWebSocketsAIResponse) {
     Readable = formatPortScanText(details);
-  } else {
+    securityinnerpanel.textContent = securityinnerpanel.textContent + Readable; 
+  } else if (!Readable) {
     Readable = details;
+    securityinnerpanel.textContent = Readable;  
+  } else {
   }
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
-  securityinnerpanel.textContent = Readable;  
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {
