@@ -3345,6 +3345,7 @@ let socketsRunOnce = false;
   setTimeout(() => {
     securityinnerpanel = document.getElementById("security-inner-panel");
     securityinnerpanel.style.display = "none";
+    socketsRunOnce = false;
   }, 10000);
  }
 
