@@ -3332,7 +3332,7 @@ function formatPortScanText(scanResult) {
       `  • Port ${item.port} (${item.name})${category}${level}${details ? ` (${details})` : ""}`
     );
   });
-  lines.push("\n [Processing Overmind's Assessment...] ");
+  lines.push("\n [Processing Overmind's Assessment...] \n ");
 
   return lines.join("\n");
 }
@@ -3351,6 +3351,7 @@ async function renderActiveSockets(details) {
   // Usage:
   let Readable = null;
   Readable = formatPortScanText(details) + ActiveWebSocketsAIResponse;
+  Readable = Readable.replace(" null "," ");
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
   securityinnerpanel.textContent = Readable;  
