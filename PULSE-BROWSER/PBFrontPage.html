@@ -668,7 +668,13 @@
       align-items: center;
       overflow: hidden;
       color: lightcoral;
-      background: rgba(0, 0, 0, 0.65);
+      /* 1. Multi-layered background: lighting overlay + your console image */
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(0, 234, 255, 0.18) 0%, transparent 60%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.45) 100%),
+        url("PulseSecurity.png");
+      background-size: cover;
+      background-position: center;
       /* 2. Physical 3D Bezel & Recessed Screen Depth */
       border: 1px solid rgba(0, 234, 255, 0.35);
       box-shadow:
