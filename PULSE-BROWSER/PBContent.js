@@ -311,6 +311,8 @@ const getTimestamp = () => (typeof nowCT !== "undefined" ? nowCT : Date.now());
  * @param {any} payload - The data or command object to sync.
  */
 function OvermindCrossTabSync(payload) {
+  // Safe fallbacks in case globals are undefined in certain contexts
+  const logger2 = typeof PB_LOG4 !== "undefined" ? PB_LOG4 : console;
   if (!channel) {
     logger2.warn("[AI_Overmind_Sync] BroadcastChannel unavailable.");
     return;
@@ -334,6 +336,8 @@ function OvermindCrossTabSync(payload) {
  * @param {number} ts - Timestamp of the original message.
  */
 function handleOvermindResponse(payload, ts) {
+  // Safe fallbacks in case globals are undefined in certain contexts
+  const logger2 = typeof PB_LOG4 !== "undefined" ? PB_LOG4 : console;
   logger2.info("[Sound Off: Command Prompt Received]", { payload, ts });
 
   // Execute command logic based on payload
