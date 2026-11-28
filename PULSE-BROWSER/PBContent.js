@@ -311,22 +311,20 @@ const getTimestamp = () => (typeof nowCT !== "undefined" ? nowCT : Date.now());
  * @param {any} payload - The data or command object to sync.
  */
 function OvermindCrossTabSync(payload) {
-  // Safe fallbacks in case globals are undefined in certain contexts
-  const logger2 = typeof PB_LOG4 !== "undefined" ? PB_LOG4 : console;
   if (!channel) {
-    logger2.warn("[AI_Overmind_Sync] BroadcastChannel unavailable.");
+    PB_LOG4.info("[AI_Overmind_Sync] BroadcastChannel unavailable.");
     return;
   }
 
   try {
-    logger2.info("[AI_Overmind_Sync] Syncing Overmind Orders across the Multiverse!", payload.slice(0, 2000));
+    if (payload) PB_LOG4.info("[AI_Overmind_Sync] Syncing Overmind Orders across the Multiverse!", payload.slice(0, 2000));
     channel.postMessage({
       kind: "command_prompt",
       payload,
       ts: getTimestamp(),
     });
   } catch (err) {
-    logger2.error("[AI_Overmind_Sync] Failed to post message:", err);
+    PB_LOG4.info("[AI_Overmind_Sync] Failed to post message:", err);
   }
 }
 

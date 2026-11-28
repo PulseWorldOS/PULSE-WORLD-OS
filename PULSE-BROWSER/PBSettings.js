@@ -203,7 +203,7 @@ function OvermindCrossTabSync2(payload) {
   }
 
   try {
-    logger2.info("[AI_Overmind_Sync] Syncing Overmind Orders across the Multiverse!", payload.slice(0, 2000));
+    if (payload) logger2.info("[AI_Overmind_Sync] Syncing Overmind Orders across the Multiverse!", payload.slice(0, 2000));
     channel2.postMessage({
       kind: "command_prompt",
       payload,
