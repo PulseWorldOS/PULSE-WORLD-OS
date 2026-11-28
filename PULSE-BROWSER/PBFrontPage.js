@@ -3927,6 +3927,10 @@ async function CheckEarnState() {
   const Vis = await chrome.storage.local.get(["EarningInVisible"]);
   EarnHidden = Vis.EarningInVisible ?? false;
   console.log("Earn State:", EarnHidden);
+  if (!EarnHidden) {
+    securityinnerpanel = document.getElementById("security-inner-panel");
+    securityinnerpanel.style.display = "none";
+  }
   PulseFrame = document.getElementById("PulseEarnerFrame");
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   PulseFrameA = document.getElementById("PulseEarner2Frame");
