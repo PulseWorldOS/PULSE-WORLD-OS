@@ -505,8 +505,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const v2 = PulseV2EvolutionEngine.createPulseV2
-    ? PulseV2EvolutionEngine.createPulseV2({
+  const v2 = PulseV2EvolutionEngine
+    ? PulseV2EvolutionEngine({
         jobId,
         pattern,
         payload,
@@ -516,8 +516,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const v3 = PulseV3UnifiedOrganism.createPulseV3
-    ? PulseV3UnifiedOrganism.createPulseV3({
+  const v3 = PulseV3UnifiedOrganism
+    ? PulseV3UnifiedOrganism({
         jobId,
         pattern,
         payload,
@@ -527,8 +527,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const impulse = PulseSendImpulse.createImpulse
-    ? PulseSendImpulse.createImpulse({
+  const impulse = PulseSendImpulse
+    ? PulseSendImpulse({
         jobId,
         pattern,
         payload,
@@ -538,8 +538,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const legacy = PulseSendLegacyPulse.createLegacyPulse
-    ? PulseSendLegacyPulse.createLegacyPulse({
+  const legacy = PulseSendLegacyPulse
+    ? PulseSendLegacyPulse({
         jobId,
         pattern,
         payload,
@@ -549,8 +549,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const adapter = PulseSendAdapter.adapt
-    ? PulseSendAdapter.adapt({
+  const adapter = PulseSendAdapter
+    ? PulseSendAdapter({
         jobId,
         pattern,
         payload,
@@ -560,8 +560,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const engine = PulseSendEngine.engine
-    ? PulseSendEngine.engine({
+  const engine = PulseSendEngine
+    ? PulseSendEngine({
         jobId,
         pattern,
         payload,
@@ -571,8 +571,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const ret = PulseSendReturn.ret
-    ? PulseSendReturn.ret({
+  const ret = PulseSendReturn
+    ? PulseSendReturn({
         jobId,
         pattern,
         payload,
@@ -582,8 +582,8 @@ function buildTechSurfaceV3({
       })
     : null;
 
-  const system = PulseSendSystem.conduct
-    ? PulseSendSystem.conduct({
+  const system = PulseSendSystem
+    ? PulseSendSystem({
         jobId,
         pattern,
         payload,

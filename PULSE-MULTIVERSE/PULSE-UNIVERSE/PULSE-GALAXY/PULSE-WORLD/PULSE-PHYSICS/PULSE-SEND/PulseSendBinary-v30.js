@@ -359,20 +359,20 @@ function buildIntelAdvantageSurfaceV30(binaryIntel, proxyMeta) {
 // ============================================================================
 
 function runTechSurfacesV30(bits) {
-  const v2 = PulseV2EvolutionEngine.createPulseV2
-    ? PulseV2EvolutionEngine.createPulseV2({ bits })
+  const v2 = PulseV2EvolutionEngine
+    ? PulseV2EvolutionEngine({ bits })
     : null;
 
-  const v3 = PulseV3UnifiedOrganism.createPulseV3
-    ? PulseV3UnifiedOrganism.createPulseV3({ bits })
+  const v3 = PulseV3UnifiedOrganism
+    ? PulseV3UnifiedOrganism({ bits })
     : null;
 
-  const impulse = PulseSendImpulse.createImpulse
-    ? PulseSendImpulse.createImpulse(bits)
+  const impulse = PulseSendImpulse
+    ? PulseSendImpulse(bits)
     : null;
 
-  const legacy = PulseSendLegacyPulse.createLegacyPulse
-    ? PulseSendLegacyPulse.createLegacyPulse(bits)
+  const legacy = PulseSendLegacyPulse
+    ? PulseSendLegacyPulse(bits)
     : null;
 
   const adapter = PulseSendAdapter.adapt
