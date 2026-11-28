@@ -1421,7 +1421,10 @@ async function runLocalAI() {
           return;
         }
         if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        if (response.ActiveWebSocketsAIResponse) {
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          CheckforSecurityState(ActiveWebSocketsAIResponse);
+        }
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -1570,7 +1573,10 @@ ${rawPrompt}
         return;
       }
       if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-      if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+      if (response.ActiveWebSocketsAIResponse) {
+        ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        CheckforSecurityState(ActiveWebSocketsAIResponse);
+      }
       if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
       if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
       // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2549,7 +2555,10 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       return;
     }
     if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-    if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    if (response.ActiveWebSocketsAIResponse) {
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+      CheckforSecurityState(ActiveWebSocketsAIResponse);
+    }
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2706,7 +2715,10 @@ if (CompanionConsoleSend) {
           return;
         }
         if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        if (response.ActiveWebSocketsAIResponse) {
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          CheckforSecurityState(ActiveWebSocketsAIResponse);
+        }
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2799,7 +2811,10 @@ if (CompanionConsoleSend) {
           return;
         }
         if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        if (response.ActiveWebSocketsAIResponse) {
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          CheckforSecurityState(ActiveWebSocketsAIResponse);
+        }
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -5114,7 +5129,10 @@ setInterval(async () => {
       return;
     }
     if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-    if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    if (response.ActiveWebSocketsAIResponse) {
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+      CheckforSecurityState(ActiveWebSocketsAIResponse);
+    }
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -5223,7 +5241,10 @@ setInterval(async () => {
       return;
     }
     if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-    if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    if (response.ActiveWebSocketsAIResponse) {
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+      CheckforSecurityState(ActiveWebSocketsAIResponse);
+    }
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -7098,7 +7119,10 @@ async function updateModuleIcons(settings, browser) {
       return;
     }
     if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-    if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    if (response.ActiveWebSocketsAIResponse) {
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+      CheckforSecurityState(ActiveWebSocketsAIResponse);
+    }
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -8982,7 +9006,10 @@ function CheckBackTab() {
           return;
         }
         if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        if (response.ActiveWebSocketsAIResponse) {
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          CheckforSecurityState(ActiveWebSocketsAIResponse);
+        }
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -9101,7 +9128,10 @@ function CheckBackTab() {
           return;
         }
         if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        if (response.ActiveWebSocketsAIResponse) {
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          CheckforSecurityState(ActiveWebSocketsAIResponse);
+        }
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -9421,7 +9451,10 @@ function CheckBackTab() {
           return;
         }
         if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.ActiveWebSocketsAIResponse) ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        if (response.ActiveWebSocketsAIResponse) {
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          CheckforSecurityState(ActiveWebSocketsAIResponse);
+        }
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
