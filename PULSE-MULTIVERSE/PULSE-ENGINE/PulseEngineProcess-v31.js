@@ -11,6 +11,7 @@ import { PulseEngineEvolutionaryMemory } from "./PulseEngineEvolutionaryMemory-v
 import { PulseGPUProcessWorker } from "./PulseEngineGPUProcessWorker-v31.js";
 import { PulseHarmonicProcessWorker } from "./PulseEngineHarmonicsProcessWorker-v31.js";
 import { PulseWifiProcessWorker } from "./PulseEngineWIFIProcessWorker-v31.js";
+import { createPulseV3_v31 as createPulseV3 } from "../PULSE-SEND/PULSES/PulseSendV3UnifiedOrganism-v31.js";
 
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
@@ -103,7 +104,7 @@ function createArtery(laneTag) {
 }
 
 function createShifterAdapter({ mode, bandMode, lane, instanceId }) {
-  const shifter = PulseRealm.ShifterEvoluationaryPulse.createPulseV3({
+  const shifter = createPulseV3({
     lane: lane,
     instanceId: instanceId,
     mode: mode,
