@@ -2349,7 +2349,7 @@ setInterval(async () => {
   chrome.runtime.getPlatformInfo();
   console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
   await pulseSupabaseSync();
-  OvermindCrossTabSync(OvermindOrders);
+  OvermindCrossTabSync(PulsePalMemoryAIBuffer);
 }, 30000);
 
 setTimeout(async () => {

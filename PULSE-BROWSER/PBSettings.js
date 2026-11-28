@@ -233,7 +233,8 @@ function handleOvermindResponse2(payload, ts) {
         });
         break;
       default:
-        // Handle custom Overmind orders here
+        PulseSettingsAIPalMemoryBuffer = payload;
+        console.log("Transferred from Companion to Settings: ", PulseSettingsAIPalMemoryBuffer);
         break;
     }
   }
