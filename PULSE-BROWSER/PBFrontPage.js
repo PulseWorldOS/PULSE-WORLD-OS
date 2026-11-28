@@ -3332,7 +3332,7 @@ function formatPortScanText(scanResult) {
       `  • Port ${item.port} (${item.name})${category}${level}${details ? ` (${details})` : ""}`
     );
   });
-  lines.push("Processing Overmind's Response...");
+  lines.push("Processing Overmind's Assessment...");
 
   return lines.join("\n");
 }
