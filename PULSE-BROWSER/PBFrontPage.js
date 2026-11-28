@@ -1420,11 +1420,10 @@ async function runLocalAI() {
           PB_LOG3.info("PBAI_SESSION unavailable or error", response);
           return;
         }
-        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.ActiveWebSocketsAIResponse) {
-          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-          CheckforSecurityState(ActiveWebSocketsAIResponse);
-        }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -1572,11 +1571,10 @@ ${rawPrompt}
         PB_LOG3.info("PBAI_SESSION unavailable or error", response);
         return;
       }
-      if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
       if (response.ActiveWebSocketsAIResponse) {
-        ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-        CheckforSecurityState(ActiveWebSocketsAIResponse);
-      }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
       if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
       if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
       // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2554,11 +2552,10 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       PB_LOG3.info("PBAI_SESSION unavailable or error", response);
       return;
     }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.ActiveWebSocketsAIResponse) {
       ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-      CheckforSecurityState(ActiveWebSocketsAIResponse);
     }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2714,11 +2711,10 @@ if (CompanionConsoleSend) {
           PB_LOG3.info("PBAI_SESSION unavailable or error", response);
           return;
         }
-        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.ActiveWebSocketsAIResponse) {
-          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-          CheckforSecurityState(ActiveWebSocketsAIResponse);
-        }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2810,11 +2806,10 @@ if (CompanionConsoleSend) {
           PB_LOG3.info("PBAI_SESSION unavailable or error", response);
           return;
         }
-        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.ActiveWebSocketsAIResponse) {
-          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-          CheckforSecurityState(ActiveWebSocketsAIResponse);
-        }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -5124,11 +5119,10 @@ setInterval(async () => {
       PB_LOG3.info("PBAI_SESSION unavailable or error", response);
       return;
     }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.ActiveWebSocketsAIResponse) {
       ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-      CheckforSecurityState(ActiveWebSocketsAIResponse);
     }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -5236,11 +5230,10 @@ setInterval(async () => {
       PB_LOG3.info("PBAI_SESSION unavailable or error", response);
       return;
     }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.ActiveWebSocketsAIResponse) {
       ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-      CheckforSecurityState(ActiveWebSocketsAIResponse);
     }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -7114,11 +7107,10 @@ async function updateModuleIcons(settings, browser) {
       PB_LOG3.info("PBAI_SESSION unavailable or error", response);
       return;
     }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.ActiveWebSocketsAIResponse) {
       ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-      CheckforSecurityState(ActiveWebSocketsAIResponse);
     }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
     if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
     if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
     // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -9001,11 +8993,10 @@ function CheckBackTab() {
           PB_LOG3.info("PBAI_SESSION unavailable or error", response);
           return;
         }
-        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.ActiveWebSocketsAIResponse) {
-          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-          CheckforSecurityState(ActiveWebSocketsAIResponse);
-        }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -9123,11 +9114,10 @@ function CheckBackTab() {
           PB_LOG3.info("PBAI_SESSION unavailable or error", response);
           return;
         }
-        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.ActiveWebSocketsAIResponse) {
-          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-          CheckforSecurityState(ActiveWebSocketsAIResponse);
-        }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -9446,11 +9436,10 @@ function CheckBackTab() {
           PB_LOG3.info("PBAI_SESSION unavailable or error", response);
           return;
         }
-        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.ActiveWebSocketsAIResponse) {
-          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-          CheckforSecurityState(ActiveWebSocketsAIResponse);
-        }
+      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+    }
+    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
