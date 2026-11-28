@@ -3338,10 +3338,12 @@ async function renderActiveSockets(details) {
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {
+    socketsRunOnce = false;
     securityinnerpanel.style.display = "flex";
     setTimeout(() => {
       securityinnerpanel = document.getElementById("security-inner-panel");
       securityinnerpanel.style.display = "none";
+      socketsRunOnce = true;
     }, 10000);
   };
 }
@@ -3354,10 +3356,11 @@ let socketsRunOnce = false;
   renderActiveSockets(details);
   socketsRunOnce = true;
   setTimeout(() => {
-    securityinnerpanel = document.getElementById("security-inner-panel");
-    securityinnerpanel.style.display = "none";
-    securityinnerpanel.style.pointerEvents = "none";
-    socketsRunOnce = false;
+    if (socketsRunOnce) {
+      securityinnerpanel = document.getElementById("security-inner-panel");
+      securityinnerpanel.style.display = "none";
+      securityinnerpanel.style.pointerEvents = "none";
+    }
   }, 10000);
  }
 
