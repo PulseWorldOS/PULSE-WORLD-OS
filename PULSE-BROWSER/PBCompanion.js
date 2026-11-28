@@ -2353,7 +2353,7 @@ setInterval(async () => {
 
 setInterval(async () => {
   ActiveWebSockets = await testLocalWebSockets();
-}, 300000);
+}, 60000);
 
 setTimeout(async () => {
   chrome.runtime.getPlatformInfo();
