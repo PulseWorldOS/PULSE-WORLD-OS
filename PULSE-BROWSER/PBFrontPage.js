@@ -3337,7 +3337,7 @@ async function renderActiveSockets(details) {
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {
-    securityinnerpanel.style.display = "block";
+    securityinnerpanel.style.display = "flex";
     socketsRunOnce = true;
     setTimeout(() => {
       securityinnerpanel = document.getElementById("security-inner-panel");
