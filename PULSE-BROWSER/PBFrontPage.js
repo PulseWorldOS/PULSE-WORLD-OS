@@ -3350,8 +3350,7 @@ async function renderActiveSockets(details) {
 
   // Usage:
   let Readable = null;
-  Readable = formatPortScanText(details) + ActiveWebSocketsAIResponse;
-  Readable = Readable.replace(" null "," ");
+  Readable = ActiveWebSocketsAIResponse;
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
   securityinnerpanel.textContent = Readable;  
