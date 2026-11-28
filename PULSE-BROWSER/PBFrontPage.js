@@ -3323,6 +3323,7 @@ function formatPortScanText(scanResult) {
 async function renderActiveSockets(details) {
   securityinnerpanel = document.getElementById("security-inner-panel");
   securityinnerpanel.textContent = 'Scanning...';
+  securityinnerpanel.style.pointerEvents = "none";
 
   if (details.length === 0) {
     securityinnerpanel.textContent = 'No active sockets detected.';
@@ -3355,6 +3356,7 @@ let socketsRunOnce = false;
   setTimeout(() => {
     securityinnerpanel = document.getElementById("security-inner-panel");
     securityinnerpanel.style.display = "none";
+    securityinnerpanel.style.pointerEvents = "none";
     socketsRunOnce = false;
   }, 10000);
  }
@@ -5463,7 +5465,7 @@ function showPWLoader() {
     document.body.appendChild(loader);
   }
 
-  console.log("PROVE YOU HAPPENED!" + Date.now());
+  
   // Ensure styles apply before fading in
   requestAnimationFrame(() => {
     loader.style.opacity = "1";
