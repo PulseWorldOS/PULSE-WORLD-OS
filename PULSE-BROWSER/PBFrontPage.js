@@ -3338,11 +3338,9 @@ async function renderActiveSockets(details) {
 
   SecurityPanel.onclick = async () => {
     securityinnerpanel.style.display = "flex";
-    socketsRunOnce = true;
     setTimeout(() => {
       securityinnerpanel = document.getElementById("security-inner-panel");
       securityinnerpanel.style.display = "none";
-      socketsRunOnce = false;
     }, 10000);
   };
 }
