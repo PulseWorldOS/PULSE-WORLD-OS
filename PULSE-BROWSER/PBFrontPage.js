@@ -3367,6 +3367,11 @@ let socketsRunOnce = false;
   if (socketsRunOnce && !details) return;
   socketsRunOnce = true;
   renderActiveSockets(details);
+  setTimeout(() => {
+    securityinnerpanel = document.getElementById("security-inner-panel");
+    securityinnerpanel.style.display = "none";
+    securityinnerpanel.style.pointerEvents = "none";
+  }, 20000);
  }
 
   async function CheckforMessagesState() {
