@@ -4145,6 +4145,9 @@ async function CheckEarnState() {
         pbPulseEarn.play();
       }, 1000);
     } else {
+      securityinnerpanel = document.getElementById("security-inner-panel");
+      securityinnerpanel.style.display = "none";
+      securityinnerpanel.style.pointerEvents = "none";
       EarnHidden = false;
       PulseFrame.style.opacity = "1";
       PulseFrame.style.pointerEvents = "auto";
