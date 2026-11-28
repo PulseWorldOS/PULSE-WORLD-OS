@@ -2352,8 +2352,7 @@ setInterval(async () => {
 }, 30000);
 
 setInterval(async () => {
-  ActiveWebSockets = await testLocalWebSockets();
-  ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
+  await runLocalAI();
 }, 60000);
 
 setTimeout(async () => {
@@ -3222,9 +3221,10 @@ async function runLocalAI() {
     if (!aiSession) {
       // 1. Initialize the session using the modern nested outputs architecture
       await initializeExoskeleton();
-      ActiveWebSockets = await testLocalWebSockets();
-      ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
     }
+
+    ActiveWebSockets = await testLocalWebSockets();
+    ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
 
     // 2. Wrap the prompt to strictly enforce identity and character limits at execution time
     let rawPrompt = `You are Overmind AI specifically setup for Active Security! Please go over these active websockets and explain them to the user, we are currently in (www.PulseWorld.net): ` + ActiveWebSocketsReadable;
