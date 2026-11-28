@@ -233,6 +233,7 @@ function handleOvermindResponse2(payload, ts) {
         });
         break;
       default:
+        console.log("Previously from Companion to Settings: ", PulseSettingsAIPalMemoryBuffer);
         PulseSettingsAIPalMemoryBuffer = payload;
         console.log("Transferred from Companion to Settings: ", PulseSettingsAIPalMemoryBuffer);
         break;
