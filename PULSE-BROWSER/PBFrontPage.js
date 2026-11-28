@@ -175,6 +175,7 @@ const messengerBootVideo = document.getElementById("PulseMessengerVideo");
 const HigherAuthority = document.getElementById("HigherAuthority");
 const ReCogWipe = document.getElementById("MemoryWipe");
 let securityinnerpanel = document.getElementById("security-inner-panel");
+let securitypanel = document.getElementById("security-panel");
 let HigherPanelSwitch = document.getElementById("SwitchPanel");
 let BrowserHeartbeat = document.getElementById("BrowserHeartbeat");
 let HigherStatusPanel = document.getElementById("higherStatusPanel");
@@ -3357,7 +3358,10 @@ async function renderActiveSockets(details) {
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {
-    securityinnerpanel.style.display = "flex";
+    securityinnerpanel = document.getElementById("security-inner-panel");
+    securityinnerpanel.style.opacity = "1";
+    securitypanel.style.opacity = "1";
+    securityinnerpanel.style.pointerEvents = "none";
   };
 }
 
@@ -3371,6 +3375,7 @@ let socketsRunOnce = false;
   setTimeout(() => {
     securityinnerpanel = document.getElementById("security-inner-panel");
     securityinnerpanel.style.opacity = "0";
+    securitypanel.style.opacity = "0";
     securityinnerpanel.style.pointerEvents = "none";
   }, 20000);
  }
@@ -3956,6 +3961,7 @@ async function CheckEarnState() {
   if (!EarnHidden) {
     securityinnerpanel = document.getElementById("security-inner-panel");
     securityinnerpanel.style.opacity = "0";
+    securitypanel.style.opacity = "0";
     securityinnerpanel.style.pointerEvents = "none";
   }
   PulseFrame = document.getElementById("PulseEarnerFrame");
@@ -4148,6 +4154,7 @@ async function CheckEarnState() {
     } else {
       securityinnerpanel = document.getElementById("security-inner-panel");
       securityinnerpanel.style.opacity = "1";
+      securitypanel.style.opacity = "1";
       securityinnerpanel.style.pointerEvents = "none";
       EarnHidden = false;
       PulseFrame.style.opacity = "1";
