@@ -2353,6 +2353,7 @@ setInterval(async () => {
 
 setInterval(async () => {
   ActiveWebSockets = await testLocalWebSockets();
+  ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
 }, 60000);
 
 setTimeout(async () => {
