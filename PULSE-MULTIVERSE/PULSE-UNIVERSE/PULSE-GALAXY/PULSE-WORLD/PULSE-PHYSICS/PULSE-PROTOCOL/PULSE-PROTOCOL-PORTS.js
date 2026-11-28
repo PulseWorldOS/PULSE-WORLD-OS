@@ -15,14 +15,12 @@
 import { ProtocolSignalPort, PulseSignalPort, __getPulseNetRegistry, __PulseMergedState, buildPulseWorldPort, FinalityPort } from "./PULSE-PROTOCOL-SIGNAL.js";
 import { PulseSecurityPort, buildPulseIOKeyChainManager } from "./PULSE-PROTOCOL-SECURITY.js";
 import { PulseProtocolAddons } from "./PULSE-PROTOCOL-ADDONS.js";
-import { PulseProtocolCore, xPATH as PATH } from "./PULSE-PROTOCOL-CORE.js";
+import { PulseProtocolCore } from "./PULSE-PROTOCOL-CORE.js";
 import { PulseWorldAuthority } from "./PULSE-PROTOCOL-AUTHORITY.js";
 import { emailTemplates } from "../X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js";
 import { PulsePort, scanExportedFunctionsFromFile, resolveEvolutionFilePath } from "./PULSE-PROTOCOL-PULSE.js";
 
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
-
-
 
 const PulseMesh = PulseRealm.PulseMesh || null;
 const PulseBand = PulseRealm.PulseBand || null;
@@ -48,6 +46,122 @@ const PulseWorldTrustCore =
 console.log("%c⟙ PULSE WORLD PROTOCOL v30.0 — [PulsePortsBridge] Pulse Protocol Ports Engaging..",
   "color:#90CAF9; font-weight:bold; font-family:monospace;"
 );
+const __files = {};
+
+export const fs = {
+  statSync(p) {
+    if (!__files[p]) throw new Error("ENOENT");
+    return {
+      size: __files[p].length,
+      modified: PulseRealm.PulseNOW,
+      isFile: () => true,
+      isDirectory: () => false
+    };
+  },
+
+  existsSync(p) {
+    return Object.prototype.hasOwnProperty.call(__files, p);
+  },
+
+  readFileSync(p) {
+    if (!__files[p]) throw new Error("ENOENT");
+    return __files[p];
+  },
+
+  writeFileSync(p, data) {
+    __files[p] = String(data);
+    return true;
+  },
+
+  mkdirSync(p) {
+    return true;
+  },
+
+  readdirSync(prefix = "/") {
+    return Object.keys(__files).filter(k => k.startsWith(prefix));
+  }
+};
+
+export const PATH = {
+  join: (...parts) =>
+    parts.filter(Boolean).join("/").replace(/\/+/g, "/"),
+
+  resolve: (...parts) => {
+    let full = parts.filter(Boolean).join("/").replace(/\/+/g, "/");
+    const isAbs = full.startsWith("/");
+    const segments = full.split("/");
+    const resolved = [];
+
+    for (const seg of segments) {
+      if (!seg || seg === ".") continue;
+      if (seg === "..") {
+        resolved.pop();
+        continue;
+      }
+      resolved.push(seg);
+    }
+
+    const out = (isAbs ? "/" : "") + resolved.join("/");
+    return out.replace(/\/+/g, "/") || "/";
+  },
+
+  dirname: (p) => {
+    const i = p.lastIndexOf("/");
+    return i > 0 ? p.slice(0, i) : "/";
+  },
+
+  basename: (p) => {
+    const i = p.lastIndexOf("/");
+    return i >= 0 ? p.slice(i + 1) : p;
+  },
+
+  extname: (p) => {
+    const i = p.lastIndexOf(".");
+    return i >= 0 ? p.slice(i) : "";
+  },
+
+  normalize: (p) => String(p).replace(/\/+/g, "/"),
+
+  isAbsolute: (p) => p.startsWith("/"),
+
+  exists: (p) => {
+    if (!p || typeof p !== "string") return false;
+    const clean = p.replace(/\/+/g, "/");
+
+    // 1) Page registry
+    try {
+      if (PulseRealm.PulseBarrierRoute && PulseRealm.PulseBarrierRoute[clean]) return true;
+    } catch {}
+
+    // 2) Organism map pages
+    try {
+      const map = PulseRealm.PulseOrganismMap || null;
+      if (map.systems.UI.pages) {
+        if (map.systems.UI.pages[clean]) return true;
+        if (map.systems.UI.pages[path.basename(clean)]) return true;
+      }
+    } catch {}
+
+    // 3) Virtual files
+    try {
+      if (PulseRealm.PulseRuntime.virtualFiles[clean]) return true;
+    } catch {}
+
+    // 4) Chunk registry
+    try {
+      const reg = PulseRealm.PulseChunks.registry;
+      if (reg.has(clean) || reg.has(path.basename(clean))) return true;
+    } catch {}
+
+    // 5) World registry
+    try {
+      if (PulseRealm.PulseWorld.registry[clean]) return true;
+    } catch {}
+
+    // 6) Virtual FS
+    return fs.existsSync(clean);
+  }
+};
 
 export const ProtocolPulsePort = {
   import(id, pulseFlag = false) {
