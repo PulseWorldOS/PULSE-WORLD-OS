@@ -3331,6 +3331,7 @@ function formatPortScanText(scanResult) {
     lines.push(
       `  • Port ${item.port} (${item.name})${category}${level}${details ? ` (${details})` : ""}`
     );
+    lines.push("\n");
   });
 
   return lines.join("\n");
