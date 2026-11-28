@@ -3338,7 +3338,7 @@ async function renderActiveSockets(details) {
 
   // Usage:
   let Readable = null;
-  if (details === ActiveWebSockets) {
+  if (details !== ActiveWebSocketsAIResponse) {
     Readable = formatPortScanText(details);
   } else {
     Readable = details;
