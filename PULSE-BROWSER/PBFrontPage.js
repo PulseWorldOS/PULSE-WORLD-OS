@@ -3315,6 +3315,7 @@ function formatPortScanText(scanResult) {
   }
 
   const lines = [
+    "----------------------------------------",
     "ACTIVE SECURITY / REMOTE PORTS",
     `Detected: ${activePorts.length}`,
     "----------------------------------------",
