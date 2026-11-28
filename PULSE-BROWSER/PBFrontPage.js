@@ -3351,7 +3351,7 @@ async function renderActiveSockets(details) {
 
   // Usage:
   let Readable = null;
-  Readable = "<br>" + ActiveWebSocketsAIResponse;
+  Readable = ActiveWebSocketsAIResponse;
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
   securityinnerpanel.innerHTML = Readable;  
