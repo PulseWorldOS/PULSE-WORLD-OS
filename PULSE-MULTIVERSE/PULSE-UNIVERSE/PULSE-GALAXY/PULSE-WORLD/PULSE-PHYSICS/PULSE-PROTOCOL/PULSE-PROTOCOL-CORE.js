@@ -818,3 +818,5 @@ PulseRealm.ProtocolCore = {
 
 PulseRealm.PulseProtocolCore = PulseProtocolCore;
 PulseRealm.PulseCorePort = PulseProtocolCore;
+
+export const xPATH = PATH;

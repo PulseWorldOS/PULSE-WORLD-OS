@@ -3353,8 +3353,8 @@ let socketsRunOnce = false;
 
  async function CheckforSecurityState(details) {
   if (socketsRunOnce && !details) return;
-  renderActiveSockets(details);
   socketsRunOnce = true;
+  renderActiveSockets(details);
   setTimeout(() => {
     if (socketsRunOnce) {
       securityinnerpanel = document.getElementById("security-inner-panel");

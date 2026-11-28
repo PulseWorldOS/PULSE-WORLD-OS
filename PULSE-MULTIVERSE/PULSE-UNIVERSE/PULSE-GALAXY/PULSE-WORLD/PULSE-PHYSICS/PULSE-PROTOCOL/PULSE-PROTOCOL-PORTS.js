@@ -15,9 +15,8 @@
 import { ProtocolSignalPort, PulseSignalPort, __getPulseNetRegistry, __PulseMergedState, buildPulseWorldPort, FinalityPort } from "./PULSE-PROTOCOL-SIGNAL.js";
 import { PulseSecurityPort, buildPulseIOKeyChainManager } from "./PULSE-PROTOCOL-SECURITY.js";
 import { PulseProtocolAddons } from "./PULSE-PROTOCOL-ADDONS.js";
-import { PulseProtocolCore } from "./PULSE-PROTOCOL-CORE.js";
+import { PulseProtocolCore, xPATH as PATH } from "./PULSE-PROTOCOL-CORE.js";
 import { PulseWorldAuthority } from "./PULSE-PROTOCOL-AUTHORITY.js";
-import {fs, path as PATH} from "../../PULSE-WORLD-PATH.js";
 import { emailTemplates } from "../X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js";
 import { PulsePort, scanExportedFunctionsFromFile, resolveEvolutionFilePath } from "./PULSE-PROTOCOL-PULSE.js";
 
