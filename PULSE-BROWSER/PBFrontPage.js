@@ -3356,10 +3356,9 @@ async function renderActiveSockets(details) {
   if (details !== ActiveWebSocketsAIResponse) {
     Readable = formatPortScanText(details);
     securityinnerpanel.textContent = securityinnerpanel.textContent + Readable; 
-  } else if (!Readable) {
+  } else {
     Readable = details;
     securityinnerpanel.textContent = Readable;  
-  } else {
   }
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
