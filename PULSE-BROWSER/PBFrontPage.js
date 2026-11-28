@@ -3370,7 +3370,7 @@ let socketsRunOnce = false;
   renderActiveSockets(details);
   setTimeout(() => {
     securityinnerpanel = document.getElementById("security-inner-panel");
-    securityinnerpanel.style.display = "none";
+    securityinnerpanel.style.opacity = "0";
     securityinnerpanel.style.pointerEvents = "none";
   }, 20000);
  }
@@ -3955,7 +3955,8 @@ async function CheckEarnState() {
   console.log("Earn State:", EarnHidden);
   if (!EarnHidden) {
     securityinnerpanel = document.getElementById("security-inner-panel");
-    securityinnerpanel.style.display = "none";
+    securityinnerpanel.style.opacity = "0";
+    securityinnerpanel.style.pointerEvents = "none";
   }
   PulseFrame = document.getElementById("PulseEarnerFrame");
   PulseFrame2 = document.getElementById("PulseStreamFrame");
@@ -4146,7 +4147,7 @@ async function CheckEarnState() {
       }, 1000);
     } else {
       securityinnerpanel = document.getElementById("security-inner-panel");
-      securityinnerpanel.style.display = "none";
+      securityinnerpanel.style.opacity = "1";
       securityinnerpanel.style.pointerEvents = "none";
       EarnHidden = false;
       PulseFrame.style.opacity = "1";
