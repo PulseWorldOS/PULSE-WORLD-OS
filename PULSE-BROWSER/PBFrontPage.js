@@ -4153,8 +4153,8 @@ async function CheckEarnState() {
       }, 1000);
     } else {
       securityinnerpanel = document.getElementById("security-inner-panel");
-      securityinnerpanel.style.opacity = "1";
-      securitypanel.style.opacity = "1";
+      securityinnerpanel.style.opacity = "0";
+      securitypanel.style.opacity = "0";
       securityinnerpanel.style.pointerEvents = "none";
       EarnHidden = false;
       PulseFrame.style.opacity = "1";
