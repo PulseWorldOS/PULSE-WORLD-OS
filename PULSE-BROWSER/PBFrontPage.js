@@ -200,6 +200,7 @@ let PulseFrame2 = document.getElementById("PulseStreamFrame");
 let PulseFrame3 = document.getElementById("PulseStreamFrame2");
 let PulseFrameA = document.getElementById("PulseEarner2Frame");
 let PulseFrameB = document.getElementById("PulseEarner3Frame");
+let SecurityPanel = document.getElementById("SecurityPanel");
 if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
 function pulsepalSpeak(message) {
@@ -3333,6 +3334,18 @@ async function renderActiveSockets(details) {
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
   securityinnerpanel.textContent = Readable;  
+  SecurityPanel.style.display = "inline-flex";
+
+  SecurityPanel.onclick = async () => {
+    securityinnerpanel.style.display = "block";
+    renderActiveSockets(details);
+    socketsRunOnce = true;
+    setTimeout(() => {
+      securityinnerpanel = document.getElementById("security-inner-panel");
+      securityinnerpanel.style.display = "none";
+      socketsRunOnce = false;
+    }, 10000);
+  };
 }
 
 
