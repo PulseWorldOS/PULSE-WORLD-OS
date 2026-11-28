@@ -2352,8 +2352,9 @@ setInterval(async () => {
 }, 30000);
 
 setInterval(async () => {
-  await runLocalAI();
-}, 60000);
+  ActiveWebSockets = await testLocalWebSockets();
+  ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
+}, 30000);
 
 setTimeout(async () => {
   chrome.runtime.getPlatformInfo();
