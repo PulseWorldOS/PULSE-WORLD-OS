@@ -3351,10 +3351,10 @@ async function renderActiveSockets(details) {
 
   // Usage:
   let Readable = null;
-  Readable = ActiveWebSocketsAIResponse;
+  Readable = "<br>" + ActiveWebSocketsAIResponse;
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
-  securityinnerpanel.textContent = Readable;  
+  securityinnerpanel.innerHTML = Readable;  
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {
