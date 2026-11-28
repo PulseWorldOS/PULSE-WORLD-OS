@@ -19,6 +19,7 @@ import {
 let RunningAI = false;
 let ActiveWebSockets = null;
 let ActiveWebSocketsReadable = null;
+let ActiveWebSocketsAIResponse = null;
 let CustomizePanelsDragNDrop = false;
 let lastEarnBatch = null;
 let online = navigator.onLine;
@@ -3227,6 +3228,7 @@ async function runLocalAI() {
     // 3. Fire the wrapped prompt
     const response = await aiSession.prompt(rawPrompt);
     // if (aiLogBox) aiLogBox.appendChild(response);
+    ActiveWebSocketsAIResponse = response;
     console.log("AI Security Pulse Pal: " + response);
     RunningAI = false;
 
@@ -4371,7 +4373,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
           if (msg.OvermindOrders) OvermindOrders = msg.OvermindOrders;
           if (msg.assumedValue) WeassumedValue = assumedValue + msg.assumedValue;
-          sendResponse({ ok: true, PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, WeassumedValue, HisassumedValue, lastEarnBatch, MyPulseIdentity, MyPulseBusiness, MinimizeStream, ActiveWebSockets });
+          sendResponse({ ok: true, PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, WeassumedValue, HisassumedValue, lastEarnBatch, MyPulseIdentity, MyPulseBusiness, MinimizeStream, ActiveWebSockets, ActiveWebSocketsAIResponse });
         } catch (err) {
           sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
         }
