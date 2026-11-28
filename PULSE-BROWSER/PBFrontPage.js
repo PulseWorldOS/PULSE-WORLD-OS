@@ -3354,7 +3354,7 @@ async function renderActiveSockets(details) {
   Readable = ActiveWebSocketsAIResponse;
   securityinnerpanel.style.whiteSpace = "pre-wrap";
   securityinnerpanel.style.fontFamily = "monospace"; // Optional: keeps columns aligned
-  securityinnerpanel.innerHTML = `<div class="security-title">Message from another AI Overmind!</div>\n` + Readable;  
+  securityinnerpanel.innerHTML = Readable;  
   SecurityPanel.style.display = "inline-flex";
 
   SecurityPanel.onclick = async () => {

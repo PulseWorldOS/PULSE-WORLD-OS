@@ -590,6 +590,7 @@
       height: 220px;
       width: 320px;
       display: flex;
+      flex-direction: column;
       opacity: 1;
       pointer-events: auto;
       justify-content: center;
@@ -679,6 +680,7 @@
       z-index: 11;
       text-align: center;
       display: flex;
+      flex-direction: column;
       justify-content: center;
       align-items: center;
       color: white;
@@ -701,9 +703,6 @@
         inset 0 -6px 12px rgba(0, 0, 0, 0.8),
         /* Deep inner vignette to sink the screen inward */
         inset 0 0 40px rgba(0, 0, 0, 0.9);
-      
-      perspective: 1200px;
-      transform-style: preserve-3d;
       
       pointer-events: auto;
       scrollbar-color: #00eaff #0a0a0a;
@@ -3240,6 +3239,7 @@
 
   <div class="security-panel" id="security-panel">
     <div class="security-inner-panel" id="security-inner-panel">
+      <div class="security-title">Message from your AI Overmind, in Security!</div>
     </div>
   </div>
 
