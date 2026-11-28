@@ -3340,7 +3340,7 @@ function formatPortScanText(scanResult) {
 
 async function renderActiveSockets(details) {
   securityinnerpanel = document.getElementById("security-inner-panel");
-  securityinnerpanel.textContent = 'Scanning...';
+  if (!Readable) securityinnerpanel.textContent = 'Scanning...';
   securityinnerpanel.style.pointerEvents = "none";
 
   if (details.length === 0) {
