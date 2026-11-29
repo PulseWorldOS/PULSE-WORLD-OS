@@ -1317,13 +1317,31 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
       const roll = Math.random();
       let jobReward;
 
+      // if (roll < 0.80) {
+      //   jobReward = 0.0005 + Math.random() * 0.0015;
+      // } else if (roll < 0.95) {
+      //   jobReward = 0.0020 + Math.random() * 0.0040;
+      // } else {
+      //   jobReward = 0.0060 + Math.random() * 0.0090;
+      // }
+      // Realistic browser WebGPU worker payout model (USD / USDC equivalent)
+      // Based on Compute Network ($0.63 - $0.72 per 1M tokens) & Neurolov micro-batches
+
+      const ratePerToken = (0.63 + Math.random() * 0.09) / 1_000_000; // $0.63 - $0.72 per 1M tokens
+      let tokensProcessed = 0;
+
       if (roll < 0.80) {
-        jobReward = 0.0005 + Math.random() * 0.0015;
+        // 80%: Short chat completions / micro-inference (100 to 600 tokens)
+        tokensProcessed = 100 + Math.random() * 500;
       } else if (roll < 0.95) {
-        jobReward = 0.0020 + Math.random() * 0.0040;
+        // 15%: Medium context inference / small image steps (600 to 2,500 tokens)
+        tokensProcessed = 600 + Math.random() * 1900;
       } else {
-        jobReward = 0.0060 + Math.random() * 0.0090;
+        // 5%: Heavy batch / Neurolov swarm simulation replay (2,500 to 6,000 tokens)
+        tokensProcessed = 2500 + Math.random() * 3500;
       }
+
+      jobReward = tokensProcessed * ratePerToken;
 
       assumedValue += jobReward;
 
