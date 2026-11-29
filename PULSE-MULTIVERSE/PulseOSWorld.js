@@ -23,7 +23,7 @@ if (wasmOnline) {
   Fluence.getClient().registerService({
     serviceId: "wasm-worker",
     functions: {
-      startUp: async () => {
+      startUp: () => {
         console.log("Fluence WASM Worker Installed and Ready!");
       },
       runCompute: async (payload) => {
@@ -35,7 +35,7 @@ if (wasmOnline) {
   });
 }
 
-await Fluence.functions(startUp);
+await Fluence.functions("startUp");
 
 console.groupCollapsed(
   "%c[PULSEWORLD::OS] Importing PulseOSWorld.js...",
