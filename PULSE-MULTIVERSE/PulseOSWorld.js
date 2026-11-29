@@ -14,7 +14,7 @@ import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/PULSE-A
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-OS/PulseOS-v30.js";
 import { Fluence, randomKras } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
 
-let wasmOnline = false;
+let wasmOnline = true;
 // 1. Connect your browser peer to a Fluence relay node
 await Fluence.connect(randomKras());
 
@@ -31,6 +31,7 @@ if (wasmOnline) {
     }
   });
 }
+
 console.groupCollapsed(
   "%c[PULSEWORLD::OS] Importing PulseOSWorld.js...",
   "color:#00FFCC; font-weight:bold; font-family:monospace;"
