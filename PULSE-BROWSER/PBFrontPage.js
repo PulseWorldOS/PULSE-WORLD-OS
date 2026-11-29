@@ -5206,7 +5206,7 @@ setInterval(async () => {
     accountBalance.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - nowFP) / msPerDay;
+    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
@@ -5317,7 +5317,7 @@ setInterval(async () => {
     accountBalance.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - nowFP) / msPerDay;
+    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
@@ -5412,7 +5412,7 @@ async function pulseNotify(title, body) {
         accountBalance.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - nowFP) / msPerDay;
+        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
@@ -7194,7 +7194,7 @@ async function updateModuleIcons(settings, browser) {
     accountBalance.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - nowFP) / msPerDay;
+    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
@@ -9081,7 +9081,7 @@ function CheckBackTab() {
         accountBalance.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - nowFP) / msPerDay;
+        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
@@ -9202,7 +9202,7 @@ function CheckBackTab() {
         accountBalance.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - nowFP) / msPerDay;
+        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
@@ -9524,7 +9524,7 @@ function CheckBackTab() {
         accountBalance.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - nowFP) / msPerDay;
+        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
