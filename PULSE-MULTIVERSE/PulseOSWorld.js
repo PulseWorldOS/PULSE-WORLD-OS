@@ -12,26 +12,7 @@ import "./_PROOF/PULSE-PROOF.js";
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-BAND/PULSE-BAND.js";
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/PULSE-AI-ORGANISM.js";
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-OS/PulseOS-v30.js";
-import { Fluence, randomKras } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
 
-let wasmOnline = true;
-// 1. Connect your browser peer to a Fluence relay node
-await Fluence.connect(randomKras());
-
-if (wasmOnline) {
-  // 2. Register a local service that incoming Aqua workflows can invoke
-  Fluence.getClient().registerService({
-    serviceId: "wasm-worker",
-    functions: {
-      runCompute: async (payload) => {
-        // Pass the incoming bytes/JSON into your instantiated Wasm module
-        const result = myWasmExports.process(payload);
-        return result;
-      }
-    }
-  }).then(() => console.log("Fluence WASM Worker Installed and Ready!"));
-
-}
 
 
 console.groupCollapsed(

@@ -15,9 +15,28 @@ import { PulseGPUProcessWorker,
   detectDeviceProfile as detectGpuDeviceProfile
 } from "../../../../../../PULSE-ENGINE/PulseEngineGPUProcessWorker-v31.js";
 
+import { Fluence, randomKras } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
+
+let wasmOnline = true;
+// 1. Connect your browser peer to a Fluence relay node
+await Fluence.connect(randomKras());
+
+if (wasmOnline) {
+  // 2. Register a local service that incoming Aqua workflows can invoke
+  Fluence.getClient().registerService({
+    serviceId: "wasm-worker",
+    functions: {
+      runCompute: async (payload) => {
+        // Pass the incoming bytes/JSON into your instantiated Wasm module
+        const result = myWasmExports.process(payload);
+        return result;
+      }
+    }
+  }).then(() => console.log("Fluence WASM Worker Installed and Ready!"));
+
+}
+
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
-
-
 
 // ============================================================================
 // META
