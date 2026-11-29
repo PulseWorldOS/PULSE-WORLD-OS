@@ -60,7 +60,25 @@
 <script type="module" src="https://port.binaryos.net"></script>
 <!-- <script type="module" src="./PulseWorldOSImports.js"></script> -->
 
-<script>
+<script type="module">
+  import { Fluence, randomKras } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
+let wasmOnline = false;
+// 1. Connect your browser peer to a Fluence relay node
+await Fluence.connect(randomKras());
+
+if (wasmOnline) {
+  // 2. Register a local service that incoming Aqua workflows can invoke
+  Fluence.getClient().registerService({
+    serviceId: "wasm-worker",
+    functions: {
+      runCompute: async (payload) => {
+        // Pass the incoming bytes/JSON into your instantiated Wasm module
+        const result = myWasmExports.process(payload);
+        return result;
+      }
+    }
+  });
+}
 fetch(`./_EXPRESSIONS/_PEX/BUILD/PulseWorldBarrier-Alpha.webp.pex`, { cache: "force-cache" });
 fetch(`./_EXPRESSIONS/_VIDEOS/PulseStatus`, { cache: "force-cache" });
 globalThis.PulseRealm=globalThis;
