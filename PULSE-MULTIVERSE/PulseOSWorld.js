@@ -29,7 +29,7 @@ if (wasmOnline) {
         return result;
       }
     }
-  }).then(console.log("Fluence WASM Worker Installed and Ready!"));
+  }).then(() => console.log("Fluence WASM Worker Installed and Ready!"));
 
 }
 
