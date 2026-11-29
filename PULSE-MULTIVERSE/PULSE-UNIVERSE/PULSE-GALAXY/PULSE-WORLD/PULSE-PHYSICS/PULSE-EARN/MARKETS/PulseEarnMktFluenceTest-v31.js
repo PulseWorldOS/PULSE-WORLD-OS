@@ -15,167 +15,167 @@ import { PulseGPUProcessWorker,
   detectDeviceProfile as detectGpuDeviceProfile
 } from "../../../../../../PULSE-ENGINE/PulseEngineGPUProcessWorker-v31.js";
 
-import {
-  Fluence,
-  kras,
-  testNet,
-  stage,
-  registerService
-} from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
+// import {
+//   Fluence,
+//   kras,
+//   testNet,
+//   stage,
+//   registerService
+// } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
 
-let wasmOnline = true;
-let isConnecting = false;
+// let wasmOnline = true;
+// let isConnecting = false;
 
-// Add any active/custom or local Fluence Nox node multiaddrs here first
-const CUSTOM_RELAYS = [
-  // Example local node: "/ip4/127.0.0.1/tcp/9990/ws/p2p/12D3KooW..."
-];
+// // Add any active/custom or local Fluence Nox node multiaddrs here first
+// const CUSTOM_RELAYS = [
+//   // Example local node: "/ip4/127.0.0.1/tcp/9990/ws/p2p/12D3KooW..."
+// ];
 
-const CDN_BACKUPS = [
-  "https://cdn.jsdelivr.net/npm/",
-  "https://unpkg.com"
-];
+// const CDN_BACKUPS = [
+//   "https://cdn.jsdelivr.net/npm/",
+//   "https://unpkg.com"
+// ];
 
-// Convert a multiaddr (/dns4/host/tcp/9000/wss/p2p/peerId) into a raw wss:// URL
-function multiaddrToWsUrl(multiaddr) {
-  const parts = multiaddr.split("/").filter(Boolean);
-  const host = parts[1];
-  const port = parts[3];
-  const proto = parts[4] === "wss" ? "wss" : "ws";
-  const peerId = parts[6];
-  return `${proto}://${host}:${port}/p2p/${peerId}`;
-}
+// // Convert a multiaddr (/dns4/host/tcp/9000/wss/p2p/peerId) into a raw wss:// URL
+// function multiaddrToWsUrl(multiaddr) {
+//   const parts = multiaddr.split("/").filter(Boolean);
+//   const host = parts[1];
+//   const port = parts[3];
+//   const proto = parts[4] === "wss" ? "wss" : "ws";
+//   const peerId = parts[6];
+//   return `${proto}://${host}:${port}/p2p/${peerId}`;
+// }
 
-// Fast native WebSocket check (avoids leaking WASM workers on dead relays)
-function probeWebSocket(multiaddr, timeoutMs = 2500) {
-  return new Promise((resolve) => {
-    try {
-      const url = multiaddrToWsUrl(multiaddr);
-      const ws = new WebSocket(url);
-      const timer = setTimeout(() => {
-        ws.close();
-        resolve(false);
-      }, timeoutMs);
+// // Fast native WebSocket check (avoids leaking WASM workers on dead relays)
+// function probeWebSocket(multiaddr, timeoutMs = 2500) {
+//   return new Promise((resolve) => {
+//     try {
+//       const url = multiaddrToWsUrl(multiaddr);
+//       const ws = new WebSocket(url);
+//       const timer = setTimeout(() => {
+//         ws.close();
+//         resolve(false);
+//       }, timeoutMs);
 
-      ws.onopen = () => {
-        clearTimeout(timer);
-        ws.close();
-        resolve(true);
-      };
-      ws.onerror = () => {
-        clearTimeout(timer);
-        resolve(false);
-      };
-    } catch {
-      resolve(false);
-    }
-  });
-}
+//       ws.onopen = () => {
+//         clearTimeout(timer);
+//         ws.close();
+//         resolve(true);
+//       };
+//       ws.onerror = () => {
+//         clearTimeout(timer);
+//         resolve(false);
+//       };
+//     } catch {
+//       resolve(false);
+//     }
+//   });
+// }
 
-function getRelayFallbackList() {
-  const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
-  return [
-    ...CUSTOM_RELAYS.map((m) => ({ multiaddr: m, network: "custom" })),
-    ...shuffle(kras).map((r) => ({ ...r, network: "kras" })),
-    ...shuffle(testNet).map((r) => ({ ...r, network: "testNet" })),
-    ...shuffle(stage).map((r) => ({ ...r, network: "stage" }))
-  ];
-}
+// function getRelayFallbackList() {
+//   const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
+//   return [
+//     ...CUSTOM_RELAYS.map((m) => ({ multiaddr: m, network: "custom" })),
+//     ...shuffle(kras).map((r) => ({ ...r, network: "kras" })),
+//     ...shuffle(testNet).map((r) => ({ ...r, network: "testNet" })),
+//     ...shuffle(stage).map((r) => ({ ...r, network: "stage" }))
+//   ];
+// }
 
-async function connectOnce() {
-  const relays = getRelayFallbackList();
+// async function connectOnce() {
+//   const relays = getRelayFallbackList();
 
-  for (const relay of relays) {
-    // 1. Fast probe: skip dead relays in <2.5s without spawning WASM workers
-    const reachable = await probeWebSocket(relay.multiaddr, 2500);
-    if (!reachable) {
-      continue;
-    }
+//   for (const relay of relays) {
+//     // 1. Fast probe: skip dead relays in <2.5s without spawning WASM workers
+//     const reachable = await probeWebSocket(relay.multiaddr, 2500);
+//     if (!reachable) {
+//       continue;
+//     }
 
-    // 2. Relay responded! Now load Marine WASM & connect Fluence
-    for (const cdnUrl of CDN_BACKUPS) {
-      try {
-        console.log(`[PULSE-NODE] [Fluence] Connecting to ${relay.network} (${relay.multiaddr}) via ${cdnUrl}...`);
+//     // 2. Relay responded! Now load Marine WASM & connect Fluence
+//     for (const cdnUrl of CDN_BACKUPS) {
+//       try {
+//         console.log(`[PULSE-NODE] [Fluence] Connecting to ${relay.network} (${relay.multiaddr}) via ${cdnUrl}...`);
 
-        await Fluence.connect(relay.multiaddr, {
-          CDNUrl: cdnUrl,
-          connectionOptions: {
-            dialTimeoutMs: 5000
-          }
-        });
+//         await Fluence.connect(relay.multiaddr, {
+//           CDNUrl: cdnUrl,
+//           connectionOptions: {
+//             dialTimeoutMs: 5000
+//           }
+//         });
 
-        console.log(`[PULSE-NODE] [Fluence] 🟢 Connected to ${relay.network}!`);
-        return true;
-      } catch (err) {
-        const msg = err?.message || String(err);
-        if (!msg.includes("Cannot fetch from")) {
-          break; // Relay handshake failed, move to next relay
-        }
-        console.warn(`[PULSE-NODE] [Fluence] ⚠️ CDN failed (${cdnUrl}), trying next CDN...`);
-      }
-    }
-  }
+//         console.log(`[PULSE-NODE] [Fluence] 🟢 Connected to ${relay.network}!`);
+//         return true;
+//       } catch (err) {
+//         const msg = err?.message || String(err);
+//         if (!msg.includes("Cannot fetch from")) {
+//           break; // Relay handshake failed, move to next relay
+//         }
+//         console.warn(`[PULSE-NODE] [Fluence] ⚠️ CDN failed (${cdnUrl}), trying next CDN...`);
+//       }
+//     }
+//   }
 
-  return false;
-}
+//   return false;
+// }
 
-// Persistent loop: keeps trying forever until connected without crashing
-async function maintainConnection() {
-  if (isConnecting) return;
-  isConnecting = true;
+// // Persistent loop: keeps trying forever until connected without crashing
+// async function maintainConnection() {
+//   if (isConnecting) return;
+//   isConnecting = true;
 
-  let attempt = 0;
+//   let attempt = 0;
 
-  while (true) {
-    attempt++;
-    const connected = await connectOnce();
+//   while (true) {
+//     attempt++;
+//     const connected = await connectOnce();
 
-    if (connected) {
-      isConnecting = false;
-      setupWorkerService();
-      return;
-    }
+//     if (connected) {
+//       isConnecting = false;
+//       setupWorkerService();
+//       return;
+//     }
 
-    // Wait 10s between full sweeps (caps at 30s) so browser stays responsive
-    const delayMs = Math.min(10000 * attempt, 30000);
-    console.warn(`[PULSE-NODE] [Fluence] No relays reachable (attempt ${attempt}). Retrying in ${delayMs / 1000}s...`);
-    await new Promise((r) => setTimeout(r, delayMs));
-  }
-}
+//     // Wait 10s between full sweeps (caps at 30s) so browser stays responsive
+//     const delayMs = Math.min(10000 * attempt, 30000);
+//     console.warn(`[PULSE-NODE] [Fluence] No relays reachable (attempt ${attempt}). Retrying in ${delayMs / 1000}s...`);
+//     await new Promise((r) => setTimeout(r, delayMs));
+//   }
+// }
 
-function setupWorkerService() {
-  const client = Fluence.getClient();
-  console.log("[PULSE-NODE] [Fluence] Peer ID:", client.getPeerId());
+// function setupWorkerService() {
+//   const client = Fluence.getClient();
+//   console.log("[PULSE-NODE] [Fluence] Peer ID:", client.getPeerId());
 
-  client.onConnectionStateChange((state) => {
-    console.log(`[PULSE-NODE] [Fluence] Connection state: ${state}`);
-    if (state === "disconnected") {
-      console.warn("[PULSE-NODE] [Fluence] Disconnected. Restarting connection loop...");
-      maintainConnection();
-    }
-  });
+//   client.onConnectionStateChange((state) => {
+//     console.log(`[PULSE-NODE] [Fluence] Connection state: ${state}`);
+//     if (state === "disconnected") {
+//       console.warn("[PULSE-NODE] [Fluence] Disconnected. Restarting connection loop...");
+//       maintainConnection();
+//     }
+//   });
 
-  if (wasmOnline) {
-    registerService({
-      peer: client,
-      serviceId: "wasm-worker",
-      service: {
-        runCompute: async ({ args }) => {
-          const [payload] = args;
-          if (typeof myWasmExports === "undefined" || !myWasmExports?.process) {
-            throw new Error("myWasmExports.process is not initialized yet.");
-          }
-          return await myWasmExports.process(payload);
-        }
-      }
-    });
+//   if (wasmOnline) {
+//     registerService({
+//       peer: client,
+//       serviceId: "wasm-worker",
+//       service: {
+//         runCompute: async ({ args }) => {
+//           const [payload] = args;
+//           if (typeof myWasmExports === "undefined" || !myWasmExports?.process) {
+//             throw new Error("myWasmExports.process is not initialized yet.");
+//           }
+//           return await myWasmExports.process(payload);
+//         }
+//       }
+//     });
 
-    console.log("[PULSE-NODE] [Fluence] WASM Worker Installed and Ready!");
-  }
-}
+//     console.log("[PULSE-NODE] [Fluence] WASM Worker Installed and Ready!");
+//   }
+// }
 
-// Start non-blocking background connection loop
-maintainConnection();
+// // Start non-blocking background connection loop
+// maintainConnection();
 
 
 
