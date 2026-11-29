@@ -15,22 +15,6 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
-import { Fluence, randomKras } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
-
-// 1. Connect your browser peer to a Fluence relay node
-await Fluence.connect(randomKras());
-
-// 2. Register a local service that incoming Aqua workflows can invoke
-Fluence.getClient().registerService({
-  serviceId: "wasm-worker",
-  functions: {
-    runCompute: async (payload) => {
-      // Pass the incoming bytes/JSON into your instantiated Wasm module
-      const result = myWasmExports.process(payload);
-      return result;
-    }
-  }
-});
 
 
 let RunningAI = false;
