@@ -15,26 +15,42 @@ import { PulseGPUProcessWorker,
   detectDeviceProfile as detectGpuDeviceProfile
 } from "../../../../../../PULSE-ENGINE/PulseEngineGPUProcessWorker-v31.js";
 
-import { Fluence, randomKras } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
+import { Fluence, randomKras, registerService } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
 
 let wasmOnline = true;
-// 1. Connect your browser peer to a Fluence relay node
-await Fluence.connect(randomKras());
 
-if (wasmOnline) {
-  // 2. Register a local service that incoming Aqua workflows can invoke
-  Fluence.getClient().registerService({
-    serviceId: "wasm-worker",
-    functions: {
-      runCompute: async (payload) => {
-        // Pass the incoming bytes/JSON into your instantiated Wasm module
-        const result = myWasmExports.process(payload);
-        return result;
-      }
+async function initFluenceWorker() {
+  try {
+    // 1. Connect your browser peer to a Fluence relay node
+    await Fluence.connect(randomKras());
+    console.log("Connected to Fluence! Peer ID:", Fluence.getClient().getPeerId());
+
+    if (wasmOnline) {
+      // 2. Register a local service using the exported registerService helper
+      registerService({
+        peer: Fluence.getClient(),
+        serviceId: "wasm-worker",
+        service: {
+          // Handlers receive { args, context } where args is an array of arguments
+          runCompute: async ({ args }) => {
+            const [payload] = args;
+            
+            // Pass the incoming bytes/JSON into your instantiated Wasm module
+            const result = myWasmExports.process(payload);
+            return result;
+          }
+        }
+      });
+
+      console.log("Fluence WASM Worker Installed and Ready!");
     }
-  }).then(() => console.log("Fluence WASM Worker Installed and Ready!"));
-
+  } catch (err) {
+    console.error("Failed to initialize Fluence:", err);
+  }
 }
+
+initFluenceWorker();
+
 
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
