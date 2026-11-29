@@ -173,7 +173,7 @@ const pbWrapper = document.getElementById("pbWrapper");
 const bootVideo = document.getElementById("pbBootEntrance");
 const messengerBootVideo = document.getElementById("PulseMessengerVideo");
 const HigherAuthority = document.getElementById("HigherAuthority");
-const SwitchPanel = document.getElementById("SwitchPanel");
+const PBBunker = document.getElementById("PBBunker");
 const ReCogWipe = document.getElementById("MemoryWipe");
 let securityinnerpanel = document.getElementById("security-inner-panel");
 let securitypanel = document.getElementById("security-panel");
@@ -3755,7 +3755,7 @@ let socketsRunOnce = false;
       if (HigherAuthorityShown) {
         pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
         HigherAuthority.textContent = "🧠";
-        SwitchPanel.style.display = "none";
+        PBBunker.style.display = "none";
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
         CognitionTitle.style.display = "block";
@@ -3766,7 +3766,7 @@ let socketsRunOnce = false;
       } else {
         pbPulseDetailsEarn.src = "PulsePalDetails.mp4";
         HigherAuthority.textContent = "🌐";
-        SwitchPanel.style.display = "inline-flex";
+        PBBunker.style.display = "inline-flex";
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
         consoleOvermindCognition.style.display = "none";
         CognitionTitle.style.display = "none";
