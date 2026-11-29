@@ -3550,8 +3550,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           } else if (CompanionMessage === "<-- Running a PulseEarner WASM Test Job -->") {
             CompanionMessage = `[<font color="lightgreen">Success</font>] Received WASM TEST Proof.. ` + timeProof;
           } else if (typeof CompanionMessage === "string" && CompanionMessage.includes("Received WASM TEST Proof")) {
-            CompanionMessage = `<-- 2 PulseEarners have Risen to the Test -->`;
-          } else if (typeof CompanionMessage === "string" && CompanionMessage.includes("2 PulseEarners have Risen")) {
+            CompanionMessage = `<-- 4 PulseEarners have Risen to the Task -->`;
+          } else if (typeof CompanionMessage === "string" && CompanionMessage.includes("4 PulseEarners have Risen")) {
             CompanionMessage = "Waiting for PulseEarners to Send Test Batches...";
           } else if (typeof CompanionMessage === "string" && timeProof && CompanionMessage.includes(timeProof) && !CompanionMessage.includes("Received WASM TEST Proof")) {
           }
