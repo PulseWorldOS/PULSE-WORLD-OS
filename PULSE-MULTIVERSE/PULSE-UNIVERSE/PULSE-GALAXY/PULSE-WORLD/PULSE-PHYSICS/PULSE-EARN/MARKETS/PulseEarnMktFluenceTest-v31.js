@@ -15,28 +15,97 @@ import { PulseGPUProcessWorker,
   detectDeviceProfile as detectGpuDeviceProfile
 } from "../../../../../../PULSE-ENGINE/PulseEngineGPUProcessWorker-v31.js";
 
-import { Fluence, randomKras, registerService } from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
+import {
+  Fluence,
+  kras,
+  testNet,
+  stage,
+  registerService
+} from "https://cdn.jsdelivr.net/npm/@fluencelabs/js-client/dist/browser/index.min.js";
 
 let wasmOnline = true;
 
+// 1. Define CDN mirrors for Marine WASM & Worker assets (overrides default unpkg.com)
+const CDN_BACKUPS = [
+  "https://cdn.jsdelivr.net/npm/",
+  "https://unpkg.com"
+];
+
+// 2. Build a shuffled relay pool with kras first, followed by testNet and stage backups
+function getRelayFallbackList() {
+  const shuffle = (list) => [...list].sort(() => Math.random() - 0.5);
+  return [
+    ...shuffle(kras).map((r) => ({ ...r, network: "kras" })),
+    ...shuffle(testNet).map((r) => ({ ...r, network: "testNet" })),
+    ...shuffle(stage).map((r) => ({ ...r, network: "stage" }))
+  ];
+}
+
+async function connectWithBackups() {
+  const relays = getRelayFallbackList();
+
+  for (const cdnUrl of CDN_BACKUPS) {
+    for (const relay of relays) {
+      try {
+        console.log(`[PULSE-NODE] Trying ${relay.network} relay (${relay.peerId}) via ${cdnUrl}...`);
+
+        await Fluence.connect(relay.multiaddr, {
+          CDNUrl: cdnUrl,
+          connectionOptions: {
+            dialTimeoutMs: 4000 // Fail fast (4s) if a node is offline or port 9000 is slow
+          }
+        });
+
+        console.log(`[PULSE-NODE] 🟢 Connected to ${relay.network} (${relay.multiaddr})`);
+        return;
+      } catch (err) {
+        const msg = err?.message || String(err);
+
+        // If the CDN failed to fetch the WASM/Worker files, switch to the next CDN immediately
+        if (msg.includes("Cannot fetch from")) {
+          console.warn(`[PULSE-NODE] ⚠️ CDN unreachable (${cdnUrl}), switching CDN backup...`);
+          break;
+        }
+
+        console.warn(`[PULSE-NODE] ⚠️ Relay failed (${relay.multiaddr}): ${msg}`);
+      }
+    }
+  }
+
+  throw new Error("All Fluence relays (kras, testNet, stage) and CDN backups failed.");
+}
+
 async function initFluenceWorker() {
   try {
-    // 1. Connect your browser peer to a Fluence relay node
-    await Fluence.connect(randomKras());
-    console.log("Connected to Fluence! Peer ID:", Fluence.getClient().getPeerId());
+    // 1. Connect your browser peer using the multi-relay & multi-CDN fallback loop
+    await connectWithBackups();
+
+    const client = Fluence.getClient();
+    console.log("Connected to Fluence! Peer ID:", client.getPeerId());
+
+    // Optional: Monitor connection drops and auto-reconnect
+    client.onConnectionStateChange((state) => {
+      console.log(`[PULSE-NODE] Connection state: ${state}`);
+      if (state === "disconnected") {
+        console.warn("[PULSE-NODE] Disconnected from relay. Attempting reconnect...");
+        connectWithBackups().catch((e) => console.error("[PULSE-NODE] Reconnect failed:", e));
+      }
+    });
 
     if (wasmOnline) {
-      // 2. Register a local service using the exported registerService helper
+      // 2. Register your local service
       registerService({
-        peer: Fluence.getClient(),
+        peer: client,
         serviceId: "wasm-worker",
         service: {
-          // Handlers receive { args, context } where args is an array of arguments
           runCompute: async ({ args }) => {
             const [payload] = args;
-            
-            // Pass the incoming bytes/JSON into your instantiated Wasm module
-            const result = myWasmExports.process(payload);
+
+            if (typeof myWasmExports === "undefined" || !myWasmExports?.process) {
+              throw new Error("myWasmExports.process is not initialized yet.");
+            }
+
+            const result = await myWasmExports.process(payload);
             return result;
           }
         }
