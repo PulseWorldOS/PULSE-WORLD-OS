@@ -1244,7 +1244,7 @@ async function runEngineTest(silent = false) {
 function currencyLittle(amount, displayCurrency = "$") {
   let raw = String(amount || "").replace(/BZ?\$|\$/g, "").trim();
   const num = Number(raw);
-  const safe = isNaN(num) ? "0.00" : num.toFixed(3);
+  const safe = isNaN(num) ? "0.00" : num.toFixed(4);
 
   let cur = String(displayCurrency || "$").trim().toUpperCase();
   cur = cur === "USD" || cur === "$" || cur === "US$" ? "$" : "BZ$";
