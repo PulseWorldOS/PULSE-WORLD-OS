@@ -2493,7 +2493,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         await runEngineTest();
         PB_LOG2.event("System Companion: Pulse Earner Wasm Engine Initiating for Backup..", pulseWasmCompute);
       } catch (err) {
-        CompanionMessage = `[<font color="red">FAILURE</font>] Pulse WASM TEST Failed.. ` + timeProof;
+        CompanionMessage = `[<font color="red">FAILURE</font>] Pulse Earner TEST Failed.. ` + timeProof;
         PB_LOG2.event("System Companion: Pulse Earner Wasm Engine had an Error!", pulseWasmCompute);
       }
     })();
@@ -3009,7 +3009,7 @@ async function runEngineTest(silent = false) {
 
     return elapsedMs;
   } catch (testError) {
-    console.error("[FAILED] WASM TEST Execution Pipeline broke:", testError);
+    console.error("[FAILED] Earner TEST Execution Pipeline broke:", testError);
     WasmSuccess = false;
     timeProof = `*[<font color="red">FAILED</font>]`;
     return -1;
@@ -3525,13 +3525,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             CompanionMessage = "Starting up PulseEarner GPU Engine...";
           } else if (CompanionMessage.includes(timeProof)) {
           } else if (CompanionMessage === "Starting up PulseEarner GPU Engine...") {
-            CompanionMessage = "<-- Running a PulseEarner WASM Test Job -->";
+            CompanionMessage = "<-- Running a PulseEarner Earner Test Job -->";
             (async () => {
               try {
                 await runEngineTest();
                 PB_LOG2.event("System Companion: Pulse Earner Wasm Engine Initiating for Backup..", pulseWasmCompute);
               } catch (err) {
-                CompanionMessage = `[<font color="red">FAILURE</font>] Pulse WASM TEST Failed.. ` + timeProof;
+                CompanionMessage = `[<font color="red">FAILURE</font>] Pulse Earner TEST Failed.. ` + timeProof;
                 PB_LOG2.event("System Companion: Pulse Earner Wasm Engine had an Error!", pulseWasmCompute);
               }
             })();
@@ -3541,19 +3541,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           CompanionDeprivation = msg.CompanionDeprivation;
         } else {
           if (runWasmTest) {
-            CompanionMessage = "<-- Running User-Called WASM Test Job -->";
+            CompanionMessage = "<-- Running User-Called Earner Test Job -->";
             runWasmTest = false;
           } else if (CompanionMessage === "Earning Adrenaline ⚡ Infused & Ready..") {
             CompanionMessage = "Starting up PulseEarner GPU Engine...";
           } else if (CompanionMessage === "Starting up PulseEarner GPU Engine...") {
-            CompanionMessage = "<-- Running a PulseEarner WASM Test Job -->";
-          } else if (CompanionMessage === "<-- Running a PulseEarner WASM Test Job -->") {
-            CompanionMessage = `[<font color="lightgreen">Success</font>] Received WASM TEST Proof.. ` + timeProof;
-          } else if (typeof CompanionMessage === "string" && CompanionMessage.includes("Received WASM TEST Proof")) {
+            CompanionMessage = "<-- Running a PulseEarner Earner Test Job -->";
+          } else if (CompanionMessage === "<-- Running a PulseEarner Earner Test Job -->") {
+            CompanionMessage = `[<font color="lightgreen">Success</font>] Received Earner TEST Proof.. ` + timeProof;
+          } else if (typeof CompanionMessage === "string" && CompanionMessage.includes("Received Earner TEST Proof")) {
             CompanionMessage = `<-- 4 PulseEarners have Risen to the Task -->`;
           } else if (typeof CompanionMessage === "string" && CompanionMessage.includes("4 PulseEarners have Risen")) {
             CompanionMessage = "Waiting for PulseEarners to Send Test Batches...";
-          } else if (typeof CompanionMessage === "string" && timeProof && CompanionMessage.includes(timeProof) && !CompanionMessage.includes("Received WASM TEST Proof")) {
+          } else if (typeof CompanionMessage === "string" && timeProof && CompanionMessage.includes(timeProof) && !CompanionMessage.includes("Received Earner TEST Proof")) {
           }
         }
       }
