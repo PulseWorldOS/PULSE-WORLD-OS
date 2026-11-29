@@ -47,7 +47,7 @@ async function connectWithBackups() {
   for (const cdnUrl of CDN_BACKUPS) {
     for (const relay of relays) {
       try {
-        console.log(`[PULSE-NODE] Trying ${relay.network} relay (${relay.peerId}) via ${cdnUrl}...`);
+        console.log(`[PULSE-NODE] [Fluence] Trying ${relay.network} relay (${relay.peerId}) via ${cdnUrl}...`);
 
         await Fluence.connect(relay.multiaddr, {
           CDNUrl: cdnUrl,
@@ -56,18 +56,18 @@ async function connectWithBackups() {
           }
         });
 
-        console.log(`[PULSE-NODE] 🟢 Connected to ${relay.network} (${relay.multiaddr})`);
+        console.log(`[PULSE-NODE] [Fluence] 🟢 Connected to ${relay.network} (${relay.multiaddr})`);
         return;
       } catch (err) {
         const msg = err?.message || String(err);
 
         // If the CDN failed to fetch the WASM/Worker files, switch to the next CDN immediately
         if (msg.includes("Cannot fetch from")) {
-          console.warn(`[PULSE-NODE] ⚠️ CDN unreachable (${cdnUrl}), switching CDN backup...`);
+          console.warn(`[PULSE-NODE] [Fluence] ⚠️ CDN unreachable (${cdnUrl}), switching CDN backup...`);
           break;
         }
 
-        console.warn(`[PULSE-NODE] ⚠️ Relay failed (${relay.multiaddr}): ${msg}`);
+        console.warn(`[PULSE-NODE] [Fluence] ⚠️ Relay failed (${relay.multiaddr}): ${msg}`);
       }
     }
   }
@@ -85,9 +85,9 @@ async function initFluenceWorker() {
 
     // Optional: Monitor connection drops and auto-reconnect
     client.onConnectionStateChange((state) => {
-      console.log(`[PULSE-NODE] Connection state: ${state}`);
+      console.log(`[PULSE-NODE] [Fluence] Connection state: ${state}`);
       if (state === "disconnected") {
-        console.warn("[PULSE-NODE] Disconnected from relay. Attempting reconnect...");
+        console.warn("[PULSE-NODE] [Fluence] Disconnected from relay. Attempting reconnect...");
         connectWithBackups().catch((e) => console.error("[PULSE-NODE] Reconnect failed:", e));
       }
     });
@@ -111,7 +111,7 @@ async function initFluenceWorker() {
         }
       });
 
-      console.log("Fluence WASM Worker Installed and Ready!");
+      console.log("[Fluence] WASM Worker Installed and Ready!");
     }
   } catch (err) {
     console.error("Failed to initialize Fluence:", err);
