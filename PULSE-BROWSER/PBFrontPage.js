@@ -3929,6 +3929,7 @@ let socketsRunOnce = false;
           }
           pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
           HigherAuthority.textContent = "🧠";
+          PBBunker.style.display = "none";
           pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
           consoleOvermindCognition.style.display = "block";
           CognitionTitle.style.display = "block";
@@ -3942,6 +3943,7 @@ let socketsRunOnce = false;
           HigherPanelSwitch.style.display = "none"
           pbPulseDetailsEarn.src = "PulsePalDetails.mp4";
           HigherAuthority.textContent = "🌐";
+          PBBunker.style.display = "inline-flex";
           pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
           consoleOvermindCognition.style.display = "none";
           CognitionTitle.style.display = "none";
