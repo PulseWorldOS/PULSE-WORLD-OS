@@ -1370,7 +1370,7 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
       timeProof = `[<font color=${avgJobColor}>Avg: ${avgJobMs} ms</font>] (Jobs: ${totalJobsString} | ${totalUnit}${totalUnits})`;
       // appendEarnerMessage(CompanionMessages, "🧠", `WASM Batch ${nowAllTime}.. ` + timeProof);
       console.log(`[SOAK STATUS] Jobs: ${totalJobs.toLocaleString()} | Avg/Job: ${avgJobMs} ms | ${totalUnit}${totalUnits}`);
-      console.log("PulseEarners: Total WASM Daily Assumed Value: " + currencyLittle(assumedValue));
+      console.log("PulseEarners: Total Earner Daily Assumed Value: " + currencyLittle(assumedValue));
     }
 
     soakTestTimer = setTimeout(tick, intervalMs);
