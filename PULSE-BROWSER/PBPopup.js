@@ -504,12 +504,18 @@ function IsPartner(origin) {
       || origin.includes("peace-smoke-shop")
       || origin.includes("fordfamilymanagement");
 }
+
+function isChrome(origin) {
+  return origin.includes("chrome:");
+}
+
 // ---------------------------------------------------------------------------
 // DOMAIN CLASSIFIER
 // ---------------------------------------------------------------------------
 function pbDomainClass(url) {
   if (isPulseWorld(url)) return "PulseWorld";
   if (IsPartner(url)) return "Partner";
+  if (isChrome(url)) return "Chrome";
   return "WWW";
 }
 

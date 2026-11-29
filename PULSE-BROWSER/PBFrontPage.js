@@ -9615,12 +9615,17 @@ function CheckBackTab() {
     return bandstring;
   }
 
+function isChrome(origin) {
+  return origin.includes("chrome:");
+}
+
   // ---------------------------------------------------------------------------
 // DOMAIN CLASSIFIER
 // ---------------------------------------------------------------------------
 function pbDomainClass(url) {
   if (isPulseWorld(url)) return "PulseWorld";
   if (IsPartner(url)) return "Partner";
+  if (isChrome(url)) return "Chrome";
   return "WWW";
 }
   

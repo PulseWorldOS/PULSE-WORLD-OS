@@ -114,12 +114,18 @@ function isPulseWorld(origin) {
       || origin.includes("pulseworld.money")
       || origin.includes("pulseworld.biz");
 }
+
+function isChrome(origin) {
+  return origin.includes("chrome:");
+}
+
 // ---------------------------------------------------------------------------
 // DOMAIN CLASSIFIER
 // ---------------------------------------------------------------------------
 function pbDomainClass(url) {
   if (isPulseWorld(url)) return "PulseWorld";
   if (IsPartner(url)) return "Partner";
+  if (isChrome(url)) return "Chrome";
   return "WWW";
 }
 
