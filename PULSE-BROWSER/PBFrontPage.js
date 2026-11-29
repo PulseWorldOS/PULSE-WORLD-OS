@@ -1499,10 +1499,10 @@ async function runLocalAI() {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -1650,10 +1650,10 @@ ${rawPrompt}
       // Prevent division by zero or negative values if just started
       const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
       let fontcolor = "grey";
-      if (dailyRate >= 20) fontcolor = "gold";
-      if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-      if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-      if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+      if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
       earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
       if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
         PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -1706,10 +1706,10 @@ function appendEarnerMessage(area, role, text) {
   // Prevent division by zero or negative values if just started
   const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
   let fontcolor = "grey";
-  if (dailyRate >= 20) fontcolor = "gold";
-  if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-  if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-  if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+  if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
   earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
@@ -2631,10 +2631,10 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
-    if (dailyRate >= 20) fontcolor = "gold";
-    if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-    if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-    if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+    if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -2790,10 +2790,10 @@ if (CompanionConsoleSend) {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -2885,10 +2885,10 @@ if (CompanionConsoleSend) {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -5210,10 +5210,10 @@ setInterval(async () => {
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
-    if (dailyRate >= 20) fontcolor = "gold";
-    if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-    if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-    if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+    if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -5321,10 +5321,10 @@ setInterval(async () => {
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
-    if (dailyRate >= 20) fontcolor = "gold";
-    if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-    if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-    if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+    if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -5416,10 +5416,10 @@ async function pulseNotify(title, body) {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
       }
     });
@@ -7198,10 +7198,10 @@ async function updateModuleIcons(settings, browser) {
     // Prevent division by zero or negative values if just started
     const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
     let fontcolor = "grey";
-    if (dailyRate >= 20) fontcolor = "gold";
-    if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-    if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-    if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+    if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -9085,10 +9085,10 @@ function CheckBackTab() {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -9206,10 +9206,10 @@ function CheckBackTab() {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
@@ -9528,10 +9528,10 @@ function CheckBackTab() {
         // Prevent division by zero or negative values if just started
         const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
-        if (dailyRate >= 20) fontcolor = "gold";
-        if (dailyRate >= 10 && dailyRate < 20) fontcolor = "lightgreen";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "orange";
-        if (dailyRate <= 5 && dailyRate !== 0) fontcolor = "red";
+        if (dailyRate >= 10) fontcolor = "gold";
+        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
