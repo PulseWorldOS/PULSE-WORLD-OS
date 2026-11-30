@@ -710,23 +710,23 @@ export async function detectGPUCapacity({ runProbe = true } = {}) {
   }
 }
 
-export function getRecommendedModelsForGPU(
-  gpuInfo,
-  { reserveMB = 600, limit = 5 } = {}
-) {
-  if (!gpuInfo || !gpuInfo.supported) {
-    return [HIGHER_FALLBACK_KEY];
-  }
+// export function getRecommendedModelsForGPU(
+//   gpuInfo,
+//   { reserveMB = 600, limit = 5 } = {}
+// ) {
+//   if (!gpuInfo || !gpuInfo.supported) {
+//     return [HIGHER_FALLBACK_KEY];
+//   }
 
-  const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
+//   const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
 
-  const ranked = Object.entries(HIGHER_MODELS)
-    .filter(([_, m]) => (m.vramMinMB || 0) <= budgetMB)
-    .sort((a, b) => (b[1].vramMinMB || 0) - (a[1].vramMinMB || 0));
+//   const ranked = Object.entries(HIGHER_MODELS)
+//     .filter(([_, m]) => (m.vramMinMB || 0) <= budgetMB)
+//     .sort((a, b) => (b[1].vramMinMB || 0) - (a[1].vramMinMB || 0));
 
-  if (ranked.length === 0) return [HIGHER_FALLBACK_KEY];
-  return ranked.slice(0, limit).map(([key]) => key);
-}
+//   if (ranked.length === 0) return [HIGHER_FALLBACK_KEY];
+//   return ranked.slice(0, limit).map(([key]) => key);
+// }
 
 export function pickModelForGPU(gpuInfo, preferredKey) {
   if (preferredKey && HIGHER_MODELS[preferredKey]) return preferredKey;
@@ -750,23 +750,23 @@ export function pickModelForGPU(gpuInfo, preferredKey) {
   return best[0] || HIGHER_DEFAULT_KEY;
 }
 
-export function serializeModelsList(gpuInfo = null) {
-  const budgetMB =
-    gpuInfo && gpuInfo.supported
-      ? Math.max(512, (gpuInfo.vramMB || 0) - 600)
-      : 1500;
+// export function serializeModelsList(gpuInfo = null) {
+//   const budgetMB =
+//     gpuInfo && gpuInfo.supported
+//       ? Math.max(512, (gpuInfo.vramMB || 0) - 600)
+//       : 1500;
 
-  return Object.entries(HIGHER_MODELS).map(([k, v]) => ({
-    key: k,
-    id: v.id,
-    label: v.label,
-    vramMinMB: v.vramMinMB,
-    highRam: Boolean(v.highRam),
-    extremeRam: Boolean(v.extremeRam),
-    recommended: (v.vramMinMB || 0) <= budgetMB,
-    group: v.group || "all",
-  }));
-}
+//   return Object.entries(HIGHER_MODELS).map(([k, v]) => ({
+//     key: k,
+//     id: v.id,
+//     label: v.label,
+//     vramMinMB: v.vramMinMB,
+//     highRam: Boolean(v.highRam),
+//     extremeRam: Boolean(v.extremeRam),
+//     recommended: (v.vramMinMB || 0) <= budgetMB,
+//     group: v.group || "all",
+//   }));
+// }
 
 
 export function buildOvermindMessages(rawPrompt, entry) {
