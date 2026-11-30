@@ -67,6 +67,15 @@ function inferModelRole(modelId, vramMinMB) {
   return "General";
 }
 
+export const REVERSE_VISION_SVG_PROMPT = `You are PulseWorld's Reverse-Vision Vector Artist.
+Analyze the visual traits, proportions, and colors in the reference image (or user description).
+Reconstruct a stylized, slightly remixed cartoon identity avatar as a single valid, self-contained <svg viewBox="0 0 256 256" xmlns="http://w3.org"> element.
+
+Rules:
+1. Output ONLY raw <svg>...</svg> markup—no markdown fences, no commentary.
+2. Layer clean vector primitives (<defs> gradients, <circle>, <path>, <polygon>) for background aura, shoulders, face contour, eyes/visor, hair/helmet, and cyber accents.
+3. Keep total SVG size concise (under 35 elements) so it renders cleanly and fast.`;
+
 (function registerAllWebLLMModels() {
   const curatedIds = new Set(Object.values(HIGHER_MODELS).map((m) => m.id));
   const list =
@@ -108,8 +117,14 @@ function inferModelRole(modelId, vramMinMB) {
     entry.why = ROLE_DESCRIPTIONS[role] || ROLE_DESCRIPTIONS["General"];
     entry.highRam = vram >= 4000;
     entry.extremeRam = vram >= 20000;
+
+    // Auto-assign the Reverse-Vision SVG prompt to Phi-3.5 Vision and all Vision models
+    if (role === "Vision" || /vision/i.test(entry.id)) {
+      entry.systemPrompt = REVERSE_VISION_SVG_PROMPT;
+    }
   }
 })();
+
 
 export const HIGHER_DEFAULT_KEY = "qwen-1.5b";
 export const HIGHER_FALLBACK_KEY = "qwen-0.5b";
