@@ -416,7 +416,7 @@ function buildDiagnosticsV31({
 // ============================================================================
 
 export function createPulseV2({
-  jobId = `v2earn-${mode}-${0}`,
+  jobId = `v2earn-normal-${0}`,
   pattern,
   payload = {},
   priority = "normal",

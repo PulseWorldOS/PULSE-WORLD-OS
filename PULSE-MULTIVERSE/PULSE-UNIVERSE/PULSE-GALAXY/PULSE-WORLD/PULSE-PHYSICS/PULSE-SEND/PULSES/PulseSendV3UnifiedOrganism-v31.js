@@ -529,7 +529,7 @@ function runEvolutionComputeLoopV31({ pattern, lineage, payload, mode, band }) {
 //  FACTORY — Create a Pulse v3 Unified Organism (v31-Immortal-INTEL++++)
 // ============================================================================
 export function createPulseV3_v31({
-  jobId = `v3unified-${mode}-${0}`,
+  jobId = `v3unified-normal-${0}`,
   pattern,
   payload = {},
   priority = "normal",
