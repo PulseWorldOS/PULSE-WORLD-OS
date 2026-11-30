@@ -340,7 +340,7 @@ export function createPulseEngineProcess({
       if ((type || "").toUpperCase() === HARMONICS_911_TYPE) {
         harmonicsState.last911Ts = now;
         harmonicsState.harmonicsMode = "harmonics";
-      } else if (harmonicsState.mode === "auto") {
+      } else if (harmonicsState.harmonicsMode === "auto") {
         harmonicsState.harmonicsMode = "harmonics";
       }
       return;
