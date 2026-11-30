@@ -2584,7 +2584,7 @@ function renderHigherStatusPanel(status, checkingText) {
     gpu.vramMB || gpuCapabilitySize || Number(higherAIRAM) || 0
   );
   if (detectedMB > 0) {
-    gpuCapabilitySize = detectedMB;
+    if (!SmarterChecks) gpuCapabilitySize = detectedMB;
   }
 
   const tierBadge =

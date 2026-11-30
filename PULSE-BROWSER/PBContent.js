@@ -630,19 +630,19 @@ async function initWebGPUCompute() {
       gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
     }
 
-    const tierLabel =
-      GPUCapacity.tier === "powerhouse"
-        ? "Tier 3 🚀 Gpu Booster [8GB+]"
-        : GPUCapacity.tier === "standard"
-        ? "Tier 2 ⚡ Gpu Booster [4GB+]"
-        : "Tier 1 🛡️ Gpu Booster [<=2GB]";
+    // const tierLabel =
+    //   GPUCapacity.tier === "powerhouse"
+    //     ? "Tier 3 🚀 Gpu Booster [8GB+]"
+    //     : GPUCapacity.tier === "standard"
+    //     ? "Tier 2 ⚡ Gpu Booster [4GB+]"
+    //     : "Tier 1 🛡️ Gpu Booster [<=2GB]";
 
-    const higherGpuLine = document.getElementById("higherGpuLine");
-    if (higherGpuLine) {
-      higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
-        gpuDescription || "WebGPU Device"
-      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
-    }
+    // const higherGpuLine = document.getElementById("higherGpuLine");
+    // if (higherGpuLine) {
+    //   higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
+    //     gpuDescription || "WebGPU Device"
+    //   )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+    // }
   }
 
   PB_LOG4.info("Pulse GPU Capacity: ", GPUCapacity);
