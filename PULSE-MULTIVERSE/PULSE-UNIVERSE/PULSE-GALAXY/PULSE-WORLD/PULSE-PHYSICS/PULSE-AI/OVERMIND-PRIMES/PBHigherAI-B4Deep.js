@@ -5,9 +5,7 @@
 //  NOTE: MV3 offscreen documents only expose chrome.runtime (not chrome.storage),
 //  so PBCompanion.js passes persisted state into status/hydrate ops.
 // ============================================================================
-import { callBaseClient as BaseChatModel, AIMessage, MemorySaver, createDeepAgent, StateBackend, zodToJsonSchema } from "./PBDeepAgentWorker.js";
-import z from "zod";
-import { tool } from "langchain";
+import { callBaseClient as BaseChatModel, AIMessage, z, tool, MemorySaver, createDeepAgent, StateBackend, zodToJsonSchema } from "./PBDeepAgentWorker.js";
 
 const WORKER_RPC_TIMEOUT_MS = 20000;
 let rpcSeq = 0;

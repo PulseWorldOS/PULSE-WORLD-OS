@@ -5,6 +5,8 @@ import { AIMessage } from "@langchain/core/messages";
 import { createDeepAgent, StateBackend } from "deepagents";
 import { MemorySaver } from "@langchain/langgraph";
 import { zodToJsonSchema } from "zod-to-json-schema";
+import z from "zod";
+import { tool } from "langchain";
 
 // ---- your higher worker (existing inference worker) ----
 const higher = new Worker(new URL("./higher-worker.js", import.meta.url), { type: "module" });

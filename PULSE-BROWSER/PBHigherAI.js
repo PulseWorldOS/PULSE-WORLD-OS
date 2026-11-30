@@ -1,9 +1,7 @@
 // ============================================================================
 //  PBHigherAI.js — MV3 Offscreen AI Host (PART 1: Setup, Worker RPC & ChatModel)
 // ============================================================================
-import { callBaseClient as BaseChatModel, AIMessage, MemorySaver, createDeepAgent, StateBackend, zodToJsonSchema } from "./PBDeepAgentWorker.js";
-import z from "zod";
-import { tool } from "langchain";
+import { callBaseClient as BaseChatModel, AIMessage, MemorySaver, z, tool, createDeepAgent, StateBackend, zodToJsonSchema } from "./PBDeepAgentWorker.js";
 
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
