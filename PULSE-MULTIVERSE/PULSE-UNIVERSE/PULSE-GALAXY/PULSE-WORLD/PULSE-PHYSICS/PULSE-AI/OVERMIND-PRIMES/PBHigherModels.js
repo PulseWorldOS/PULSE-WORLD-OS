@@ -42,7 +42,7 @@ export const HIGHER_MODELS = {
   "llama-8b":      { id: "Llama-3.1-8B-Instruct-q4f32_1-MLC",        role: "F32 Precise",  label: "Llama 3.1 8B (F32 Precise • High RAM)",      vramMinMB: 5000,  group: "featured" },
   "llama-13b":     { id: "Llama-2-13b-chat-hf-q4f16_1-MLC",          role: "Legacy Heavy", label: "Llama 2 13B (Legacy Heavy • Very High RAM)", vramMinMB: 11814, group: "featured" },
   "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       role: "Workstation",  label: "Llama 3.1 70B (Workstation • Extreme RAM)",  vramMinMB: 31153, group: "featured" },
-  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "Vision",       label: "Phi 3.5 Vision (PW ReVision • High RAM)",         vramMinMB: 3952,  group: "featured" },
+  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "Vision",       label: "Phi 3.5 Vision (PW Reverse-Vision • High RAM)",         vramMinMB: 3952,  group: "featured" },
 };
 
 const VERIFIED_VRAM_STORAGE_KEY = "pulse_verified_vram_mb_v1";
