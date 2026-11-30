@@ -6,12 +6,149 @@
 //  so PBCompanion.js passes persisted state into status/hydrate ops.
 // ============================================================================
 
+import { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { AIMessage } from "@langchain/core/messages";
+import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
+
+import { createDeepAgent, StateBackend } from "deepagents/browser";
+import { PBHigherChatModel } from "./PBHigherChatModel.js";
+
+let worker = new Worker(new URL("./PBHigherAIWorker.js", import.meta.url), { type: "module" });
+const model = new PBHigherChatModel({ worker });
+
+const agent = createDeepAgent({
+  model,
+  backend: new StateBackend(),
+  tools: [/* your custom LangChain DynamicStructuredTools */],
+});
+
+const result = await agent.invoke({
+  messages: [{ role: "user", content: "Plan and draft a summary file in /notes.md" }],
+});
+
 const WORKER_RPC_TIMEOUT_MS = 20000;
-let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
 let lastProgressModelKey = null;
 const pendingRpcs = new Map();
+
+export class PBHigherChatModel extends BaseChatModel {
+  constructor(fields) {
+    super(fields ?? {});
+    this.worker = fields.worker;
+    this.temperature = fields.temperature ?? 0.2;
+    this.maxTokens = fields.maxTokens;
+    this.boundTools = fields.boundTools ?? [];
+    this.toolChoice = fields.toolChoice;
+    this._pendingRpc = new Map();
+
+    // Hook into worker RPC replies without clobbering existing UI listeners
+    this.worker.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (msg?.kind === "rpc" && msg.reqId && this._pendingRpc.has(msg.reqId)) {
+        const { resolve, reject } = this._pendingRpc.get(msg.reqId);
+        this._pendingRpc.delete(msg.reqId);
+        if (msg.data?.ok === false) {
+          reject(new Error(msg.data.error || "Worker RPC error"));
+        } else {
+          resolve(msg.data);
+        }
+      }
+    });
+  }
+
+  _llmType() {
+    return "pb-higher-webllm-worker";
+  }
+
+  // Required by LangChain DeepAgents & ToolNode
+  bindTools(tools, kwargs = {}) {
+    const formattedTools = tools.map((t) => convertToOpenAITool(t));
+    return new PBHigherChatModel({
+      worker: this.worker,
+      temperature: this.temperature,
+      maxTokens: this.maxTokens,
+      boundTools: formattedTools,
+      toolChoice: kwargs.tool_choice ?? "auto",
+    });
+  }
+
+  _callWorkerRpc(op, payload = {}) {
+    const reqId = `lc_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+    return new Promise((resolve, reject) => {
+      this._pendingRpc.set(reqId, { resolve, reject });
+      this.worker.postMessage({ op, reqId, ...payload });
+    });
+  }
+
+  _serializeMessages(messages) {
+    return messages.map((m) => {
+      const type = m._getType();
+      if (type === "system") {
+        return { role: "system", content: String(m.content) };
+      }
+      if (type === "human") {
+        return { role: "human", content: String(m.content) };
+      }
+      if (type === "ai") {
+        return {
+          role: "assistant",
+          content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+          tool_calls: m.tool_calls?.map((tc) => ({
+            id: tc.id,
+            type: "function",
+            function: {
+              name: tc.name,
+              arguments: typeof tc.args === "string" ? tc.args : JSON.stringify(tc.args ?? {}),
+            },
+          })),
+        };
+      }
+      if (type === "tool") {
+        return {
+          role: "tool",
+          tool_call_id: m.tool_call_id,
+          name: m.name || "tool",
+          content: typeof m.content === "string" ? m.content : JSON.stringify(m.content),
+        };
+      }
+      return { role: "user", content: String(m.content) };
+    });
+  }
+
+  async _generate(messages, options) {
+    const tools = options?.tools
+      ? options.tools.map((t) => convertToOpenAITool(t))
+      : this.boundTools;
+
+    const res = await this._callWorkerRpc("chat", {
+      messages: this._serializeMessages(messages),
+      tools,
+      tool_choice: options?.tool_choice ?? this.toolChoice,
+      temperature: this.temperature,
+      max_tokens: this.maxTokens,
+      stop: options?.stop,
+    });
+
+    const aiMsg = new AIMessage({
+      content: res.message?.content || "",
+      tool_calls: (res.message?.tool_calls || []).map((tc) => ({
+        id: tc.id,
+        name: tc.name || tc.function?.name,
+        args: tc.args ?? JSON.parse(tc.function?.arguments || "{}"),
+        type: "tool_call",
+      })),
+      additional_kwargs: {
+        think: res.think || "",
+        modelKey: res.modelKey,
+      },
+    });
+
+    return {
+      generations: [{ text: aiMsg.content, message: aiMsg }],
+    };
+  }
+}
 
 function broadcastRuntime(payload) {
   try {
