@@ -2847,12 +2847,12 @@ async function initWebGPUCompute() {
         ? "Standard 4GB+"
         : "Constrained <=2GB";
 
-    const higherGpuLine = document.getElementById("higherGpuLine");
-    if (higherGpuLine) {
-      higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
-        gpuDescription || "WebGPU Device"
-      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
-    }
+    // const higherGpuLine = document.getElementById("higherGpuLine");
+    // if (higherGpuLine) {
+    //   higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
+    //     gpuDescription || "WebGPU Device"
+    //   )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+    // }
   }
 
   PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
