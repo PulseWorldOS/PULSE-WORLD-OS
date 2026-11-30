@@ -2836,7 +2836,7 @@ async function initWebGPUCompute() {
   if (GPUCapacity && GPUCapacity.supported) {
     gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
     if (GPUCapacity.description) {
-      gpuDescription = "PulseEngine 2028" ?? GPUCapacity.description;
+      gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
     }
 
     const tierLabel =
