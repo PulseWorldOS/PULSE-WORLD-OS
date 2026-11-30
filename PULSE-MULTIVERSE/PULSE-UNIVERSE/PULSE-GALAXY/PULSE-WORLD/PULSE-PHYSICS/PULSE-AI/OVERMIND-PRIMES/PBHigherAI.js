@@ -393,6 +393,8 @@ export function buildHigherAgent({
     temperature: 0.2,
   });
 
+  console.log("Attempting to Build a Higher Agent...");
+
   return createDeepAgent({
     model,
     checkpointer,
@@ -423,7 +425,7 @@ export async function runHigherAgentTask({
     { messages: [{ role: "user", content: prompt }] },
     config
   );
-
+  console.log("Attempting to Work a Higher Agent Task...");
   const state = await agent.getState(config);
   return {
     ok: true,
