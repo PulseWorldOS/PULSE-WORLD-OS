@@ -5703,10 +5703,10 @@ async function pulseGPUInspector(adapter, device) {
 
   // Acquire device
   if (!device) device = await adapter.requestDevice();
-  gpuDescription = adapter.name ?? "PulseEngine 2028";
+  gpuDescription = "PulseEngine 2028" ?? adapter.name;
   // Basic info
   console.log("🎮 WebGPU Inspector");
-  console.log("Adapter Name:", adapter.name ?? "PulseEngine 2028");
+  console.log("Adapter Name:", "PulseEngine 2028" ?? adapter.name);
   console.log("Adapter Type:", adapter.isFallbackAdapter ? "Fallback" : "Primary");
   console.log("Features:", [...adapter.features]);
 

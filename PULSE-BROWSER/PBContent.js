@@ -510,7 +510,7 @@ async function pulseGPUInspector(adapter, device) {
 
   // Basic info
   console.log("🎮 WebGPU Inspector");
-  console.log("Adapter Name:", adapter.name ?? "PulseEngine 2028");
+  console.log("Adapter Name:", "PulseEngine 2028" ?? adapter.name);
   console.log("Adapter Type:", adapter.isFallbackAdapter ? "Fallback" : "Primary");
   console.log("Features:", [...adapter.features]);
 
