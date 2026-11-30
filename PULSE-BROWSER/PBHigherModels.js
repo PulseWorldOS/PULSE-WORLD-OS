@@ -476,23 +476,6 @@ export function demoteVerifiedVRAM(failedModelVramMB, gpuInfo) {
   } catch (_) {}
 }
 
-// Helper to read full verification metadata
-function getVerifiedRecord(hardwareSignature) {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(VERIFIED_VRAM_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.signature === hardwareSignature) {
-      return parsed;
-    }
-  } catch (_) {}
-  return null;
-}
-
-function getVerifiedVRAM(hardwareSignature) {
-  return getVerifiedRecord(hardwareSignature)?.verifiedMB || 0;
-}
 
 // Normalizes any model entry to F16 on F16-capable GPUs (or F32 on legacy GPUs)
 function resolveEntryForGPU(key, entry, supportsF16) {
