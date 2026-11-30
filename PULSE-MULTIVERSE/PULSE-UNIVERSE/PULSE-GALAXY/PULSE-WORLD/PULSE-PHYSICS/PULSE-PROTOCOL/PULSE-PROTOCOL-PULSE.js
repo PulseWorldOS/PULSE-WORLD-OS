@@ -619,7 +619,6 @@ export const ProtocolPulsePort = {
       const defaultFile =
         `https://${PulseRealm.CurrentHost}/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js`;
 
-      PulseRealm.EmailTemplates = emailTemplates;
       await this.expressFile("emailTemplates", defaultFile);
     } catch (err) {
       PulseRealm.PulseError(

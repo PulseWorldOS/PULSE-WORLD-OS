@@ -3540,3 +3540,5 @@ PulseRealm.OSShortTermMemory = {
   PulseOSShortTermMemoryMeta,
   MEMORY_CONTEXT
 }
+
+PulseRealm.OldEmailTemplates = emailTemplates;
