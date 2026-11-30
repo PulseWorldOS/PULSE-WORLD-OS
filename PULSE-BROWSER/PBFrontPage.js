@@ -771,11 +771,17 @@ if (typeof PB_LOG3 !== 'undefined') {
   PB_LOG3.event("Console Companion: Pulse Earner Online and Listening for Backup..", pulseWasmCompute);
 }
 
-async function detectGPUCapacity(adapter) {
+export async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
     }
+    // 1. Detect Windows once at startup
+    const isWindows = navigator.userAgentData?.platform === "Windows" || 
+                      /Windows/i.test(navigator.userAgent);
+    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+    const adapter = existingAdapter || (await navigator.gpu.requestAdapter(adapterOptions));
     const maxBuf = adapter.limits.maxBufferSize || 0;
     const vramMB = Math.round(maxBuf / (1024 * 1024));
     const hasF16 = Boolean(adapter.features && typeof adapter.features.has === "function" && adapter.features.has("shader-f16"));
@@ -799,16 +805,23 @@ let gpuContext = null;
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
+
   // 1. Detect Windows once at startup
-  const isWindows = navigator.userAgentData?.platform === "Windows" || 
-                    /Windows/i.test(navigator.userAgent);
+  const isWindows =
+    navigator.userAgentData?.platform === "Windows" ||
+    /Windows/i.test(navigator.userAgent);
+
   // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
   const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
-  const GPUCapacity = await detectGPUCapacity(adapter);
+
+  // Runs the 8 GB probe once using the existing adapter & merges any verified runtime VRAM
+  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: true });
+
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
+
   // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
   const shaderCode = `
     struct Item256 {
@@ -835,22 +848,34 @@ async function initWebGPUCompute() {
     compute: { module, entryPoint: "main" },
   });
 
-  // Example usage:
-  if (gpuCapabilitySize <= 2048) {
-    probeUsableVRAM({ maxProbeGB: 8, chunkMB: 256 }).then((result) => {
-      console.log(`Usable VRAM: ~${result.estimatedGB} GB (${result.reason})`);
-      gpuCapabilitySize = result.estimatedGB * (1024);
-      gpuCapabilitySize = gpuCapabilitySize.toFixed(0);
-      const higherGpuLine = document.getElementById("higherGpuLine");
-      higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(gpuDescription)} (~${gpuCapabilitySize || "?"} MB or More - Semi Detected)`;
-    });
+  // Sync global capability variables & update the UI line immediately
+  if (GPUCapacity && GPUCapacity.supported) {
+    gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+    if (GPUCapacity.description) {
+      gpuDescription = GPUCapacity.description;
+    }
+
+    const tierLabel =
+      GPUCapacity.tier === "powerhouse"
+        ? "Powerhouse 8GB+"
+        : GPUCapacity.tier === "standard"
+        ? "Standard 4GB+"
+        : "Constrained <=2GB";
+
+    const higherGpuLine = document.getElementById("higherGpuLine");
+    if (higherGpuLine) {
+      higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
+        gpuDescription || "WebGPU Device"
+      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+    }
   }
-  
+
   PB_LOG3.info("Pulse GPU Capacity: ", GPUCapacity);
-  gpuContext = { device, pipeline };
+  gpuContext = { device, pipeline, capacity: GPUCapacity };
   PB_LOG3.info("Pulse GPU Compute Context: ", gpuContext);
   return gpuContext;
 }
+
 
 // 2. Call this instead of your Wasm function for large batches
 async function run256BitJobOnGPU(typedArrayPayload) {

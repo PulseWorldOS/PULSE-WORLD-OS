@@ -539,18 +539,62 @@ async function pulseGPUInspector(adapter, device) {
   });
 }
 
+
+export async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
+  try {
+    if (typeof navigator === "undefined" || !navigator.gpu) {
+      return { supported: false, reason: "WebGPU not available" };
+    }
+    // 1. Detect Windows once at startup
+    const isWindows = navigator.userAgentData?.platform === "Windows" || 
+                      /Windows/i.test(navigator.userAgent);
+    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+    const adapter = existingAdapter || (await navigator.gpu.requestAdapter(adapterOptions));
+    const maxBuf = adapter.limits.maxBufferSize || 0;
+    const vramMB = Math.round(maxBuf / (1024 * 1024));
+    const hasF16 = Boolean(adapter.features && typeof adapter.features.has === "function" && adapter.features.has("shader-f16"));
+    let description = "";
+    let vendor = "";
+    try {
+      const info = adapter.info || (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo() : null);
+      if (info) {
+        description = info.description || info.architecture || info.device || "";
+        vendor = info.vendor || "";
+      }
+    } catch (_) {}
+    return { supported: true, vramMB, hasF16, vendor, description };
+  } catch (err) {
+    return { supported: false, reason: String(err && err.message ? err.message : err) };
+  }
+}
+
+function escapeHTML(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
+
   // 1. Detect Windows once at startup
-  const isWindows = navigator.userAgentData?.platform === "Windows" || 
-                    /Windows/i.test(navigator.userAgent);
+  const isWindows =
+    navigator.userAgentData?.platform === "Windows" ||
+    /Windows/i.test(navigator.userAgent);
+
   // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
   const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
+
+  // Runs the 8 GB probe once using the existing adapter & merges any verified runtime VRAM
+  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: true });
+
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
+
   // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
   const shaderCode = `
     struct Item256 {
@@ -577,7 +621,31 @@ async function initWebGPUCompute() {
     compute: { module, entryPoint: "main" },
   });
 
-  gpuContext = { device, pipeline };
+  // Sync global capability variables & update the UI line immediately
+  if (GPUCapacity && GPUCapacity.supported) {
+    gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+    if (GPUCapacity.description) {
+      gpuDescription = GPUCapacity.description;
+    }
+
+    const tierLabel =
+      GPUCapacity.tier === "powerhouse"
+        ? "Powerhouse 8GB+"
+        : GPUCapacity.tier === "standard"
+        ? "Standard 4GB+"
+        : "Constrained <=2GB";
+
+    const higherGpuLine = document.getElementById("higherGpuLine");
+    if (higherGpuLine) {
+      higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
+        gpuDescription || "WebGPU Device"
+      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+    }
+  }
+
+  PB_LOG4.info("Pulse GPU Capacity: ", GPUCapacity);
+  gpuContext = { device, pipeline, capacity: GPUCapacity };
+  PB_LOG4.info("Pulse GPU Compute Context: ", gpuContext);
   return gpuContext;
 }
 
