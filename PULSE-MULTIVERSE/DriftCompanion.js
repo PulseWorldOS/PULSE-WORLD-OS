@@ -69,14 +69,26 @@ function openMetaDB() {
 
 async function getStoredIndexHash() {
   const db = await openMetaDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(META_STORE, "readonly");
-    const store = tx.objectStore(META_STORE);
-    const req = store.get(META_KEY);
-    req.onsuccess = () => resolve(req.result || null);
-    req.onerror = () => reject(req.error);
-  });
+  try {
+    // Prevent NotFoundError if the DB was opened without creating META_STORE
+    if (!db.objectStoreNames.contains(META_STORE)) {
+      return null;
+    }
+
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(META_STORE, "readonly");
+      const store = tx.objectStore(META_STORE);
+      const req = store.get(META_KEY);
+
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+      tx.onabort = () => reject(tx.error || new Error("IndexedDB transaction aborted"));
+    });
+  } finally {
+    db.close();
+  }
 }
+
 
 async function setStoredIndexHash(hash) {
   const db = await openMetaDB();
@@ -169,7 +181,7 @@ function pulseActivityReport() {
 }
 
 // ⭐ Atomic deep debug (OFF by default)
-const ATOMIC_DEBUG = false;
+const ATOMIC_DEBUG = true;
 
 function pulseSetFlag(index, value) {
   Atomics.store(PULSE_SHARED_INTS, index, value);
