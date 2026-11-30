@@ -11,7 +11,6 @@ import { AIMessage } from "@langchain/core/messages";
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 
 import { createDeepAgent, StateBackend } from "deepagents/browser";
-import { PBHigherChatModel } from "./PBHigherChatModel.js";
 
 let worker = new Worker(new URL("./PBHigherAIWorker.js", import.meta.url), { type: "module" });
 const model = new PBHigherChatModel({ worker });
