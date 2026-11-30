@@ -15,7 +15,7 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
-
+let gpuDescription = null;
 let gpuCapabilitySize = 0;
 let RunningAI = false;
 let ActiveWebSockets = null;
