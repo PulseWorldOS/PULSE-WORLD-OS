@@ -20,7 +20,7 @@ export const ROLE_DESCRIPTIONS = {
   "General":      "Versatile instruction-following model suited for everyday questions and tasks.",
   "F32 Precise":  "Full 32-bit float precision for GPUs without FP16 support or high-accuracy math.",
   "Legacy Heavy": "Older 13B architecture requiring large VRAM; useful for comparing model generations.",
-  "Vision":    "Our PulseWorld Multimodal Phi Vision model capable of understanding and describing images alongside text. Soon: Building Compressed & Detailed Images/Video.. Our ReVision Model ;) Using its Image-Analysis Design, to Recreate True Expression!",
+  "Vision":    "Our PulseWorld Multimodal Phi Vision model capable of understanding and describing images alongside text. Soon: Building Compressed & Detailed Images/Video.. Our ReVision Model ;) Using its Image-Analysis Design, to Recreate via Reverse Analysis, True Expression!",
   "Workstation":  "Massive 70B workstation class requiring 48GB–64GB+ VRAM or Unified Memory.",
 };
 
