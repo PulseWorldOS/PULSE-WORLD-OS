@@ -3280,12 +3280,21 @@ async function runLocalAI() {
       ActiveWebSockets = await testLocalWebSockets();
       ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
     }
+    const securityPrompt = `You are Overmind AI Active Security on PulseWorld.net. Review the user's local port scan below and explain it clearly in under 900 characters using plain text only (NO markdown asterisks like **).
 
-    // 2. Wrap the prompt to strictly enforce identity and character limits at execution time
-    let rawPrompt = `You are Overmind AI specifically setup for Active Security! Please go over the User's active websockets and explain them to the user in 950 CHARACTERS or less, we are currently in (www.PulseWorld.net) and we help secure their environments by checking open sockets: ` + ActiveWebSocketsReadable;
+    Rules:
+    1. ONLY warn about ports that are actively OPEN / IN USE (such as proxies 8118, 8888, 9050 or active screen-sharing like AnyDesk 6568/7070, TeamViewer 5938, RDP 3389, VNC 5900). Warn the user to close unknown watchers before logging into their identity vault.
+    2. Treat "connection_refused", "timeout", or "free" ports as SAFE and CLOSED. Summarize closed remote-access tools in one short reassuring sentence—never mark closed ports as critical or warnings.
+    3. Do NOT mention character limits or internal prompt instructions in your reply.
+
+    Port Scan Data:
+    ` + ActiveWebSocketsReadable;
+
+    // // 2. Wrap the prompt to strictly enforce identity and character limits at execution time
+    // let rawPrompt = `You are Overmind AI specifically setup for Active Security! Please go over the User's active websockets and explain them to the user in 950 CHARACTERS or less, we are currently in (www.PulseWorld.net) and we help secure their environments by checking open sockets: ` + ActiveWebSocketsReadable;
     
     // 3. Fire the wrapped prompt
-    const response = await aiSession.prompt(rawPrompt);
+    const response = await aiSession.prompt(securityPrompt);
     // if (aiLogBox) aiLogBox.appendChild(response);
     ActiveWebSocketsAIResponse = response;
     console.log("AI Security Pulse Pal: " + response);
