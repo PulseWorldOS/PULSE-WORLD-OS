@@ -1050,7 +1050,7 @@ async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {
         ].filter(Boolean).join(" ");
 
         const detectedMB = detectGuaranteedHighVRAM(combinedSignal);
-        if (detectedMB && detectedMB > 8) {
+        if (detectedMB && detectedMB > 8192) {
           gpuCapabilitySize = detectedMB;
           SmarterChecks = true;
         }
