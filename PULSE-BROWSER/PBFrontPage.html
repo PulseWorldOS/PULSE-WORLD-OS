@@ -3470,16 +3470,28 @@
         Pulse Pal - 🧠 AI Overmind Prime 
       </div>
       <div id="consoleOvermindCompanion" class="consoleOvermindCompanion">
-         <div id="CompanionTitle" class="CompanionTitle" style="text-align: center;"></div>
-         <div id="aiStartup" class="aiStartup" style="text-align: center;">🔍: "Control & Communication are the Twin Hearts of all Intelligent Systems." <br> — <font color="#0FF">From the Mouth of Norbert Weiner (1948)</font><br><br></div>
+        <div id="CompanionTitle" class="CompanionTitle" style="text-align: center;"></div>
+        <div id="aiStartup" class="aiStartup" style="text-align: center;">🔍: "Control & Communication are the Twin Hearts of all Intelligent Systems." <br> — <font color="#0FF">From the Mouth of Norbert Weiner (1948)</font><br><br></div>
       </div>
       <div id="consoleOvermindCognition" class="consoleOvermindCognition">
         <div id="CognitionTitle" class="CognitionTitle" style="text-align: center;"></div>
         <div id="aiHigherStartup" class="aiHigherStartup" style="text-align: center;">"Machines think only as Deeply as we Dare to Imagine they Can." <br> — <font color="#0FF">The Mind of Alan Turing (October 1950)</font><br><br></div>
       </div>
-      <div class="CompanionConsoleInputRow">
+
+      <!-- Vision Reference Preview Strip (Auto-shows when an image is attached or pasted) -->
+      <div id="higherVisionPreviewStrip" style="display:none;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;margin-bottom:4px;background:rgba(8,24,42,0.92);border:1px solid #00c8ff;border-radius:8px;font-size:11px;color:#bfefff;">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <img id="higherVisionThumb" src="" alt="Vision Reference" style="width:28px;height:28px;object-fit:cover;border-radius:4px;border:1px solid #00ffc8;flex-shrink:0;" />
+          <span id="higherVisionMeta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👁️ Vision Reference Ready (Phi-3.5 SVG Mode)</span>
+        </div>
+        <button id="higherVisionClearBtn" type="button" title="Remove attached image" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:1px 6px;font-size:11px;flex-shrink:0;">✕</button>
+      </div>
+
+      <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
         <img src="AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
-        <input id="CompanionConsoleInput" class="CompanionConsoleInput" type="text" placeholder="Just Ask AI Overmind.. (PulsePal AI Director)" />
+        <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
+        <button id="higherVisionAttachBtn" type="button" title="Attach or Paste Image for Phi-3.5 Vision (Reverse-Vision Avatar / Analysis)" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📷</button>
+        <input id="CompanionConsoleInput" class="CompanionConsoleInput" type="text" placeholder="Ask AI Overmind or attach/paste image for Phi Vision..." />
         <button id="consoleOvermindCompanionSend" class="consoleOvermindCompanionSend">Send</button><span class="HigherAuthority" id="HigherAuthority">🧠</span>
       </div>
     </div>

@@ -206,6 +206,138 @@ let PulseFrameB = document.getElementById("PulseEarner3Frame");
 let SecurityPanel = document.getElementById("SecurityPanel");
 if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
+(function initPulseVisionInput() {
+  let pendingVisionDataUrl = null;
+
+  const fileInput = document.getElementById("higherVisionImageInput");
+  const attachBtn = document.getElementById("higherVisionAttachBtn");
+  const previewStrip = document.getElementById("higherVisionPreviewStrip");
+  const thumbEl = document.getElementById("higherVisionThumb");
+  const metaEl = document.getElementById("higherVisionMeta");
+  const clearBtn = document.getElementById("higherVisionClearBtn");
+  const textInput = document.getElementById("CompanionConsoleInput");
+  const inputRow = document.getElementById("CompanionConsoleInputRow");
+
+  if (!fileInput || !attachBtn || !textInput) return;
+
+  // Resize image to max 512x512 JPEG so Phi-3.5 Vision runs fast & stays light on VRAM
+  function compressImageToDataUrl(file, maxDim = 512) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve({
+            dataUrl: canvas.toDataURL("image/jpeg", 0.88),
+            width: w,
+            height: h,
+            name: file.name || "pasted-image.jpg",
+          });
+        };
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleImageFile(file) {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      const resized = await compressImageToDataUrl(file, 512);
+      pendingVisionDataUrl = resized.dataUrl;
+      if (thumbEl) thumbEl.src = resized.dataUrl;
+      if (metaEl) {
+        metaEl.textContent = `👁️ ${resized.name} (${resized.width}×${resized.height}) — Ready for Phi Vision`;
+      }
+      if (previewStrip) previewStrip.style.display = "flex";
+      attachBtn.style.borderColor = "#5dff9e";
+      attachBtn.style.color = "#5dff9e";
+
+      if (!textInput.value.trim()) {
+        textInput.placeholder = "Describe cartoon remix or press Send to build SVG avatar...";
+      }
+    } catch (err) {
+      console.warn("Vision image load failed:", err);
+    }
+  }
+
+  function clearVisionAttachment() {
+    pendingVisionDataUrl = null;
+    fileInput.value = "";
+    if (thumbEl) thumbEl.src = "";
+    if (previewStrip) previewStrip.style.display = "none";
+    attachBtn.style.borderColor = "#00c8ff";
+    attachBtn.style.color = "#0FF";
+    textInput.placeholder = "Ask AI Overmind or attach/paste image for Phi Vision...";
+  }
+
+  attachBtn.onclick = () => fileInput.click();
+  fileInput.onchange = (e) => handleImageFile(e.target.files?.[0]);
+  if (clearBtn) clearBtn.onclick = clearVisionAttachment;
+
+  // Support Ctrl+V image paste straight into the console input
+  textInput.addEventListener("paste", (e) => {
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        e.preventDefault();
+        handleImageFile(item.getAsFile());
+        break;
+      }
+    }
+  });
+
+  // Support drag-and-drop onto the input bar
+  if (inputRow) {
+    inputRow.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      inputRow.style.outline = "1px dashed #00ffc8";
+    });
+    inputRow.addEventListener("dragleave", () => {
+      inputRow.style.outline = "none";
+    });
+    inputRow.addEventListener("drop", (e) => {
+      e.preventDefault();
+      inputRow.style.outline = "none";
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleImageFile(file);
+    });
+  }
+
+  // Call this inside your Send handler to build the WebLLM multimodal message!
+  window.getPulseVisionPayload = function (userText, { consume = true } = {}) {
+    const cleanText =
+      (userText || "").trim() ||
+      "Analyze this image and construct a stylized cartoon identity avatar as a self-contained <svg>.";
+
+    if (!pendingVisionDataUrl) {
+      return { hasImage: false, content: cleanText };
+    }
+
+    const imageUrl = pendingVisionDataUrl;
+    if (consume) clearVisionAttachment();
+
+    return {
+      hasImage: true,
+      imageUrl,
+      content: [
+        { type: "text", text: cleanText },
+        { type: "image_url", image_url: { url: imageUrl } },
+      ],
+    };
+  };
+})();
+
 function pulsepalSpeak(message) {
   console.log(message);
   pulsepaltalk = document.getElementById("pulsepal-talk");
@@ -2488,6 +2620,7 @@ function renderHigherStatusPanel(status, checkingText) {
 }
 
 
+
 // Show download / loading progress in the Higher console status panel
 function showHigherProgress(info) {
   const { area, statusPanel } = ensureHigherConsoleContainers();
@@ -2826,6 +2959,23 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
   });
 }
 
+function renderVisionSvgResponse(replyText, targetContainer) {
+  const svgMatch = replyText.match(/<svg[\s\S]*?<\/svg>/i);
+  if (!svgMatch) return false;
+
+  const cleanSvg = svgMatch[0];
+  const svgDataUri = "data:image/svg+xml;utf8," + encodeURIComponent(cleanSvg);
+
+  const card = document.createElement("div");
+  card.style.cssText = "margin:8px auto;text-align:center;padding:8px;background:rgba(6,18,34,0.85);border:1px solid #00ffc8;border-radius:12px;max-width:240px;";
+  card.innerHTML = `
+    <div style="font-size:11px;color:#5dff9e;margin-bottom:4px;">🎨 Reverse-Vision Vector Identity</div>
+    
+  `;
+  targetContainer.appendChild(card);
+  return true;
+}
+
 if (CompanionConsoleInput) {
   CompanionConsoleInput.addEventListener("keydown", async (event) => {
     if (event.key === "Enter") {
@@ -2840,7 +2990,26 @@ if (CompanionConsoleSend) {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
     const text = CompanionConsoleInput.value.toLowerCase().trim();
-    if (!text) return;
+
+    // Check if an image is attached/pasted BEFORE returning on empty text!
+    const hasPendingVisionImage = Boolean(
+      document.getElementById("higherVisionPreviewStrip")?.style.display === "flex" ||
+      document.getElementById("higherVisionImageInput")?.files?.length > 0
+    );
+
+    if (!text && !hasPendingVisionImage) return;
+
+    // Auto-route image attachments directly to Higher Authority (Phi-3.5 Vision)
+    if (hasPendingVisionImage && !HigherAuthorityShown) {
+      HigherAuthorityShown = true;
+      const switchPanelEl = document.getElementById("SwitchPanel");
+      if (switchPanelEl && typeof switchPanelEl.click === "function") {
+        // Keeps your UI toggle indicator synced if SwitchPanel toggles HigherAuthorityShown
+        HigherAuthorityShown = false;
+        switchPanelEl.click();
+      }
+    }
+
     let order = text;
     CompanionConsoleInput.value = "";
     if (!HigherAuthorityShown) {
@@ -2910,9 +3079,9 @@ if (CompanionConsoleSend) {
           return;
         }
         if (response.ActiveWebSocketsAIResponse) {
-      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
-    }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
+          ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+        }
+        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -2944,22 +3113,21 @@ if (CompanionConsoleSend) {
           MyPulseBusiness = response.MyPulseBusiness;     
           if (!MyPulseBusiness) {
             if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
-            }     
-        PulsesafeStorageSet({ MyPulseBusiness }); 
-      }
-      if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
-        PulseFrame2 = document.getElementById("PulseStreamFrame");
-        PulseFrame2.style.width = "625px";
-        PulseFrame2.style.height = "325px";
-        PulseFrame2.style.bottom = "";
-        PulseFrame2.style.justifySelf = "start"; 
-        PulseFrame2.style.alignSelf = "start";
-        PulseFrame2.style.top = "17px";
-        PulseFrame2.style.left = "185px";
-        StreamDragANDDrop(false);
-        MinimizeStream = true;
-      }
-        // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
+          }     
+          PulsesafeStorageSet({ MyPulseBusiness }); 
+        }
+        if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
+          PulseFrame2 = document.getElementById("PulseStreamFrame");
+          PulseFrame2.style.width = "625px";
+          PulseFrame2.style.height = "325px";
+          PulseFrame2.style.bottom = "";
+          PulseFrame2.style.justifySelf = "start"; 
+          PulseFrame2.style.alignSelf = "start";
+          PulseFrame2.style.top = "17px";
+          PulseFrame2.style.left = "185px";
+          StreamDragANDDrop(false);
+          MinimizeStream = true;
+        }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance.textContent = earnerminipanel.textContent;
@@ -2984,114 +3152,245 @@ if (CompanionConsoleSend) {
         }
       });
     } else {
-      // Higher Intellect: show what the user typed, then ask the model
-      // [Phase 2] Auto-enable AI if the user tries to chat before enabling (respect dropdown choice)
+      // Check if the user attached or pasted an image for Phi-3.5 Vision
+      const visionPayload =
+        typeof window.getPulseVisionPayload === "function"
+          ? window.getPulseVisionPayload(originalText)
+          : { hasImage: false, content: originalText };
+
+      const userDisplayPrompt =
+        (originalText && originalText.trim()) ||
+        (visionPayload.hasImage
+          ? "👁️ [Image Attached] Analyze & build Reverse-Vision SVG avatar"
+          : "");
+
+      const selectedKey =
+        document.getElementById("higherModelSelect")?.value || null;
+      const isVisionSelected =
+        selectedKey && /vision/i.test(selectedKey);
+
+      // Auto-select Phi-3.5 Vision when an image is attached
+      const targetModelKey =
+        visionPayload.hasImage && !isVisionSelected
+          ? "phi-3.5-vision"
+          : selectedKey;
+
+      // Higher Intellect: show what the user typed/attached, then prepare or switch model
       if (!higherAIEnabled) {
-        const selectedKey = document.getElementById("higherModelSelect")?.value || null;
-        appendHigherMessage(consoleOvermindCognition, "user", originalText);
-        appendHigherMessage(consoleOvermindCognition, "🌐 Overmind", "Starting AI for the first time — checking GPU and preparing model…", { persist: false });
-        const started = await enableHigherAI(selectedKey);
+        appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
+        if (visionPayload.hasImage && visionPayload.imageUrl) {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "👁️ Vision Input",
+            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+            { persist: false }
+          );
+        }
+        appendHigherMessage(
+          consoleOvermindCognition,
+          "🌐 Overmind",
+          visionPayload.hasImage
+            ? "Starting Phi-3.5 Vision — checking GPU and preparing Reverse-Vision engine…"
+            : "Starting AI for the first time — checking GPU and preparing model…",
+          { persist: false }
+        );
+        const started = await enableHigherAI(targetModelKey);
         if (!started) return;
       } else {
-        appendHigherMessage(consoleOvermindCognition, "user", originalText);
+        appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
+        if (visionPayload.hasImage && visionPayload.imageUrl) {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "👁️ Vision Input",
+            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+            { persist: false }
+          );
+        }
+        // Switch automatically to Phi-3.5 Vision if an image was attached while another model was loaded
+        if (
+          visionPayload.hasImage &&
+          typeof switchHigherModel === "function" &&
+          typeof higherCurrentModelKey !== "undefined" &&
+          !/vision/i.test(higherCurrentModelKey || "")
+        ) {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "🌐 Overmind",
+            "Switching active engine to Phi-3.5 Vision for image analysis…",
+            { persist: false }
+          );
+          const switched = await switchHigherModel("phi-3.5-vision");
+          if (!switched) return;
+        }
       }
-      showHigherThinking("🧠 AI Overmind is thinking…");
-      MyLowerIntellect = originalText;
+
+      showHigherThinking(
+        visionPayload.hasImage
+          ? "👁️ Phi-3.5 Vision is analyzing image & synthesizing vector graphics…"
+          : "🧠 AI Overmind is thinking…"
+      );
+
+      // Pass multimodal array when an image is attached, or plain text otherwise
+      MyLowerIntellect = visionPayload.hasImage
+        ? visionPayload.content
+        : originalText;
+      window.lastPulseVisionPayload = visionPayload;
+
       loadOrders();
-      chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
-        if (chrome.runtime.lastError) return;
-        if (!response || !response.ok) {
-          PB_LOG3.info("PBAI_SESSION unavailable or error", response);
-          return;
+      chrome.runtime.sendMessage(
+        {
+          type: "PBAI_SESSION",
+          PulsePalMemoryAIBuffer,
+          PulseCogMemoryAIBuffer,
+          OvermindOrders,
+          assumedValue,
+          hasVisionImage: Boolean(visionPayload.hasImage),
+        },
+        (response) => {
+          if (chrome.runtime.lastError) return;
+          if (!response || !response.ok) {
+            PB_LOG3.info("PBAI_SESSION unavailable or error", response);
+            return;
+          }
+          if (response.ActiveWebSocketsAIResponse) {
+            ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+          }
+          if (response.ActiveWebSockets)
+            CheckforSecurityState(response.ActiveWebSockets);
+          if (response.WeassumedValue)
+            OurassumedValue = response.WeassumedValue;
+          if (
+            response.HisassumedValue &&
+            response.HisassumedValue !== ALLassumedValue
+          )
+            ALLassumedValue = response.HisassumedValue;
+
+          // Clean the incoming value (handles both formatted strings and existing numbers)
+          const cleanValue =
+            typeof ALLassumedValue === "string"
+              ? parseFloat(ALLassumedValue.replace(/[^0-9.-]+/g, ""))
+              : Number(ALLassumedValue);
+
+          if (cleanValue > 0 && !itrunonce) {
+            itrunonce = true;
+            appendEarnerMessage(
+              CompanionMessages,
+              "🌐",
+              "<-- 3 More PulseEarners have Joined, Adding to your Total -->"
+            );
+          } else if (
+            cleanValue > 0 &&
+            lastEarnBatch !== response.lastEarnBatch
+          ) {
+            lastEarnBatch = response.lastEarnBatch;
+            console.log("Last Earn Batch:", lastEarnBatch);
+            const nowAllTime = new Date().toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+              second: "2-digit",
+              hour12: true,
+            });
+            appendEarnerMessage(
+              CompanionMessages,
+              "🧑‍🎨",
+              `WASM Batch Preview #${(Math.random() * 100).toFixed(
+                0
+              )} ${nowAllTime}.. ` + lastEarnBatch
+            );
+          }
+
+          if (
+            response.MyPulseIdentity &&
+            MyPulseIdentity !== response.MyPulseIdentity &&
+            !identityrunonce
+          ) {
+            MyPulseIdentity = response.MyPulseIdentity;
+            PulsesafeStorageSet({ MyPulseIdentity });
+            const identityName = document.getElementById("identityName");
+            identityName.textContent =
+              "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+            console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
+            identityrunonce = true;
+            let identitySQL = document.getElementById("identitySQL");
+            MyPulseBusiness = response.MyPulseBusiness;
+            if (!MyPulseBusiness) {
+              if (
+                identitySQL &&
+                identitySQL.textContent.length > 0 &&
+                identitySQL.textContent.includes("pulseworld.biz")
+              )
+                MyPulseBusiness = JSON.parse(identitySQL.textContent);
+            }
+            PulsesafeStorageSet({ MyPulseBusiness });
+          }
+
+          if (
+            response.MinimizeStream &&
+            PulseStreamingLive &&
+            !MinimizeStream &&
+            !MinimizeOverride
+          ) {
+            PulseFrame2 = document.getElementById("PulseStreamFrame");
+            PulseFrame2.style.width = "625px";
+            PulseFrame2.style.height = "325px";
+            PulseFrame2.style.bottom = "";
+            PulseFrame2.style.justifySelf = "start";
+            PulseFrame2.style.alignSelf = "start";
+            PulseFrame2.style.top = "17px";
+            PulseFrame2.style.left = "185px";
+            StreamDragANDDrop(false);
+            MinimizeStream = true;
+          }
+
+          // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
+          OurassumedValue =
+            (Number(OurassumedValue) || 0) + (cleanValue || 0);
+          earnerminipanel.textContent = currency(OurassumedValue);
+          accountBalance.textContent = earnerminipanel.textContent;
+
+          // Calculate elapsed time in days (86,400,000 ms in one day)
+          const msPerDay = 1000 * 60 * 60 * 24;
+          const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+          // Prevent division by zero or negative values if just started
+          const dailyRate =
+            elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          let fontcolor = "grey";
+          if (dailyRate >= 10) fontcolor = "gold";
+          if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
+          if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
+          if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
+          earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(
+            dailyRate
+          )}</font>/Day`;
+
+          if (
+            hasRealUserChat(response.PulsePalMemoryAIBuffer) &&
+            PulsePalMemoryAIBuffer.length !==
+              response.PulsePalMemoryAIBuffer.length
+          ) {
+            PB_LOG3.change(
+              "PBAI_SESSION",
+              PulsePalMemoryAIBuffer,
+              response.PulsePalMemoryAIBuffer
+            );
+            PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
+          }
+          if (
+            hasRealUserChat(response.PulseCogMemoryAIBuffer) &&
+            PulseCogMemoryAIBuffer.length !==
+              response.PulseCogMemoryAIBuffer.length
+          ) {
+            PB_LOG3.change(
+              "PBAI_SESSION",
+              PulseCogMemoryAIBuffer,
+              response.PulseCogMemoryAIBuffer
+            );
+            PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
+          }
         }
-        if (response.ActiveWebSocketsAIResponse) {
-      ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
+      );
     }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
-        if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
-        if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
-        // Clean the incoming value (handles both formatted strings and existing numbers)
-        const cleanValue = typeof ALLassumedValue === 'string' 
-          ? parseFloat(ALLassumedValue.replace(/[^0-9.-]+/g, '')) 
-          : Number(ALLassumedValue);
-        if (cleanValue > 0 && !itrunonce) {
-          itrunonce = true;
-          appendEarnerMessage(CompanionMessages, "🌐", "<-- 3 More PulseEarners have Joined, Adding to your Total -->");
-        } else if (cleanValue > 0 && lastEarnBatch !== response.lastEarnBatch) {
-          lastEarnBatch = response.lastEarnBatch;
-          console.log("Last Earn Batch:", lastEarnBatch);
-          const nowAllTime = new Date().toLocaleTimeString("en-US", {
-            hour: "numeric",
-            minute: "2-digit",
-            second: "2-digit",
-            hour12: true
-          });
-          appendEarnerMessage(CompanionMessages, "🧑‍🎨", `WASM Batch Preview #${(Math.random()*100).toFixed(0)} ${nowAllTime}.. ` + lastEarnBatch);
-        }
-        if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
-          MyPulseIdentity = response.MyPulseIdentity;
-          PulsesafeStorageSet({ MyPulseIdentity }); 
-          const identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
-          console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
-          identityrunonce = true;
-          let identitySQL = document.getElementById("identitySQL");
-          MyPulseBusiness = response.MyPulseBusiness;     
-          if (!MyPulseBusiness) {
-            if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
-            }     
-        PulsesafeStorageSet({ MyPulseBusiness }); 
-      }
-      if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
-        PulseFrame2 = document.getElementById("PulseStreamFrame");
-        PulseFrame2.style.width = "625px";
-        PulseFrame2.style.height = "325px";
-        PulseFrame2.style.bottom = "";
-        PulseFrame2.style.justifySelf = "start"; 
-        PulseFrame2.style.alignSelf = "start";
-        PulseFrame2.style.top = "17px";
-        PulseFrame2.style.left = "185px";
-        StreamDragANDDrop(false);
-        MinimizeStream = true;
-      }
-        // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
-        OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        earnerminipanel.textContent = currency(OurassumedValue);
-        accountBalance.textContent = earnerminipanel.textContent;
-        // Calculate elapsed time in days (86,400,000 ms in one day)
-        const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
-        // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
-        let fontcolor = "grey";
-        if (dailyRate >= 10) fontcolor = "gold";
-        if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
-        if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
-        if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
-          PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
-          PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
-        }
-        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
-          PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
-          PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
-        }
-      });
-    }
-    // if (response.includes("{*Website Call:")) {
-    //   const urlRegex = /https?:\/\/([^\s]+)/i;
-    //   const match = response.match(urlRegex);
-    //   if (match && match[1]) {
-    //     const extractedURL = match[1];
-    //     console.log("The extracted URL is: " + extractedURL);
-    //     openNamedTab("PulsePal Tab", extractedURL);
-    //   } else {
-    //     console.log("URL not found in the provided string.");
-    //   } 
-    // }
-  };
-}
+
 
 async function initializeExoskeleton() {
   aiSession = await LanguageModel.create({
