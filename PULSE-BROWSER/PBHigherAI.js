@@ -6,7 +6,7 @@ import { AIMessage } from "@langchain/core/messages";
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 import { DynamicStructuredTool } from "@langchain/core/tools";
 import { z } from "zod";
-import { createDeepAgent, StateBackend } from "deepagents/browser";
+import { createDeepAgent, StateBackend } from "deepagents";
 import { MemorySaver } from "@langchain/langgraph/web";
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
