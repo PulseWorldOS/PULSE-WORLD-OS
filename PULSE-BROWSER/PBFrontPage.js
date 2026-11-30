@@ -278,7 +278,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     if (previewStrip) previewStrip.style.display = "none";
     attachBtn.style.borderColor = "#00c8ff";
     attachBtn.style.color = "#0FF";
-    textInput.placeholder = "Ask AI Overmind or attach/paste image for Phi Vision...";
+    textInput.placeholder = "Ask AI Overmind or Use Image Modifier...";
   }
 
   attachBtn.onclick = () => fileInput.click();
