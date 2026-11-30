@@ -799,7 +799,7 @@ let gpuContext = null;
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  const adapter = await navigator.gpu.requestAdapter();
   if (!adapter) return null;
   const GPUCapacity = await detectGPUCapacity(adapter);
   const device = await adapter.requestDevice();

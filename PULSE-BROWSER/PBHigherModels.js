@@ -88,7 +88,7 @@ export async function detectGPUCapacity() {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
     }
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) {
       return { supported: false, reason: "No GPU adapter found" };
     }

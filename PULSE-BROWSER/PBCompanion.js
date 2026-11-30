@@ -2786,7 +2786,8 @@ let gpuContext = null;
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
   getUserConformity();
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  const adapter = await navigator.gpu.requestAdapter();
+  
   if (!adapter) return null;
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
