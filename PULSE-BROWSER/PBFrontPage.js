@@ -318,11 +318,15 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     });
   }
 
+  // Track user's chosen vision mode: 'ask' | 'recreate' | 'analyze'
+  let visionMode = "ask";
+
   async function handleImageFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
       const result = await compressImageTinyPNGStyle(file, 512);
       pendingVisionDataUrl = result.dataUrl;
+      visionMode = "ask"; // Reset to ask/auto-detect on new upload
 
       if (thumbEl) thumbEl.src = result.dataUrl;
       if (metaEl) {
@@ -332,15 +336,54 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
                 result.compressedBytes
               )} (-${result.savedPct}%)`
             : "";
-        metaEl.textContent = `👁️ ${result.name} (${result.width}×${result.height}${savingsBadge})`;
+        metaEl.innerHTML = `
+          <span>👁️ ${result.name} (${result.width}×${result.height}${savingsBadge})</span>
+          <span style="margin-left:8px; display:inline-flex; gap:4px;">
+            <button type="button" id="pvModeRecreate" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #00ffc8; background:transparent; color:#00ffc8;">🎨 Recreate SVG</button>
+            <button type="button" id="pvModeAnalyze" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #00c8ff; background:transparent; color:#00c8ff;">📋 Normal Vision</button>
+          </span>
+        `;
+
+        // Wire up instant 1-click mode pills in the preview strip
+        const btnRecreate = document.getElementById("pvModeRecreate");
+        const btnAnalyze = document.getElementById("pvModeAnalyze");
+
+        if (btnRecreate) {
+          btnRecreate.onclick = () => {
+            visionMode = "recreate";
+            btnRecreate.style.background = "#00ffc8";
+            btnRecreate.style.color = "#000";
+            if (btnAnalyze) {
+              btnAnalyze.style.background = "transparent";
+              btnAnalyze.style.color = "#00c8ff";
+            }
+            textInput.placeholder = "Optional style notes, or press Send to recreate as SVG...";
+            textInput.focus();
+          };
+        }
+
+        if (btnAnalyze) {
+          btnAnalyze.onclick = () => {
+            visionMode = "analyze";
+            btnAnalyze.style.background = "#00c8ff";
+            btnAnalyze.style.color = "#000";
+            if (btnRecreate) {
+              btnRecreate.style.background = "transparent";
+              btnRecreate.style.color = "#00ffc8";
+            }
+            textInput.placeholder = "Ask anything about this image (e.g. 'create a list of items')...";
+            textInput.focus();
+          };
+        }
       }
+
       if (previewStrip) previewStrip.style.display = "flex";
       attachBtn.style.borderColor = "#5dff9e";
       attachBtn.style.color = "#5dff9e";
 
       if (!textInput.value.trim()) {
         textInput.placeholder =
-          "Describe cartoon remix or press Send to build SVG avatar...";
+          "Ask a question (e.g. 'make a list'), pick a mode above, or press Send...";
       }
     } catch (err) {
       console.warn("Vision image load failed:", err);
@@ -349,8 +392,10 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
   function clearVisionAttachment() {
     pendingVisionDataUrl = null;
+    visionMode = "ask";
     fileInput.value = "";
     if (thumbEl) thumbEl.src = "";
+    if (metaEl) metaEl.innerHTML = "";
     if (previewStrip) previewStrip.style.display = "none";
     attachBtn.style.borderColor = "#00c8ff";
     attachBtn.style.color = "#0FF";
@@ -390,30 +435,65 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     });
   }
 
+  // Helper to detect if the user explicitly asked for an image/SVG recreation
+  function isRecreationIntent(text) {
+    return /\b(recreate|re-create|redraw|vectorize|svg|cartoon|avatar|remix|illustrate|rebuild)\b/i.test(
+      text
+    );
+  }
+
   // Call this inside your Send handler to build the WebLLM multimodal message!
   window.getPulseVisionPayload = function (userText, { consume = true } = {}) {
-    const cleanText =
-      (userText || "").trim() ||
-      "Analyze this image and construct a stylized cartoon identity avatar as a self-contained <svg>.";
+    const rawText = (userText || "").trim();
 
     if (!pendingVisionDataUrl) {
-      return { hasImage: false, content: cleanText };
+      return { hasImage: false, mode: "text", content: rawText };
     }
 
     const imageUrl = pendingVisionDataUrl;
+    let resolvedMode = visionMode;
+
+    // Auto-detect intent if user didn't click a pill button
+    if (resolvedMode === "ask") {
+      if (!rawText) {
+        // No text typed & no pill clicked -> keep image attached and ask the user!
+        return {
+          hasImage: true,
+          needsClarification: true,
+          mode: "ask",
+          promptUserMessage:
+            "I see your image! Would you like me to **recreate this image** as a stylized `<svg>` graphic, or do a **normal vision task** (like listing items or answering questions about it)?",
+          imageUrl,
+          content: null,
+        };
+      }
+      resolvedMode = isRecreationIntent(rawText) ? "recreate" : "analyze";
+    }
+
+    // Build the final prompt based on resolved mode
+    let finalPrompt = rawText;
+    if (resolvedMode === "recreate") {
+      const styleNote = rawText ? ` Additional instructions: ${rawText}` : "";
+      finalPrompt = `Analyze this image and construct a stylized cartoon identity avatar or recreated illustration as a self-contained <svg>.${styleNote}`;
+    } else {
+      // Normal vision mode: pass the user's exact request (e.g., "create a list") straight to Phi Vision
+      finalPrompt = rawText || "Describe what you see in this image in detail.";
+    }
+
     if (consume) clearVisionAttachment();
 
     return {
       hasImage: true,
+      needsClarification: false,
+      mode: resolvedMode,
       imageUrl,
       content: [
-        { type: "text", text: cleanText },
+        { type: "text", text: finalPrompt },
         { type: "image_url", image_url: { url: imageUrl } },
       ],
     };
   };
 })();
-
 
 function pulsepalSpeak(message) {
   console.log(message);
@@ -3320,6 +3400,13 @@ if (CompanionConsoleSend) {
         typeof window.getPulseVisionPayload === "function"
           ? window.getPulseVisionPayload(originalText)
           : { hasImage: false, content: originalText };
+
+      if (visionPayload.needsClarification) {
+        // Display the assistant's question in your chat UI without sending to WebLLM yet
+        appendAssistantMessage(visionPayload.promptUserMessage);
+        return; // Keeps pendingVisionDataUrl alive for your next reply!
+      }
+      // Otherwise, send visionPayload.content straight to Phi-3.5 Vision!
 
       const userDisplayPrompt =
         (originalText && originalText.trim()) ||
