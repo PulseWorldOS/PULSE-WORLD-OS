@@ -2959,22 +2959,29 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
   });
 }
 
-function renderVisionSvgResponse(replyText, targetContainer) {
+window.renderPulseVisionSvgIfPresent = function (
+  replyText,
+  container = consoleOvermindCognition
+) {
+  if (!replyText || typeof replyText !== "string") return false;
   const svgMatch = replyText.match(/<svg[\s\S]*?<\/svg>/i);
   if (!svgMatch) return false;
 
   const cleanSvg = svgMatch[0];
   const svgDataUri = "data:image/svg+xml;utf8," + encodeURIComponent(cleanSvg);
 
-  const card = document.createElement("div");
-  card.style.cssText = "margin:8px auto;text-align:center;padding:8px;background:rgba(6,18,34,0.85);border:1px solid #00ffc8;border-radius:12px;max-width:240px;";
-  card.innerHTML = `
-    <div style="font-size:11px;color:#5dff9e;margin-bottom:4px;">🎨 Reverse-Vision Vector Identity</div>
-    
-  `;
-  targetContainer.appendChild(card);
+  appendHigherMessage(
+    container,
+    "🎨 Phi-3.5 Vision Avatar",
+    `<div style="text-align:center;padding:6px;background:rgba(6,18,34,0.88);border:1px solid #00ffc8;border-radius:10px;max-width:220px;margin:4px auto;">
+      
+      <div style="font-size:10px;color:#5dff9e;margin-top:4px;">Vector Identity Synthesized Locally</div>
+    </div>`,
+    { persist: false }
+  );
   return true;
-}
+};
+
 
 if (CompanionConsoleInput) {
   CompanionConsoleInput.addEventListener("keydown", async (event) => {
