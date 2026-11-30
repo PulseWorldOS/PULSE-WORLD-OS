@@ -5,27 +5,14 @@
 //  NOTE: MV3 offscreen documents only expose chrome.runtime (not chrome.storage),
 //  so PBCompanion.js passes persisted state into status/hydrate ops.
 // ============================================================================
-
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage } from "@langchain/core/messages";
-import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
-
-import { createDeepAgent, StateBackend } from "deepagents/browser";
-
-let worker = new Worker(new URL("./PBHigherAIWorker.js", import.meta.url), { type: "module" });
-const model = new PBHigherChatModel({ worker });
-
-const agent = createDeepAgent({
-  model,
-  backend: new StateBackend(),
-  tools: [/* your custom LangChain DynamicStructuredTools */],
-});
-
-const result = await agent.invoke({
-  messages: [{ role: "user", content: "Plan and draft a summary file in /notes.md" }],
-});
-
-console.log("Higher AI: ", result);
+import * as z from "zod";
+import { createDeepAgent, StateBackend } from "deepagents";
+import { tool } from "langchain";
+import { MemorySaver } from "@langchain/langgraph";
+// npm install zod-to-json-schema
+import { zodToJsonSchema } from "zod-to-json-schema";
 
 const WORKER_RPC_TIMEOUT_MS = 20000;
 let rpcSeq = 0;
@@ -64,13 +51,13 @@ export class PBHigherChatModel extends BaseChatModel {
 
   // Required by LangChain DeepAgents & ToolNode
   bindTools(tools, kwargs = {}) {
-    const formattedTools = tools.map((t) => convertToOpenAITool(t));
+    const formattedTools = (tools || []).map((t) => this._formatToolSpec(t));
     return new PBHigherChatModel({
-      worker: this.worker,
+      modelKey: this.modelKey,
       temperature: this.temperature,
       maxTokens: this.maxTokens,
       boundTools: formattedTools,
-      toolChoice: kwargs.tool_choice ?? "auto",
+      toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
     });
   }
 
@@ -117,34 +104,33 @@ export class PBHigherChatModel extends BaseChatModel {
     });
   }
 
-  async _generate(messages, options) {
-    const tools = options?.tools
-      ? options.tools.map((t) => convertToOpenAITool(t))
-      : this.boundTools;
+  async _generate(messages, options = {}) {
+    const activeTools =
+      Array.isArray(options?.tools) && options.tools.length > 0
+        ? options.tools.map((t) => this._formatToolSpec(t))
+        : this.boundTools;
 
-    const res = await this._callWorkerRpc("chat", {
-      messages: this._serializeMessages(messages),
-      tools,
+    const payload = {
+      modelKey: this.modelKey,
+      messages: this._serializeMessages(messages, activeTools),
+      tools: activeTools,
       tool_choice: options?.tool_choice ?? this.toolChoice,
-      temperature: this.temperature,
-      max_tokens: this.maxTokens,
+      temperature: options?.temperature ?? this.temperature,
       stop: options?.stop,
-    });
+    };
 
-    const aiMsg = new AIMessage({
-      content: res.message?.content || "",
-      tool_calls: (res.message?.tool_calls || []).map((tc) => ({
-        id: tc.id,
-        name: tc.name || tc.function?.name,
-        args: tc.args ?? JSON.parse(tc.function?.arguments || "{}"),
-        type: "tool_call",
-      })),
-      additional_kwargs: {
-        think: res.think || "",
-        modelKey: res.modelKey,
-      },
-    });
+    const resolvedMaxTokens = options?.max_tokens ?? this.maxTokens;
+    if (typeof resolvedMaxTokens === "number") {
+      payload.max_tokens = resolvedMaxTokens;
+    }
 
+    const res = await callWorkerRpc("chat", payload);
+
+    if (!res || res.ok === false) {
+      throw new Error(res?.error || "Worker chat RPC failed");
+    }
+
+    const aiMsg = this._parseAiResponse(res, activeTools.length > 0);
     return {
       generations: [{ text: aiMsg.content, message: aiMsg }],
     };
