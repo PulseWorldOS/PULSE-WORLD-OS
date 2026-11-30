@@ -16,7 +16,7 @@ import {
   buildOvermindMessages,
 } from "./PBHigherModels.js";
 
-
+let gpuCapabilitySize = 0;
 let RunningAI = false;
 let ActiveWebSockets = null;
 let ActiveWebSocketsReadable = null;

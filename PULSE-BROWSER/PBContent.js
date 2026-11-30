@@ -3,6 +3,7 @@
 //  Full DOM physics engine: warm-path, GPU, decode, mutation, performance,
 //  realm sync, HUD, world-band extraction, kernel bridge.
 // ============================================================================
+let gpuCapabilitySize = 0;
 let PulseRealm = {};
 let PulseRealmSettings = {};
 let PulseDomScan = false;
@@ -540,7 +541,7 @@ async function pulseGPUInspector(adapter, device) {
 }
 
 
-export async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
+async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
