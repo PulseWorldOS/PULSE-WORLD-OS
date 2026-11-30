@@ -383,16 +383,20 @@ function buildDiagnosticsV31({
 }) {
   const immortalMeta = immortalSurface.immortalMeta;
   const lineageDepth = Array.isArray(lineage) ? lineage.length : 0;
+  const safePattern =
+    Array.isArray(pattern) || typeof pattern === "string"
+      ? pattern
+      : [];
 
   return {
-    patternLength: pattern.length,
+    patternLength: safePattern.length,
     lineageDepth,
     healthBucket:
       healthScore >= 0.9 ? "elite" :
       healthScore >= 0.75 ? "high" :
       healthScore >= 0.5 ? "medium" : "low",
     tier,
-    lineageDensity: lineageDepth === 0 ? 0 : pattern.length / lineageDepth,
+    lineageDensity: lineageDepth === 0 ? 0 : safePattern.length / lineageDepth,
 
     band,
 
@@ -481,7 +485,7 @@ function runEvolutionComputeLoopV31({ pattern, lineage, payload, mode, band }) {
     0;
 
   const advantageField = {
-    patternStrength: pattern.length,
+    patternStrength: lengthofPattern,
     lineageDepth,
     payloadSize,
     modeBias:
