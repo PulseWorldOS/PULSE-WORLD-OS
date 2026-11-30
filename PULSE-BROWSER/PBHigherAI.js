@@ -25,6 +25,8 @@ const result = await agent.invoke({
   messages: [{ role: "user", content: "Plan and draft a summary file in /notes.md" }],
 });
 
+console.log("Higher AI: ", result);
+
 const WORKER_RPC_TIMEOUT_MS = 20000;
 let rpcSeq = 0;
 let lastProgressStage = null;
