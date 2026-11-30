@@ -2832,7 +2832,6 @@ async function initWebGPUCompute() {
     layout: "auto",
     compute: { module, entryPoint: "main" },
   });
-
   // Sync global capability variables & update the UI line immediately
   if (GPUCapacity && GPUCapacity.supported) {
     gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
