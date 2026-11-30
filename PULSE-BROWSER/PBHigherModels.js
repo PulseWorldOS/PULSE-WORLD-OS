@@ -155,15 +155,6 @@ export function getF32FallbackModelId(modelId) {
   return null;
 }
 
-export function resolveModelIdForGPU(modelId, gpuInfo) {
-  if (!modelId) return modelId;
-  if (gpuInfo && gpuInfo.supported && gpuInfo.hasF16 === false) {
-    const f32Id = getF32FallbackModelId(modelId);
-    if (f32Id) return f32Id;
-  }
-  return modelId;
-}
-
 // Physical VRAM probe up to 8 GB with PCIe spillover detection
 export async function probeUsableVRAM({
   maxProbeGB = 8,
