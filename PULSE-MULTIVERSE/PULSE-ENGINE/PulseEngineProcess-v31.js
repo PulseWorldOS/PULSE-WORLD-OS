@@ -281,7 +281,7 @@ export function createPulseEngineProcess({
   BrainOrgan,
   instanceId = "engine-0",
   trace = false,
-  mode = gpuMode,
+  mode = gpuMode,              // "single" | "dual" | "mirror" | "auto"
   presenceContext = {},
   advantageContext = {},
   cosmosContext = {
@@ -339,20 +339,20 @@ export function createPulseEngineProcess({
       });
       if ((type || "").toUpperCase() === HARMONICS_911_TYPE) {
         harmonicsState.last911Ts = now;
-        harmonicsState.mode = "harmonics";
+        harmonicsState.harmonicsMode = "harmonics";
       } else if (harmonicsState.mode === "auto") {
-        harmonicsState.mode = "harmonics";
+        harmonicsState.harmonicsMode = "harmonics";
       }
       return;
     }
 
-    if (harmonicsState.mode === "harmonics") {
+    if (harmonicsState.harmonicsMode === "harmonics") {
       const last911 = harmonicsState.last911Ts || 0;
       const lastSignal = harmonicsState.lastSignalTs || 0;
       const last = Math.max(last911, lastSignal);
       const elapsed = now - last;
       if (elapsed > harmonicsEmergencyWindowMs) {
-        harmonicsState.mode = "gaming";
+        harmonicsState.harmonicsMode = "gaming";
       }
     }
   }
@@ -595,7 +595,7 @@ export function createPulseEngineProcess({
       intent: baseMeta.intent,
       advantageScore: baseMeta.advantageField.advantageScore ?? 0,
       presence: baseMeta.presenceField,
-      harmonicsMode: harmonicsState.mode
+      harmonicsMode: "auto"
     };
 
     let prepared = null;
@@ -621,7 +621,7 @@ export function createPulseEngineProcess({
         lane,
         type,
         intent,
-        harmonicsMode: harmonicsState.mode,
+        harmonicsMode: "auto",
         hint
       });
     }
@@ -664,7 +664,7 @@ export function createPulseEngineProcess({
       gpuMode,
       gpuIds,
       gpuTakeover,
-      harmonicsMode: harmonicsState.mode
+      harmonicsMode: "auto"
     };
 
     let prepared = null;
@@ -703,7 +703,7 @@ export function createPulseEngineProcess({
         intent,
         hint,
         gpuTakeover,
-        harmonicsMode: harmonicsState.mode
+        harmonicsMode: "auto"
       });
     }
 
@@ -779,7 +779,7 @@ export function createPulseEngineProcess({
 
     // Update harmonics state based on this job
     updateHarmonicsState(type, intent);
-    const mode = harmonicsState.mode;
+    const mode = "auto";
 
     if (isPixel) {
       advantageScore = gpuTakeover ? 0.95 : 0.8;
