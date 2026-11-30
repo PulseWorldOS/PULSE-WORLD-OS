@@ -5,8 +5,7 @@
 //  NOTE: MV3 offscreen documents only expose chrome.runtime (not chrome.storage),
 //  so PBCompanion.js passes persisted state into status/hydrate ops.
 // ============================================================================
-import { callBaseClient as BaseChatModel } from "./PBDeepAgentWorker.js";
-import { AIMessage } from "@langchain/core/messages";
+import { callBaseClient as BaseChatModel, AIMessage } from "./PBDeepAgentWorker.js";
 import * as z from "zod";
 import { createDeepAgent, StateBackend } from "deepagents";
 import { tool } from "langchain";

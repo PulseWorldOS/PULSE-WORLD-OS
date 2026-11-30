@@ -2,8 +2,7 @@
 //  PBHigherAI.js — MV3 Offscreen AI Host (PART 1: Setup, Worker RPC & ChatModel)
 // ============================================================================
 
-import { callBaseClient as BaseChatModel } from "./PBDeepAgentWorker.js";
-import { AIMessage } from "@langchain/core/messages";
+import { callBaseClient as BaseChatModel, AIMessage } from "./PBDeepAgentWorker.js";
 import * as z from "zod";
 import { createDeepAgent, StateBackend } from "deepagents";
 import { tool } from "langchain";
