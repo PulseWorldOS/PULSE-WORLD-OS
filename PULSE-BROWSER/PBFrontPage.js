@@ -1114,7 +1114,7 @@ async function initWebGPUCompute() {
 
   // Sync global capability variables & update the UI line immediately
   if (GPUCapacity && GPUCapacity.supported) {
-    if (SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+    if (!SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
     if (GPUCapacity.description) {
       gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
     }
