@@ -4,25 +4,45 @@
 // ============================================================================
 import { prebuiltAppConfig } from "./OvermindPrimes.js";
 
+export const ROLE_DESCRIPTIONS = {
+  "Nano-Safe":    "Ultra-light footprint built to run alongside Gemini Nano on 2GB GPUs without crashing.",
+  "Fast Chat":    "Snappy everyday Q&A, quick summaries, and instant replies with low memory cost.",
+  "Ultra-Fast":   "Near-instant token speeds for short answers, routing, and rapid back-and-forth.",
+  "Balanced":     "Sweet spot of speed and intelligence for daily writing, summaries, and light coding.",
+  "All-Rounder":  "Strong general intelligence across analysis, brainstorming, and multi-step instructions.",
+  "Coding":       "Specialized in writing, debugging, and explaining code across major languages.",
+  "Hybrid Think": "Switches between fast replies and deeper step-by-step reasoning for tough questions.",
+  "Flagship":     "Maximum Qwen quality in the browser for complex writing, logic, and synthesis.",
+  "Reasoning":    "Thinks step-by-step through logic puzzles, math, and multi-step problems before answering.",
+  "Deep Logic":   "Heavy chain-of-thought deduction built for tough analytical and structured tasks.",
+  "Math":         "Tuned for equations, quantitative word problems, and formal step-by-step proofs.",
+  "Writing":      "Natural, expressive prose ideal for drafting articles, explanations, and creative text.",
+  "General":      "Versatile instruction-following model suited for everyday questions and tasks.",
+  "F32 Precise":  "Full 32-bit float precision for GPUs without FP16 support or high-accuracy math.",
+  "Legacy Heavy": "Older 13B architecture requiring large VRAM; useful for comparing model generations.",
+  "Vision":       "Multimodal model capable of understanding and describing images alongside text.",
+  "Workstation":  "Massive 70B workstation class requiring 48GB–64GB+ VRAM or Unified Memory.",
+};
+
 export const HIGHER_MODELS = {
   // Qwen (default family) — smallest to largest
-  "qwen-0.5b":     { id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",        role: "Nano-Safe",   label: "Qwen 2.5 0.5B (Nano-Safe • Ultra-Light)",   vramMinMB: 512,   group: "featured" },
-  "qwen-1.5b":     { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",        role: "Fast Chat",   label: "Qwen 2.5 1.5B (Fast Chat • Light)",         vramMinMB: 1200,  group: "featured" },
-  "qwen-3b":       { id: "Qwen2.5-3B-Instruct-q4f16_1-MLC",          role: "Balanced",    label: "Qwen 2.5 3B (Balanced • Standard)",         vramMinMB: 2500,  group: "featured" },
-  "qwen-7b":       { id: "Qwen2.5-7B-Instruct-q4f16_1-MLC",          role: "All-Rounder", label: "Qwen 2.5 7B (All-Rounder • High RAM)",      vramMinMB: 4500,  group: "featured" },
-  "qwen-coder-7b": { id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC",    role: "Coding",      label: "Qwen 2.5 Coder 7B (Coding • High RAM)",     vramMinMB: 5107,  group: "featured" },
-  "qwen3-8b":      { id: "Qwen3-8B-q4f16_1-MLC",                     role: "Hybrid Think",label: "Qwen 3 8B (Hybrid Think • High RAM)",       vramMinMB: 5696,  group: "featured" },
-  "qwen3.5-9b":    { id: "Qwen3.5-9B-q4f16_1-MLC",                   role: "Flagship",    label: "Qwen 3.5 9B (Flagship • High RAM)",         vramMinMB: 6433,  group: "featured" },
+  "qwen-0.5b":     { id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",        role: "Nano-Safe",    label: "Qwen 2.5 0.5B (Nano-Safe • Ultra-Light)",    vramMinMB: 512,   group: "featured" },
+  "qwen-1.5b":     { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",        role: "Fast Chat",    label: "Qwen 2.5 1.5B (Fast Chat • Light)",          vramMinMB: 1200,  group: "featured" },
+  "qwen-3b":       { id: "Qwen2.5-3B-Instruct-q4f16_1-MLC",          role: "Balanced",     label: "Qwen 2.5 3B (Balanced • Standard)",          vramMinMB: 2500,  group: "featured" },
+  "qwen-7b":       { id: "Qwen2.5-7B-Instruct-q4f16_1-MLC",          role: "All-Rounder",  label: "Qwen 2.5 7B (All-Rounder • High RAM)",       vramMinMB: 4500,  group: "featured" },
+  "qwen-coder-7b": { id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC",    role: "Coding",       label: "Qwen 2.5 Coder 7B (Coding • High RAM)",      vramMinMB: 5107,  group: "featured" },
+  "qwen3-8b":      { id: "Qwen3-8B-q4f16_1-MLC",                     role: "Hybrid Think", label: "Qwen 3 8B (Hybrid Think • High RAM)",        vramMinMB: 5696,  group: "featured" },
+  "qwen3.5-9b":    { id: "Qwen3.5-9B-q4f16_1-MLC",                   role: "Flagship",     label: "Qwen 3.5 9B (Flagship • High RAM)",          vramMinMB: 6433,  group: "featured" },
   // DeepSeek / Gemma / Llama — standard to heavy decision tiers
-  "deepseek-7b":   { id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",  role: "Reasoning",   label: "DeepSeek-R1 Qwen 7B (Reasoning • High RAM)",vramMinMB: 4500,  group: "featured" },
-  "deepseek-8b":   { id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", role: "Deep Logic",  label: "DeepSeek-R1 Llama 8B (Deep Logic • High RAM)", vramMinMB: 5001, group: "featured" },
-  "gemma-9b":      { id: "gemma-2-9b-it-q4f16_1-MLC",                role: "Writing",     label: "Gemma 2 9B (Writing • High RAM)",           vramMinMB: 6422,  group: "featured" },
-  "llama-1b":      { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",        role: "Ultra-Fast",  label: "Llama 3.2 1B (Ultra-Fast • Light)",         vramMinMB: 1000,  group: "featured" },
-  "llama-3b":      { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",        role: "General",     label: "Llama 3.2 3B (General • Standard)",         vramMinMB: 2500,  group: "featured" },
-  "llama-8b":      { id: "Llama-3.1-8B-Instruct-q4f32_1-MLC",        role: "F32 Precise", label: "Llama 3.1 8B (F32 Precise • High RAM)",     vramMinMB: 5000,  group: "featured" },
-  "llama-13b":     { id: "Llama-2-13b-chat-hf-q4f16_1-MLC",          role: "Legacy Heavy",label: "Llama 2 13B (Legacy Heavy • Very High RAM)",vramMinMB: 11814, group: "featured" },
-  "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       role: "Workstation", label: "Llama 3.1 70B (Workstation • Extreme RAM)", vramMinMB: 31153, group: "featured" },
-  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "Vision",      label: "Phi 3.5 Vision (Vision • High RAM)",        vramMinMB: 3952,  group: "featured" },
+  "deepseek-7b":   { id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",  role: "Reasoning",    label: "DeepSeek-R1 Qwen 7B (Reasoning • High RAM)", vramMinMB: 4500,  group: "featured" },
+  "deepseek-8b":   { id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", role: "Deep Logic",   label: "DeepSeek-R1 Llama 8B (Deep Logic • High RAM)", vramMinMB: 5001, group: "featured" },
+  "gemma-9b":      { id: "gemma-2-9b-it-q4f16_1-MLC",                role: "Writing",      label: "Gemma 2 9B (Writing • High RAM)",            vramMinMB: 6422,  group: "featured" },
+  "llama-1b":      { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",        role: "Ultra-Fast",   label: "Llama 3.2 1B (Ultra-Fast • Light)",          vramMinMB: 1000,  group: "featured" },
+  "llama-3b":      { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",        role: "General",      label: "Llama 3.2 3B (General • Standard)",          vramMinMB: 2500,  group: "featured" },
+  "llama-8b":      { id: "Llama-3.1-8B-Instruct-q4f32_1-MLC",        role: "F32 Precise",  label: "Llama 3.1 8B (F32 Precise • High RAM)",      vramMinMB: 5000,  group: "featured" },
+  "llama-13b":     { id: "Llama-2-13b-chat-hf-q4f16_1-MLC",          role: "Legacy Heavy", label: "Llama 2 13B (Legacy Heavy • Very High RAM)", vramMinMB: 11814, group: "featured" },
+  "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       role: "Workstation",  label: "Llama 3.1 70B (Workstation • Extreme RAM)",  vramMinMB: 31153, group: "featured" },
+  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "Vision",       label: "Phi 3.5 Vision (Vision • High RAM)",         vramMinMB: 3952,  group: "featured" },
 };
 
 const VERIFIED_VRAM_STORAGE_KEY = "pulse_verified_vram_mb_v1";
@@ -81,9 +101,13 @@ function inferModelRole(modelId, vramMinMB) {
   }
 
   for (const key of Object.keys(HIGHER_MODELS)) {
-    const vram = HIGHER_MODELS[key].vramMinMB || 0;
-    HIGHER_MODELS[key].highRam = vram >= 4000;
-    HIGHER_MODELS[key].extremeRam = vram >= 20000;
+    const entry = HIGHER_MODELS[key];
+    const vram = entry.vramMinMB || 0;
+    const role = entry.role || inferModelRole(entry.id, vram);
+    entry.role = role;
+    entry.why = ROLE_DESCRIPTIONS[role] || ROLE_DESCRIPTIONS["General"];
+    entry.highRam = vram >= 4000;
+    entry.extremeRam = vram >= 20000;
   }
 })();
 
