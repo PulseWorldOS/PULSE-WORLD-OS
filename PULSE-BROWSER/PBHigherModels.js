@@ -155,6 +155,15 @@ export function getF32FallbackModelId(modelId) {
   return null;
 }
 
+export function resolveModelIdForGPU(modelId, gpuInfo) {
+  if (!modelId) return modelId;
+  if (gpuInfo && gpuInfo.supported && gpuInfo.hasF16 === false) {
+    const f32Id = getF32FallbackModelId(modelId);
+    if (f32Id) return f32Id;
+  }
+  return modelId;
+}
+
 // Physical VRAM probe up to 8 GB with PCIe spillover detection
 export async function probeUsableVRAM({
   maxProbeGB = 8,
@@ -322,290 +331,24 @@ function getVerifiedVRAM(hardwareSignature) {
   return 0;
 }
 
-export function getF16PreferredModelId(modelId) {
-  if (!modelId || typeof modelId !== "string") return null;
-  const candidates = [
-    modelId.replace("-q4f32_1-", "-q4f16_1-"),
-    modelId.replace("-q4f32_1-", "-q4f16_0-"),
-    modelId.replace("-q0f32-", "-q0f16-"),
-    modelId.replace("-q3f32_1-", "-q3f16_1-"),
-  ];
-  for (const cand of candidates) {
-    if (cand !== modelId && PREBUILT_MODEL_ID_SET.has(cand)) {
-      return cand;
-    }
-  }
-  return null;
-}
-
-export function resolveModelIdForGPU(modelId, gpuInfo) {
-  if (!modelId) return modelId;
-  if (gpuInfo && gpuInfo.supported) {
-    // Legacy GPU without FP16 -> fallback to F32
-    if (gpuInfo.hasF16 === false) {
-      const f32Id = getF32FallbackModelId(modelId);
-      if (f32Id) return f32Id;
-    } else {
-      // Modern GPU with FP16 -> auto-upgrade any F32 model ID to fast F16!
-      const f16Id = getF16PreferredModelId(modelId);
-      if (f16Id) return f16Id;
-    }
-  }
-  return modelId;
-}
-
-// Call this whenever a higher-memory AI model loads (and optionally after a successful inference turn!)
-export function promoteVerifiedVRAM(
-  loadedModelVramMB,
-  gpuInfo,
-  {
-    modelId = "",
-    verifiedInferenceTurn = false, // true if called after completing a real prompt/reply without OOM
-    kvHeadroomMB = 512,            // accounts for OS + active KV cache proven alongside the weights
-  } = {}
-) {
+// Call this whenever a higher-memory AI model loads successfully!
+export function promoteVerifiedVRAM(loadedModelVramMB, gpuInfo) {
   try {
-    if (typeof localStorage === "undefined" || !loadedModelVramMB || loadedModelVramMB <= 0) {
-      return null;
-    }
-
-    const activeGpu =
-      gpuInfo ||
-      (typeof gpuContext !== "undefined" && gpuContext?.capacity ? gpuContext.capacity : {});
-
-    // 1. Hardware fingerprint (resets automatically if user swaps GPUs or browsers)
-    const signature = `${activeGpu?.vendor || ""}|${activeGpu?.description || ""}|f16:${
-      activeGpu?.hasF16 !== false ? 1 : 0
-    }`;
-
-    const existing = getVerifiedRecord(signature);
-    const currentVerifiedMB = existing?.verifiedMB || 0;
-
-    // 2. Calculate proven capacity (model weights + proven KV headroom if an inference turn completed)
-    const provenMB = Math.round(
-      loadedModelVramMB + (verifiedInferenceTurn ? kvHeadroomMB : 0)
-    );
-
-    // 3. Only promote if this exceeds what we've already proven (or upgrades load-only -> turn-verified)
-    const shouldUpgrade =
-      provenMB > currentVerifiedMB ||
-      (verifiedInferenceTurn && !existing?.turnVerified && provenMB >= currentVerifiedMB);
-
-    if (!shouldUpgrade) {
-      return existing;
-    }
-
-    const record = {
-      signature,
-      verifiedMB: Math.max(provenMB, currentVerifiedMB),
-      turnVerified: Boolean(verifiedInferenceTurn || existing?.turnVerified),
-      lastProvenModelId: modelId || existing?.lastProvenModelId || "",
-      updatedAt: Date.now(),
-    };
-
-    localStorage.setItem(VERIFIED_VRAM_STORAGE_KEY, JSON.stringify(record));
-
-    // 4. Live-sync runtime globals & front-page GPU status line immediately
-    if (typeof gpuContext !== "undefined" && gpuContext?.capacity) {
-      gpuContext.capacity.verifiedMB = record.verifiedMB;
-      gpuContext.capacity.vramMB = Math.max(
-        gpuContext.capacity.vramMB || 0,
-        record.verifiedMB
-      );
-      gpuContext.capacity.tier =
-        gpuContext.capacity.vramMB >= 7000
-          ? "powerhouse"
-          : gpuContext.capacity.vramMB >= 3200
-          ? "standard"
-          : "constrained";
-    }
-
-    if (typeof gpuCapabilitySize !== "undefined") {
-      gpuCapabilitySize = Math.max(Number(gpuCapabilitySize) || 0, record.verifiedMB);
-    }
-
-    if (
-      typeof renderHigherStatusPanel === "function" &&
-      typeof higherLastStatus !== "undefined" &&
-      higherLastStatus
-    ) {
-      renderHigherStatusPanel({
-        ...higherLastStatus,
-        models: serializeModelsList(gpuContext?.capacity || activeGpu),
-        gpuInfo: {
-          ...(higherLastStatus.gpuInfo || {}),
-          verifiedMB: record.verifiedMB,
-          vramMB: Math.max(higherLastStatus.gpuInfo?.vramMB || 0, record.verifiedMB),
-        },
-      });
-    }
-
-    return record;
-  } catch (_) {
-    return null;
-  }
-}
-
-// Call this in your catch() block if a model throws Out-Of-Memory / device.lost!
-export function demoteVerifiedVRAM(failedModelVramMB, gpuInfo) {
-  try {
-    if (typeof localStorage === "undefined" || !failedModelVramMB) return;
-    const activeGpu =
-      gpuInfo ||
-      (typeof gpuContext !== "undefined" && gpuContext?.capacity ? gpuContext.capacity : {});
-    const signature = `${activeGpu?.vendor || ""}|${activeGpu?.description || ""}|f16:${
-      activeGpu?.hasF16 !== false ? 1 : 0
-    }`;
-
-    const existing = getVerifiedRecord(signature);
-    if (!existing) return;
-
-    // Step ceiling safely down below the model that crashed
-    const safeStepDownMB = Math.max(1024, Math.round(failedModelVramMB - 600));
-    if (existing.verifiedMB >= failedModelVramMB) {
+    if (typeof localStorage === "undefined" || !loadedModelVramMB) return;
+    const signature = `${gpuInfo?.vendor || ""}|${gpuInfo?.description || ""}`;
+    const current = getVerifiedVRAM(signature);
+    if (loadedModelVramMB > current) {
       localStorage.setItem(
         VERIFIED_VRAM_STORAGE_KEY,
         JSON.stringify({
-          ...existing,
-          verifiedMB: safeStepDownMB,
-          turnVerified: false,
+          signature,
+          verifiedMB: Math.round(loadedModelVramMB),
           updatedAt: Date.now(),
         })
       );
     }
   } catch (_) {}
 }
-
-
-// Normalizes any model entry to F16 on F16-capable GPUs (or F32 on legacy GPUs)
-function resolveEntryForGPU(key, entry, supportsF16) {
-  const isF32 = /f32/i.test(entry.id);
-
-  if (supportsF16 && isF32) {
-    const f16Id = getF16PreferredModelId(entry.id);
-    if (f16Id) {
-      const match = Object.entries(HIGHER_MODELS).find(([_, m]) => m.id === f16Id);
-      if (match) return { key: match[0], entry: match[1] };
-    }
-    const halfVram = Math.round((entry.vramMinMB || 4000) / 2);
-    return {
-      key: f16Id || key,
-      entry: {
-        ...entry,
-        id: f16Id || entry.id.replace(/f32/i, "f16"),
-        label: (entry.label || "").replace(/f32/gi, "f16"),
-        vramMinMB: halfVram,
-        highRam: halfVram >= 4000,
-      },
-    };
-  }
-
-  if (!supportsF16 && !isF32) {
-    const f32Id = getF32FallbackModelId(entry.id);
-    if (f32Id) {
-      const match = Object.entries(HIGHER_MODELS).find(([_, m]) => m.id === f32Id);
-      if (match) return { key: match[0], entry: match[1] };
-    }
-  }
-
-  return { key, entry };
-}
-
-// Returns up to 8 top-fitting F16 models across distinct roles (Flagship, Coding, Reasoning, Vision, etc.)
-export function getRecommendedModelsForGPU(
-  gpuInfo,
-  { reserveMB = 700, limit = 8 } = {}
-) {
-  if (!gpuInfo || !gpuInfo.supported) {
-    return [HIGHER_FALLBACK_KEY];
-  }
-
-  const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
-  const supportsF16 = gpuInfo.hasF16 !== false;
-
-  // Convert any F32 entry into its fast F16 twin & deduplicate so all 8 slots stay full
-  const seenIds = new Set();
-  const normalized = [];
-  for (const [rawKey, rawEntry] of Object.entries(HIGHER_MODELS)) {
-    const resolved = resolveEntryForGPU(rawKey, rawEntry, supportsF16);
-    if (!seenIds.has(resolved.entry.id)) {
-      seenIds.add(resolved.entry.id);
-      normalized.push(resolved);
-    }
-  }
-
-  const fitting = normalized
-    .filter(({ entry }) => (entry.vramMinMB || 0) <= budgetMB)
-    .sort((a, b) => {
-      const featDiff =
-        (b.entry.group === "featured" ? 1 : 0) - (a.entry.group === "featured" ? 1 : 0);
-      if (featDiff !== 0) return featDiff;
-      return (b.entry.vramMinMB || 0) - (a.entry.vramMinMB || 0);
-    });
-
-  if (fitting.length === 0) return [HIGHER_FALLBACK_KEY];
-
-  // Pass 1: Pick the best F16 model per distinct role first
-  const seenRoles = new Set();
-  const pickedKeys = [];
-  for (const { key, entry } of fitting) {
-    const role = entry.role || "General";
-    if (!seenRoles.has(role)) {
-      seenRoles.add(role);
-      pickedKeys.push(key);
-      if (pickedKeys.length >= limit) return pickedKeys;
-    }
-  }
-
-  // Pass 2: Fill remaining slots up to 8 with the next strongest F16 models
-  const pickedSet = new Set(pickedKeys);
-  for (const { key } of fitting) {
-    if (!pickedSet.has(key)) {
-      pickedSet.add(key);
-      pickedKeys.push(key);
-      if (pickedKeys.length >= limit) break;
-    }
-  }
-
-  return pickedKeys;
-}
-
-export function serializeModelsList(gpuInfo = null) {
-  const supportsF16 = !gpuInfo || gpuInfo.hasF16 !== false;
-  const budgetMB =
-    gpuInfo && gpuInfo.supported
-      ? Math.max(512, (gpuInfo.vramMB || 0) - 700)
-      : 1500;
-
-  const recommendedSet = new Set(
-    getRecommendedModelsForGPU(gpuInfo, { reserveMB: 700, limit: 8 })
-  );
-
-  const seenIds = new Set();
-  const list = [];
-
-  for (const [rawKey, rawEntry] of Object.entries(HIGHER_MODELS)) {
-    const { key, entry } = resolveEntryForGPU(rawKey, rawEntry, supportsF16);
-    if (seenIds.has(entry.id)) continue;
-    seenIds.add(entry.id);
-
-    list.push({
-      key,
-      id: entry.id,
-      role: entry.role || "General",
-      why: entry.why || "",
-      label: entry.label,
-      vramMinMB: entry.vramMinMB,
-      highRam: Boolean(entry.highRam),
-      extremeRam: Boolean(entry.extremeRam),
-      recommended: recommendedSet.has(key) || (entry.vramMinMB || 0) <= budgetMB,
-      group: entry.group || "all",
-    });
-  }
-
-  return list;
-}
-
 
 export async function detectGPUCapacity({ runProbe = true } = {}) {
   try {
