@@ -220,51 +220,125 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
   if (!fileInput || !attachBtn || !textInput) return;
 
-  // Resize image to max 512x512 JPEG so Phi-3.5 Vision runs fast & stays light on VRAM
-  function compressImageToDataUrl(file, maxDim = 512) {
+  function formatBytes(bytes) {
+    if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function blobToDataUrl(blob) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  // Integrated TinyPNG-style WebP compression + 512px max dimension scaling
+  async function compressImageTinyPNGStyle(blob, maxDim = 512) {
+    return new Promise((resolve) => {
+      const objectUrl = URL.createObjectURL(blob);
+      const img = new Image();
+
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        try {
           const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
           const w = Math.round(img.width * scale);
           const h = Math.round(img.height * scale);
+
           const canvas = document.createElement("canvas");
           canvas.width = w;
           canvas.height = h;
+
           const ctx = canvas.getContext("2d");
           ctx.drawImage(img, 0, 0, w, h);
-          resolve({
-            dataUrl: canvas.toDataURL("image/jpeg", 0.88),
-            width: w,
-            height: h,
-            name: file.name || "pasted-image.jpg",
-          });
-        };
-        img.onerror = reject;
-        img.src = e.target.result;
+
+          canvas.toBlob(
+            async (compressed) => {
+              const finalBlob = compressed || blob;
+              const dataUrl = await blobToDataUrl(finalBlob);
+              const savedPct =
+                blob.size > 0
+                  ? Math.max(0, Math.round((1 - finalBlob.size / blob.size) * 100))
+                  : 0;
+
+              resolve({
+                blob: finalBlob,
+                dataUrl,
+                width: w,
+                height: h,
+                originalBytes: blob.size,
+                compressedBytes: finalBlob.size,
+                savedPct,
+                name: blob.name || "vision-reference.webp",
+              });
+            },
+            "image/webp",
+            0.82
+          );
+        } catch (err) {
+          console.warn("Compression failed, fallback to original blob:", err);
+          blobToDataUrl(blob).then((dataUrl) =>
+            resolve({
+              blob,
+              dataUrl,
+              width: img.width || 512,
+              height: img.height || 512,
+              originalBytes: blob.size,
+              compressedBytes: blob.size,
+              savedPct: 0,
+              name: blob.name || "vision-reference",
+            })
+          );
+        }
       };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        console.warn("Image load failed during compression, fallback.");
+        blobToDataUrl(blob).then((dataUrl) =>
+          resolve({
+            blob,
+            dataUrl,
+            width: 512,
+            height: 512,
+            originalBytes: blob.size,
+            compressedBytes: blob.size,
+            savedPct: 0,
+            name: blob.name || "vision-reference",
+          })
+        );
+      };
+
+      img.src = objectUrl;
     });
   }
 
   async function handleImageFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
-      const resized = await compressImageToDataUrl(file, 512);
-      pendingVisionDataUrl = resized.dataUrl;
-      if (thumbEl) thumbEl.src = resized.dataUrl;
+      const result = await compressImageTinyPNGStyle(file, 512);
+      pendingVisionDataUrl = result.dataUrl;
+
+      if (thumbEl) thumbEl.src = result.dataUrl;
       if (metaEl) {
-        metaEl.textContent = `👁️ ${resized.name} (${resized.width}×${resized.height}) — Ready for Phi Vision`;
+        const savingsBadge =
+          result.savedPct > 0
+            ? ` • ${formatBytes(result.originalBytes)} → ${formatBytes(
+                result.compressedBytes
+              )} (-${result.savedPct}%)`
+            : "";
+        metaEl.textContent = `👁️ ${result.name} (${result.width}×${result.height}${savingsBadge})`;
       }
       if (previewStrip) previewStrip.style.display = "flex";
       attachBtn.style.borderColor = "#5dff9e";
       attachBtn.style.color = "#5dff9e";
 
       if (!textInput.value.trim()) {
-        textInput.placeholder = "Describe cartoon remix or press Send to build SVG avatar...";
+        textInput.placeholder =
+          "Describe cartoon remix or press Send to build SVG avatar...";
       }
     } catch (err) {
       console.warn("Vision image load failed:", err);
@@ -337,6 +411,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     };
   };
 })();
+
 
 function pulsepalSpeak(message) {
   console.log(message);
