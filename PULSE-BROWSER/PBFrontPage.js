@@ -987,7 +987,7 @@ function detectGuaranteedHighVRAM(rendererString) {
 
   // Guaranteed 32GB+ Models
   if (/\b(r9700|rtx\s*5090d?|w6800|w7800|w7900|a6000|rtx\s*(pro\s*)?(4500|5000|6000))\b/i.test(rendererString)) {
-    return 32,768;
+    return 32768;
   }
 
   // Guaranteed 20GB - 24GB Models
@@ -997,7 +997,7 @@ function detectGuaranteedHighVRAM(rendererString) {
 
   // Guaranteed 16GB Models (Excludes split SKUs like 9060 XT, 5060 Ti, 4060 Ti)
   if (/\b(9070(\s*xt)?|7600\s*xt|7800\s*xt|7900\s*gre|6800(\s*xt)?|690\s*xt|5070\s*ti|5080|4070\s*ti\s*super|4080(\s*super)?|a4000)\b/i.test(rendererString)) {
-    return 16,384;
+    return 16384;
   }
 
   return null;
