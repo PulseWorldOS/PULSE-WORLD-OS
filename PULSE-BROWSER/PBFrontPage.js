@@ -3065,8 +3065,8 @@ if (CompanionConsoleSend) {
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
-    const text = CompanionConsoleInput.value.toLowerCase().trim();
-
+    const text = CompanionConsoleInput.value.trim();
+    
     // Check if an image is attached/pasted BEFORE returning on empty text!
     const hasPendingVisionImage = Boolean(
       document.getElementById("higherVisionPreviewStrip")?.style.display === "flex" ||
@@ -4311,6 +4311,7 @@ let socketsRunOnce = false;
     if (HigherAuthority) {
       if (HigherAuthorityShown) {
         pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
+        CompanionConsoleInput.placeholder = "Ask AI Overmind or PW Reverse-Vision 1.0...";
         HigherAuthority.textContent = "🧠";
         higherVisionAttachBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
@@ -4322,7 +4323,8 @@ let socketsRunOnce = false;
         // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
         // initHigherAIConsoleOnTabStart(true);
       } else {
-        pbPulseDetailsEarn.src = "PulsePalDetails.mp4";
+        pbPulseDetailsEarn.src = "PulsePalDetails.mp4";        
+        CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
         HigherAuthority.textContent = "🌐";
         higherVisionAttachBtn.style.display = "none";
         PBBunker.style.display = "inline-flex";
@@ -4480,6 +4482,7 @@ let socketsRunOnce = false;
       HigherAuthority.onclick = async () => {
         if (!HigherAuthorityShown) {
           HigherAuthorityShown = true;
+          CompanionConsoleInput.placeholder = "Ask AI Overmind or PW Reverse-Vision 1.0...";
           HigherPanelSwitch.style.display = "block"
           if (HigherStatusPanel) {
             HigherPanelSwitch.style.opacity = "0.3";
@@ -4500,6 +4503,7 @@ let socketsRunOnce = false;
           // initHigherAIConsoleOnTabStart(true);
         } else {
           HigherAuthorityShown = false;
+          CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
           HigherPanelSwitch.style.display = "none"
           pbPulseDetailsEarn.src = "PulsePalDetails.mp4";
           HigherAuthority.textContent = "🌐";
