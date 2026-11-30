@@ -5406,7 +5406,7 @@ async function pbRenderStorageStats2(history) {
     if (ratio >= .40) ColorA = "gold";
     if (ratio >= .70) ColorA = "orange";
     if (ratio >= .90) ColorA = "red";
-    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}/${gpuCapabilitySizeGB} GB GPU</span>`;
+    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}/${gpuCapabilitySizeGB} GB VRAM</span>`;
   }
 
   // ⭐ Dynamic color zones
