@@ -3085,10 +3085,12 @@ async function probeUsableVRAM({
   if (!navigator.gpu) {
     throw new Error("WebGPU is not supported in this browser.");
   }
-
-  const adapter = await navigator.gpu.requestAdapter({
-    powerPreference: "high-performance",
-  });
+  // 1. Detect Windows once at startup
+  const isWindows = navigator.userAgentData?.platform === "Windows" || 
+                    /Windows/i.test(navigator.userAgent);
+  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+  const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+  const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) {
     throw new Error("No WebGPU adapter found.");
   }
