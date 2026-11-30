@@ -799,7 +799,12 @@ let gpuContext = null;
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
-  const adapter = await navigator.gpu.requestAdapter();
+  // 1. Detect Windows once at startup
+  const isWindows = navigator.userAgentData?.platform === "Windows" || 
+                    /Windows/i.test(navigator.userAgent);
+  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+  const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+  const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
   const GPUCapacity = await detectGPUCapacity(adapter);
   const device = await adapter.requestDevice();

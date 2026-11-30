@@ -88,7 +88,12 @@ export async function detectGPUCapacity() {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
     }
-    const adapter = await navigator.gpu.requestAdapter();
+    // 1. Detect Windows once at startup
+    const isWindows = navigator.userAgentData?.platform === "Windows" || 
+                      /Windows/i.test(navigator.userAgent);
+    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+    const adapter = await navigator.gpu.requestAdapter(adapterOptions);
     if (!adapter) {
       return { supported: false, reason: "No GPU adapter found" };
     }

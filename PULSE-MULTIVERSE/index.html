@@ -914,7 +914,12 @@ async function initWebGPUCompute() {
       PulseRealm.PulseWebGPU = false;
       return null;
     }
-    const adapter = await navigator.gpu.requestAdapter();
+    // 1. Detect Windows once at startup
+    const isWindows = navigator.userAgentData?.platform === "Windows" || 
+                      /Windows/i.test(navigator.userAgent);
+    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+    const adapter = await navigator.gpu.requestAdapter(adapterOptions);
     if (!adapter) {
       gpuEnabled = "WebGL";
       PulseRealm.PulseWebGPU = false;
