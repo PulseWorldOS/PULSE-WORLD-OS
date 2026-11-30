@@ -2521,12 +2521,18 @@ function renderHigherStatusPanel(status, checkingText) {
 
     const supportsF16 = gpu.hasF16 !== false;
 
-  // Hide bloated f32 duplicates on f16-capable GPUs (keep f32 only if GPU lacks shader-f16)
-  const visibleModels = models.filter((m) => {
-    const isF32 = /f32/i.test(m.id || m.key);
-    if (supportsF16 && isF32) return false;
-    return true;
-  });
+    // Hide bloated f32 duplicates on f16-capable GPUs (keep f32 only if GPU lacks shader-f16)
+    const visibleModels = models
+      .filter((m) => {
+        const isF32 = /f32/i.test(m.id || m.key);
+        if (supportsF16 && isF32) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const nameA = a.name || a.label || a.id || a.key || '';
+        const nameB = b.name || b.label || b.id || b.key || '';
+        return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+      });
 
   // Top 5 highest-capability models that safely fit this GPU, with Phi-3.5 Vision pinned at #1!
   const fittingModels = visibleModels
