@@ -5402,7 +5402,7 @@ async function pbRenderStorageStats2(history) {
     const GpuBuffer = higherAIGpuGB ?? 0;
     const ratio = GpuBuffer/gpuCapabilitySizeGB;
     // ⭐ Dynamic color zones
-    let ColorA = "lightgreen";
+    let ColorA = "#7fdfff";
     if (ratio >= .40) ColorA = "gold";
     if (ratio >= .70) ColorA = "orange";
     if (ratio >= .90) ColorA = "red";
