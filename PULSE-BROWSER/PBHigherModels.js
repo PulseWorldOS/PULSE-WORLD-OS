@@ -477,24 +477,24 @@ export function demoteVerifiedVRAM(failedModelVramMB, gpuInfo) {
 }
 
 
-// Call this whenever a higher-memory AI model loads successfully!
-export function promoteVerifiedVRAM(loadedModelVramMB, gpuInfo) {
-  try {
-    if (typeof localStorage === "undefined" || !loadedModelVramMB) return;
-    const signature = `${gpuInfo?.vendor || ""}|${gpuInfo?.description || ""}`;
-    const current = getVerifiedVRAM(signature);
-    if (loadedModelVramMB > current) {
-      localStorage.setItem(
-        VERIFIED_VRAM_STORAGE_KEY,
-        JSON.stringify({
-          signature,
-          verifiedMB: Math.round(loadedModelVramMB),
-          updatedAt: Date.now(),
-        })
-      );
-    }
-  } catch (_) {}
-}
+// // Call this whenever a higher-memory AI model loads successfully!
+// export function promoteVerifiedVRAM(loadedModelVramMB, gpuInfo) {
+//   try {
+//     if (typeof localStorage === "undefined" || !loadedModelVramMB) return;
+//     const signature = `${gpuInfo?.vendor || ""}|${gpuInfo?.description || ""}`;
+//     const current = getVerifiedVRAM(signature);
+//     if (loadedModelVramMB > current) {
+//       localStorage.setItem(
+//         VERIFIED_VRAM_STORAGE_KEY,
+//         JSON.stringify({
+//           signature,
+//           verifiedMB: Math.round(loadedModelVramMB),
+//           updatedAt: Date.now(),
+//         })
+//       );
+//     }
+//   } catch (_) {}
+// }
 
 // Normalizes any model entry to F16 on F16-capable GPUs (or F32 on legacy GPUs)
 function resolveEntryForGPU(key, entry, supportsF16) {
