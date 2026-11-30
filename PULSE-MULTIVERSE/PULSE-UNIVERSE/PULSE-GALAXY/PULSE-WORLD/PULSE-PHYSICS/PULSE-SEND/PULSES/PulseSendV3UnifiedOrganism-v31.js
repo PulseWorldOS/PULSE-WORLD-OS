@@ -439,12 +439,19 @@ function runEvolutionComputeLoopV31({ pattern, lineage, payload, mode, band }) {
   const payloadSize = payload && typeof payload === "object"
     ? Object.keys(payload).length
     : 0;
+  const safePattern =
+    Array.isArray(pattern) || typeof pattern === "string"
+      ? pattern
+      : [];
 
   const maxPattern = 64;
   const maxLineage = 16;
   const maxPayload = 32;
 
-  const patternScore = clamp01(pattern.length / maxPattern);
+  let lengthofPattern = 0;
+  if (safePattern) lengthofPattern = safePattern.length;
+
+  const patternScore = clamp01(lengthofPattern / maxPattern);
   const lineageScore = clamp01(lineageDepth / maxLineage);
   const payloadScore = clamp01(payloadSize / maxPayload);
 
