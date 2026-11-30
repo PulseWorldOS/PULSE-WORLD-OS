@@ -3078,7 +3078,7 @@ function getReadableName(url) {
  */
 
 async function probeUsableVRAM({
-  maxProbeGB = 16,
+  maxProbeGB = 8,
   chunkMB = 256,
   spikeFactor = 3.5,
 } = {}) {
