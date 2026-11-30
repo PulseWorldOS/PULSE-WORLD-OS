@@ -6,24 +6,25 @@ import { prebuiltAppConfig } from "./OvermindPrimes.js";
 
 export const HIGHER_MODELS = {
   // Qwen (default family) — smallest to largest
-  "qwen-0.5b":     { id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",        label: "Qwen 2.5 0.5B (Ultra-Light)",     vramMinMB: 512,   group: "featured" },
-  "qwen-1.5b":     { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",        label: "Qwen 2.5 1.5B (Light)",           vramMinMB: 1200,  group: "featured" },
-  "qwen-3b":       { id: "Qwen2.5-3B-Instruct-q4f16_1-MLC",          label: "Qwen 2.5 3B (Standard)",          vramMinMB: 2500,  group: "featured" },
-  "qwen-7b":       { id: "Qwen2.5-7B-Instruct-q4f16_1-MLC",          label: "Qwen 2.5 7B (High RAM)",          vramMinMB: 4500,  group: "featured" },
-  "qwen-coder-7b": { id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC",    label: "Qwen 2.5 Coder 7B (High RAM)",    vramMinMB: 5107,  group: "featured" },
-  "qwen3-8b":      { id: "Qwen3-8B-q4f16_1-MLC",                     label: "Qwen 3 8B (High RAM)",            vramMinMB: 5696,  group: "featured" },
-  "qwen3.5-9b":    { id: "Qwen3.5-9B-q4f16_1-MLC",                   label: "Qwen 3.5 9B (Max Qwen • High RAM)", vramMinMB: 6433, group: "featured" },
+  "qwen-0.5b":     { id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",        role: "Nano-Safe",   label: "Qwen 2.5 0.5B (Nano-Safe • Ultra-Light)",   vramMinMB: 512,   group: "featured" },
+  "qwen-1.5b":     { id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",        role: "Fast Chat",   label: "Qwen 2.5 1.5B (Fast Chat • Light)",         vramMinMB: 1200,  group: "featured" },
+  "qwen-3b":       { id: "Qwen2.5-3B-Instruct-q4f16_1-MLC",          role: "Balanced",    label: "Qwen 2.5 3B (Balanced • Standard)",         vramMinMB: 2500,  group: "featured" },
+  "qwen-7b":       { id: "Qwen2.5-7B-Instruct-q4f16_1-MLC",          role: "All-Rounder", label: "Qwen 2.5 7B (All-Rounder • High RAM)",      vramMinMB: 4500,  group: "featured" },
+  "qwen-coder-7b": { id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC",    role: "Coding",      label: "Qwen 2.5 Coder 7B (Coding • High RAM)",     vramMinMB: 5107,  group: "featured" },
+  "qwen3-8b":      { id: "Qwen3-8B-q4f16_1-MLC",                     role: "Hybrid Think",label: "Qwen 3 8B (Hybrid Think • High RAM)",       vramMinMB: 5696,  group: "featured" },
+  "qwen3.5-9b":    { id: "Qwen3.5-9B-q4f16_1-MLC",                   role: "Flagship",    label: "Qwen 3.5 9B (Flagship • High RAM)",         vramMinMB: 6433,  group: "featured" },
   // DeepSeek / Gemma / Llama — standard to heavy decision tiers
-  "deepseek-7b":   { id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",  label: "DeepSeek-R1 Qwen 7B (High RAM)",  vramMinMB: 4500,  group: "featured" },
-  "deepseek-8b":   { id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", label: "DeepSeek-R1 Llama 8B (High RAM)", vramMinMB: 5001,  group: "featured" },
-  "gemma-9b":      { id: "gemma-2-9b-it-q4f16_1-MLC",                label: "Gemma 2 9B (High RAM)",           vramMinMB: 6422,  group: "featured" },
-  "llama-1b":      { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",        label: "Llama 3.2 1B (Light)",            vramMinMB: 1000,  group: "featured" },
-  "llama-3b":      { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",        label: "Llama 3.2 3B (Standard)",         vramMinMB: 2500,  group: "featured" },
-  "llama-8b":      { id: "Llama-3.1-8B-Instruct-q4f32_1-MLC",        label: "Llama 3.1 8B (High RAM)",         vramMinMB: 5000,  group: "featured" },
-  "llama-13b":     { id: "Llama-2-13b-chat-hf-q4f16_1-MLC",          label: "Llama 2 13B (Very High RAM)",     vramMinMB: 11814, group: "featured" },
-  "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       label: "Llama 3.1 70B (Extreme RAM)",     vramMinMB: 31153, group: "featured" },
-  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      label: "Phi 3.5 Vision (High RAM)",       vramMinMB: 3952,  group: "featured" },
+  "deepseek-7b":   { id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",  role: "Reasoning",   label: "DeepSeek-R1 Qwen 7B (Reasoning • High RAM)",vramMinMB: 4500,  group: "featured" },
+  "deepseek-8b":   { id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", role: "Deep Logic",  label: "DeepSeek-R1 Llama 8B (Deep Logic • High RAM)", vramMinMB: 5001, group: "featured" },
+  "gemma-9b":      { id: "gemma-2-9b-it-q4f16_1-MLC",                role: "Writing",     label: "Gemma 2 9B (Writing • High RAM)",           vramMinMB: 6422,  group: "featured" },
+  "llama-1b":      { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",        role: "Ultra-Fast",  label: "Llama 3.2 1B (Ultra-Fast • Light)",         vramMinMB: 1000,  group: "featured" },
+  "llama-3b":      { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",        role: "General",     label: "Llama 3.2 3B (General • Standard)",         vramMinMB: 2500,  group: "featured" },
+  "llama-8b":      { id: "Llama-3.1-8B-Instruct-q4f32_1-MLC",        role: "F32 Precise", label: "Llama 3.1 8B (F32 Precise • High RAM)",     vramMinMB: 5000,  group: "featured" },
+  "llama-13b":     { id: "Llama-2-13b-chat-hf-q4f16_1-MLC",          role: "Legacy Heavy",label: "Llama 2 13B (Legacy Heavy • Very High RAM)",vramMinMB: 11814, group: "featured" },
+  "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       role: "Workstation", label: "Llama 3.1 70B (Workstation • Extreme RAM)", vramMinMB: 31153, group: "featured" },
+  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "Vision",      label: "Phi 3.5 Vision (Vision • High RAM)",        vramMinMB: 3952,  group: "featured" },
 };
+
 const VERIFIED_VRAM_STORAGE_KEY = "pulse_verified_vram_mb_v1";
 
 function getAdapterOptions() {
@@ -32,6 +33,18 @@ function getAdapterOptions() {
       navigator.userAgentData?.platform === "Windows") ||
     (typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent));
   return isWindows ? {} : { powerPreference: "high-performance" };
+}
+
+function inferModelRole(modelId, vramMinMB) {
+  if (/vision|vl/i.test(modelId)) return "Vision";
+  if (/coder|codellama|starcoder/i.test(modelId)) return "Coding";
+  if (/deepseek-r1|qwq|reason/i.test(modelId)) return "Reasoning";
+  if (/math/i.test(modelId)) return "Math";
+  if (/gemma/i.test(modelId)) return "Writing";
+  if (vramMinMB >= 20000) return "Workstation";
+  if (vramMinMB <= 1000) return "Ultra-Fast";
+  if (vramMinMB <= 2600) return "Balanced";
+  return "General";
 }
 
 (function registerAllWebLLMModels() {
@@ -48,17 +61,19 @@ function getAdapterOptions() {
 
     const vramMinMB = Math.round(m.vram_required_MB || 2000);
     const shortName = m.model_id.replace(/-MLC$/, "");
+    const role = inferModelRole(m.model_id, vramMinMB);
 
-    let suffix = "";
+    let ramTag = "";
     if (vramMinMB >= 20000) {
-      suffix = " (Extreme RAM)";
+      ramTag = " • Extreme RAM";
     } else if (vramMinMB >= 4000) {
-      suffix = " (High RAM)";
+      ramTag = " • High RAM";
     }
 
     HIGHER_MODELS[m.model_id] = {
       id: m.model_id,
-      label: `${shortName}${suffix}`,
+      role,
+      label: `${shortName} (${role}${ramTag})`,
       vramMinMB,
       lowResource: Boolean(m.low_resource_required),
       group: "all",
