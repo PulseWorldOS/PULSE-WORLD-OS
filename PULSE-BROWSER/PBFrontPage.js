@@ -4657,8 +4657,9 @@ async function pbRenderStorageStats2(history) {
   } else {
     higherAIDisplay = higherAIGB + " GB";
   }
-  if (higherAIGpuMB > 0) {
-    higherGPUAIDisplay = `<span style="color:#7fdfff">~${higherAIGpuMB.toFixed(0)} MB GPU</span>`;
+  if (higherAIBytes > 0) {
+    const GpuBuffer = higherAIGpuMB ?? 0;
+    higherGPUAIDisplay = `<span style="color:#7fdfff">~${GpuBuffer.toFixed(0)} MB GPU</span>`;
   }
 
   // ⭐ Dynamic color zones
