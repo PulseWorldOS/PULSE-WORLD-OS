@@ -1,13 +1,15 @@
 // ============================================================================
 //  PBHigherAI.js — MV3 Offscreen AI Host (PART 1: Setup, Worker RPC & ChatModel)
 // ============================================================================
+
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage } from "@langchain/core/messages";
-import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
-import { DynamicStructuredTool } from "@langchain/core/tools";
-import { z } from "zod";
-import { createDeepAgent, StateBackend } from "deepagents/browser";
-import { MemorySaver } from "@langchain/langgraph/web";
+import * as z from "zod";
+import { createDeepAgent, StateBackend } from "deepagents";
+import { tool } from "langchain";
+import { MemorySaver } from "@langchain/langgraph";
+// npm install zod-to-json-schema
+import { zodToJsonSchema } from "zod-to-json-schema";
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const checkpointer = new MemorySaver();
@@ -173,8 +175,26 @@ export class PBHigherChatModel extends BaseChatModel {
     return "pb-higher-webllm-worker";
   }
 
+  // Handles everything LangChain can pass to bindTools:
+  // tool()-created tools (name/description/zod schema) and
+  // specs that are already in OpenAI { type: "function", function } shape.
+  _formatToolSpec(t) {
+    if (t?.type === "function" && t?.function?.name) return t;
+    const schema = t?.parameters ?? t?.schema;
+    const parameters =
+      typeof schema?.parse === "function" ? zodToJsonSchema(schema) : schema ?? { type: "object", properties: {} };
+    return {
+      type: "function",
+      function: {
+        name: t?.name,
+        description: t?.description,
+        parameters,
+      },
+    };
+  }
+
   bindTools(tools, kwargs = {}) {
-    const formattedTools = (tools || []).map((t) => convertToOpenAITool(t));
+    const formattedTools = (tools || []).map((t) => this._formatToolSpec(t));
     return new PBHigherChatModel({
       modelKey: this.modelKey,
       temperature: this.temperature,
@@ -184,14 +204,17 @@ export class PBHigherChatModel extends BaseChatModel {
     });
   }
 
-  _extractContentString(content) {
-    if (typeof content === "string") return content;
-    if (Array.isArray(content)) {
-      return content
-        .map((part) => (typeof part === "string" ? part : part?.text ?? JSON.stringify(part)))
-        .join("\n");
+  // Multimodal passthrough (fix from earlier), so image blocks reach the worker
+  _extractMessagePayload(m) {
+    if (typeof m.content === "string") return m.content;
+    if (Array.isArray(m.content)) {
+      return m.content.map((block) =>
+        typeof block === "string" || block?.type === "text"
+          ? typeof block === "string" ? block : block.text
+          : block
+      );
     }
-    return JSON.stringify(content ?? "");
+    return m.content;
   }
 
   _serializeMessages(messages, activeTools = []) {
@@ -218,12 +241,18 @@ export class PBHigherChatModel extends BaseChatModel {
 
     for (const m of messages || []) {
       const type = typeof m._getType === "function" ? m._getType() : m.role || "user";
-      const textContent = this._extractContentString(m.content);
+      const payload = this._extractMessagePayload(m);
+      const textContent =
+        typeof payload === "string"
+          ? payload
+          : payload
+              .map((p) => (typeof p === "string" ? p : p?.type === "text" ? p.text : `[${p?.type ?? "block"}]`))
+              .join("\n");
 
       if (type === "system") {
         serialized.push({ role: "system", content: textContent });
       } else if (type === "human" || type === "user") {
-        serialized.push({ role: "user", content: textContent });
+        serialized.push({ role: "user", content: payload });
       } else if (type === "ai" || type === "assistant") {
         if (Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
           serialized.push({
@@ -252,16 +281,14 @@ export class PBHigherChatModel extends BaseChatModel {
     return serialized;
   }
 
-  _parseAiResponse(res) {
+  // toolsActive gates the fallback parser so plain-text JSON answers
+  // (e.g. a user asking "output JSON") are never misread as tool calls
+  _parseAiResponse(res, toolsActive) {
     const rawContent = String(res?.message?.content ?? res?.text ?? "");
     const { think, cleanedText } = extractThinkAndText(rawContent, res?.think || "");
     const resolvedModelKey = res?.modelKey || this.modelKey;
-    const meta = {
-      think,
-      modelKey: resolvedModelKey,
-    };
+    const meta = { think, modelKey: resolvedModelKey };
 
-    // 1. Native structured tool_calls returned by WebLLM / Worker
     if (Array.isArray(res?.message?.tool_calls) && res.message.tool_calls.length > 0) {
       const normalizedCalls = res.message.tool_calls
         .filter((tc) => tc && (tc.name || tc.function?.name))
@@ -273,35 +300,24 @@ export class PBHigherChatModel extends BaseChatModel {
         }));
 
       if (normalizedCalls.length > 0) {
-        return new AIMessage({
-          content: cleanedText,
-          tool_calls: normalizedCalls,
-          additional_kwargs: meta,
-        });
+        return new AIMessage({ content: cleanedText, tool_calls: normalizedCalls, additional_kwargs: meta });
       }
     }
 
-    // 2. Fallback JSON tool_calls extracted from plain text (Gemini Nano / smaller WebLLM models)
-    const parsedCalls = extractToolCallsFromText(cleanedText);
-    if (parsedCalls && parsedCalls.length > 0) {
-      return new AIMessage({
-        content: "",
-        tool_calls: parsedCalls,
-        additional_kwargs: meta,
-      });
+    if (toolsActive) {
+      const parsedCalls = extractToolCallsFromText(cleanedText);
+      if (parsedCalls && parsedCalls.length > 0) {
+        return new AIMessage({ content: "", tool_calls: parsedCalls, additional_kwargs: meta });
+      }
     }
 
-    // 3. Final plain-text response
-    return new AIMessage({
-      content: cleanedText,
-      additional_kwargs: meta,
-    });
+    return new AIMessage({ content: cleanedText, additional_kwargs: meta });
   }
 
   async _generate(messages, options = {}) {
     const activeTools =
       Array.isArray(options?.tools) && options.tools.length > 0
-        ? options.tools.map((t) => convertToOpenAITool(t))
+        ? options.tools.map((t) => this._formatToolSpec(t))
         : this.boundTools;
 
     const payload = {
@@ -324,23 +340,42 @@ export class PBHigherChatModel extends BaseChatModel {
       throw new Error(res?.error || "Worker chat RPC failed");
     }
 
-    const aiMsg = this._parseAiResponse(res);
+    const aiMsg = this._parseAiResponse(res, activeTools.length > 0);
     return {
       generations: [{ text: aiMsg.content, message: aiMsg }],
     };
   }
 }
 
-// ============================================================================
-//  PART 3: Deep Agent Swarm Tools & MV3 Runtime Router
-// ============================================================================
+const dispatchModelTaskTool = tool(
+  async ({ targetModelKey, instruction }) => {
+    const rpcRes = await callWorkerRpc("chat", {
+      modelKey: targetModelKey,
+      messages: [{ role: "user", content: instruction }],
+      temperature: 0.2,
+    });
+    if (!rpcRes || rpcRes.ok === false) {
+      return JSON.stringify({ ok: false, error: rpcRes?.error || "Sub-model task failed" });
+    }
+    return JSON.stringify({
+      ok: true,
+      modelKey: rpcRes.modelKey || targetModelKey,
+      output: rpcRes.message?.content ?? rpcRes.text ?? "",
+    });
+  },
+  {
+    name: "dispatch_model_task",
+    description:
+      "Assigns a sub-task to a registered Gemini Nano profile or WebLLM model and returns its output.",
+    schema: z.object({
+      targetModelKey: z.string().describe("Registered Nano or WebLLM model key"),
+      instruction: z.string().describe("Specific instruction for the target model"),
+    }),
+  }
+);
 
-const listRegisteredModelsTool = new DynamicStructuredTool({
-  name: "list_registered_models",
-  description:
-    "Lists all 7 registered Gemini Nano profiles and active WebLLM models available for task routing.",
-  schema: z.object({}),
-  func: async () => {
+const listRegisteredModelsTool = tool(
+  async () => {
     const status = await callWorkerRpc("status", { autoResume: false });
     return JSON.stringify({
       nanoModels: MODEL_REGISTRY.nano,
@@ -348,22 +383,16 @@ const listRegisteredModelsTool = new DynamicStructuredTool({
       workerStatus: status,
     });
   },
-});
+  {
+    name: "list_registered_models",
+    description:
+      "Lists all 7 registered Gemini Nano profiles and active WebLLM models available for task routing.",
+    schema: z.object({}),
+  }
+);
 
-const runParallelModelCrewTool = new DynamicStructuredTool({
-  name: "run_parallel_model_crew",
-  description:
-    "Dispatches different sub-tasks to multiple Nano and WebLLM models in parallel and returns all results.",
-  schema: z.object({
-    jobs: z.array(
-      z.object({
-        role: z.string().describe("Role name, e.g. Architect, Critic, Coder"),
-        modelKey: z.string().describe("Exact Nano or WebLLM modelKey to run this job"),
-        prompt: z.string().describe("Specific task prompt for this model"),
-      })
-    ),
-  }),
-  func: async ({ jobs }) => {
+const runParallelModelCrewTool = tool(
+  async ({ jobs }) => {
     const results = await Promise.all(
       jobs.map(async (job) => {
         const res = await callWorkerRpc("chat", {
@@ -381,7 +410,21 @@ const runParallelModelCrewTool = new DynamicStructuredTool({
     );
     return JSON.stringify(results);
   },
-});
+  {
+    name: "run_parallel_model_crew",
+    description:
+      "Dispatches different sub-tasks to multiple Nano and WebLLM models in parallel and returns all results.",
+    schema: z.object({
+      jobs: z.array(
+        z.object({
+          role: z.string().describe("Role name, e.g. Architect, Critic, Coder"),
+          modelKey: z.string().describe("Exact Nano or WebLLM modelKey to run this job"),
+          prompt: z.string().describe("Specific task prompt for this model"),
+        })
+      ),
+    }),
+  }
+);
 
 export function buildHigherAgent({
   modelKey = null,
@@ -392,9 +435,7 @@ export function buildHigherAgent({
     modelKey,
     temperature: 0.2,
   });
-
   console.log("Attempting to Build a Higher Agent...");
-
   return createDeepAgent({
     model,
     checkpointer,
@@ -426,7 +467,7 @@ export async function runHigherAgentTask({
     config
   );
   console.log("Attempting to Work a Higher Agent Task...");
-  const state = await agent.getState(config);
+  const state = await agent.getState(config); 
   return {
     ok: true,
     threadId,
@@ -636,31 +677,3 @@ function extractToolCallsFromText(text) {
 
   return null;
 }
-
-// // ============================================================================
-// //  DEEP AGENT BUILDER & EXECUTION
-// // ============================================================================
-// const dispatchModelTaskTool = new DynamicStructuredTool({
-//   name: "dispatch_model_task",
-//   description:
-//     "Assigns a sub-task to a registered Gemini Nano profile or WebLLM model and returns its output.",
-//   schema: z.object({
-//     targetModelKey: z.string().describe("Registered Nano or WebLLM model key"),
-//     instruction: z.string().describe("Specific instruction for the target model"),
-//   }),
-//   func: async ({ targetModelKey, instruction }) => {
-//     const rpcRes = await callWorkerRpc("chat", {
-//       modelKey: targetModelKey,
-//       messages: [{ role: "user", content: instruction }],
-//       temperature: 0.2,
-//     });
-//     if (!rpcRes || rpcRes.ok === false) {
-//       return JSON.stringify({ ok: false, error: rpcRes?.error || "Sub-model task failed" });
-//     }
-//     return JSON.stringify({
-//       ok: true,
-//       modelKey: rpcRes.modelKey || targetModelKey,
-//       output: rpcRes.message?.content ?? rpcRes.text ?? "",
-//     });
-//   },
-// });
