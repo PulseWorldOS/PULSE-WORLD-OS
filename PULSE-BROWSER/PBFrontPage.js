@@ -2519,17 +2519,40 @@ function renderHigherStatusPanel(status, checkingText) {
     )} (${vram}MB)${warnIcon}${starTag}${fitTag}</option>`;
   };
 
-  // Top 5 highest-capability models that safely fit this specific GPU
-  const bestFitModels = models
+    const supportsF16 = gpu.hasF16 !== false;
+
+  // Hide bloated f32 duplicates on f16-capable GPUs (keep f32 only if GPU lacks shader-f16)
+  const visibleModels = models.filter((m) => {
+    const isF32 = /f32/i.test(m.id || m.key);
+    if (supportsF16 && isF32) return false;
+    return true;
+  });
+
+  // Top 5 highest-capability models that safely fit this GPU, with Phi-3.5 Vision pinned at #1!
+  const fittingModels = visibleModels
     .filter((m) => (m.vramMinMB || 0) <= safeBudgetMB)
-    .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0))
-    .slice(0, 5);
+    .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0));
+
+  const phiVisionPick = fittingModels.find(
+    (m) =>
+      m.key === "phi-3.5-vision" ||
+      m.role === "Vision" ||
+      /phi-3\.5-vision/i.test(m.id || "")
+  );
+
+  const bestFitModels = phiVisionPick
+    ? [
+        phiVisionPick,
+        ...fittingModels.filter((m) => m.key !== phiVisionPick.key).slice(0, 4),
+      ]
+    : fittingModels.slice(0, 5);
+
   const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
 
-  const featuredModels = models.filter(
+  const featuredModels = visibleModels.filter(
     (m) => m.group !== "all" && !bestFitKeys.has(m.key)
   );
-  const allOtherModels = models.filter(
+  const allOtherModels = visibleModels.filter(
     (m) => m.group === "all" && !bestFitKeys.has(m.key)
   );
 
@@ -2546,14 +2569,16 @@ function renderHigherStatusPanel(status, checkingText) {
   }
   if (allOtherModels.length > 0) {
     optionsHtml += `<optgroup label="📦 All WebLLM Models (${
-      models.length
+      visibleModels.length
     })">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
   }
   if (!optionsHtml) {
-    optionsHtml = models.map(renderOpt).join("");
+    optionsHtml = visibleModels.map(renderOpt).join("");
   }
 
-  const activeEntry = models.find((m) => m.key === status.modelKey);
+  const activeEntry =
+    visibleModels.find((m) => m.key === status.modelKey) ||
+    models.find((m) => m.key === status.modelKey);
 
   // Build "Why This Model?" tip from entry.why, HIGHER_MODELS, or ROLE_DESCRIPTIONS
   const getRoleTipText = (entry) => {
