@@ -224,19 +224,6 @@ function getHigherEngine() {
   return higherEnginePromise;
 }
 
-const higherInitStoragePromise = new Promise((resolve) => {
-  chrome.storage.local.get(["higherEnabled", "higherUserDisabled", "higherActiveModelKey"], (res) => {
-    if (!chrome.runtime.lastError && res) {
-      if (res.higherEnabled) higherEnabled = true;
-      if (res.higherUserDisabled) higherUserDisabled = true;
-      if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
-        higherActiveModelKey = res.higherActiveModelKey;
-      }
-    }
-    resolve();
-  });
-});
-
 function deliverHigherReply(payload) {
   HigherIntellect = payload.text;
   HigherIntellectId = payload.id;
@@ -264,7 +251,6 @@ function deliverHigherReply(payload) {
 }
 
 async function callHigherAI(MyLowerIntellect, explicitId) {
-  await higherInitStoragePromise;
   const id = explicitId || (++higherReqCounter);
   if (!higherEnabled) {
     deliverHigherReply({
