@@ -3278,31 +3278,6 @@ async function runLocalAI() {
       await initializeExoskeleton();
       ActiveWebSockets = await testLocalWebSockets();
       ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
-      // 1. Wake up your fast coordinator (or pick one of your 162 WebLLM models)
-      await chrome.runtime.sendMessage({
-        target: "pb-offscreen-ai",
-        op: "enable",
-        modelKey: "nano-planner", // Or a 7B/8B WebLLM modelKey from your 162 list
-      });
-
-      // 2. Command the Deep Agent to orchestrate a real multi-model crew
-      const swarmResponse = await chrome.runtime.sendMessage({
-        target: "pb-offscreen-ai",
-        op: "agent",
-        threadId: `swarm_${Date.now()}`,
-        prompt: [
-          "1. Call list_registered_models to see all 7 Nano profiles and available WebLLM models.",
-          "2. Call run_parallel_model_crew with 3 distinct jobs using different models from the registry:",
-          "   - Job A (nano-coder): Generate a working JavaScript helper function for WebGPU memory batching.",
-          "   - Job B (nano-critic): Audit that approach for Chrome MV3 offscreen memory leaks and edge cases.",
-          "   - Job C (best available WebLLM model or nano-architect): Design the fallback routing pipeline.",
-          "3. Synthesize all 3 outputs into a complete technical blueprint saved to /swarm_report.md.",
-          "4. Return the final synthesized blueprint."
-        ].join("\n"),
-      });
-
-      console.log("Swarm Final Output:", swarmResponse.result);
-      console.log("Generated Virtual Files:", swarmResponse.files);
     }
     const securityPrompt = `You are Overmind AI Active Security on PulseWorld.net. Review the user's local port scan below and explain it clearly in under 900 characters using plain text only (NO markdown asterisks like **).
 
@@ -3322,6 +3297,31 @@ async function runLocalAI() {
     // if (aiLogBox) aiLogBox.appendChild(response);
     ActiveWebSocketsAIResponse = response;
     console.log("AI Security Pulse Pal: " + response);
+    // 1. Wake up your fast coordinator (or pick one of your 162 WebLLM models)
+    await chrome.runtime.sendMessage({
+      target: "pb-offscreen-ai",
+      op: "enable",
+      modelKey: "nano-planner", // Or a 7B/8B WebLLM modelKey from your 162 list
+    });
+
+    // 2. Command the Deep Agent to orchestrate a real multi-model crew
+    const swarmResponse = await chrome.runtime.sendMessage({
+      target: "pb-offscreen-ai",
+      op: "agent",
+      threadId: `swarm_${Date.now()}`,
+      prompt: [
+        "1. Call list_registered_models to see all 7 Nano profiles and available WebLLM models.",
+        "2. Call run_parallel_model_crew with 3 distinct jobs using different models from the registry:",
+        "   - Job A (nano-coder): Generate a working JavaScript helper function for WebGPU memory batching.",
+        "   - Job B (nano-critic): Audit that approach for Chrome MV3 offscreen memory leaks and edge cases.",
+        "   - Job C (best available WebLLM model or nano-architect): Design the fallback routing pipeline.",
+        "3. Synthesize all 3 outputs into a complete technical blueprint saved to /swarm_report.md.",
+        "4. Return the final synthesized blueprint."
+      ].join("\n"),
+    });
+
+    console.log("Swarm Final Output:", swarmResponse.result);
+    console.log("Generated Virtual Files:", swarmResponse.files);
     RunningAI = false;
 
   } catch (error) {
