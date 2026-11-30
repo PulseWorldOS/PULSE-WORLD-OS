@@ -5389,7 +5389,7 @@ async function pbRenderStorageStats2(history) {
   const swKB = (swSize / 1024).toFixed(2);
   const syncKB = (aiSize / 1024).toFixed(2);
   const higherAIGpuGB = (higherAIBytes / (1024 * 1024 * 1024)).toFixed(2);
-  const gpuCapabilitySizeGB = (gpuCapabilitySize/1024).toFixed(2);
+  const gpuCapabilitySizeGB = (gpuCapabilitySize/1024).toFixed(0);
   // ⭐ Sync display formatting
   higherAIDisplay = higherAIMB + " MB";
   if (higherAIBytes < (1024 * 1024 * 1024)) {
