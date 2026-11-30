@@ -5176,7 +5176,7 @@ async function pbRenderCacheList2() {
       <br>
       <font size="0.9rem"><i>🔍: "Every System that Learns must also <br>
        Remember, Architecture is Memory made  <br>
-       Manifest."</i> — <font color="#0FF">Words by John von Neumann (1945 A.D.)</font></font><br>
+       Manifest."</i> — <font color="#0FF">John von Neumann (1945 A.D.)</font></font><br>
     `;
 
     listEl.appendChild(li);
@@ -5406,7 +5406,7 @@ async function pbRenderStorageStats2(history) {
     if (ratio >= .40) ColorA = "gold";
     if (ratio >= .70) ColorA = "orange";
     if (ratio >= .90) ColorA = "red";
-    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}/${gpuCapabilitySizeGB} GB VRAM</span>`;
+    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}/${gpuCapabilitySizeGB} GB GPU</span>`;
   }
 
   // ⭐ Dynamic color zones
