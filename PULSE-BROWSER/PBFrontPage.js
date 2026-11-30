@@ -1065,10 +1065,10 @@ async function initWebGPUCompute() {
 
     const tierLabel =
       GPUCapacity.tier === "powerhouse"
-        ? "Powerhouse 8GB+"
+        ? "🚀 Tier 3 Gpu Booster 8GB+"
         : GPUCapacity.tier === "standard"
-        ? "Standard 4GB+"
-        : "Constrained <=2GB";
+        ? "⚡ Tier 2 Gpu Booster 4GB+"
+        : "🛡️ Tier 1 Gpu Booster <=2GB";
 
     const higherGpuLine = document.getElementById("higherGpuLine");
     if (higherGpuLine) {
@@ -2453,11 +2453,11 @@ function renderHigherStatusPanel(status, checkingText) {
 
   const tierBadge =
     gpu.tier === "powerhouse" || detectedMB >= 7000
-      ? " • 🚀 Powerhouse 8GB+"
+      ? " • 🚀 Tier 3 Gpu Booster 8GB+"
       : gpu.tier === "standard" || detectedMB >= 3200
-      ? " • ⚡ Standard 4GB+"
+      ? " • ⚡ Tier 2 Gpu Booster 4GB+"
       : detectedMB > 0
-      ? " • 🛡️ Light <=2GB"
+      ? " • 🛡️ Tier 1 Gpu Booster <=2GB"
       : "";
 
   const verifiedTag =

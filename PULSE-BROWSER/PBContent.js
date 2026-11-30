@@ -632,10 +632,10 @@ async function initWebGPUCompute() {
 
     const tierLabel =
       GPUCapacity.tier === "powerhouse"
-        ? "Powerhouse 8GB+"
+        ? "🚀 Tier 3 Gpu Booster 8GB+"
         : GPUCapacity.tier === "standard"
-        ? "Standard 4GB+"
-        : "Constrained <=2GB";
+        ? "⚡ Tier 2 Gpu Booster 4GB+"
+        : "🛡️ Tier 1 Gpu Booster <=2GB";
 
     const higherGpuLine = document.getElementById("higherGpuLine");
     if (higherGpuLine) {
