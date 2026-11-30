@@ -2217,11 +2217,39 @@ function renderHigherStatusPanel(status, checkingText) {
   }
   if (!status) return;
   higherLastStatus = status;
+
+  // Prefer live gpuContext capacity if status.gpuInfo came from an older snapshot
+  const liveCapacity =
+    typeof gpuContext !== "undefined" && gpuContext && gpuContext.capacity
+      ? gpuContext.capacity
+      : null;
+  const gpu =
+    liveCapacity && liveCapacity.supported
+      ? { ...liveCapacity, ...(status.gpuInfo || {}), vramMB: Math.max(liveCapacity.vramMB || 0, status.gpuInfo?.vramMB || 0) }
+      : status.gpuInfo || {};
+
   const higherAIRAM = (higherAIBytes / (1024 * 1024)).toFixed(2);
-  const gpu = status.gpuInfo || {};
-  gpuCapabilitySize = gpuCapabilitySize ?? higherAIRAM ?? gpu.vramMB;
+  const detectedMB = Math.round(gpu.vramMB || gpuCapabilitySize || Number(higherAIRAM) || 0);
+  if (detectedMB > 0) {
+    gpuCapabilitySize = detectedMB;
+  }
+
+  const tierBadge =
+    gpu.tier === "powerhouse" || detectedMB >= 7000
+      ? " • 🚀 Powerhouse 8GB+"
+      : gpu.tier === "standard" || detectedMB >= 3200
+      ? " • ⚡ Standard 4GB+"
+      : detectedMB > 0
+      ? " • 🛡️ Light <=2GB"
+      : "";
+
+  const verifiedTag =
+    gpu.verifiedMB && gpu.verifiedMB > (gpu.probedMB || 0)
+      ? " (Verified Load)"
+      : "";
+
   gpuText = gpu.supported
-    ? `🎮 GPU: ${escapeHTML(gpuDescription || gpu.vendor || "WebGPU Active")} (~${gpuCapabilitySize || "?"} MB or More - Semi Detected)`
+    ? `🎮 GPU: ${escapeHTML(gpuDescription || gpu.description || gpu.vendor || "WebGPU Active")} (~${gpuCapabilitySize || "?"} MB+${tierBadge}${verifiedTag})`
     : `⚠️ ${escapeHTML(gpu.reason || "No WebGPU detected")} — Light Mode`;
 
   let stateText = "";
@@ -2247,22 +2275,64 @@ function renderHigherStatusPanel(status, checkingText) {
   }
 
   const models = Array.isArray(status.models) ? status.models : [];
+  const safeBudgetMB = gpu.supported
+    ? Math.max(512, (gpuCapabilitySize || 2048) - 600)
+    : 1500;
+
   const renderOpt = (m) => {
     const selected = m.key === status.modelKey ? "selected" : "";
-    const tag = m.key === status.recommendedKey ? " ★" : "";
-    const warn = (m.highRam || (m.vramMinMB || 0) >= 4000) ? " ⚠️" : "";
-    return `<option value="${escapeHTML(m.key)}" ${selected}>${escapeHTML(m.label)} (${m.vramMinMB}MB)${warn}${tag}</option>`;
+    const vram = m.vramMinMB || 0;
+    const isExtreme = Boolean(m.extremeRam) || vram >= 20000;
+    const isHighRam = Boolean(m.highRam) || vram >= 4000;
+    const fitsGpu = vram <= safeBudgetMB;
+
+    const starTag = m.key === status.recommendedKey ? " ★" : "";
+    const fitTag = !isHighRam && fitsGpu && m.key !== status.recommendedKey ? " ✓" : "";
+    const warnIcon = isExtreme ? " 🔥" : isHighRam ? " ⚠️" : "";
+
+    return `<option value="${escapeHTML(m.key)}" ${selected}>${escapeHTML(m.label)} (${vram}MB)${warnIcon}${starTag}${fitTag}</option>`;
   };
-  const featuredModels = models.filter((m) => m.group !== "all");
-  const allOtherModels = models.filter((m) => m.group === "all");
-  const optionsHtml = allOtherModels.length > 0
-    ? `<optgroup label="⭐ Recommended & High-Power Tiers">${featuredModels.map(renderOpt).join("")}</optgroup>` +
-      `<optgroup label="📦 All WebLLM Models (${models.length})">${allOtherModels.map(renderOpt).join("")}</optgroup>`
-    : models.map(renderOpt).join("");
+
+  // Top 5 highest-capability models that safely fit this specific GPU
+  const bestFitModels = models
+    .filter((m) => (m.vramMinMB || 0) <= safeBudgetMB)
+    .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0))
+    .slice(0, 5);
+  const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
+
+  const featuredModels = models.filter(
+    (m) => m.group !== "all" && !bestFitKeys.has(m.key)
+  );
+  const allOtherModels = models.filter(
+    (m) => m.group === "all" && !bestFitKeys.has(m.key)
+  );
+
+  let optionsHtml = "";
+  if (bestFitModels.length > 0) {
+    optionsHtml += `<optgroup label="✅ Best Fit For Your GPU (~${gpuCapabilitySize || "?"}MB)">${bestFitModels.map(renderOpt).join("")}</optgroup>`;
+  }
+  if (featuredModels.length > 0) {
+    optionsHtml += `<optgroup label="⭐ Curated Tiers">${featuredModels.map(renderOpt).join("")}</optgroup>`;
+  }
+  if (allOtherModels.length > 0) {
+    optionsHtml += `<optgroup label="📦 All WebLLM Models (${models.length})">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
+  }
+  if (!optionsHtml) {
+    optionsHtml = models.map(renderOpt).join("");
+  }
 
   const activeEntry = models.find((m) => m.key === status.modelKey);
-  const initialWarn = getHighRamWarningText(activeEntry, gpu);
-  
+  const getEnhancedWarningText = (entry) => {
+    if (!entry) return "";
+    const vram = entry.vramMinMB || 0;
+    if (entry.extremeRam || vram >= 20000) {
+      return `🔥 EXTREME RAM (${(vram / 1024).toFixed(1)} GB): Requires 48GB–64GB+ workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
+    }
+    return getHighRamWarningText(entry, gpu);
+  };
+
+  const initialWarn = getEnhancedWarningText(activeEntry);
+
   const nextBiggerKey = getNextBiggerModelKey(status.modelKey);
   const nextBiggerEntry = nextBiggerKey ? models.find((m) => m.key === nextBiggerKey) : null;
   const biggerBtnHtml = nextBiggerEntry
@@ -2274,7 +2344,6 @@ function renderHigherStatusPanel(status, checkingText) {
     ? "cursor:pointer;white-space:nowrap;flex-shrink:0;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:2px 6px;font-size:0.55rem;"
     : "cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:0.55rem;";
 
-  // Preserve an active progress bar element if one is inside statusPanel
   const existingBar = document.getElementById("higherProgressBar");
 
   statusPanel.innerHTML = `
@@ -2288,7 +2357,7 @@ function renderHigherStatusPanel(status, checkingText) {
       ${biggerBtnHtml}
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
-    <div id="higherRamWarning" style="display:${initialWarn ? "block" : "none"};margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#ffbe76;">${escapeHTML(initialWarn)}</div>
+    <div id="higherRamWarning" style="display:${initialWarn ? "block" : "none"};margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:${activeEntry && (activeEntry.extremeRam || (activeEntry.vramMinMB || 0) >= 20000) ? "#ff6b81" : "#ffbe76"};">${escapeHTML(initialWarn)}</div>
     <div id="higherProgressSlot"></div>
   `;
 
@@ -2306,8 +2375,10 @@ function renderHigherStatusPanel(status, checkingText) {
   if (selectEl && warnEl) {
     selectEl.onchange = () => {
       const picked = models.find((m) => m.key === selectEl.value);
-      const warnMsg = getHighRamWarningText(picked, gpu);
+      const warnMsg = getEnhancedWarningText(picked);
+      const isExtreme = picked && (picked.extremeRam || (picked.vramMinMB || 0) >= 20000);
       warnEl.textContent = warnMsg;
+      warnEl.style.color = isExtreme ? "#ff6b81" : "#ffbe76";
       warnEl.style.display = warnMsg ? "block" : "none";
     };
   }
@@ -2339,6 +2410,7 @@ function renderHigherStatusPanel(status, checkingText) {
     };
   }
 }
+
 
 // Show download / loading progress in the Higher console status panel
 function showHigherProgress(info) {
