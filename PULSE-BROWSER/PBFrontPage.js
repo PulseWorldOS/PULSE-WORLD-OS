@@ -1,7 +1,7 @@
 globalThis.PulseBrowserRealm=globalThis;
 let PulseBrowserRealm = globalThis.PulseBrowserRealm ?? (globalThis.PulseBrowserRealm = {});
 let ActiveWebSocketsAIResponse = null;
-let SwarmTechLive = true;
+let SwarmTechLive = false;
 let LastHistory = null;
 let PulseRealm = {};
 let lastEarnBatch = null;
