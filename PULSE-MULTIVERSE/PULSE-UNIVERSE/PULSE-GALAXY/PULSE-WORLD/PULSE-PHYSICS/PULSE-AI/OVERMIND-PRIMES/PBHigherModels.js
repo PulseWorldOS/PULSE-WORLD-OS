@@ -338,6 +338,97 @@ export function getF16PreferredModelId(modelId) {
   return null;
 }
 
+// Returns up to 8 top-fitting F16 models, ALWAYS pinning "phi-3.5-vision" when the GPU can run it!
+export function getRecommendedModelsForGPU(
+  gpuInfo,
+  { reserveMB = 700, limit = 8 } = {}
+) {
+  if (!gpuInfo || !gpuInfo.supported) {
+    return [HIGHER_FALLBACK_KEY];
+  }
+
+  const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
+  const supportsF16 = gpuInfo.hasF16 !== false;
+
+  // Convert any F32 entry into its fast F16 twin & deduplicate so all 8 slots stay full
+  const seenIds = new Set();
+  const normalized = [];
+  for (const [rawKey, rawEntry] of Object.entries(HIGHER_MODELS)) {
+    const resolved = resolveEntryForGPU(rawKey, rawEntry, supportsF16);
+    if (!seenIds.has(resolved.entry.id)) {
+      seenIds.add(resolved.entry.id);
+      normalized.push(resolved);
+    }
+  }
+
+  const fitting = normalized
+    .filter(({ entry }) => (entry.vramMinMB || 0) <= budgetMB)
+    .sort((a, b) => {
+      const featDiff =
+        (b.entry.group === "featured" ? 1 : 0) - (a.entry.group === "featured" ? 1 : 0);
+      if (featDiff !== 0) return featDiff;
+      return (b.entry.vramMinMB || 0) - (a.entry.vramMinMB || 0);
+    });
+
+  if (fitting.length === 0) return [HIGHER_FALLBACK_KEY];
+
+  const pickedKeys = [];
+  const pickedSet = new Set();
+  const seenRoles = new Set();
+
+  // 0. Always pin our flagship PW Reverse-Vision model ("phi-3.5-vision") if it fits!
+  const phiVisionItem = fitting.find(
+    ({ key, entry }) =>
+      key === "phi-3.5-vision" ||
+      entry.role === "Vision" ||
+      /phi-3\.5-vision/i.test(entry.id)
+  );
+  if (phiVisionItem) {
+    pickedKeys.push(phiVisionItem.key);
+    pickedSet.add(phiVisionItem.key);
+    seenRoles.add(phiVisionItem.entry.role || "Vision");
+  }
+
+  // 1. Pick the best F16 model per remaining distinct role (Flagship, Coding, Reasoning, Writing, etc.)
+  for (const { key, entry } of fitting) {
+    if (pickedKeys.length >= limit) break;
+    if (pickedSet.has(key)) continue;
+    const role = entry.role || "General";
+    if (!seenRoles.has(role)) {
+      seenRoles.add(role);
+      pickedKeys.push(key);
+      pickedSet.add(key);
+    }
+  }
+
+  // 2. Fill remaining slots up to 8 with the next strongest F16 models
+  for (const { key } of fitting) {
+    if (pickedKeys.length >= limit) break;
+    if (!pickedSet.has(key)) {
+      pickedSet.add(key);
+      pickedKeys.push(key);
+    }
+  }
+
+  return pickedKeys;
+}
+
+// export function getF16PreferredModelId(modelId) {
+//   if (!modelId || typeof modelId !== "string") return null;
+//   const candidates = [
+//     modelId.replace("-q4f32_1-", "-q4f16_1-"),
+//     modelId.replace("-q4f32_1-", "-q4f16_0-"),
+//     modelId.replace("-q0f32-", "-q0f16-"),
+//     modelId.replace("-q3f32_1-", "-q3f16_1-"),
+//   ];
+//   for (const cand of candidates) {
+//     if (cand !== modelId && PREBUILT_MODEL_ID_SET.has(cand)) {
+//       return cand;
+//     }
+//   }
+//   return null;
+// }
+
 export function resolveModelIdForGPU(modelId, gpuInfo) {
   if (!modelId) return modelId;
   if (gpuInfo && gpuInfo.supported) {
@@ -530,64 +621,64 @@ function resolveEntryForGPU(key, entry, supportsF16) {
   return { key, entry };
 }
 
-// Returns up to 8 top-fitting F16 models across distinct roles (Flagship, Coding, Reasoning, Vision, etc.)
-export function getRecommendedModelsForGPU(
-  gpuInfo,
-  { reserveMB = 700, limit = 8 } = {}
-) {
-  if (!gpuInfo || !gpuInfo.supported) {
-    return [HIGHER_FALLBACK_KEY];
-  }
+// // Returns up to 8 top-fitting F16 models across distinct roles (Flagship, Coding, Reasoning, Vision, etc.)
+// export function getRecommendedModelsForGPU(
+//   gpuInfo,
+//   { reserveMB = 700, limit = 8 } = {}
+// ) {
+//   if (!gpuInfo || !gpuInfo.supported) {
+//     return [HIGHER_FALLBACK_KEY];
+//   }
 
-  const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
-  const supportsF16 = gpuInfo.hasF16 !== false;
+//   const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
+//   const supportsF16 = gpuInfo.hasF16 !== false;
 
-  // Convert any F32 entry into its fast F16 twin & deduplicate so all 8 slots stay full
-  const seenIds = new Set();
-  const normalized = [];
-  for (const [rawKey, rawEntry] of Object.entries(HIGHER_MODELS)) {
-    const resolved = resolveEntryForGPU(rawKey, rawEntry, supportsF16);
-    if (!seenIds.has(resolved.entry.id)) {
-      seenIds.add(resolved.entry.id);
-      normalized.push(resolved);
-    }
-  }
+//   // Convert any F32 entry into its fast F16 twin & deduplicate so all 8 slots stay full
+//   const seenIds = new Set();
+//   const normalized = [];
+//   for (const [rawKey, rawEntry] of Object.entries(HIGHER_MODELS)) {
+//     const resolved = resolveEntryForGPU(rawKey, rawEntry, supportsF16);
+//     if (!seenIds.has(resolved.entry.id)) {
+//       seenIds.add(resolved.entry.id);
+//       normalized.push(resolved);
+//     }
+//   }
 
-  const fitting = normalized
-    .filter(({ entry }) => (entry.vramMinMB || 0) <= budgetMB)
-    .sort((a, b) => {
-      const featDiff =
-        (b.entry.group === "featured" ? 1 : 0) - (a.entry.group === "featured" ? 1 : 0);
-      if (featDiff !== 0) return featDiff;
-      return (b.entry.vramMinMB || 0) - (a.entry.vramMinMB || 0);
-    });
+//   const fitting = normalized
+//     .filter(({ entry }) => (entry.vramMinMB || 0) <= budgetMB)
+//     .sort((a, b) => {
+//       const featDiff =
+//         (b.entry.group === "featured" ? 1 : 0) - (a.entry.group === "featured" ? 1 : 0);
+//       if (featDiff !== 0) return featDiff;
+//       return (b.entry.vramMinMB || 0) - (a.entry.vramMinMB || 0);
+//     });
 
-  if (fitting.length === 0) return [HIGHER_FALLBACK_KEY];
+//   if (fitting.length === 0) return [HIGHER_FALLBACK_KEY];
 
-  // Pass 1: Pick the best F16 model per distinct role first
-  const seenRoles = new Set();
-  const pickedKeys = [];
-  for (const { key, entry } of fitting) {
-    const role = entry.role || "General";
-    if (!seenRoles.has(role)) {
-      seenRoles.add(role);
-      pickedKeys.push(key);
-      if (pickedKeys.length >= limit) return pickedKeys;
-    }
-  }
+//   // Pass 1: Pick the best F16 model per distinct role first
+//   const seenRoles = new Set();
+//   const pickedKeys = [];
+//   for (const { key, entry } of fitting) {
+//     const role = entry.role || "General";
+//     if (!seenRoles.has(role)) {
+//       seenRoles.add(role);
+//       pickedKeys.push(key);
+//       if (pickedKeys.length >= limit) return pickedKeys;
+//     }
+//   }
 
-  // Pass 2: Fill remaining slots up to 8 with the next strongest F16 models
-  const pickedSet = new Set(pickedKeys);
-  for (const { key } of fitting) {
-    if (!pickedSet.has(key)) {
-      pickedSet.add(key);
-      pickedKeys.push(key);
-      if (pickedKeys.length >= limit) break;
-    }
-  }
+//   // Pass 2: Fill remaining slots up to 8 with the next strongest F16 models
+//   const pickedSet = new Set(pickedKeys);
+//   for (const { key } of fitting) {
+//     if (!pickedSet.has(key)) {
+//       pickedSet.add(key);
+//       pickedKeys.push(key);
+//       if (pickedKeys.length >= limit) break;
+//     }
+//   }
 
-  return pickedKeys;
-}
+//   return pickedKeys;
+// }
 
 export function serializeModelsList(gpuInfo = null) {
   const supportsF16 = !gpuInfo || gpuInfo.hasF16 !== false;
