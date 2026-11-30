@@ -3,7 +3,7 @@
 // ============================================================================
 
 import { callBaseClient as BaseChatModel, AIMessage } from "./PBDeepAgentWorker.js";
-import * as z from "zod";
+import z from "zod";
 import { createDeepAgent, StateBackend } from "deepagents";
 import { tool } from "langchain";
 import { MemorySaver } from "@langchain/langgraph";
