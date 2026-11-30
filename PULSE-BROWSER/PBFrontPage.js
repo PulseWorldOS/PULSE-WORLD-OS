@@ -2746,7 +2746,7 @@ function renderHigherStatusPanel(status, checkingText) {
     if (entry.extremeRam || vram >= 20000) {
       return `🔥 EXTREME RAM (${(vram / 1024).toFixed(
         1
-      )} GB): Requires 48GB–6[4GB+] workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
+      )} GB): Requires 48GB–64GB+ workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
     }
     return getHighRamWarningText(entry, gpu);
   };
