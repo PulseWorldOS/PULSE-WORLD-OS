@@ -24,27 +24,51 @@ export const HIGHER_MODELS = {
   "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       label: "Llama 3.1 70B (Extreme RAM)",     vramMinMB: 31153, group: "featured" },
   "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      label: "Phi 3.5 Vision (High RAM)",       vramMinMB: 3952,  group: "featured" },
 };
+const VERIFIED_VRAM_STORAGE_KEY = "pulse_verified_vram_mb_v1";
+
+function getAdapterOptions() {
+  const isWindows =
+    (typeof navigator !== "undefined" &&
+      navigator.userAgentData?.platform === "Windows") ||
+    (typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent));
+  return isWindows ? {} : { powerPreference: "high-performance" };
+}
 
 (function registerAllWebLLMModels() {
   const curatedIds = new Set(Object.values(HIGHER_MODELS).map((m) => m.id));
-  const list = (prebuiltAppConfig && Array.isArray(prebuiltAppConfig.model_list))
-    ? prebuiltAppConfig.model_list
-    : [];
+  const list =
+    prebuiltAppConfig && Array.isArray(prebuiltAppConfig.model_list)
+      ? prebuiltAppConfig.model_list
+      : [];
+
   for (const m of list) {
     if (!m || !m.model_id) continue;
     if (m.model_type === 1 || /embed/i.test(m.model_id)) continue;
     if (curatedIds.has(m.model_id)) continue;
+
     const vramMinMB = Math.round(m.vram_required_MB || 2000);
     const shortName = m.model_id.replace(/-MLC$/, "");
+
+    let suffix = "";
+    if (vramMinMB >= 20000) {
+      suffix = " (Extreme RAM)";
+    } else if (vramMinMB >= 4000) {
+      suffix = " (High RAM)";
+    }
+
     HIGHER_MODELS[m.model_id] = {
       id: m.model_id,
-      label: vramMinMB >= 4000 ? `${shortName} (High RAM)` : shortName,
+      label: `${shortName}${suffix}`,
       vramMinMB,
+      lowResource: Boolean(m.low_resource_required),
       group: "all",
     };
   }
+
   for (const key of Object.keys(HIGHER_MODELS)) {
-    HIGHER_MODELS[key].highRam = (HIGHER_MODELS[key].vramMinMB || 0) >= 4000;
+    const vram = HIGHER_MODELS[key].vramMinMB || 0;
+    HIGHER_MODELS[key].highRam = vram >= 4000;
+    HIGHER_MODELS[key].extremeRam = vram >= 20000;
   }
 })();
 
@@ -53,7 +77,10 @@ export const HIGHER_FALLBACK_KEY = "qwen-0.5b";
 export const HIGHER_MAX_TOKENS = 4096;
 
 const PREBUILT_MODEL_ID_SET = new Set(
-  ((prebuiltAppConfig && Array.isArray(prebuiltAppConfig.model_list)) ? prebuiltAppConfig.model_list : [])
+  (prebuiltAppConfig && Array.isArray(prebuiltAppConfig.model_list)
+    ? prebuiltAppConfig.model_list
+    : []
+  )
     .map((m) => m && m.model_id)
     .filter(Boolean)
 );
@@ -83,56 +110,334 @@ export function resolveModelIdForGPU(modelId, gpuInfo) {
   return modelId;
 }
 
-export async function detectGPUCapacity() {
+// Physical VRAM probe up to 8 GB with PCIe spillover detection
+export async function probeUsableVRAM({
+  maxProbeGB = 8,
+  chunkMB = 256,
+  spikeFactor = 3.5,
+  adapter = null,
+} = {}) {
+  if (typeof navigator === "undefined" || !navigator.gpu) {
+    throw new Error("WebGPU is not supported in this browser.");
+  }
+
+  const activeAdapter =
+    adapter || (await navigator.gpu.requestAdapter(getAdapterOptions()));
+  if (!activeAdapter) {
+    throw new Error("No WebGPU adapter found.");
+  }
+
+  const maxBufferSize = Math.min(
+    activeAdapter.limits.maxBufferSize,
+    1024 * 1024 * 1024
+  );
+  const maxStorageBufferBindingSize = Math.min(
+    activeAdapter.limits.maxStorageBufferBindingSize,
+    maxBufferSize
+  );
+
+  const device = await activeAdapter.requestDevice({
+    requiredLimits: {
+      maxBufferSize,
+      maxStorageBufferBindingSize,
+    },
+  });
+
+  const shaderModule = device.createShaderModule({
+    code: `
+      @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+
+      @compute @workgroup_size(256)
+      fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        let idx = id.x * 16u;
+        if (idx < arrayLength(&data)) {
+          data[idx] = data[idx] + 1u;
+        }
+      }
+    `,
+  });
+
+  const pipeline = device.createComputePipeline({
+    layout: "auto",
+    compute: { module: shaderModule, entryPoint: "main" },
+  });
+
+  const chunkBytes = chunkMB * 1024 * 1024;
+  if (chunkBytes > maxStorageBufferBindingSize) {
+    device.destroy();
+    throw new Error(
+      `chunkMB (${chunkMB}MB) exceeds device maxStorageBufferBindingSize.`
+    );
+  }
+
+  const numElements = chunkBytes / 4;
+  const workgroups = Math.ceil(numElements / (256 * 16));
+
+  const buffers = [];
+  const bindGroups = [];
+  let baselinePerChunkMs = null;
+  let allocatedMB = 0;
+  let stopReason = "Reached maxProbeGB limit";
+
+  async function runTouchPass() {
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+
+    for (const bg of bindGroups) {
+      pass.setBindGroup(0, bg);
+      pass.dispatchWorkgroups(workgroups);
+    }
+
+    pass.end();
+    const start = performance.now();
+    device.queue.submit([encoder.finish()]);
+    await device.queue.onSubmittedWorkDone();
+    return performance.now() - start;
+  }
+
+  try {
+    const warmupBuf = device.createBuffer({
+      size: 1024,
+      usage: GPUBufferUsage.STORAGE,
+    });
+    bindGroups.push(
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: warmupBuf } }],
+      })
+    );
+    await runTouchPass();
+    bindGroups.pop();
+    warmupBuf.destroy();
+
+    while (allocatedMB < maxProbeGB * 1024) {
+      device.pushErrorScope("out-of-memory");
+
+      const buffer = device.createBuffer({
+        size: chunkBytes,
+        usage: GPUBufferUsage.STORAGE,
+      });
+
+      const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer } }],
+      });
+
+      buffers.push(buffer);
+      bindGroups.push(bindGroup);
+
+      const elapsedMs = await runTouchPass();
+
+      const oomError = await device.popErrorScope();
+      if (oomError) {
+        stopReason = "Driver Out-Of-Memory error";
+        break;
+      }
+
+      const perChunkMs = elapsedMs / buffers.length;
+
+      if (buffers.length === 2) {
+        baselinePerChunkMs = perChunkMs;
+      } else if (
+        baselinePerChunkMs !== null &&
+        perChunkMs > baselinePerChunkMs * spikeFactor
+      ) {
+        stopReason = `PCIe RAM spillover detected (${perChunkMs.toFixed(2)}ms/chunk vs ${baselinePerChunkMs.toFixed(2)}ms baseline)`;
+        break;
+      }
+
+      allocatedMB += chunkMB;
+    }
+  } finally {
+    for (const buf of buffers) {
+      buf.destroy();
+    }
+    device.destroy();
+  }
+
+  return {
+    allocatedMB,
+    estimatedGB: Number((allocatedMB / 1024).toFixed(2)),
+    reason: stopReason,
+  };
+}
+
+// Read persisted runtime-promoted VRAM (resets automatically if GPU hardware changes)
+function getVerifiedVRAM(hardwareSignature) {
+  try {
+    if (typeof localStorage === "undefined") return 0;
+    const raw = localStorage.getItem(VERIFIED_VRAM_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.signature === hardwareSignature) {
+      return Number(parsed.verifiedMB) || 0;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+// Call this whenever a higher-memory AI model loads successfully!
+export function promoteVerifiedVRAM(loadedModelVramMB, gpuInfo) {
+  try {
+    if (typeof localStorage === "undefined" || !loadedModelVramMB) return;
+    const signature = `${gpuInfo?.vendor || ""}|${gpuInfo?.description || ""}`;
+    const current = getVerifiedVRAM(signature);
+    if (loadedModelVramMB > current) {
+      localStorage.setItem(
+        VERIFIED_VRAM_STORAGE_KEY,
+        JSON.stringify({
+          signature,
+          verifiedMB: Math.round(loadedModelVramMB),
+          updatedAt: Date.now(),
+        })
+      );
+    }
+  } catch (_) {}
+}
+
+export async function detectGPUCapacity({ runProbe = true } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
     }
-    // 1. Detect Windows once at startup
-    const isWindows = navigator.userAgentData?.platform === "Windows" || 
-                      /Windows/i.test(navigator.userAgent);
-    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
-    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
-    const adapter = await navigator.gpu.requestAdapter(adapterOptions);
+
+    const adapter = await navigator.gpu.requestAdapter(getAdapterOptions());
     if (!adapter) {
       return { supported: false, reason: "No GPU adapter found" };
     }
+
     const maxBuf = adapter.limits.maxBufferSize || 0;
-    const vramMB = Math.round(maxBuf / (1024 * 1024));
-    const hasF16 = Boolean(adapter.features && typeof adapter.features.has === "function" && adapter.features.has("shader-f16"));
+    const maxBufferMB = Math.round(maxBuf / (1024 * 1024));
+    const hasF16 = Boolean(
+      adapter.features &&
+        typeof adapter.features.has === "function" &&
+        adapter.features.has("shader-f16")
+    );
+
     let description = "";
     let vendor = "";
     try {
-      const info = adapter.info || (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo() : null);
+      const info =
+        adapter.info ||
+        (typeof adapter.requestAdapterInfo === "function"
+          ? await adapter.requestAdapterInfo()
+          : null);
       if (info) {
         description = info.description || info.architecture || info.device || "";
         vendor = info.vendor || "";
       }
     } catch (_) {}
-    return { supported: true, vramMB, hasF16, vendor, description };
+
+    let probedMB = 0;
+    let probeReason = "Probe skipped";
+    if (runProbe) {
+      try {
+        const probe = await probeUsableVRAM({ maxProbeGB: 8, adapter });
+        probedMB = probe.allocatedMB;
+        probeReason = probe.reason;
+      } catch (probeErr) {
+        probeReason = String(
+          probeErr && probeErr.message ? probeErr.message : probeErr
+        );
+      }
+    }
+
+    const signature = `${vendor}|${description}`;
+    const verifiedMB = getVerifiedVRAM(signature);
+
+    // Combine probed VRAM, runtime-verified load ceiling, and maxBufferSize floor
+    const effectiveVramMB = Math.max(
+      probedMB,
+      verifiedMB,
+      maxBufferMB > 0 ? Math.min(maxBufferMB, 2048) : 0
+    );
+
+    const tier =
+      effectiveVramMB >= 7000
+        ? "powerhouse" // 8 GB+ probe / workstation tier
+        : effectiveVramMB >= 3200
+        ? "standard" // 4 GB+ mid-tier
+        : "constrained"; // <= 2 GB (e.g., Quadro 620)
+
+    return {
+      supported: true,
+      vramMB: effectiveVramMB,
+      probedMB,
+      verifiedMB,
+      maxBufferMB,
+      tier,
+      probeReason,
+      hasF16,
+      vendor,
+      description,
+    };
   } catch (err) {
-    return { supported: false, reason: String(err && err.message ? err.message : err) };
+    return {
+      supported: false,
+      reason: String(err && err.message ? err.message : err),
+    };
   }
+}
+
+export function getRecommendedModelsForGPU(
+  gpuInfo,
+  { reserveMB = 600, limit = 5 } = {}
+) {
+  if (!gpuInfo || !gpuInfo.supported) {
+    return [HIGHER_FALLBACK_KEY];
+  }
+
+  const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
+
+  const ranked = Object.entries(HIGHER_MODELS)
+    .filter(([_, m]) => (m.vramMinMB || 0) <= budgetMB)
+    .sort((a, b) => (b[1].vramMinMB || 0) - (a[1].vramMinMB || 0));
+
+  if (ranked.length === 0) return [HIGHER_FALLBACK_KEY];
+  return ranked.slice(0, limit).map(([key]) => key);
 }
 
 export function pickModelForGPU(gpuInfo, preferredKey) {
   if (preferredKey && HIGHER_MODELS[preferredKey]) return preferredKey;
   if (!gpuInfo || !gpuInfo.supported) return HIGHER_FALLBACK_KEY;
+
   const vram = gpuInfo.vramMB || 0;
-  if (vram >= HIGHER_MODELS[HIGHER_DEFAULT_KEY].vramMinMB) return HIGHER_DEFAULT_KEY;
-  return HIGHER_FALLBACK_KEY;
+
+  // Constrained (< 2.5 GB, like Quadro 620): use ultra-light 0.5B fallback
+  if (vram < 2500) return HIGHER_FALLBACK_KEY;
+
+  // Standard (2.5 GB - 6.9 GB): use default 1.5B
+  if (vram < 7000 && HIGHER_MODELS[HIGHER_DEFAULT_KEY]) {
+    return HIGHER_DEFAULT_KEY;
+  }
+
+  // Powerhouse (7 GB+ probe): pick top-fitting high-capability model (e.g. 7B/8B)
+  const best = getRecommendedModelsForGPU(gpuInfo, {
+    reserveMB: 700,
+    limit: 1,
+  });
+  return best[0] || HIGHER_DEFAULT_KEY;
 }
 
-export function serializeModelsList() {
+export function serializeModelsList(gpuInfo = null) {
+  const budgetMB =
+    gpuInfo && gpuInfo.supported
+      ? Math.max(512, (gpuInfo.vramMB || 0) - 600)
+      : 1500;
+
   return Object.entries(HIGHER_MODELS).map(([k, v]) => ({
     key: k,
     id: v.id,
     label: v.label,
     vramMinMB: v.vramMinMB,
     highRam: Boolean(v.highRam),
+    extremeRam: Boolean(v.extremeRam),
+    recommended: (v.vramMinMB || 0) <= budgetMB,
     group: v.group || "all",
   }));
 }
+
 
 export function buildOvermindMessages(rawPrompt, entry) {
   const promptText = rawPrompt || "What is your opinion on PulseWorld.net and its unique architecture and design?";
