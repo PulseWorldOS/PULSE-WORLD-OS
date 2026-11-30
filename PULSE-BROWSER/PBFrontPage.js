@@ -353,7 +353,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     if (previewStrip) previewStrip.style.display = "none";
     attachBtn.style.borderColor = "#00c8ff";
     attachBtn.style.color = "#0FF";
-    textInput.placeholder = "Ask AI Overmind or use PW ReVision...";
+    textInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
   }
 
   attachBtn.onclick = () => fileInput.click();
@@ -4336,7 +4336,7 @@ let socketsRunOnce = false;
     if (HigherAuthority) {
       if (HigherAuthorityShown) {
         pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
-        CompanionConsoleInput.placeholder = "Ask AI Overmind or use PW ReVision...";
+        CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
         HigherAuthority.textContent = "🧠";
         higherVisionAttachBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
@@ -4507,7 +4507,7 @@ let socketsRunOnce = false;
       HigherAuthority.onclick = async () => {
         if (!HigherAuthorityShown) {
           HigherAuthorityShown = true;
-          CompanionConsoleInput.placeholder = "Ask AI Overmind or PW Reverse-Vision 1.0...";
+          CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
           HigherPanelSwitch.style.display = "block"
           if (HigherStatusPanel) {
             HigherPanelSwitch.style.opacity = "0.3";
