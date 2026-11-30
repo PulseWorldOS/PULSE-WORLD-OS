@@ -10,6 +10,7 @@ let MinimizeOverride = false;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
 let StorageRunning = false;
+let SmarterChecks = false;
 let gpuCapabilitySize = 2048;
 let CustomizePanelsDragNDrop = false;
 let userInteracted = false;
@@ -979,34 +980,89 @@ if (typeof PB_LOG3 !== 'undefined') {
   PB_LOG3.event("Console Companion: Pulse Earner Online and Listening for Backup..", pulseWasmCompute);
 }
 
+function detectGuaranteedHighVRAM(rendererString) {
+  if (!rendererString || /laptop|mobile|max-q/i.test(rendererString)) {
+    return null;
+  }
+
+  // Guaranteed 32GB+ Models
+  if (/\b(r9700|rtx\s*5090d?|w6800|w7800|w7900|a6000|rtx\s*(pro\s*)?(4500|5000|6000))\b/i.test(rendererString)) {
+    return 32;
+  }
+
+  // Guaranteed 20GB - 24GB Models
+  if (/\b(7900\s*xtx?|rtx\s*4090d?|rtx\s*3090(\s*ti)?|a4500|a5000|rtx\s*(pro\s*)?4000)\b/i.test(rendererString)) {
+    return 20;
+  }
+
+  // Guaranteed 16GB Models (Excludes split SKUs like 9060 XT, 5060 Ti, 4060 Ti)
+  if (/\b(9070(\s*xt)?|7600\s*xt|7800\s*xt|7900\s*gre|6800(\s*xt)?|690\s*xt|5070\s*ti|5080|4070\s*ti\s*super|4080(\s*super)?|a4000)\b/i.test(rendererString)) {
+    return 16;
+  }
+
+  return null;
+}
+
+function getWebGLRendererFallback() {
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+    if (!gl) return "";
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    return debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || "" : "";
+  } catch (_) {
+    return "";
+  }
+}
+
 async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
     }
+
     // 1. Detect Windows once at startup
     const isWindows = navigator.userAgentData?.platform === "Windows" || 
                       /Windows/i.test(navigator.userAgent);
+
     // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
     const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
     const adapter = existingAdapter || (await navigator.gpu.requestAdapter(adapterOptions));
     const maxBuf = adapter.limits.maxBufferSize || 0;
     const vramMB = Math.round(maxBuf / (1024 * 1024));
     const hasF16 = Boolean(adapter.features && typeof adapter.features.has === "function" && adapter.features.has("shader-f16"));
+
     let description = "";
     let vendor = "";
+
     try {
       const info = adapter.info || (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo() : null);
       if (info) {
         description = info.description || info.architecture || info.device || "";
         vendor = info.vendor || "";
+
+        // Combine all WebGPU info fields + WebGL unmasked renderer in case WebGPU only exposes architecture (e.g. "rdna-4")
+        const combinedSignal = [
+          info.description,
+          info.architecture,
+          info.device,
+          getWebGLRendererFallback()
+        ].filter(Boolean).join(" ");
+
+        const detectedGB = detectGuaranteedHighVRAM(combinedSignal);
+        if (detectedGB && detectedGB > 8) {
+          gpuCapabilitySize = detectedGB;
+          SmarterChecks = true;
+        }
       }
     } catch (_) {}
+
     return { supported: true, vramMB, hasF16, vendor, description };
   } catch (err) {
     return { supported: false, reason: String(err && err.message ? err.message : err) };
   }
 }
+
 
 let gpuContext = null;
 
@@ -1058,7 +1114,7 @@ async function initWebGPUCompute() {
 
   // Sync global capability variables & update the UI line immediately
   if (GPUCapacity && GPUCapacity.supported) {
-    gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+    if (SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
     if (GPUCapacity.description) {
       gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
     }
