@@ -352,7 +352,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     if (previewStrip) previewStrip.style.display = "none";
     attachBtn.style.borderColor = "#00c8ff";
     attachBtn.style.color = "#0FF";
-    textInput.placeholder = "Ask AI Overmind or Phi Vision Modifier...";
+    textInput.placeholder = "Ask AI Overmind or PW Reverse-Vision 1.0...";
   }
 
   attachBtn.onclick = () => fileInput.click();
