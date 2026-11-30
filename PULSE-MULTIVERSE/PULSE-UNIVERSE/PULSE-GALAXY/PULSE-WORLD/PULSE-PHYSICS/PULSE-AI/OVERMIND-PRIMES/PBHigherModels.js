@@ -380,13 +380,13 @@ export function getRecommendedModelsForGPU(
   const phiVisionItem = fitting.find(
     ({ key, entry }) =>
       key === "phi-3.5-vision" ||
-      entry.role === "Vision" ||
+      entry.role === "PW Vision" ||
       /phi-3\.5-vision/i.test(entry.id)
   );
   if (phiVisionItem) {
     pickedKeys.push(phiVisionItem.key);
     pickedSet.add(phiVisionItem.key);
-    seenRoles.add(phiVisionItem.entry.role || "Vision");
+    seenRoles.add(phiVisionItem.entry.role || "PW Vision");
   }
 
   // 1. Pick the best F16 model per remaining distinct role (Flagship, Coding, Reasoning, Writing, etc.)
@@ -412,22 +412,6 @@ export function getRecommendedModelsForGPU(
 
   return pickedKeys;
 }
-
-// export function getF16PreferredModelId(modelId) {
-//   if (!modelId || typeof modelId !== "string") return null;
-//   const candidates = [
-//     modelId.replace("-q4f32_1-", "-q4f16_1-"),
-//     modelId.replace("-q4f32_1-", "-q4f16_0-"),
-//     modelId.replace("-q0f32-", "-q0f16-"),
-//     modelId.replace("-q3f32_1-", "-q3f16_1-"),
-//   ];
-//   for (const cand of candidates) {
-//     if (cand !== modelId && PREBUILT_MODEL_ID_SET.has(cand)) {
-//       return cand;
-//     }
-//   }
-//   return null;
-// }
 
 export function resolveModelIdForGPU(modelId, gpuInfo) {
   if (!modelId) return modelId;
