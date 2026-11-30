@@ -10,7 +10,7 @@ import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage } from "@langchain/core/messages";
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 
-import { createDeepAgent, StateBackend } from "deepagents";
+import { createDeepAgent, StateBackend } from "deepagents/browser";
 
 let worker = new Worker(new URL("./PBHigherAIWorker.js", import.meta.url), { type: "module" });
 const model = new PBHigherChatModel({ worker });
