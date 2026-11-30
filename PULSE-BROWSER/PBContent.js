@@ -4,6 +4,7 @@
 //  realm sync, HUD, world-band extraction, kernel bridge.
 // ============================================================================
 let gpuCapabilitySize = 0;
+let gpuDescription = null;
 let PulseRealm = {};
 let PulseRealmSettings = {};
 let PulseDomScan = false;

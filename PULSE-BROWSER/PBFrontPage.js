@@ -771,7 +771,7 @@ if (typeof PB_LOG3 !== 'undefined') {
   PB_LOG3.event("Console Companion: Pulse Earner Online and Listening for Backup..", pulseWasmCompute);
 }
 
-export async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
+async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
