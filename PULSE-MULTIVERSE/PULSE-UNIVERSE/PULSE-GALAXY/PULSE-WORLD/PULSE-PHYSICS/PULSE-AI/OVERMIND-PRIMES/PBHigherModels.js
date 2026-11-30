@@ -20,7 +20,7 @@ export const ROLE_DESCRIPTIONS = {
   "General":      "Versatile instruction-following model suited for everyday questions and tasks.",
   "F32 Precise":  "Full 32-bit float precision for GPUs without FP16 support or high-accuracy math.",
   "Legacy Heavy": "Older 13B architecture requiring large VRAM; useful for comparing model generations.",
-  "PW Vision":    "Our PulseWorld Multimodal Phi Vision model capable of understanding and describing images alongside text. Soon: Building Images/Video.. True Expression!",
+  "Vision":    "Our PulseWorld Multimodal Phi Vision model capable of understanding and describing images alongside text. Soon: Building Images/Video.. True Expression!",
   "Workstation":  "Massive 70B workstation class requiring 48GB–64GB+ VRAM or Unified Memory.",
 };
 
@@ -42,7 +42,7 @@ export const HIGHER_MODELS = {
   "llama-8b":      { id: "Llama-3.1-8B-Instruct-q4f32_1-MLC",        role: "F32 Precise",  label: "Llama 3.1 8B (F32 Precise • High RAM)",      vramMinMB: 5000,  group: "featured" },
   "llama-13b":     { id: "Llama-2-13b-chat-hf-q4f16_1-MLC",          role: "Legacy Heavy", label: "Llama 2 13B (Legacy Heavy • Very High RAM)", vramMinMB: 11814, group: "featured" },
   "llama-70b":     { id: "Llama-3.1-70B-Instruct-q3f16_1-MLC",       role: "Workstation",  label: "Llama 3.1 70B (Workstation • Extreme RAM)",  vramMinMB: 31153, group: "featured" },
-  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "PW Vision",       label: "Phi 3.5 Vision (PW Vision • High RAM)",         vramMinMB: 3952,  group: "featured" },
+  "phi-3.5-vision":{ id: "Phi-3.5-vision-instruct-q4f16_1-MLC",      role: "Vision",       label: "Phi 3.5 Vision (PW Vision • High RAM)",         vramMinMB: 3952,  group: "featured" },
 };
 
 const VERIFIED_VRAM_STORAGE_KEY = "pulse_verified_vram_mb_v1";
@@ -380,13 +380,13 @@ export function getRecommendedModelsForGPU(
   const phiVisionItem = fitting.find(
     ({ key, entry }) =>
       key === "phi-3.5-vision" ||
-      entry.role === "PW Vision" ||
+      entry.role === "Vision" ||
       /phi-3\.5-vision/i.test(entry.id)
   );
   if (phiVisionItem) {
     pickedKeys.push(phiVisionItem.key);
     pickedSet.add(phiVisionItem.key);
-    seenRoles.add(phiVisionItem.entry.role || "PW Vision");
+    seenRoles.add(phiVisionItem.entry.role || "Vision");
   }
 
   // 1. Pick the best F16 model per remaining distinct role (Flagship, Coding, Reasoning, Writing, etc.)
