@@ -5397,9 +5397,16 @@ async function pbRenderStorageStats2(history) {
   } else {
     higherAIDisplay = higherAIGB + " GB";
   }
+  const ratio = GpuBuffer/gpuCapabilitySizeGB;
+  // ⭐ Dynamic color zones
+  let ColorA = "lightgreen";
+  if (ratio >= .40) ColorA = "gold";
+  if (ratio >= .70) ColorA = "orange";
+  if (ratio >= .90) ColorA = "red";
+
   if (higherAIBytes > 0) {
     const GpuBuffer = higherAIGpuGB ?? 0;
-    higherGPUAIDisplay = `<span style="color:#7fdfff">~${GpuBuffer}/${gpuCapabilitySizeGB} GB GPU</span>`;
+    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}/${gpuCapabilitySizeGB} GB GPU</span>`;
   }
 
   // ⭐ Dynamic color zones
