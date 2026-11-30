@@ -5399,7 +5399,7 @@ async function pbRenderStorageStats2(history) {
   }
   if (higherAIBytes > 0) {
     const GpuBuffer = higherAIGpuGB ?? 0;
-    higherGPUAIDisplay = `<span style="color:#7fdfff">~${GpuBuffer} GB / ${gpuCapabilitySizeGB} GPU</span>`;
+    higherGPUAIDisplay = `<span style="color:#7fdfff">~${GpuBuffer}/${gpuCapabilitySizeGB} GB GPU</span>`;
   }
 
   // ⭐ Dynamic color zones
