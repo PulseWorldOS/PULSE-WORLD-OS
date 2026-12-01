@@ -10244,16 +10244,16 @@ const earnerhelperpanel = document.getElementById("earner-helper-panel");
 const earnerinnerhelperpanel = document.getElementById("earner-inner-helper-panel");
 
 async function CheckEarnDetailsState() {
-  const Vis = await chrome.storage.local.get(["EarningDetailsInVisible"]);
-  EarnDetailsHidden = Vis.EarningDetailsInVisible ?? false;
+  // const Vis = await chrome.storage.local.get(["EarningDetailsInVisible"]);
+  EarnDetailsHidden = false;
   console.log("Earn Details State:", EarnDetailsHidden);
-  const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
+  // const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
   const identityName = document.getElementById("identityName");
-  HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
+  HigherAuthorityShown = true;
   
   if (!MyPulseIdentity) {
-    const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
-    MyPulseIdentity = PulseTech.MyPulseIdentity ?? {};
+    // const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
+    MyPulseIdentity = PulseRealm.PulseIdentity ?? {};
     console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
     identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
     identityLogin = document.getElementById("identityLogin");
@@ -10294,8 +10294,8 @@ async function CheckEarnDetailsState() {
   consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
   let HigherPanelSwitch = document.getElementById("SwitchPanel");
   let HigherStatusPanel = document.getElementById("higherStatusPanel");
-  const Panel = await chrome.storage.local.get(["HigherPanelShown"]);
-  let HigherPanelShown = Panel.HigherPanelShown ?? true;
+  // const Panel = await chrome.storage.local.get(["HigherPanelShown"]);
+  let HigherPanelShown = false;
   const status = await checkHigherAIStatus(false);
   CognitionTitle = document.getElementById("CognitionTitle");
   if (CognitionTitle && status) {
