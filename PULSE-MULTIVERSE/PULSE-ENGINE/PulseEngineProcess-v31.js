@@ -281,7 +281,6 @@ export function createPulseEngineProcess({
   BrainOrgan,
   instanceId = "engine-0",
   trace = false,
-  mode = gpuMode,              // "single" | "dual" | "mirror" | "auto"
   presenceContext = {},
   advantageContext = {},
   cosmosContext = {
