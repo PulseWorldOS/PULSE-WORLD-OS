@@ -329,6 +329,10 @@ img {
 }
 
 .cloverlink {
+  top: 0;
+  /* TRUE CENTERING WITH NO LEFT/RIGHT */
+  inset-inline: 0;
+  margin-inline: auto;
   opacity: 1;
   position: fixed;
   /* AUTO-CENTER CONTENT INSIDE */
@@ -337,6 +341,10 @@ img {
 }
 
 .cloverimg {
+  top: 0;
+  /* TRUE CENTERING WITH NO LEFT/RIGHT */
+  inset-inline: 0;
+  margin-inline: auto;
   opacity: 1;
   position: fixed;
   /* AUTO-CENTER CONTENT INSIDE */
