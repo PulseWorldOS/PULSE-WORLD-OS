@@ -274,7 +274,7 @@ checkPersistentStorage(true);
   <div id="warpGate" aria-hidden="true"></div>
   <div id="viewport" role="presentation"></div>
 
-<header id="topmenu" class="topmenu" role="banner">
+  <header id="topmenu" class="topmenu" role="banner">
     <div class="header-inner">
       <nav class="desktop-nav" role="navigation" aria-label="Main Navigation">
         <a style="color:gold;" href="#PulseWorldReality" aria-label="So It Began">So It Began</a>
@@ -289,9 +289,9 @@ checkPersistentStorage(true);
         <span aria-hidden="true"></span>
       </button>
     </div>
-</header>
+  </header>
 
-<div class="mobile-menu" id="mobileMenu" role="dialog" aria-label="Mobile Menu">
+  <div class="mobile-menu" id="mobileMenu" role="dialog" aria-label="Mobile Menu">
     <div class="mobile-menu-panel">
       <div class="mobile-menu-header">
         <h3 style="color:#e6e6e6; margin:0;">Menu</h3>
@@ -309,9 +309,9 @@ checkPersistentStorage(true);
 
       
     </div>
-</div>
+  </div>
 
-<div id="topBar" role="navigation" aria-label="PulseBrowser Controls">
+  <div id="topBar" role="navigation" aria-label="PulseBrowser Controls">
     <button id="driftBtn" aria-label="Drift" role="button">Drift Realities</button>
     <button id="glassBtn" aria-label="Search Tools" role="button"></button>
     <button id="engineBtn" aria-label="Pulse Engine" role="button">Pulse Engine</button>
@@ -385,149 +385,188 @@ checkPersistentStorage(true);
 
     <form id="pulseForm" autocomplete="on" aria-label="Address Form">
 
-        <!-- INTERNAL PAGE SELECTOR -->
-        <select id="internalSelect" aria-label="Internal PulseWorld Pages"
-                onchange="pulseInternalSelect(event)">
-            <option value="PulseWorldReality">IMPULSE://PulseWorldReality</option>
-            <option value="PulseWorldInventory">IMPULSE://PulseWorldInventory</option>
-            <option value="PulseWorldVault">IMPULSE://PulseWorldVault</option>
-            <option value="PulseWorldRewards">IMPULSE://PulseWorldBank</option>
-            <option value="PulseWorldAssets">IMPULSE://PulseWorldAssets</option>
-            <option value="PULSE-ENGINE-BLOCK">IMPULSE://PulseEngineBlock</option>
-            <option value="PulseWorldMeshLink">IMPULSE://PulseWorldMeshLink</option>
-            <option value="PulseWorldEmail">IMPULSE://PulseWorldEmail</option>
-            <option value="PulsePalSettings">IMPULSE://PulsePalSettings</option>
-            <option value="PulseWorldScanner">IMPULSE://PulseWorldScanner</option>
-        </select>
+      <!-- INTERNAL PAGE SELECTOR -->
+      <select id="internalSelect" aria-label="Internal PulseWorld Pages"
+              onchange="pulseInternalSelect(event)">
+          <option value="PulseWorldReality">IMPULSE://PulseWorldReality</option>
+          <option value="PulseWorldInventory">IMPULSE://PulseWorldInventory</option>
+          <option value="PulseWorldVault">IMPULSE://PulseWorldVault</option>
+          <option value="PulseWorldRewards">IMPULSE://PulseWorldBank</option>
+          <option value="PulseWorldAssets">IMPULSE://PulseWorldAssets</option>
+          <option value="PULSE-ENGINE-BLOCK">IMPULSE://PulseEngineBlock</option>
+          <option value="PulseWorldMeshLink">IMPULSE://PulseWorldMeshLink</option>
+          <option value="PulseWorldEmail">IMPULSE://PulseWorldEmail</option>
+          <option value="PulsePalSettings">IMPULSE://PulsePalSettings</option>
+          <option value="PulseWorldScanner">IMPULSE://PulseWorldScanner</option>
+      </select>
 
-        <!-- EXTERNAL ADDRESS INPUT -->
-        <div id="addressInput" class="address-container"
-             onmousedown="pulseAddressContainerDown(event)"
-             role="textbox" aria-label="Address Bar">
+      <!-- EXTERNAL ADDRESS INPUT -->
+      <div id="addressInput" class="address-container"
+          onmousedown="pulseAddressContainerDown(event)"
+          role="textbox" aria-label="Address Bar">
 
-            <span class="prefix" aria-hidden="true"
-                  onmousedown="pulsePrefixDown(event)">HTTPS://</span>
+          <span class="prefix" aria-hidden="true"
+                onmousedown="pulsePrefixDown(event)">HTTPS://</span>
 
-            <span class="route"
-                  contenteditable="true"
-                  onkeydown="pulseRouteKey(event)"
-                  role="textbox"
-                  aria-label="Route Input"></span>
-        </div>
+          <span class="route"
+                contenteditable="true"
+                onkeydown="pulseRouteKey(event)"
+                role="textbox"
+                aria-label="Route Input"></span>
+      </div>
 
-        <button id="goBtn" type="submit" aria-label="Go">Go</button>
+      <button id="goBtn" type="submit" aria-label="Go">Go</button>
     </form>
-</div>
+  </div>
 
-<div id="adminPanel" role="region" aria-label="Admin Panel">
+  <div id="adminPanel" role="region" aria-label="Admin Panel">
     <input id="adminCode" type="password" placeholder="Enter Admin Code" aria-label="Admin Code Input"/>
     <button id="adminUnlock" aria-label="Unlock Admin Mode">Unlock Admin Mode</button>
-</div>
+  </div>
 
-<div id="pulseband-overlay" role="region" aria-label="PulseBand Overlay">
-  <button id="pulseband-badge" class="pulseband-button" aria-label="PulseBand Status">
-      <img src="./_EXPRESSIONS/_PEX/BUILD/PulseBand-Bubble.webp.pex" alt="PulseBand Module" class="pulseband-image" aria-hidden="true">
-      <div class="pb-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-    </button>
-    <div id="pulseband-panel" class="pb-card" role="region" aria-label="PulseBand Panel">
-      <div class="pb-header">
-        <img id="pb-mini-badge" class="pb-mini-badge" src="./_EXPRESSIONS/_PEX/BUILD/PulseBand-Active.webp.pex" alt="PulseBand Badge"/>
-      </div>
+  <div id="pulseband-overlay" role="region" aria-label="PulseBand Overlay">
+    <button id="pulseband-badge" class="pulseband-button" aria-label="PulseBand Status">
+        <img src="./_EXPRESSIONS/_PEX/BUILD/PulseBand-Bubble.webp.pex" alt="PulseBand Module" class="pulseband-image" aria-hidden="true">
+        <div class="pb-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      </button>
+      <div id="pulseband-panel" class="pb-card" role="region" aria-label="PulseBand Panel">
+        <div class="pb-header">
+          <img id="pb-mini-badge" class="pb-mini-badge" src="./_EXPRESSIONS/_PEX/BUILD/PulseBand-Active.webp.pex" alt="PulseBand Badge"/>
+        </div>
 
-      <!-- All rows already accessible because they use <label> -->
-      <!-- No changes needed except ensuring labels have text -->
+        <!-- All rows already accessible because they use <label> -->
+        <!-- No changes needed except ensuring labels have text -->
 
-      <div class="pb-row"><label>State</label><span id="pb-state" class="pb-value">Activating…</span></div>
-      <div class="pb-row"><label>Stability</label><span id="pb-stability" class="pb-value">-%</span></div>
-      <div class="pb-row"><label>PulseBand Bars</label><span id="pb-bars-text" class="pb-value">0/4</span></div>
-      <div class="pb-row"><label>Phone Bars</label><span id="pb-phonebars-text" class="pb-value">0/4</span></div>
-      <div class="pb-row"><label>Browser Latency</label><span id="pb-rtt" class="pb-value">- ms</span></div>
-      <div class="pb-row"><label>PulseBand Latency</label><span id="pb-latency" class="pb-value">- ms</span></div>
-      <div class="pb-row"><label>Micro‑Windows</label><span id="pb-micro" class="pb-value">Booting…</span></div>
-      <div class="pb-row"><label>Contact Window</label><span id="pb-contact" class="pb-value">Continuous / Local</span></div>
-      <div class="pb-row"><label>Last Sync</label><span id="pb-sync" class="pb-value">0s ago</span></div>
-      <div class="pb-row"><label>Route</label><span id="pb-route" class="pb-value">Primary</span></div>
-      <div class="pb-row"><label>Signal</label><span id="pb-id" class="pb-value">-</span></div>
-      <div class="pb-row"><label>Internal Efficiency</label><span id="pb-efficiency" class="pb-value">Micro‑Burst</span></div>
-      <div class="pb-row"><label>External Conditions</label><span id="pb-health" class="pb-value">Checking…</span></div>
-      <div class="pb-row"><label>PulseBand Burst</label><span id="pb-advantage" class="pb-value">Buffering…</span></div>
-      <div class="pb-row"><label>Speed (Us/Them)</label><span id="pb-estimated" class="pb-value">Buffering…</span></div>
-      <div class="pb-row"><label>PulseBand Responses</label><span id="pb-fps-mode" class="pb-value">Initializing…</span></div>
-      <div class="pb-row"><label>Response (Us/Them)</label><span id="pb-fps-compare" class="pb-value">Initializing…</span></div>
-      <div class="pb-row"><label>PulseBand Sustained</label><span id="pb-continual-advantage" class="pb-value">Calculating…</span></div>
-      <div class="pb-row"><label>Current Band</label><span id="pb-band" class="pb-value">PulseBandOne</span></div>
-      <div class="pb-row"><label>Via Route</label><span id="pb-via" class="pb-value">One Band Mesh</span></div>
-      <div class="pb-row"><label>Internet Role</label><span id="pb-internet-role" class="pb-value">Internet Optional</span></div>
-      <div class="pb-row"><label>Orbital Season</label><span id="pb-orbital" class="pb-value">Orbital Season: Neutral</span></div>
-      <div class="pb-row"><label>PulseBand Capability</label><span id="pb-continual-differs" class="pb-value">Engaging…</span></div>
-      <div class="pb-row"><label>Capability (Us/Them)</label><span id="pb-continual-estimated" class="pb-value">Engaging…</span></div>
-      <div class="pb-row"><label>Affected Areas</label><span id="pb-affected-areas" class="pb-value">-None-</span></div>
+        <div class="pb-row"><label>State</label><span id="pb-state" class="pb-value">Activating…</span></div>
+        <div class="pb-row"><label>Stability</label><span id="pb-stability" class="pb-value">-%</span></div>
+        <div class="pb-row"><label>PulseBand Bars</label><span id="pb-bars-text" class="pb-value">0/4</span></div>
+        <div class="pb-row"><label>Phone Bars</label><span id="pb-phonebars-text" class="pb-value">0/4</span></div>
+        <div class="pb-row"><label>Browser Latency</label><span id="pb-rtt" class="pb-value">- ms</span></div>
+        <div class="pb-row"><label>PulseBand Latency</label><span id="pb-latency" class="pb-value">- ms</span></div>
+        <div class="pb-row"><label>Micro‑Windows</label><span id="pb-micro" class="pb-value">Booting…</span></div>
+        <div class="pb-row"><label>Contact Window</label><span id="pb-contact" class="pb-value">Continuous / Local</span></div>
+        <div class="pb-row"><label>Last Sync</label><span id="pb-sync" class="pb-value">0s ago</span></div>
+        <div class="pb-row"><label>Route</label><span id="pb-route" class="pb-value">Primary</span></div>
+        <div class="pb-row"><label>Signal</label><span id="pb-id" class="pb-value">-</span></div>
+        <div class="pb-row"><label>Internal Efficiency</label><span id="pb-efficiency" class="pb-value">Micro‑Burst</span></div>
+        <div class="pb-row"><label>External Conditions</label><span id="pb-health" class="pb-value">Checking…</span></div>
+        <div class="pb-row"><label>PulseBand Burst</label><span id="pb-advantage" class="pb-value">Buffering…</span></div>
+        <div class="pb-row"><label>Speed (Us/Them)</label><span id="pb-estimated" class="pb-value">Buffering…</span></div>
+        <div class="pb-row"><label>PulseBand Responses</label><span id="pb-fps-mode" class="pb-value">Initializing…</span></div>
+        <div class="pb-row"><label>Response (Us/Them)</label><span id="pb-fps-compare" class="pb-value">Initializing…</span></div>
+        <div class="pb-row"><label>PulseBand Sustained</label><span id="pb-continual-advantage" class="pb-value">Calculating…</span></div>
+        <div class="pb-row"><label>Current Band</label><span id="pb-band" class="pb-value">PulseBandOne</span></div>
+        <div class="pb-row"><label>Via Route</label><span id="pb-via" class="pb-value">One Band Mesh</span></div>
+        <div class="pb-row"><label>Internet Role</label><span id="pb-internet-role" class="pb-value">Internet Optional</span></div>
+        <div class="pb-row"><label>Orbital Season</label><span id="pb-orbital" class="pb-value">Orbital Season: Neutral</span></div>
+        <div class="pb-row"><label>PulseBand Capability</label><span id="pb-continual-differs" class="pb-value">Engaging…</span></div>
+        <div class="pb-row"><label>Capability (Us/Them)</label><span id="pb-continual-estimated" class="pb-value">Engaging…</span></div>
+        <div class="pb-row"><label>Affected Areas</label><span id="pb-affected-areas" class="pb-value">-None-</span></div>
 
-      <div class="pb-row pb-notes-block">
-        <label>Affected Notes</label>
-        <div id="pb-affected-notes" class="pb-notes">
-          <div class="pb-note">No Degradation Detected</div>
+        <div class="pb-row pb-notes-block">
+          <label>Affected Notes</label>
+          <div id="pb-affected-notes" class="pb-notes">
+            <div class="pb-note">No Degradation Detected</div>
+          </div>
+        </div>
+
+        <br>
+
+        <div class="pb-docs" role="region" aria-label="PulseBand Documentation">
+          <p>
+            <strong>PulseBand Explains.. </strong>
+            <a href="#" class="pb-docs-link" style="color:#4db8ff;" aria-label="PulseWorld Explanation Popup"
+              onclick="loadInternalPage('PulseWorldExplanation'); return false;">
+              <strong>WHY</strong> →
+            </a>
+            <br />
+            <a href="#" class="pb-docs-link" style="color:#6bff6b;" aria-label="PulseWorld Tier Breakdown Popup"
+              onclick="loadInternalPage('PulseWorldTiers'); return false;">
+              <strong>Learn More</strong> →
+              <strong>PulseWorld Tier Breakdown</strong>
+            </a>
+          </p>
         </div>
       </div>
+    </div>
+    <div id="pulsepal-overlay" role="region" aria-label="PulsePal Bubble">
+      <button id="pulsepal-badge" class="pulsepal-button" aria-label="PulsePal Status">
+        <img src="./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex" class="pulsepal-image" alt="PulsePal"/>
+      </button>
+      <div class="pulsepal-talk" id="pulsepal-talk">
+        Welcome to PulseWorld.Net!
+      </div>
+    </div>
 
-      <br>
 
-      <div class="pb-docs" role="region" aria-label="PulseBand Documentation">
-        <p>
-          <strong>PulseBand Explains.. </strong>
-          <a href="#" class="pb-docs-link" style="color:#4db8ff;" aria-label="PulseWorld Explanation Popup"
-             onclick="loadInternalPage('PulseWorldExplanation'); return false;">
-            <strong>WHY</strong> →
-          </a>
-          <br />
-          <a href="#" class="pb-docs-link" style="color:#6bff6b;" aria-label="PulseWorld Tier Breakdown Popup"
-             onclick="loadInternalPage('PulseWorldTiers'); return false;">
-            <strong>Learn More</strong> →
-            <strong>PulseWorld Tier Breakdown</strong>
-          </a>
-        </p>
+    <div id="pulseBootPanel" role="region" aria-label="PulseWorld Boot Panel">
+      <div id="pulseBootHeader" role="heading" aria-level="1">PULSEWORLD.NET</div>
+
+      <div class="boot-line" id="boot-organ-1" role="status" aria-label="Organ 1 — Session Authority">
+          Organ 1 — Session Authority
+      </div>
+
+      <div class="boot-line" id="boot-organ-2" role="status" aria-label="Organ 2 — Cinematic Entry">
+          Organ 2 — Cinematic Entry
+      </div>
+
+      <div class="boot-line" id="boot-organ-3" role="status" aria-label="Organ 3 — Multiversal Barrier">
+          Organ 3 — Multiversal Barrier
+      </div>
+
+      <div class="boot-line" id="boot-organ-4" role="status" aria-label="Organ 4 — Impulse Route Emitter">
+          Organ 4 — Impulse Route Emitter
+      </div>
+
+      <div class="boot-line2" id="boot-complete" role="status" aria-label="Pulse World Offline?!">
+          PULSE WORLD OFFLINE?!
+      </div>
+    </div>
+
+    <div id="evotogglebtn" class="pw-toggle-btn" role="button" aria-label="Toggle PulseWorld Console">
+        <span aria-hidden="true">☰</span>
+    </div>
+
+    <div class="earner-helper-panel" id="earner-helper-panel">
+    <video id="pbPulseDetailsEarn" class="pbPulseDetailsEarn" src="PulsePalDetails.mp4" autoplay muted playsinline aria-label="pbPulseDetailsEarn"></video>
+    <div class="pulsepal-talk" id="pulsepal-talk">Welcome, 🧑 Fellow Multiversal Drifter, to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in the Multiverse, Check me out!</div>
+    <div class="earner-inner-helper-panel" id="earner-inner-helper-panel">      
+      <div class="earner-mini-bunker-panel" id="earner-mini-bunker-panel">
+        <img src="PulseBrowser-Bunker.webp" class="PBBunker" id="PBBunker">
+      </div>
+
+      <div class="ai-overlay" id="ai-overlay" style="text-align: center; font-weight:bold; top: 0; text-align: center; border-radius: 40px; padding: 4px 4px; border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); position: absolute; color: #0FF; font-size:13px; margin-top: 2px; margin-bottom: 6px;">
+        Pulse Pal - 🧠 AI Overmind Prime 
+      </div>
+      <div id="consoleOvermindCompanion" class="consoleOvermindCompanion">
+        <div id="CompanionTitle" class="CompanionTitle" style="text-align: center;"></div>
+        <div id="aiStartup" class="aiStartup" style="text-align: center;">🔍: "Control & Communication are the Twin Hearts of all Intelligent Systems." <br> — <font color="#0FF">From the Mouth of Norbert Weiner (1948 A.D.)</font><br><br></div>
+      </div>
+      <div id="consoleOvermindCognition" class="consoleOvermindCognition">
+        <div id="CognitionTitle" class="CognitionTitle" style="text-align: center;"></div>
+        <div id="aiHigherStartup" class="aiHigherStartup" style="text-align: center;">"Machines think only as Deeply as we Dare to Imagine they Can." <br> — <font color="#0FF">Inspired by the Mind of Alan Turing (1950 A.D.)</font><br><br></div>
+      </div>
+
+      <!-- Vision Reference Preview Strip (Auto-shows when an image is attached or pasted) -->
+      <div id="higherVisionPreviewStrip" style="display:none;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;margin-bottom:4px;background:rgba(8,24,42,0.92);border:1px solid #00c8ff;border-radius:8px;font-size:11px;color:#bfefff;">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+          <img id="higherVisionThumb" src="" alt="Vision Reference" style="width:28px;height:28px;object-fit:cover;border-radius:4px;border:1px solid #00ffc8;flex-shrink:0;" />
+          <span id="higherVisionMeta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">👁️ Vision Reference Ready (Phi-3.5 SVG Mode)</span>
+        </div>
+        <button id="higherVisionClearBtn" type="button" title="Remove attached image" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:1px 6px;font-size:11px;flex-shrink:0;">✕</button>
+      </div>
+
+      <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
+        <img src="AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
+        <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
+        <button id="higherVisionAttachBtn" type="button" title="Attach or Paste Image for PW ReVision (Reverse-Vision Avatar / Analysis)" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📷</button>
+        <input id="CompanionConsoleInput" class="CompanionConsoleInput" type="text" placeholder="Ask AI Overmind Prime or Do a Bunker Scan..." />
+        <button id="consoleOvermindCompanionSend" class="consoleOvermindCompanionSend">Send</button><span class="HigherAuthority" id="HigherAuthority">🧠</span>
       </div>
     </div>
   </div>
-  <div id="pulsepal-overlay" role="region" aria-label="PulsePal Bubble">
-    <button id="pulsepal-badge" class="pulsepal-button" aria-label="PulsePal Status">
-      <img src="./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex" class="pulsepal-image" alt="PulsePal"/>
-    </button>
-    <div class="pulsepal-talk" id="pulsepal-talk">
-      Welcome to PulseWorld.Net!
-    </div>
-  </div>
 
-
-  <div id="pulseBootPanel" role="region" aria-label="PulseWorld Boot Panel">
-    <div id="pulseBootHeader" role="heading" aria-level="1">PULSEWORLD.NET</div>
-
-    <div class="boot-line" id="boot-organ-1" role="status" aria-label="Organ 1 — Session Authority">
-        Organ 1 — Session Authority
-    </div>
-
-    <div class="boot-line" id="boot-organ-2" role="status" aria-label="Organ 2 — Cinematic Entry">
-        Organ 2 — Cinematic Entry
-    </div>
-
-    <div class="boot-line" id="boot-organ-3" role="status" aria-label="Organ 3 — Multiversal Barrier">
-        Organ 3 — Multiversal Barrier
-    </div>
-
-    <div class="boot-line" id="boot-organ-4" role="status" aria-label="Organ 4 — Impulse Route Emitter">
-        Organ 4 — Impulse Route Emitter
-    </div>
-
-    <div class="boot-line2" id="boot-complete" role="status" aria-label="Pulse World Offline?!">
-        PULSE WORLD OFFLINE?!
-    </div>
-  </div>
-
-  <div id="evotogglebtn" class="pw-toggle-btn" role="button" aria-label="Toggle PulseWorld Console">
-      <span aria-hidden="true">☰</span>
-  </div>
-
-  <div id="evoconsole" class="pw-console" role="region" aria-label="PulseWorld Evolutionary Console">
+    <div id="evoconsole" class="pw-console" role="region" aria-label="PulseWorld Evolutionary Console">
       <div class="pw-console-header">
         <span class="pw-console-title" role="heading" aria-level="2">
           PulseWorld Evolutionary Multi-Threaded Console
@@ -561,8 +600,8 @@ checkPersistentStorage(true);
           Status: PulseWorld.Net is Always Listening and Explaining…
         </span>
       </div>
-  </div>
-  <a class="cloverlink" id="cloverlink" href="https://www.clover.com/global-developer/AS1TAZQ3F1K2M" target="_blank" rel="noopener noreferrer"><img class="cloverimg" id="cloverimg" src="https://www.pulseworld.net/_EXPRESSIONS/clover-app-market-button.svg" alt="Install From Clover App Market"/></a>
+    </div>
+    <a class="cloverlink" id="cloverlink" href="https://www.clover.com/global-developer/AS1TAZQ3F1K2M" target="_blank" rel="noopener noreferrer"><img class="cloverimg" id="cloverimg" src="https://www.pulseworld.net/_EXPRESSIONS/clover-app-market-button.svg" alt="Install From Clover App Market"/></a>
 <script>
 // (function() {
 //   // Detect hash-based realm entry
