@@ -20,7 +20,7 @@
     Access-Control-Allow-Methods = "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"
     Access-Control-Allow-Headers = "Accept, Accept-Language, Accept-Encoding, Authorization, Cache-Control, Content-Type, Content-Length, DNT, If-Modified-Since, Keep-Alive, Origin, Pragma, Range, Referer, User-Agent, X-Requested-With, X-HTTP-Method-Override, x-pulse-mode"
     Access-Control-Max-Age       = "86400"
-    Content-Security-Policy      = "default-src *; script-src * 'unsafe-inline' 'wasm-unsafe-eval'; connect-src * wss: https: blob:; worker-src * blob:;  img-src * data: blob: https:;"
+    Content-Security-Policy      = "default-src *; script-src * 'unsafe-inline' 'wasm-unsafe-eval'; connect-src * wss: https: blob:; worker-src * blob: https:;  img-src * data: blob: https:;"
 
 
 [[headers]]
