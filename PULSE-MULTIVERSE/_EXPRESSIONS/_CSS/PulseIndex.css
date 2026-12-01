@@ -327,6 +327,15 @@ img {
   border-radius: 40px;
   animation: pwDigitalExplosion 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+#cloverlink {
+  z-index: 999999999;
+}
+
+#cloverimg {
+  z-index: 999999999;
+}
+
 #viewport {
   opacity: 1;
   position: fixed;
