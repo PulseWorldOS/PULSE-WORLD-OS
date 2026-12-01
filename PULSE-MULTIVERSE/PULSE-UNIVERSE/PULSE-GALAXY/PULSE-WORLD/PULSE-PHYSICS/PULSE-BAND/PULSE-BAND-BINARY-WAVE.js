@@ -1002,7 +1002,7 @@ export function createBinaryWavePulse({
         pulseBandContext
       };
       return createPulseV3({
-        jobId: `v3unified-${mode}-${counter}`,
+        jobId: `v3unified-normal-${counter}`,
         pattern,
         payload,
         priority: "normal",
