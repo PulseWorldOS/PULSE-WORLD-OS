@@ -3,11 +3,8 @@
 //  Warm current universe + run inactivity sweep every 2 minutes.
 //  Prevents multiverse hammering, DNS spam, Netlify illusions.
 // ============================================================================
-import { callBaseClient as BaseChatModel, AIMessage, MemorySaver, z, tool, createDeepAgent, StateBackend, zodToJsonSchema } from "../../PULSE-MULTIVERSE/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/OVERMIND-PRIMES/PBDeepAgentWorker.js";
-import { createClient } from "@supabase/supabase-js";
 
-const WORKER_RPC_TIMEOUT_MS = 120000;
-const checkpointer = new MemorySaver();
+import { createClient } from "@supabase/supabase-js";
 
 // ⭐ Lazy Supabase client — only created when handler runs, not at module load
 // This prevents crashes during cold starts if env vars are momentarily unavailable
