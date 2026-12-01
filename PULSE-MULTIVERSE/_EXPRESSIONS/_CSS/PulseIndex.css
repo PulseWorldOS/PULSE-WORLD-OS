@@ -397,7 +397,7 @@ img {
   position: fixed;
   margin: 14px 14px;
   top: 0;
-  right: 310px;
+  left: 310px;
   height: 280px;
   width: clamp(450px, 12vw, 500px);
   display: flex;
