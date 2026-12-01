@@ -1627,7 +1627,7 @@ export function createEarn({
 
     engineSnapshot,
     gpuWorkerSnapshot,
-    tick,
+   
     meta: {
       shapeSignature,
       evolutionStage,
@@ -1911,7 +1911,7 @@ export function evolveEarn(earn, context = {}) {
 
     engineSnapshot,
     gpuWorkerSnapshot,
-    tick,
+
     meta: {
       shapeSignature,
       evolutionStage,
