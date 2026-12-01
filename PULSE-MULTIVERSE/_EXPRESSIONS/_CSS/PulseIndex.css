@@ -517,7 +517,7 @@ img {
   overflow-y: auto;
   padding: 6px 8px;
   border-radius: 10px;
-  background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+  background: radial-gradient(circle at top, rgba(0, 255, 100, 0.21), rgba(0, 0, 0, 0.95));
   box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
   text-align: left;
   line-height: 1.4;
