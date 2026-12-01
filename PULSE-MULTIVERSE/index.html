@@ -10324,6 +10324,254 @@ async function checkHigherAIStatus(autoResume = true) {
   });
 }
 
+
+if (CompanionConsoleInput) {
+  CompanionConsoleInput.addEventListener("keydown", async (event) => {
+    if (event.key === "Enter") {
+      CompanionConsoleSend.click();
+    }
+  });
+}
+
+function ensureHigherConsoleContainers() {
+  const area = document.getElementById("consoleOvermindCognition");
+  if (!area) return { area: null, statusPanel: null, history: null };
+
+  let statusPanel = document.getElementById("higherStatusPanel");
+  if (!statusPanel) {
+    statusPanel = document.createElement("div");
+    statusPanel.id = "higherStatusPanel";
+    statusPanel.style.cssText = "position:sticky; top:0; z-index:2; background:rgba(5,12,24,0.96); border:1px solid rgba(0,255,255,0.28); border-radius:8px; padding:5px 7px; margin:2px 0 6px; font-size:0.58rem; line-height:1.35; text-align:left; word-break:normal; overflow-wrap:break-word; color:#bfefff; backdrop-filter:blur(6px); box-sizing:border-box;";
+    const titleEl = document.getElementById("CognitionTitle");
+    if (titleEl && titleEl.parentElement === area) {
+      titleEl.insertAdjacentElement("afterend", statusPanel);
+    } else {
+      area.prepend(statusPanel);
+    }
+  }
+
+  let history = document.getElementById("higherChatHistory");
+  if (!history) {
+    history = document.createElement("div");
+    history.id = "higherChatHistory";
+    history.style.cssText = "text-align:left; line-height:1.4; word-break:normal; overflow-wrap:break-word; width:100%; box-sizing:border-box;";
+    area.appendChild(history);
+  }
+
+  return { area, statusPanel, history };
+}
+
+function appendHigherMessage(area, role, text, opts = {}) {
+  if (!area) return;
+  const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
+  if (!target) return;
+  const bubble = document.createElement("div");
+  bubble.style.fontSize = "0.62rem";
+  bubble.style.lineHeight = "1.4";
+  bubble.style.textAlign = "left";
+  bubble.style.wordBreak = "normal";
+  bubble.style.overflowWrap = "break-word";
+  bubble.style.margin = "3px 0";
+  bubble.style.color = "#f9f9f9";
+  const showTime = `[${new Date().toLocaleString()}]`;
+  bubble.innerHTML = (role === "user" ? `<br><font color="gold">You: ${showTime}</font> ` : `<font color="#0FF">${escapeHTML(role)}: ${showTime}</font> `) + renderAIMarkdown(text, opts) + `<br>`;
+  // Only persist real conversation turns — never save boot greetings or status banners
+  if (opts.persist !== false) {
+    PulseCogMemoryAIBuffer.push(bubble.outerHTML);
+    if (PulseCogMemoryAIBuffer.length > 100) {
+      PulseCogMemoryAIBuffer = PulseCogMemoryAIBuffer.slice(-100);
+    }
+    PulsesafeStorageSet({ PulseCogMemoryAIBuffer });
+  }
+  target.appendChild(bubble);
+  area.scrollTop = area.scrollHeight;
+}
+
+if (CompanionConsoleSend) {
+  CompanionConsoleSend.onclick = async () => {
+    CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+    CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+    const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
+    const text = CompanionConsoleInput.value.trim();
+    
+    // Check if an image is attached/pasted BEFORE returning on empty text!
+    const hasPendingVisionImage = Boolean(
+      document.getElementById("higherVisionPreviewStrip")?.style.display === "flex" ||
+      document.getElementById("higherVisionImageInput")?.files?.length > 0
+    );
+
+    if (!text && !hasPendingVisionImage) return;
+
+    // Auto-route image attachments directly to Higher Authority (Phi-3.5 Vision)
+    if (hasPendingVisionImage && !HigherAuthorityShown) {
+      HigherAuthorityShown = true;
+      const switchPanelEl = document.getElementById("SwitchPanel");
+      if (switchPanelEl && typeof switchPanelEl.click === "function") {
+        // Keeps your UI toggle indicator synced if SwitchPanel toggles HigherAuthorityShown
+        HigherAuthorityShown = false;
+        switchPanelEl.click();
+      }
+    }
+
+    let order = text;
+    CompanionConsoleInput.value = "";
+    if (!HigherAuthorityShown) {
+      // 3. Fire the wrapped prompt
+      if (text.includes("overmind orders")) {
+        order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      } else if (text.includes("website request")) {
+        // Finds any URL starting with http:// or https:// until a space or the end of the text
+        const urlRegex = /https?:\/\/[^\s]+/i;
+        const match = text.match(urlRegex);
+        if (match) {
+          const texturl = match[0]; // Extract the matched URL string
+          askLocalModelWithLiveWeb(texturl);
+        }
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      } else if (text.includes("bunker scan")) {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+        askLocalModelWithLiveWeb();
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      if (!aiSession && typeof LanguageModel !== "undefined") {
+        try {
+          await initializeExoskeleton();
+        } catch (_) {}
+      }
+      if (!aiSession) {
+        // Seamless fallback to local Qwen/WebLLM when Chrome's experimental Gemini Nano isn't enabled
+        presentFallbackPending = true;
+        presentFallbackOrderText = text;
+        if (!higherAIEnabled) {
+          const selectedKey = document.getElementById("higherModelSelect")?.value || null;
+          const started = await enableHigherAI(selectedKey);
+          if (!started) {
+            presentFallbackPending = false;
+            return;
+          }
+        }
+        if (CompanionDetailsMessage && !document.getElementById("companionThinking")) {
+          const compThink = document.createElement("div");
+          compThink.id = "companionThinking";
+          compThink.style.cssText = "font-size:0.62rem; line-height:1.4; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;";
+          compThink.textContent = "🧠 AI Overmind is thinking…";
+          CompanionDetailsMessage.appendChild(compThink);
+          CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+        }
+        showHigherThinking("🧠 AI Overmind is thinking…");
+        MyLowerIntellect = originalText;
+        loadOrders();
+        return;
+      }
+      const response = await aiSession.prompt(order);
+      console.log("🧠 AI Overmind: ", response);
+      setTimeout(async () => {
+        appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
+        if (text.includes("Overmind Orders")) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
+      }, 300);
+      swSize = await getSWSize();
+      aiSize = await getAISize();
+      higherAISize = await getHigherAISize();
+      loadOrders();
+    } else {
+      // Check if the user attached or pasted an image for Phi-3.5 Vision
+      const visionPayload =
+        typeof window.getPulseVisionPayload === "function"
+          ? window.getPulseVisionPayload(originalText)
+          : { hasImage: false, content: originalText };
+
+      if (visionPayload.needsClarification) {
+        // Display the assistant's question in your chat UI without sending to WebLLM yet
+        appendAssistantMessage(visionPayload.promptUserMessage);
+        return; // Keeps pendingVisionDataUrl alive for your next reply!
+      }
+      // Otherwise, send visionPayload.content straight to Phi-3.5 Vision!
+
+      const userDisplayPrompt =
+        (originalText && originalText.trim()) ||
+        (visionPayload.hasImage
+          ? "👁️ [Image Attached] Analyze & build Reverse-Vision SVG avatar"
+          : "");
+
+      const selectedKey =
+        document.getElementById("higherModelSelect")?.value || null;
+      const isVisionSelected =
+        selectedKey && /vision/i.test(selectedKey);
+
+      // Auto-select Phi-3.5 Vision when an image is attached
+      const targetModelKey =
+        visionPayload.hasImage && !isVisionSelected
+          ? "phi-3.5-vision"
+          : selectedKey;
+
+      // Higher Intellect: show what the user typed/attached, then prepare or switch model
+      if (!higherAIEnabled) {
+        appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
+        if (visionPayload.hasImage && visionPayload.imageUrl) {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "👁️ Vision Input",
+            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+            { persist: false }
+          );
+        }
+        appendHigherMessage(
+          consoleOvermindCognition,
+          "🌐 Overmind",
+          visionPayload.hasImage
+            ? "Starting Phi-3.5 Vision — checking GPU and preparing Reverse-Vision engine…"
+            : "Starting AI for the first time — checking GPU and preparing model…",
+          { persist: false }
+        );
+        const started = await enableHigherAI(targetModelKey);
+        if (!started) return;
+      } else {
+        appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
+        if (visionPayload.hasImage && visionPayload.imageUrl) {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "👁️ Vision Input",
+            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+            { persist: false }
+          );
+        }
+        // Switch automatically to Phi-3.5 Vision if an image was attached while another model was loaded
+        if (
+          visionPayload.hasImage &&
+          typeof switchHigherModel === "function" &&
+          typeof higherCurrentModelKey !== "undefined" &&
+          !/vision/i.test(higherCurrentModelKey || "")
+        ) {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "🌐 Overmind",
+            "Switching active engine to Phi-3.5 Vision for image analysis…",
+            { persist: false }
+          );
+          const switched = await switchHigherModel("phi-3.5-vision");
+          if (!switched) return;
+        }
+      }
+
+      showHigherThinking(
+        visionPayload.hasImage
+          ? "👁️ Phi-3.5 Vision is analyzing image & synthesizing vector graphics…"
+          : "🧠 AI Overmind is thinking…"
+      );
+
+      // Pass multimodal array when an image is attached, or plain text otherwise
+      MyLowerIntellect = visionPayload.hasImage
+        ? visionPayload.content
+        : originalText;
+      window.lastPulseVisionPayload = visionPayload;
+
+      loadOrders();
+    }
+  }
+};
+
 async function CheckEarnDetailsState() {  
   setTimeout(runLocalAI, 200);
   setTimeout(initWebGPUCompute, 500);
