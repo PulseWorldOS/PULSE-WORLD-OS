@@ -14,7 +14,7 @@ console.log("%c⟙ PULSE WORLD PROTOCOL v30.0 — [PulsePort] Pulse Protocol Aut
 
 const __files = {};
 
-export const fs = {
+const fs = {
   statSync(p) {
     if (!__files[p]) throw new Error("ENOENT");
     return {

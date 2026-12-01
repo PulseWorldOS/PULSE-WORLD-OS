@@ -691,9 +691,9 @@
             Verify New Email
           </button>
 
-          <div id="emailPinContainer" style="display:none; margin-top:10px;">
-            <input class="t-input" id="emailPinInput" placeholder="Enter PIN">
-            <button id="submitEmailPinBtn" class="t-btn-primary">Submit PIN</button>
+          <div id="bizemailPinContainer" style="display:none; margin-top:10px;">
+            <input class="t-input" id="bizemailPinInput" placeholder="Enter PIN">
+            <button id="bizsubmitEmailPinBtn" class="t-btn-primary">Submit PIN</button>
           </div>
 
           <input id="bizPhone" class="t-input" type="text" placeholder="Business Phone">
