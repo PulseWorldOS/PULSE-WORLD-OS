@@ -1776,6 +1776,7 @@ function getHigherEngine() {
 }
 
 const higherInitStoragePromise = new Promise((resolve) => {
+  if (!chrome) return;
   chrome.storage.local.get(["higherEnabled", "higherUserDisabled", "higherActiveModelKey"], (res) => {
     if (!chrome.runtime.lastError && res) {
       if (res.higherEnabled) higherEnabled = true;
