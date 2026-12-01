@@ -905,8 +905,8 @@ export function createBinaryWavePulse({
   function surfaceV2Shifter(bits, mode) {
     try {
       return createPulseV2Shifter({
-        jobId: `v2shifter-${mode}-${counter}`,
-        pattern: `binary/${mode}/${bits.length}`,
+        jobId: `v2shifter-normal-${counter}`,
+        pattern: `binary/normal/${bits.length}`,
         payload: {
           bitsLength: bits.length,
           mode,
@@ -928,8 +928,8 @@ export function createBinaryWavePulse({
   function surfaceV2Earn(bits, mode) {
     try {
       return createPulseV2Earn({
-        jobId: `v2earn-${mode}-${counter}`,
-        pattern: `binary/${mode}/${bits.length}`,
+        jobId: `v2earn-normal-${counter}`,
+        pattern: `binary/normal/${bits.length}`,
         payload: {
           bitsLength: bits.length,
           mode,
@@ -952,7 +952,7 @@ export function createBinaryWavePulse({
     try {
       return shifterBinary.createFromBits({
         bits,
-        jobId: `shifter-${mode}-${counter}`,
+        jobId: `shifter-normal-${counter}`,
         priority: "normal",
         pageId: pulseBandContext.route.pageId || "BINARY_SHIFTER",
         patternPrefix: "bp",
