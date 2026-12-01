@@ -23,7 +23,7 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/OVERMIND-PRIMES/PBHigherModels.js";
-
+import { emailTemplates } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js";
 
 console.groupCollapsed(
   "%c[PULSEWORLD::OS] Importing PulseOSWorld.js...",
@@ -461,3 +461,5 @@ console.groupEnd();
 export const world = World;
 // DEFAULT EXPORT (for import speed from "...")
 export default world;
+
+PulseRealm.EmailTemplates = emailTemplates;

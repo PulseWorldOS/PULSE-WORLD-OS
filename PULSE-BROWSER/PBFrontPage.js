@@ -5566,7 +5566,7 @@ async function pbRenderStorageStats2(history) {
 
         <div style="flex:1;">
           <strong>Higher AI Brain:</strong><br>
-          • <span style="color:lightgreen">${higherAIDisplay}</span><br>
+          • <span style="color:lightgreen">~${higherAIDisplay}</span><br>
 
           <strong>AISync Memory:</strong><br>
           • <span style="color:lightgreen">${aisyncDisplay}</span><br>
