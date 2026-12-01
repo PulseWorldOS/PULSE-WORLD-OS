@@ -10243,6 +10243,21 @@ let CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion"
 const earnerhelperpanel = document.getElementById("earner-helper-panel");
 const earnerinnerhelperpanel = document.getElementById("earner-inner-helper-panel");
 
+// Check AI status from background
+async function checkHigherAIStatus(autoResume = true) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_HIGHER_STATUS", autoResume }, (res) => {
+      if (chrome.runtime.lastError) { resolve(null); return; }
+      if (res && res.ok) {
+        higherAIEnabled = res.enabled;
+        resolve(res);
+      } else {
+        resolve(null);
+      }
+    });
+  });
+}
+
 async function CheckEarnDetailsState() {
   // const Vis = await chrome.storage.local.get(["EarningDetailsInVisible"]);
   EarnDetailsHidden = false;
