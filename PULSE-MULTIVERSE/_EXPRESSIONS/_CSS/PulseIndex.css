@@ -365,11 +365,12 @@ img {
   border-radius: 99px;
   object-fit: inherit;
   filter: drop-shadow(0 0 10px #00aaffaa);
-  animation: bubbleFloatMinionette2 1s ease-in-out,
+  animation: bubbleFloatMinionette 1s ease-in-out,
             pulseGlow 3.5s ease-in-out infinite;
   perspective: 1200px;
   transform-style: preserve-3d;
 }
+
 @keyframes bubbleFloatMinionette {
   0%   { transform: translate(70px, 72px); }
   8%   { transform: translate(82px, 83px); }
