@@ -465,7 +465,7 @@ img {
   justify-content: center;
   align-items: center;
   font-size: 0.8rem;
-  z-index: 5;
+  z-index: 9999999;
   /* 3. Enable 3D space for child elements & smooth tilt */
   transform-style: preserve-3d;
   transform: rotateX(2deg);
