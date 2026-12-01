@@ -5453,7 +5453,7 @@ async function pbRenderStorageStats2(history) {
     if (ratio >= .40) ColorA = "gold";
     if (ratio >= .70) ColorA = "orange";
     if (ratio >= .90) ColorA = "red";
-    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#FF8844">/</font></strong>${gpuCapabilitySizeGB} GB GPU</span>`;
+    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#0FF">/</font></strong>${gpuCapabilitySizeGB} GB GPU</span>`;
   }
 
   // ⭐ Dynamic color zones
@@ -5470,16 +5470,11 @@ async function pbRenderStorageStats2(history) {
   if (MyLocalMemoryLayerMB >= 250) percentColor3 = "orange";
   if (MyLocalMemoryLayerMB >= 350) percentColor3 = "red";
 
-  let colorstatus = "#FF8844";
   // ⭐ Status text
   let statusText = "SAFE";
   if (percent >= 40) statusText = "Warming";
   if (percent >= 70) statusText = "High Load";
   if (percent >= 90) statusText = "Critical Load";
-  if (statusText ===  "SAFE"  && percent <= 20) {
-    colorstatus = "#FF8844";
-    percentColor = colorstatus;
-  }
 
   // ⭐ Sync display formatting
   let aisyncDisplay = syncMB + " MB";

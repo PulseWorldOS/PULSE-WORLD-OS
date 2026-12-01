@@ -1480,18 +1480,18 @@ async function testLocalWebSockets(ports = null, timeoutMs = 400) {
     console.group(`%c[Port Scan] ⚠️ ${inUse.length} Worrisome Port(s) Active`, 'color: #d32f2f; font-weight: bold;');
 
     if (critical.length > 0) {
-      console.error('🚨 HIGHLY WORRISOME (Active Remote Access or Browser Debugging):');
+      console.warn('🚨 HIGHLY WORRISOME (Active Remote Access or Browser Debugging):');
       critical.forEach((item) => {
-        console.error(
+        console.warn(
           `   • Port ${item.port} [${item.category}]: ${item.name} (${item.reason} in ${item.durationMs}ms)`
         );
       });
     }
 
     if (warnings.length > 0) {
-      console.warn('⚠️ MODERATELY WORRISOME (Proxies / Traffic Interception - verify if intentional):');
+      console.log('⚠️ MODERATELY WORRISOME (Proxies / Traffic Interception - verify if intentional):');
       warnings.forEach((item) => {
-        console.warn(
+        console.log(
           `   • Port ${item.port} [${item.category}]: ${item.name} (${item.reason} in ${item.durationMs}ms)`
         );
       });
