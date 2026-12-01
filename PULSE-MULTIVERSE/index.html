@@ -10242,6 +10242,14 @@ let CompanionMessages = document.getElementById("CompanionMessage");
 let CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
 const earnerhelperpanel = document.getElementById("earner-helper-panel");
 const earnerinnerhelperpanel = document.getElementById("earner-inner-helper-panel");
+let higherHistoryHydrated = false;
+let higherAIEnabled = false;   // tracks local state
+let higherLastStatus = null;   // latest status payload from backend
+let higherThinkingWatchTimer = null;
+let higherThinkingStartedAt = 0;
+let higherThinkingDetailsOpen = false;
+let presentFallbackPending = false;
+let presentFallbackOrderText = "";
 
 // Check AI status from background
 async function checkHigherAIStatus(autoResume = true) {
