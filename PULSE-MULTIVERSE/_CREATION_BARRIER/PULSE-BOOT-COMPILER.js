@@ -157,7 +157,7 @@ function normalizeRouteId(routeId) {
 }
 
 function computeBlueprintId({ routeId, genomeVersion, iqVersion }) {
-  const base = `${routeId}:${genomeVersion || "genome"}:${iqVersion || "iq"}`;
+  const base = `${routeId}:${genomeVersion || "genome"}:${iqVersion || "v70"}`;
   let h = 0;
   for (let i = 0; i < base.length; i++) {
     h = (h * 31 + base.charCodeAt(i)) >>> 0;
@@ -220,7 +220,7 @@ function buildRuntimeHints(routeSlice, iqVersion) {
 
   return {
     schemaVersion: COMPILER_SCHEMA_VERSION,
-    iqVersion: iqVersion || null,
+    iqVersion: iqVersion || "v70",
 
     prewarm,
     criticalPaths,
@@ -385,7 +385,7 @@ export function createPulseUICompiler({
         id: blueprintId,
         routeId: normalizedRoute,
         genomeVersion,
-        iqVersion: iqVersion || null,
+        iqVersion: iqVersion || "v70",
         comfortPatternId: comfortPattern.id || null,
 
         layoutTree: routeSlice.layout || null,

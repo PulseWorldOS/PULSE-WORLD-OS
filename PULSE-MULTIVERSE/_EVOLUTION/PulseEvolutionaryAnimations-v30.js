@@ -271,7 +271,7 @@ function buildExperienceBlocks({ route, upcomingRoutes, band, integrity, genomeM
         baseGenomeVersion: genomeMeta.baseGenomeVersion,
         evoPackCount: genomeMeta.evoPackCount,
         localPackCount: genomeMeta.localPackCount,
-        iqVersion: genomeMeta.iqVersion
+        iqVersion: genomeMeta.iqVersion || "v70"
       }
     ]
   };
@@ -433,7 +433,7 @@ export function createPulseEvolutionaryAnimationsV33({
     baseGenomeVersion: PulseEvolutionaryAnimationsBaseGenomeV33.version || "v33",
     evoPackCount: Object.keys(evoAnimations).length,
     localPackCount: Object.keys(localAnimations).length,
-    iqVersion: IQMap.version || null
+    iqVersion: IQMap.version || "v70"
   };
 
   // -------------------------------------------------------------------------

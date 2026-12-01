@@ -272,7 +272,7 @@ function buildStyleAnimationExperienceBlockV33(styleAnim) {
     id: "memory.styleAnimation",
     kind: "styleAnimationMeta",
     route: styleAnim.route,
-    iqVersion: styleAnim.iqVersion,
+    iqVersion: styleAnim.iqVersion || "v70",
     styleGenomeVersion: styleAnim.styleGenomeVersion,
     animationGenomeVersion: styleAnim.animationGenomeVersion,
     styleCount: styleAnim.styleCount,
@@ -460,7 +460,7 @@ function buildExperienceBlocksV33({ model, band, integrity }) {
 function buildEvolutionAdvisoryV33({ envelope, styleAnim }) {
   const advisory = {
     route: styleAnim.route,
-    iqVersion: styleAnim.iqVersion,
+    iqVersion: styleAnim.iqVersion || "v70",
     styleGenomeVersionSaved: envelope.meta.styleGenomeVersion || null,
     animationGenomeVersionSaved: envelope.meta.animationGenomeVersion || null,
     styleGenomeVersionCurrent: styleAnim.styleGenomeVersion,
