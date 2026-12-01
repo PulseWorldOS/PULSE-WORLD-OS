@@ -1,8 +1,10 @@
 // base-client.worker.js
 // npm imports — resolved when the bundler processes THIS worker entry
-import { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { AIMessage } from "@langchain/core/messages";
-import { MemorySaver } from "@langchain/langgraph";
+// TURN THIS BACK ON SOON
+// import { BaseChatModel } from "@langchain/core/language_models/chat_models";
+// import { AIMessage } from "@langchain/core/messages";
+// import { MemorySaver } from "@langchain/langgraph";
+
 import { createDeepAgent, StateBackend } from "deepagents";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import z from "zod";
