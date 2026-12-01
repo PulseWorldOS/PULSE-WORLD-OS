@@ -340,7 +340,7 @@ export function createPulseUICompiler({
     uiGenome,
     routeId,
     comfortPattern = null,
-    iqVersion = null
+    iqVersion = "v70"
   } = {}) {
     nextSeq();
 

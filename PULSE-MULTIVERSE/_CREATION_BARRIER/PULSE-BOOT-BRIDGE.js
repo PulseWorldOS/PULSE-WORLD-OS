@@ -1018,7 +1018,7 @@ export function pulseLog({
   advantageField = null,
   speedField = null,
   experienceField = null,
-  iqVersion = null,
+  iqVersion = "v70",
   uiGenomeVersion = null,
   comfortPattern = null,
   route = null,
@@ -1211,7 +1211,7 @@ function makeLocalLogEntry(level, subsystem, message, rest, meta = {}) {
   const speedField = meta.speedField || null;
   const experienceField = meta.experienceField || null;
 
-  const iqVersion = meta.iqVersion || null;
+  const iqVersion = meta.iqVersion || "v70";
   const uiGenomeVersion = meta.uiGenomeVersion || null;
   const comfortPattern = meta.comfortPattern || null;
   const route = meta.route || null;

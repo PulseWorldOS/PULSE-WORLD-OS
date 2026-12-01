@@ -228,7 +228,7 @@ function computeStyleAnimationMetricsV33({ model, IQMap }) {
     "unknown";
 
   const iqVersion =
-    IQMap.version || model.meta.iqVersion || null;
+    IQMap.version || model.meta.iqVersion || "v70";
 
   const routeSkills = IQMap.getRouteUISkills(route) || {
     animations: [],
@@ -396,7 +396,7 @@ function buildExperienceBlocksV33({ model, band, integrity }) {
   const lineage = model.lineage || {};
   const route = lineage.route || model.route || "unknown";
 
-  const iqVersion = model.meta.iqVersion || null;
+  const iqVersion = model.meta.iqVersion || "v70";
   const uiGenomeVersion = model.meta.uiGenomeVersion || null;
   const comfortPattern = model.meta.comfortPattern || null;
   const compilerVersion = model.meta.compilerVersion || null;
@@ -499,7 +499,7 @@ function buildEvolutionAdvisoryV33({ envelope, styleAnim }) {
     advisory.reasons.push("animationGenomeMismatch");
   }
 
-  const savedIqVersion = envelope.model.meta.iqVersion || null;
+  const savedIqVersion = envelope.model.meta.iqVersion || "v70";
   if (savedIqVersion && styleAnim.iqVersion && savedIqVersion !== styleAnim.iqVersion) {
     advisory.shouldRefreshIQMap = true;
     advisory.reasons.push("iqVersionMismatch");
