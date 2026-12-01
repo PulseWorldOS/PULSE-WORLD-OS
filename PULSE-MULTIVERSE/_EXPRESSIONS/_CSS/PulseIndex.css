@@ -397,7 +397,7 @@ img {
   position: fixed;
   margin: 14px 14px;
   z-index: 999999999;
-  top: 0;
+  top: 100px;
   left: 210px;
   height: 280px;
   width: clamp(550px, 12vw, 600px);
