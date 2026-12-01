@@ -1400,8 +1400,8 @@ const PRIVACY_RISK_PORTS = {
 };
 
 /**
- * Probes localhost ports via WebSocket, logs worrisome ports clearly,
- * and returns structured results.
+ * Probes localhost ports cleanly using no-cors fetch timing + response detection,
+ * avoiding WebSocket handshake console spam.
  *
  * @param {number[]} [ports] - Optional array of ports to filter. Defaults to all PRIVACY_RISK_PORTS.
  * @param {number} [timeoutMs=400] - Max wait time per port in milliseconds.
@@ -1414,70 +1414,60 @@ async function testLocalWebSockets(ports = null, timeoutMs = 400) {
     ? ports.filter((p) => riskPortNumbers.includes(p))
     : riskPortNumbers;
 
-  const probePort = (port) => {
-    return new Promise((resolve) => {
-      const start = performance.now();
-      let settled = false;
-      let ws;
+  const probePort = async (port) => {
+    const start = performance.now();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-      const finish = (inUse, reason) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (ws) {
-          try {
-            ws.close();
-          } catch (_) {}
-        }
-
-        const info = PRIVACY_RISK_PORTS[port];
-        resolve({
-          port,
-          inUse,
-          reason,
-          durationMs: Math.round(performance.now() - start),
-          ...info,
-        });
-      };
-
-      const timer = setTimeout(() => {
-        // A timeout on localhost usually means a firewall dropped packets or the service hung
-        finish(false, 'timeout');
-      }, timeoutMs);
-
-      try {
-        ws = new WebSocket(`ws://127.0.0.1:${port}`);
-
-        ws.onopen = () => finish(true, 'ws_handshake_open');
-
-        ws.onerror = () => {
-          const elapsed = performance.now() - start;
-          // Fast failure (<50ms) generally means TCP RST (port closed).
-          // Slower failure or non-WS HTTP response indicates an active TCP service.
-          if (elapsed > 50) {
-            finish(true, 'non_ws_service_active');
-          } else {
-            finish(false, 'connection_refused');
-          }
-        };
-      } catch (err) {
-        finish(false, 'blocked_or_invalid');
-      }
+    const buildResult = (inUse, reason) => ({
+      port,
+      inUse,
+      reason,
+      durationMs: Math.round(performance.now() - start),
+      ...PRIVACY_RISK_PORTS[port],
     });
+
+    try {
+      // An opaque response means an HTTP/WS server accepted the TCP connection
+      await fetch(`http://127.0.0.1:${port}/`, {
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      return buildResult(true, 'http_or_ws_listener_active');
+    } catch (err) {
+      clearTimeout(timer);
+      const elapsed = performance.now() - start;
+
+      // Aborted by our timer -> port accepted TCP SYN or hung (non-HTTP binary protocol like RDP/VNC/SOCKS)
+      if (err.name === 'AbortError') {
+        return buildResult(true, 'non_http_tcp_service_active');
+      }
+
+      // Non-HTTP services (RDP, VNC, TeamViewer, AnyDesk) often send raw binary banners
+      // causing ERR_INVALID_HTTP_RESPONSE after TCP handshake (> 15ms), whereas closed ports
+      // immediately send TCP RST (< 15ms).
+      if (elapsed > 15) {
+        return buildResult(true, 'binary_tcp_service_active');
+      }
+
+      return buildResult(false, 'connection_refused');
+    }
   };
 
   const details = await Promise.all(targetPorts.map(probePort));
   const inUse = details.filter((d) => d.inUse);
   const free = details.filter((d) => !d.inUse).map((d) => d.port);
 
-  // --- Console Output ---
+  // --- Console Output (Warnings & Logs Only, Zero console.error) ---
   if (inUse.length === 0) {
     console.log('%c[Port Scan] Clean: No worrisome local ports detected.', 'color: #2e7d32; font-weight: bold;');
   } else {
     const critical = inUse.filter((d) => d.level === 'CRITICAL');
     const warnings = inUse.filter((d) => d.level === 'WARNING');
 
-    console.group(`%c[Port Scan] ⚠️ ${inUse.length} Worrisome Port(s) Active`, 'color: #d32f2f; font-weight: bold;');
+    console.group(`%c[Port Scan] ⚠️ ${inUse.length} Worrisome Port(s) Active`, 'color: #ed6c02; font-weight: bold;');
 
     if (critical.length > 0) {
       console.warn('🚨 HIGHLY WORRISOME (Active Remote Access or Browser Debugging):');
@@ -1489,9 +1479,9 @@ async function testLocalWebSockets(ports = null, timeoutMs = 400) {
     }
 
     if (warnings.length > 0) {
-      console.log('⚠️ MODERATELY WORRISOME (Proxies / Traffic Interception - verify if intentional):');
+      console.warn('⚠️ MODERATELY WORRISOME (Proxies / Traffic Interception - verify if intentional):');
       warnings.forEach((item) => {
-        console.log(
+        console.warn(
           `   • Port ${item.port} [${item.category}]: ${item.name} (${item.reason} in ${item.durationMs}ms)`
         );
       });
@@ -1502,8 +1492,6 @@ async function testLocalWebSockets(ports = null, timeoutMs = 400) {
 
   return { inUse, free, details };
 }
-
-
 
 
 // ============================================================================
