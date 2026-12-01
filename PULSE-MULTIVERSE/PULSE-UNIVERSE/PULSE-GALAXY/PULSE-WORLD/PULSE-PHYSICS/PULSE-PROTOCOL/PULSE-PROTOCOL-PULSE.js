@@ -12,6 +12,42 @@ console.log("%c⟙ PULSE WORLD PROTOCOL v30.0 — [PulsePort] Pulse Protocol Aut
   "color:#90CAF9; font-weight:bold; font-family:monospace;"
 );
 
+const __files = {};
+
+export const fs = {
+  statSync(p) {
+    if (!__files[p]) throw new Error("ENOENT");
+    return {
+      size: __files[p].length,
+      modified: PulseRealm.PulseNOW,
+      isFile: () => true,
+      isDirectory: () => false
+    };
+  },
+
+  existsSync(p) {
+    return Object.prototype.hasOwnProperty.call(__files, p);
+  },
+
+  readFileSync(p) {
+    if (!__files[p]) throw new Error("ENOENT");
+    return __files[p];
+  },
+
+  writeFileSync(p, data) {
+    __files[p] = String(data);
+    return true;
+  },
+
+  mkdirSync(p) {
+    return true;
+  },
+
+  readdirSync(prefix = "/") {
+    return Object.keys(__files).filter(k => k.startsWith(prefix));
+  }
+};
+
 const PATH = {
   join: (...parts) =>
     parts.filter(Boolean).join("/").replace(/\/+/g, "/"),
