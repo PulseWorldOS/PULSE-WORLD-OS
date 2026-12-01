@@ -396,7 +396,7 @@ img {
 .earner-helper-panel {
   position: fixed;
   margin: 14px 14px;
-  z-index: 9999999;
+  z-index: 999999999;
   top: 0;
   left: 310px;
   height: 280px;
@@ -426,9 +426,9 @@ img {
   cursor: pointer;
   margin-left: 2px;
   font-size: 15px;
-  }
+}
 
-  .SwitchPanel {
+.SwitchPanel {
   width: 20px;      /* adjust size here */
   height: 20px;
   display: inline-flex;
@@ -437,9 +437,9 @@ img {
   cursor: pointer;
   margin-left: 2px;
   font-size: 0.7rem;
-  }
+}
 
-  .PBBunker {
+.PBBunker {
   width: 30px;      /* adjust size here */
   height: 30px;
   border-radius: 40px;
@@ -449,9 +449,9 @@ img {
   cursor: pointer;
   margin-left: 2px;
   font-size: 0.7rem;
-  }
+}
 
-  .earner-mini-bunker-panel {
+.earner-mini-bunker-panel {
   position: absolute;
   top: 0px;
   left: 38px;
@@ -466,20 +466,19 @@ img {
   justify-content: center;
   align-items: center;
   font-size: 0.8rem;
-
   z-index: 5;
   /* 3. Enable 3D space for child elements & smooth tilt */
   transform-style: preserve-3d;
   transform: rotateX(2deg);
   transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
-  }
+}
 
 .earner-inner-helper-panel {
   width: 100%;
   height: 100%;
   padding: 36px 10px 10px;
+  z-index: 9999999;
   box-sizing: border-box;
-  z-index: 5;
   font-size: 0.8rem;
   justify-content: flex-start;
   align-items: stretch;
