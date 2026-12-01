@@ -124,6 +124,10 @@ export function createPulseCompass({
     (PulseGPUProcessWorker && typeof PulseGPUProcessWorker.prepareJob === "function"
       ? PulseGPUProcessWorker
       : null);
+  
+  const gpuWorkerSnapshot = typeof PulseGPUProcessWorker.snapshot === "function"
+    ? PulseGPUProcessWorker.snapshot()
+    : null;
 
   // Harmonics worker (v31)
   const harmonicsWorker =
@@ -234,7 +238,7 @@ export function createPulseCompass({
     if (Reporter && typeof Reporter.getLaneStats === "function") {
       return Reporter.getLaneStats();
     }
-
+    const health = await readHealth();
     const logs = (await readLogs()).filter((e) => e.type === "tick");
     const stats = {};
     for (const log of logs) {
@@ -251,7 +255,8 @@ export function createPulseCompass({
           lastAdvantageScore: null,
           lastJobType: null,
           lastIntent: null,
-          lastWifiHint: null
+          lastWifiHint: null,
+          health
         };
       }
       stats[lane].ticks += 1;
@@ -265,6 +270,7 @@ export function createPulseCompass({
       stats[lane].lastJobType = log.jobType || null;
       stats[lane].lastIntent = log.intent || null;
       stats[lane].lastWifiHint = log.wifiHint || null;
+      stats[lane].health = log.health || null;
     }
     return stats;
   }
@@ -445,6 +451,7 @@ export function createPulseCompass({
             ? hint.advantageScore
             : job.advantageScore,
         gpuHint: hint,
+        gpuWorkerSnapshot,
         hints: {
           ...(job.hints || {}),
           gpu: hint
@@ -575,7 +582,8 @@ export function createPulseCompass({
   // ---------------------------------------------------------------------------
   async function submit(job = {}) {
     const compassState = readCompassState();
-    const healthSnapshot = await computeHealth();
+    const healthSnapshot = await computeHealth();    
+    const health = await readHealth();
     const enrichedJob = enrichJobViaWorker(job);
     const lane = chooseLane(enrichedJob, healthSnapshot, compassState);
     const laneModule = LANES[lane];
@@ -614,9 +622,11 @@ export function createPulseCompass({
 
   async function tick() {
     const compassState = readCompassState();
-    const healthSnapshot = await computeHealth();
+    const healthSnapshot = await computeHealth();    
+    const health = await readHealth();
     const lane = readLastLane();
     const laneModule = LANES[lane];
+    
 
     if (!laneModule || typeof laneModule.tick !== "function") {
       return { ok: false, reason: "LANE_UNAVAILABLE", lane };
@@ -646,7 +656,9 @@ export function createPulseCompass({
       advantageScore: result.metrics.advantageScore ?? null,
       jobType: result.metrics.jobType || null,
       intent: result.metrics.intent || null,
-      wifiHint: null
+      wifiHint: null,
+      healthSnapshot: health,
+      health: healthSnapshot
     });
 
     if (Reporter && typeof Reporter.recordTick === "function") {
@@ -756,6 +768,7 @@ export function createPulseCompass({
 
   async function snapshot() {
     const healthSnapshot = await computeHealth();
+    const health = await readHealth();
     const dbSnapshot = PulseDB.snapshot() || null;
     const compassState = readCompassState();
 
@@ -799,6 +812,7 @@ export function createPulseCompass({
       advantageContext: advantageCtx,
       compassState,
       health: healthSnapshot,
+      healthSnapshot: health,
       db: dbSnapshot,
       engineSnapshots,
       gpu: gpuSnapshot,
@@ -810,6 +824,7 @@ export function createPulseCompass({
   async function diagnostics() {
     const healthSnapshot = await computeHealth();
     const logs = await readLogs();
+    const health = await readHealth();
     const metrics = PulseDB.getMetrics ? PulseDB.getMetrics() : null;
     const gpuSnapshot =
       worker && typeof worker.snapshot === "function"
@@ -828,6 +843,7 @@ export function createPulseCompass({
       ts: PulseRealm.PulseNOW,
       meta: PulseCompassMeta,
       health: healthSnapshot,
+      healthSnapshot: health,
       logsCount: logs.length,
       dbMetrics: metrics,
       lastCompassState: readCompassState(),

@@ -1595,6 +1595,11 @@ export function createEarn({
     ? PulseGpuProcessWorker.snapshot()
     : null;
 
+  const tick =
+    typeof PulseGpuProcessWorker.tick === "function"
+      ? PulseGpuProcessWorker.tick()
+      : null;
+
   const earnObject = {
     jobId,
     pattern,
@@ -1622,7 +1627,7 @@ export function createEarn({
 
     engineSnapshot,
     gpuWorkerSnapshot,
-
+    tick,
     meta: {
       shapeSignature,
       evolutionStage,
@@ -1874,6 +1879,11 @@ export function evolveEarn(earn, context = {}) {
     ? PulseGpuProcessWorker.snapshot()
     : null;
 
+  const tick =
+    typeof PulseGpuProcessWorker.tick === "function"
+      ? PulseGpuProcessWorker.tick()
+      : null;
+
   const evolved = {
     jobId: earn.jobId,
     pattern: nextPattern,
@@ -1901,7 +1911,7 @@ export function evolveEarn(earn, context = {}) {
 
     engineSnapshot,
     gpuWorkerSnapshot,
-
+    tick,
     meta: {
       shapeSignature,
       evolutionStage,
