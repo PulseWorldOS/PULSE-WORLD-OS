@@ -692,7 +692,7 @@
           </button>
 
           <div id="bizemailPinContainer" style="display:none; margin-top:10px;">
-            <input class="t-input" id="bizemailPinInput" placeholder="Enter PIN">
+            <input class="bizt-input" id="bizemailPinInput" placeholder="Enter PIN">
             <button id="bizsubmitEmailPinBtn" class="t-btn-primary">Submit PIN</button>
           </div>
 
