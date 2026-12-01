@@ -4576,7 +4576,7 @@ let socketsRunOnce = false;
       HigherPanelSwitch.style.display = "block";
       if (HigherStatusPanel) {
         if (HigherPanelShown) {
-          pbPulseDetailsEarn.style.pointerEvents = "none";
+          // pbPulseDetailsEarn.style.pointerEvents = "none";
           HigherPanelSwitch.style.opacity = "0.3";
           HigherStatusPanel.style.display = "block";
         } else {
@@ -4749,7 +4749,7 @@ let socketsRunOnce = false;
         HigherStatusPanel = document.getElementById("higherStatusPanel");
         if (!HigherPanelShown) {
           HigherPanelShown = true;
-          pbPulseDetailsEarn.style.pointerEvents = "none";
+          // pbPulseDetailsEarn.style.pointerEvents = "none";
           HigherPanelSwitch.style.opacity = "0.3";
           HigherStatusPanel.style.display = "block";
         } else {
