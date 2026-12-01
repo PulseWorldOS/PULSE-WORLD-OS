@@ -398,9 +398,9 @@ img {
   margin: 14px 14px;
   z-index: 999999999;
   top: 0;
-  left: 310px;
+  left: 210px;
   height: 280px;
-  width: clamp(450px, 12vw, 500px);
+  width: clamp(550px, 12vw, 600px);
   display: flex;
   justify-content: center;
   align-items: center;
