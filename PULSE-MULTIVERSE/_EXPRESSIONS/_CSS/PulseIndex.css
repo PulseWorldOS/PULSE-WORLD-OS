@@ -337,7 +337,6 @@ img {
   position: fixed;
   /* AUTO-CENTER CONTENT INSIDE */
   display: block;
-  z-index: 999999999;
 }
 
 .cloverimg {
@@ -349,7 +348,6 @@ img {
   position: fixed;
   /* AUTO-CENTER CONTENT INSIDE */
   display: block;
-  z-index: 999999999;
 }
 
 #viewport {
