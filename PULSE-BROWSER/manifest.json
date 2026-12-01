@@ -137,6 +137,6 @@
   ],
 
   "content_security_policy": {
-    "extension_pages": "script-src * 'wasm-unsafe-eval'; object-src *; connect-src * blob: ws: wss: https:; img-src * data: blob: https:; media-src * blob: https: data:; style-src * 'unsafe-inline'; style-src-elem * 'unsafe-inline';"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self' 'wasm-unsafe-eval'; connect-src * blob: ws: wss: https:; img-src * data: blob: https:; media-src * blob: https: data:; style-src * 'unsafe-inline'; style-src-elem * 'unsafe-inline';"
   }
 }
