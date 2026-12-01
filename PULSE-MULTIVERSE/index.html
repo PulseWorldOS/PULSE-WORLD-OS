@@ -628,6 +628,8 @@ checkPersistentStorage(true);
 // })();
 let ButtonsNeedRestored = false;
 let gpuEnabled = "GPU Driver Error";
+let PulsePalMemoryAIBuffer = [];
+let PulseCogMemoryAIBuffer = [];
 
 if (isInIframe()) {
   console.log("Running inside an iframe");
@@ -9658,6 +9660,35 @@ async function initializeExoskeleton() {
   });
 }
 
+async function PulsesafeStorageSet(payload) {
+  localStorage.setItem("PulseWorld", payload);
+}
+
+async function PulsesafeStorageGet(name) {
+  localStorage.getItem(name);
+}
+
+async function appendCompanionMessage(area, role, text, opts = {}) {
+  const bubble = document.createElement("div");
+  const bubblebr = document.createElement("div");
+  bubble.style.fontSize = "0.6rem";
+  bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
+  const showTime = `[${new Date().toLocaleString()}]`;
+  bubblebr.innerHTML = `<br>`;
+  bubble.innerHTML = (role === "user" ? `<font color="gold">You: ${showTime}</font> ` : `<font color="#0FF">🧠 AI Prime: ${showTime}</font> `) + text + `<br><br>`;
+  area.appendChild(bubble);
+  area.scrollTop = area.scrollHeight;
+  // Do NOT save auto-greetings — only persist once user actually chats!
+  if (opts.persist === false) return;
+  PulsePalMemoryAIBuffer.push(bubble.innerHTML);
+  if (PulsePalMemoryAIBuffer.length > 100) {
+    PulsePalMemoryAIBuffer = PulsePalMemoryAIBuffer.slice(-100);
+  }
+  PulsesafeStorageSet({ PulsePalMemoryAIBuffer });
+}
+
+const hasRealUserChat = (buf) =>
+            Array.isArray(buf) && buf.some((entry) => typeof entry === "string" && entry.includes("You:"));
 
 async function runLocalAI() {
   if (RunningAI) return; // already running
@@ -9717,6 +9748,36 @@ ${rawPrompt}
 [PULSE PAL RESPONSE]:`;
     // 3. Fire the wrapped prompt
     const response = await aiSession.prompt(wrappedPrompt);
+
+    console.log("🧠 AI Overmind:", response);
+    if (EarnDetailsHidden) safeSpeak(response);
+    // 4. Update the DOM elements smoothly
+    CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+    let CompanionTitle = document.getElementById("CompanionTitle");
+    if (CompanionDetailsMessage) {
+      const showTime = `[${new Date().toLocaleString()}]`;
+      CompanionTitle.style.marginBottom = "6px";
+      CompanionTitle.style.textAlign = "center";
+      CompanionTitle.innerHTML = "🧠 AI Overmind Prime " + showTime;
+      CompanionDetailsMessage.style.fontSize = "0.6rem";
+      // Auto-greeting on fresh session: ALWAYS show on screen if no real user chat is saved, and do NOT persist it!
+      if (!hasRealUserChat(PulsePalMemoryAIBuffer)) {
+        appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
+      }
+      CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+    }
+
+    consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+    let CognitionTitle = document.getElementById("CognitionTitle");
+    if (CognitionTitle && !CognitionTitle.innerHTML) {
+      const showUS = `[Choose Your Partner]`;
+      CognitionTitle.style.marginBottom = "6px";
+      CognitionTitle.style.textAlign = "center";
+      CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
+    }
+    consoleOvermindCognition.style.fontSize = "0.62rem";
+    consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
+
     // if (aiLogBox) aiLogBox.appendChild(response);
     pulsepalSpeak("Pulse Pal: " + response);
     RunningAI = false;
@@ -9726,9 +9787,6 @@ ${rawPrompt}
     RunningAI = false;
   }
 }
-
-setTimeout(runLocalAI, 200);
-setTimeout(initWebGPUCompute, 500);
 
 function savePageToCookie() {
   const page = PulseRealm.__PULSE_CURRENT_PAGE__ || "PulseWorldReality";
@@ -10266,16 +10324,18 @@ async function checkHigherAIStatus(autoResume = true) {
   });
 }
 
-async function CheckEarnDetailsState() {
-  // const Vis = await chrome.storage.local.get(["EarningDetailsInVisible"]);
+async function CheckEarnDetailsState() {  
+  setTimeout(runLocalAI, 200);
+  setTimeout(initWebGPUCompute, 500);
+  const Vis = await PulsesafeStorageGet(["EarningDetailsInVisible"]);
   EarnDetailsHidden = false;
   console.log("Earn Details State:", EarnDetailsHidden);
-  // const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
+  const Aly = await PulsesafeStorageGet(["HigherAuthorityShown"]);
   const identityName = document.getElementById("identityName");
   HigherAuthorityShown = false;
   
   if (!MyPulseIdentity) {
-    // const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
+    const PulseTech = await PulsesafeStorageGet(["MyPulseIdentity"]);
     MyPulseIdentity = PulseRealm.PulseIdentity ?? {};
     console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
     identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
@@ -10317,7 +10377,7 @@ async function CheckEarnDetailsState() {
   consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
   let HigherPanelSwitch = document.getElementById("SwitchPanel");
   let HigherStatusPanel = document.getElementById("higherStatusPanel");
-  // const Panel = await chrome.storage.local.get(["HigherPanelShown"]);
+  const Panel = await PulsesafeStorageGet(["HigherPanelShown"]);
   let HigherPanelShown = false;
   const status = await checkHigherAIStatus(false);
   CognitionTitle = document.getElementById("CognitionTitle");
