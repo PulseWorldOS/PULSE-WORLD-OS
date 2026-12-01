@@ -328,11 +328,19 @@ img {
   animation: pwDigitalExplosion 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-#cloverlink {
+.cloverlink {
+  opacity: 1;
+  position: fixed;
+  /* AUTO-CENTER CONTENT INSIDE */
+  display: block;
   z-index: 999999999;
 }
 
-#cloverimg {
+.cloverimg {
+  opacity: 1;
+  position: fixed;
+  /* AUTO-CENTER CONTENT INSIDE */
+  display: block;
   z-index: 999999999;
 }
 
