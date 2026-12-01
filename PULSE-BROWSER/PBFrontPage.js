@@ -5438,7 +5438,7 @@ async function pbRenderStorageStats2(history) {
   const higherAIGpuGB = (higherAIGpuMB / (1024)).toFixed(2);
   const gpuCapabilitySizeGB = (gpuCapabilitySize/1024).toFixed(0);
   // ⭐ Sync display formatting
-  higherAIDisplay = "0 MB";
+  
   higherAIDisplay = higherAIMB + " MB";
   if (higherAIBytes < (1024 * 1024 * 1024)) {
     higherAIDisplay = higherAIMB + " MB";
@@ -5447,14 +5447,15 @@ async function pbRenderStorageStats2(history) {
   }
 
   if (higherAIBytes > 0) {
-    const GpuBuffer = higherAIGpuGB ?? 0;
-    const ratio = GpuBuffer/gpuCapabilitySizeGB;
+    const GpuBuffer = higherAIGpuGB ?? "0.00";
+    const GpuSize = gpuCapabilitySizeGB ?? "0.00";
+    const ratio = GpuBuffer/GpuSize;
     // ⭐ Dynamic color zones
     let ColorA = "#7fdfff";
     if (ratio >= .40) ColorA = "gold";
     if (ratio >= .70) ColorA = "orange";
     if (ratio >= .90) ColorA = "red";
-    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#0FF">/</font></strong>${gpuCapabilitySizeGB} GB GPU</span>`;
+    higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#0FF">/</font></strong>${GpuSize} GB GPU</span>`;
   }
 
   // ⭐ Dynamic color zones
