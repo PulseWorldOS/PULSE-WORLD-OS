@@ -7,11 +7,12 @@
 //  • Motion-style dual-lane architecture (forward/backward)
 //  • Uses PulseGPUProcessWorker + PulseHarmonicsProcessWorker + PulseWifiProcessWorker
 // ============================================================================
-import { PulseEngineEvolutionaryMemory } from "./PulseEngineEvolutionaryMemory-v33.js";
+import { PulseEngineEvolutionaryMemory } from "./PulseEngineEvolutionaryMemory-v33.js";   
 import { PulseGPUProcessWorker } from "./PulseEngineGPUProcessWorker-v31.js";
 import { PulseHarmonicProcessWorker } from "./PulseEngineHarmonicsProcessWorker-v31.js";
 import { PulseWifiProcessWorker } from "./PulseEngineWIFIProcessWorker-v31.js";
 import { createPulseV3_v31 as createPulseV3 } from "../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-SEND/PULSES/PulseSendV3UnifiedOrganism-v31.js";
+import { createPulseEvolutionaryBrainV33 as PulseEvolutionaryBrain } from "../_EVOLUTION/PulseEvolutionaryBrain-v30.js";
 
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
@@ -278,7 +279,7 @@ export const PulseEngineProcessMeta = Object.freeze({
 
 export function createPulseEngineProcess({
   MemoryOrgan = PulseEngineEvolutionaryMemory || null,
-  BrainOrgan,
+  BrainOrgan = PulseEvolutionaryBrain || null,
   instanceId = "engine-0",
   trace = false,
   presenceContext = {},
