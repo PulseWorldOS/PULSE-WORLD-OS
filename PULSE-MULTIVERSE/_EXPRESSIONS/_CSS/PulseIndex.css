@@ -394,7 +394,7 @@ img {
 }
 
 .earner-helper-panel {
-  position: absolute;
+  position: fixed;
   margin: 14px 14px;
   z-index: 999999999;
   top: 0;
@@ -410,7 +410,6 @@ img {
   border: 2px dashed rgba(255, 255, 255, 0.15);
   border-radius: 30px;
   box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
-  z-index: 5;
   scrollbar-color: #00eaff #0a0a0a;
   scrollbar-width: thin;
   perspective: 1200px;
