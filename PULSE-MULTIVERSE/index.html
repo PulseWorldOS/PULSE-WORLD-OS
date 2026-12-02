@@ -10481,8 +10481,8 @@ async function getAISize() {
   }
 }
 
-
-let PULSE_OVERMIND_BROADCAST_CHANNEL = `PulseBrowser-OS::${new Date(nowST).toLocaleTimeString()}`;
+let indexnowST = Date.now();
+let PULSE_OVERMIND_BROADCAST_CHANNEL = `PulseBrowser-OS::${new Date(indexnowST).toLocaleTimeString()}`;
 // ============================================================
 //  BROADCAST CHANNEL — v33 (TRUST SYNC + EXISTING USES)
 // ============================================================
@@ -10497,7 +10497,7 @@ try {
 // Safe fallbacks in case globals are undefined in certain contexts
 const logger2 = typeof PB_LOG !== "undefined" ? PB_LOG : console;
 const channel2 = typeof PulseBrowserChannel !== "undefined" ? PulseBrowserChannel : null;
-const getTimestamp2 = () => (typeof nowST !== "undefined" ? nowST : Date.now());
+const getTimestamp2 = () => (typeof indexnowST !== "undefined" ? indexnowST : Date.now());
 
 /**
  * Broadcasts an Overmind command payload to other open tabs.
