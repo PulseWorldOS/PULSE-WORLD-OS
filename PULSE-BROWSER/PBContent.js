@@ -117,7 +117,7 @@ const PB_LOG4 = {
 };
 
 const SiteName = location.href;
-const SiteHash = window.location.hash;
+const SiteHash = location.hash ?? SiteName;
 
 if (isPulseWorld(SiteName) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
   document.addEventListener("click", e => {
