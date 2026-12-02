@@ -4599,7 +4599,8 @@ let socketsRunOnce = false;
         HigherStatusPanel.style.display = "none";
       }
     } else {
-       HigherPanelSwitch.style.display = "none";
+      pbPulseDetailsEarn.style.pointerEvents = "auto";
+      HigherPanelSwitch.style.display = "none";
     }
     
     if (EarnDetailsHidden) {
@@ -4756,18 +4757,11 @@ let socketsRunOnce = false;
     if (HigherPanelSwitch) {
       HigherPanelSwitch.onclick = async () => {
         HigherStatusPanel = document.getElementById("higherStatusPanel");
-        if (HigherStatusPanel) {
-          if (HigherPanelShown) {
-            HigherPanelShown = true;
-            pbPulseDetailsEarn.style.pointerEvents = "none";
-            HigherPanelSwitch.style.opacity = "0.3";
-            HigherStatusPanel.style.display = "block";
-          } else {
-            HigherPanelShown = false;
-            pbPulseDetailsEarn.style.pointerEvents = "auto";
-            HigherPanelSwitch.style.opacity = "1";
-            HigherStatusPanel.style.display = "none";
-          }
+        if (!HigherPanelShown) {
+          HigherPanelShown = true;
+          pbPulseDetailsEarn.style.pointerEvents = "none";
+          HigherPanelSwitch.style.opacity = "0.3";
+          HigherStatusPanel.style.display = "block";
         } else {
           HigherPanelShown = false;
           pbPulseDetailsEarn.style.pointerEvents = "auto";
