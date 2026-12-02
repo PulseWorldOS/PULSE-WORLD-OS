@@ -3590,7 +3590,8 @@ async function loadInternalPage(name) {
   earnerhelperpanel.style.opacity = "1";
   earnerhelperpanel.style.pointerEvents = "auto";
   setTimeout(() => {
-    if (CompanionConsoleInput.value === "") {
+    CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+    if (CompanionConsoleInput.value.trim() === "") {
       badge.classList.remove("talking");
       earnerhelperpanel.style.opacity = "0";
       earnerhelperpanel.style.pointerEvents = "none";
@@ -8945,7 +8946,8 @@ async function checkReboot() {
         earnerhelperpanel.style.opacity = "1";
         earnerhelperpanel.style.pointerEvents = "auto";
         setTimeout(() => {
-          if (CompanionConsoleInput.value === "") {
+          CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+          if (CompanionConsoleInput.value.trim() === "") {
             badge.classList.remove("talking");
             earnerhelperpanel.style.opacity = "0";
             earnerhelperpanel.style.pointerEvents = "none";
@@ -9798,7 +9800,8 @@ ${rawPrompt}
     RunningAI = false;
 
     setTimeout(() => {
-      if (CompanionConsoleInput.value === "") {
+      CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+      if (CompanionConsoleInput.value.trim() === "") {
         badge.classList.remove("talking");
         earnerhelperpanel.style.opacity = "0";
         earnerhelperpanel.style.pointerEvents = "none";
