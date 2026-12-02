@@ -8934,10 +8934,8 @@ async function checkReboot() {
         const img = badge.querySelector(".pulsepal-image");
         img.src = PulseRealm.PulsePalPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex";
         badge.classList.add("talking");
-        setTimeout(() => {
-          earnerhelperpanel.style.opacity = "1";
-          earnerhelperpanel.style.pointerEvents = "auto";
-        }, 2000);
+        earnerhelperpanel.style.opacity = "1";
+        earnerhelperpanel.style.pointerEvents = "auto";
         setTimeout(() => {
           badge.classList.remove("talking");
           earnerhelperpanel.style.opacity = "0";
