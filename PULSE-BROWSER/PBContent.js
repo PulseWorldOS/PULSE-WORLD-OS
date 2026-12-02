@@ -130,6 +130,7 @@ if (isPulseWorld(location.href)) {
     const isPulseStatus =
       src.includes("PulseStatus") ||
       src.includes("engineVideo") ||
+      src.includes("meshVideo") ||
       src.includes("emailVideo") ||
       src.includes("PulseStatus2");
 
