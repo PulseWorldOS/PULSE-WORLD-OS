@@ -6996,7 +6996,7 @@ setInterval(async () => {
     if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
   });
   loadOrders();
-  await FillRealms();
+
   await pbRenderCacheList2();
 }, intervalB);
 
@@ -9745,7 +9745,7 @@ function CheckBackTab() {
     }
   });
 
-  async function FillRealms() {
+  function FillRealms() {
     let frameUrl;
       try {
         frameUrl = new URL(PulseFrame.src);
@@ -9786,8 +9786,8 @@ function CheckBackTab() {
 
   // 3. Send the matching realm slice once the iframe finishes loading
   if (PulseFrame) {
-    PulseFrame.addEventListener("load", async () => {
-      await FillRealms();
+    PulseFrame.addEventListener("load", () => {
+      FillRealms();
     });
   }
 
@@ -10237,7 +10237,7 @@ function CheckBackTab() {
       pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, 2700);
     gpuWarmExtra();
-    await FillRealms();
+    FillRealms();
   }
 
   document.addEventListener("visibilitychange", async () => {
