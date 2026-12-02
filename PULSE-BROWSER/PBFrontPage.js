@@ -9765,6 +9765,7 @@ function CheckBackTab() {
   });
 
   function FillRealms() {
+    PulseFrame = document.getElementById("PulseEarnerFrame");
     let frameUrl;
       try {
         frameUrl = new URL(PulseFrame.src);
@@ -10256,7 +10257,6 @@ function CheckBackTab() {
       pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, 2700);
     gpuWarmExtra();
-    FillRealms();
   }
 
   document.addEventListener("visibilitychange", async () => {
