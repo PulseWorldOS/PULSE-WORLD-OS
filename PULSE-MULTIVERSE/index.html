@@ -4040,17 +4040,31 @@ function handleGo() {
   );
 }
 
+let ConsoleOpen = false;
+
 function pulseConsoleOpen () {
   // Assuming evoLogBox is your log container element
   requestAnimationFrame(() => {
     if (evoLogBox) evoLogBox.scrollTop = evoLogBox.scrollHeight;
   });
-  CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
-  badge.classList.remove("talking");
-  earnerhelperpanel.style.top = "30px";
-  earnerhelperpanel.style.left = "440px";
-  earnerhelperpanel.style.opacity = "1";
-  earnerhelperpanel.style.pointerEvents = "auto";
+  
+  if (!ConsoleOpen) {
+    CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+    badge.classList.remove("talking");
+    earnerhelperpanel.style.top = "30px";
+    earnerhelperpanel.style.left = "440px";
+    earnerhelperpanel.style.opacity = "1";
+    earnerhelperpanel.style.pointerEvents = "auto";
+    ConsoleOpen = true;
+  } else {
+    CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+    badge.classList.remove("talking");
+    earnerhelperpanel.style.top = "340px";
+    earnerhelperpanel.style.left = "210px";
+    earnerhelperpanel.style.opacity = "1";
+    earnerhelperpanel.style.pointerEvents = "auto";
+    ConsoleOpen = false;
+  }
   
   ghostBtn.style.display =
     ghostBtn.style.display === "none" ? "flex" : "none";
