@@ -1784,6 +1784,33 @@ let currencyRates = {
   JPY: 150.12,
   PB: 0.00 // future dynamic
 };
+let EarnDetailsHidden = false;
+let HigherAuthorityShown = false;
+let MyPulseIdentity = null;
+let MyPulseBusiness = null;
+let identityLogin = document.getElementById("identityLogin");
+const HigherAuthority = document.getElementById("HigherAuthority");
+const pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
+let CompanionConsoleSend = document.getElementById("consoleOvermindCompanionSend");
+let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+const PBBunker = document.getElementById("PBBunker");
+const higherVisionAttachBtn = document.getElementById("higherVisionAttachBtn");
+const aiOverlay = document.getElementById("ai-overlay");
+let pulsepaltalk = document.getElementById("pulsepal-talk");
+let consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+let CognitionTitle = document.getElementById("CognitionTitle");
+let CompanionMessages = document.getElementById("CompanionMessage");
+let CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+const earnerhelperpanel = document.getElementById("earner-helper-panel");
+const earnerinnerhelperpanel = document.getElementById("earner-inner-helper-panel");
+let higherHistoryHydrated = false;
+let higherAIEnabled = false;   // tracks local state
+let higherLastStatus = null;   // latest status payload from backend
+let higherThinkingWatchTimer = null;
+let higherThinkingStartedAt = 0;
+let higherThinkingDetailsOpen = false;
+let presentFallbackPending = false;
+let presentFallbackOrderText = "";
 
 let depositMode = "Daily";
 let dailyDeposit = 0;
@@ -10347,33 +10374,6 @@ if (navigator.gpu) {
 
   await CheckEarnDetailsState();
 })();
-let EarnDetailsHidden = false;
-let HigherAuthorityShown = false;
-let MyPulseIdentity = null;
-let MyPulseBusiness = null;
-let identityLogin = document.getElementById("identityLogin");
-const HigherAuthority = document.getElementById("HigherAuthority");
-const pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
-let CompanionConsoleSend = document.getElementById("consoleOvermindCompanionSend");
-let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
-const PBBunker = document.getElementById("PBBunker");
-const higherVisionAttachBtn = document.getElementById("higherVisionAttachBtn");
-const aiOverlay = document.getElementById("ai-overlay");
-let pulsepaltalk = document.getElementById("pulsepal-talk");
-let consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
-let CognitionTitle = document.getElementById("CognitionTitle");
-let CompanionMessages = document.getElementById("CompanionMessage");
-let CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
-const earnerhelperpanel = document.getElementById("earner-helper-panel");
-const earnerinnerhelperpanel = document.getElementById("earner-inner-helper-panel");
-let higherHistoryHydrated = false;
-let higherAIEnabled = false;   // tracks local state
-let higherLastStatus = null;   // latest status payload from backend
-let higherThinkingWatchTimer = null;
-let higherThinkingStartedAt = 0;
-let higherThinkingDetailsOpen = false;
-let presentFallbackPending = false;
-let presentFallbackOrderText = "";
 
 // Check AI status from background
 async function checkHigherAIStatus(autoResume = true) {
