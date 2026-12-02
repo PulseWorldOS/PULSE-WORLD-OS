@@ -123,7 +123,7 @@ if (isPulseWorld(location.href)) {
 
     // ⭐ Calculate aspect ratio
     const ratio = vid.videoWidth / vid.videoHeight;
-    const isIdentityVideo = ratio < 1.2;
+    const isIdentityVideo = ratio < 1.4;
 
     // ⭐ Exclude PulseStatus and PulseStatus2 videos
     const src = vid.src || "";
