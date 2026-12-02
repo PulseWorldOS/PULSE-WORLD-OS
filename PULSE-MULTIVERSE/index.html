@@ -3493,7 +3493,10 @@ let pwErrors = [];
           aiTab.classList.add("active");
           logTab.classList.remove("active");
           tasksTab.classList.remove("active");
-
+          CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+          badge.classList.remove("talking");
+          earnerhelperpanel.style.opacity = "1";
+          earnerhelperpanel.style.pointerEvents = "auto";
           if (aiLogBox) aiLogBox.style.display = "block";
           if (evoLogBox) evoLogBox.style.display = "none";
           taskPanel = document.getElementById("pw-task-panel");
