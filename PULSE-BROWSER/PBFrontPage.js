@@ -4715,6 +4715,7 @@ let socketsRunOnce = false;
           HigherAuthorityShown = true;
           CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
           HigherPanelSwitch.style.display = "block"
+          pbPulseDetailsEarn.style.pointerEvents = "auto";
           if (HigherStatusPanel) {
             HigherPanelSwitch.style.opacity = "0.3";
           } else {
@@ -4729,7 +4730,6 @@ let socketsRunOnce = false;
           CognitionTitle.style.display = "block";
           aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
           CompanionDetailsMessage.style.display = "none";
-          pbPulseDetailsEarn.style.pointerEvents = "auto";
           // // Check GPU, enable/resume right model, and display switcher
           // initHigherAIConsoleOnTabStart(true);
         } else {
