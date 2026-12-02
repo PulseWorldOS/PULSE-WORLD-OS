@@ -8325,7 +8325,7 @@ async function setTheStage() {
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const searchArea = document.getElementById("searchengineTextbox");
-    if ((e.key === "Escape" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
+    if ((e.key === "Escape" || e.key === "`" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
     if ((e.target === CompanionConsoleInput) || (e.target === searchArea) || (e.target === CompanionDetailsMessage)) return;
     const key = e.key.toLowerCase();
     const moduleKeys = ["`","b","m","s","w","t","e"];
