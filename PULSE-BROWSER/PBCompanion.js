@@ -831,13 +831,12 @@ self.addEventListener('message', event => {
   if (msg && msg.type === 'PULSE_MEMORY_TAB') {
     // Use Number.isFinite so a valid 0 MB reading isn't skipped as falsy
     if (typeof msg.siteOrigin === 'string' && Number.isFinite(Number(msg.OurLocalMemoryLayerMB))) {
-      
       // 1. Update only the matching tab/siteOrigin in the map (create a composite key with sender.tab.id if two tabs share the same origin)
       const tabKey = sender?.tab?.id ? `${sender.tab.id}_${msg.siteOrigin}` : msg.siteOrigin;
       tabMemoryMap[tabKey] = Number(msg.OurLocalMemoryLayerMB);
-
       // 2. Add up all entries in the map for the total
       WeLocalMemoryLayerMB = Object.values(tabMemoryMap).reduce((sum, mb) => sum + mb, 0);
+      console.log("Receiving Memory from Realm Tab: ", WeLocalMemoryLayerMB);
     }
   }
 
