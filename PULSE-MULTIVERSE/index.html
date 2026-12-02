@@ -10481,12 +10481,30 @@ async function getAISize() {
   }
 }
 
+
+let PULSE_OVERMIND_BROADCAST_CHANNEL = `PulseBrowser-OS::${new Date(nowST).toLocaleTimeString()}`;
+// ============================================================
+//  BROADCAST CHANNEL — v33 (TRUST SYNC + EXISTING USES)
+// ============================================================
+
+let PulseBrowserChannel = null;
+try {
+  PulseBrowserChannel = new BroadcastChannel(PULSE_OVERMIND_BROADCAST_CHANNEL);
+} catch {
+  PulseBrowserChannel = null;
+}
+
+// Safe fallbacks in case globals are undefined in certain contexts
+const logger2 = typeof PB_LOG !== "undefined" ? PB_LOG : console;
+const channel2 = typeof PulseBrowserChannel !== "undefined" ? PulseBrowserChannel : null;
+const getTimestamp2 = () => (typeof nowST !== "undefined" ? nowST : Date.now());
+
 /**
  * Broadcasts an Overmind command payload to other open tabs.
  * @param {any} payload - The data or command object to sync.
  */
 function OvermindCrossTabSync(payload) {
-  if (!channel) {
+  if (!channel2) {
     PB_LOG4.info("[AI_Overmind_Sync] BroadcastChannel unavailable.");
     return;
   }
@@ -10518,7 +10536,7 @@ function handleOvermindResponse(payload, ts) {
     switch (payload.action) {
       case "PING":
         // Respond back across tabs if needed
-        channel?.postMessage({
+        channel2?.postMessage({
           kind: "command_ack",
           payload: { status: "READY", originalTs: ts },
           ts: getTimestamp(),
@@ -10532,8 +10550,8 @@ function handleOvermindResponse(payload, ts) {
 }
 
 // Attach listener safely
-if (channel) {
-  channel.onmessage = (ev) => {
+if (channel2) {
+  channel2.onmessage = (ev) => {
     try {
       const { kind, payload, ts } = ev.data || {};
       if (kind === "command_prompt") {
