@@ -817,8 +817,10 @@ async function pwRun() {
 
 self.addEventListener('message', event => {
   const msg = event.data;
+  const realm = event.realm;
+  const options = event.options;
 
-  if (msg === 'PULSE_DEVICE_ON') {
+  if (msg && msg.type === 'PULSE_DEVICE_ON') {
     self.pulseDeviceActive = true;
     sendPulseHeartbeat();
   }
@@ -830,32 +832,32 @@ self.addEventListener('message', event => {
   // Inside your message listener (e.g., chrome.runtime.onMessage.addListener((msg, sender) => { ... }))
   if (msg && msg.type === 'PULSE_MEMORY_TAB') {
     // Use Number.isFinite so a valid 0 MB reading isn't skipped as falsy
-    if (typeof msg.siteOrigin === 'string' && Number.isFinite(Number(msg.OurLocalMemoryLayerMB))) {
+    if (typeof realm === 'string' && Number.isFinite(Number(options))) {
       // 1. Update only the matching tab/siteOrigin in the map (create a composite key with sender.tab.id if two tabs share the same origin)
-      const tabKey = sender?.tab?.id ? `${sender.tab.id}_${msg.siteOrigin}` : msg.siteOrigin;
-      tabMemoryMap[tabKey] = Number(msg.OurLocalMemoryLayerMB);
+      const tabKey = realm;
+      tabMemoryMap[tabKey] = Number(options);
       // 2. Add up all entries in the map for the total
       WeLocalMemoryLayerMB = Object.values(tabMemoryMap).reduce((sum, mb) => sum + mb, 0);
       console.log("Receiving Memory from Realm Tab: ", WeLocalMemoryLayerMB);
     }
   }
 
-  if (msg === 'PULSE_ASSUMED_VALUE') {
+  if (msg && msg.type === 'PULSE_ASSUMED_VALUE') {
     WeassumedValue = WeassumedValue + msg.assumedValue;
     console.log("Receiving Message from Realm Tab: " + msg, msg.assumedValue);
   }
 
-  if (msg === 'PULSE_DEVICE_OFF') {
+  if (msg && msg.type === 'PULSE_DEVICE_OFF') {
     self.pulseDeviceActive = false;
     sendPulseHeartbeat();
   }
 
-  if (msg === 'PULSE_HEARTBEAT_REQUEST') {
+  if (msg && msg.type === 'PULSE_HEARTBEAT_REQUEST') {
     sendPulseHeartbeat();
   }
 
   // Shared buffer request from page/worker
-  if (event.data === "PULSE_SHARED_BUFFER_REQUEST") {
+  if (msg && ((event.data === "PULSE_SHARED_BUFFER_REQUEST") || (msg.type === "PULSE_SHARED_BUFFER_REQUEST"))) {
     event.source.postMessage({
       type: "PULSE_SHARED_BUFFER",
       buffer: PULSE_SHARED_BUFFER

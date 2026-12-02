@@ -1280,10 +1280,12 @@ function currency(amount, displayCurrency = "$") {
 }
 
 function sendToSW(msg, options) {
+  const siteOrigin = location.origin;
   if (navigator.serviceWorker && navigator.serviceWorker.controller) {
     // Combine msg and options into a single payload object
     navigator.serviceWorker.controller.postMessage({
       type: msg,
+      realm: siteOrigin,
       options: options
     });
 
@@ -10567,8 +10569,6 @@ function getLocalMemoryLayer() {
   };
 }
 
-const siteOrigin = location.origin;
-
 // Attach listener safely
 if (channel2) {
   channel2.onmessage = (ev) => {
@@ -10578,7 +10578,7 @@ if (channel2) {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
         sendToSW('PULSE_HEARTBEAT_REQUEST');
-        sendToSW('PULSE_MEMORY_TAB', siteOrigin, OurLocalMemoryLayerMB);
+        sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
         logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {
