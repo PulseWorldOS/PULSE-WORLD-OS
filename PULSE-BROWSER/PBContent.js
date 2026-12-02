@@ -1452,9 +1452,7 @@ async function runProtectedCompute(computeTaskFunction) {
 
 async function ResetAllPanelsLive(clearSavedStorage = true) {
   await Promise.all([
-    ResetEarnerLive(clearSavedStorage),
-    ResetAILive(clearSavedStorage),
-    ResetMessengerLive(clearSavedStorage),
+    ResetAILive(clearSavedStorage)
   ]);
 }
 
@@ -1464,9 +1462,8 @@ async function AIDragANDDrop(skip) {
   ]);
 
   await Promise.all([
-    MoveStreamerLive(savedPositions, skip),
+    MoveAILive(savedPositions, skip),
   ]);
-  if (skip) PulseFrame2.style.cursor = "default";
 }
 // --- Initialization ---
 
