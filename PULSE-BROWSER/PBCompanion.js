@@ -834,7 +834,7 @@ self.addEventListener('message', event => {
     // Use Number.isFinite so a valid 0 MB reading isn't skipped as falsy
     if (typeof realm === 'string' && Number.isFinite(Number(options))) {
       // 1. Update only the matching tab/siteOrigin in the map (create a composite key with sender.tab.id if two tabs share the same origin)
-      const tabKey = realm;
+      const tabKey = pulseTabs[realm] ? `${pulseTabs[realm]}_${realm}` : realm;
       tabMemoryMap[tabKey] = Number(options);
       // 2. Add up all entries in the map for the total
       WeLocalMemoryLayerMB = Object.values(tabMemoryMap).reduce((sum, mb) => sum + mb, 0);
