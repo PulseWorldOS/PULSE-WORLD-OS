@@ -10650,6 +10650,19 @@ if (CompanionConsoleSend) {
   }
 };
 
+document.addEventListener("click", (e) => {
+  // 3. Define the Escape handler and remove it once triggered
+  const handleEscape = (e) => {
+    if (e.key === "Escape") {
+      badge.classList.remove("talking");
+      earnerhelperpanel.style.opacity = "0";
+      earnerhelperpanel.style.pointerEvents = "none";
+      document.removeEventListener("keydown", handleEscape);
+    }
+  };
+  document.addEventListener("keydown", handleEscape);
+});
+
 async function CheckEarnDetailsState() {  
   setTimeout(runLocalAI, 200);
   setTimeout(initWebGPUCompute, 500);
