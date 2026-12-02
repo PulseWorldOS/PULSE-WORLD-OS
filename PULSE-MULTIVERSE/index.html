@@ -4045,6 +4045,13 @@ function pulseConsoleOpen () {
   requestAnimationFrame(() => {
     if (evoLogBox) evoLogBox.scrollTop = evoLogBox.scrollHeight;
   });
+  CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+  badge.classList.remove("talking");
+  earnerhelperpanel.style.top = "30px";
+  earnerhelperpanel.style.left = "440px";
+  earnerhelperpanel.style.opacity = "1";
+  earnerhelperpanel.style.pointerEvents = "auto";
+  CompanionConsoleInput.value = "Explain What a user could do soon with a Swarm of AI models under your control?";
   
   ghostBtn.style.display =
     ghostBtn.style.display === "none" ? "flex" : "none";
