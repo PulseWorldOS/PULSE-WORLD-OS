@@ -1788,7 +1788,7 @@ let currencyRates = {
   JPY: 150.12,
   PB: 0.00 // future dynamic
 };
-let EarnDetailsHidden = false;
+let EarnDetailsHidden = true;
 let HigherAuthorityShown = false;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
@@ -10647,6 +10647,55 @@ async function loadOrders(Value) {
   });
   if (Value) OvermindTheirOrders = Value;
   OvermindCrossTabSync(OvermindTheirOrders);
+}
+
+
+async function askLocalModelWithLiveWeb(websiteURL) {
+  try {
+    let cleanText = "";
+
+    if (!websiteURL) {
+      // Ensure local page text is also sliced to a safe limit
+      cleanText = getCleanPageText().slice(0, 6000);
+    } else {
+      const webResponse = await fetch(websiteURL);
+      const rawHtml = await webResponse.text();
+
+      // 1. Strip HTML tags/scripts so you don't waste tokens on markup
+      const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+      doc.querySelectorAll("script, style, nav, footer").forEach(el => el.remove());
+      cleanText = (doc.body.innerText || "").replace(/\s+/g, " ").trim().slice(0, 6000);
+
+      // 2. Summarize safely if needed
+      if (cleanText) {
+        const summarizer = await Summarizer.create({ type: "tldr", format: "markdown" });
+        const summary = await summarizer.summarize(cleanText);
+        appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", summary);
+        realmSummary = summary; // Store the compact summary, not the raw 7k text
+        summarizer.destroy();
+      }
+    }
+
+    // 3. Check remaining session quota or clone a fresh session to avoid history overflow
+    const activeSession = await aiSession.clone(); 
+    let finalAnswer = "";
+
+    if (websiteURL) {
+      finalAnswer = await activeSession.prompt(
+        `Use this real-time web data: ${realmSummary}. Summarize the latest updates based on the provided text.`
+      );
+    } else {
+      finalAnswer = await activeSession.prompt(
+        `Use this Document Element of this Page to do a Bunker Scan and tell me about my System: ${cleanText}`
+      );
+    }
+
+    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", finalAnswer);
+    activeSession.destroy(); // Free memory after single-turn use
+
+  } catch (error) {
+    console.error("Failed to fetch live data or run the local model:", error);
+  }
 }
 
 if (CompanionConsoleSend) {
