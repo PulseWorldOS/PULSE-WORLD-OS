@@ -173,13 +173,14 @@ function pulseClock() {
 }
 
 function pulsepalSpeak(message) {
-  console.log(message);
-  talk.textContent = message;
+  pulsepaltalk = document.getElementById("pulsepal-talk");
+  pulsepaltalk.textContent = message;
   vaultBtn.style.display = "none";
   rewardsBtn.style.display = "none";
+  badge = document.getElementById("pulsepal-badge");
   badge.classList.add("talking");
   setTimeout(() => {
-    badge.classList.remove("talking")
+    badge.classList.remove("talking");
   }, 10000); // hides after 3s
   if (!PulseRealm.CurrentHost.includes("pulseworld.biz")) {
     vaultBtn.style.display = "flex";
@@ -534,9 +535,6 @@ checkPersistentStorage(true);
       <button id="pulsepal-badge" class="pulsepal-button" aria-label="PulsePal Status">
         <img src="./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex" class="pulsepal-image" alt="PulsePal"/>
       </button>
-      <div class="pulsepal-talk" id="pulsepal-talk">
-        Welcome to PulseWorld.Net!
-      </div>
     </div>
 
 
@@ -1809,9 +1807,8 @@ const evoLogBox = document.getElementById("pw-console-log");
 const refreshInstance = document.querySelector(".btn-primary");
 const bootVideo = document.getElementById("bootVideo");
 const viewport =  document.getElementById("viewport");
-const badge = document.getElementById("pulsepal-badge");
+let badge = document.getElementById("pulsepal-badge");
 const tetherCode = document.getElementById("tetherCode");
-const talk = document.getElementById("pulsepal-talk");
 const speedPulse = document.getElementById("speedPulse");
 const speedPulseX = document.getElementById("speedPulseX");
 const capability = document.getElementById("capability");
@@ -9049,7 +9046,7 @@ async function checkReboot() {
 }
 
 function MergedPickASpeech(message, imagePath) {
-  if (!badge || !talk) return;
+  if (!badge || !pulsepaltalk) return;
 
   const img = badge.querySelector(".pulsepal-image");
   const DEFAULT_IMAGE = "./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal3.webp.pex";   // ⭐ your default face
@@ -9063,7 +9060,7 @@ function MergedPickASpeech(message, imagePath) {
     }
   }
 
-  talk.textContent = message;
+  pulsepaltalk.textContent = message;
   badge.classList.add("talking");
 
   // Clear any previous timers so speeches don't overlap
