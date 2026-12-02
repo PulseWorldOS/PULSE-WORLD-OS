@@ -66,6 +66,7 @@ fetch(`./_EXPRESSIONS/_PEX/BUILD/PulseWorldBarrier-Alpha.webp.pex`, { cache: "fo
 fetch(`./_EXPRESSIONS/_VIDEOS/PulseStatus`, { cache: "force-cache" });
 globalThis.PulseRealm=globalThis;
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
+const PulseBrowserRealm = {};
 const PulseGlobalPastA=Object.assign({},PulseRealm.PulseGlobalPast,PulseRealm.PulseGlobal,PulseRealm.PulseGlobalNow);
 const PulseSelfIdentitya={realm:"pulse-main",timestamp:Date.now(),uid:(PulseRealm.crypto?.randomUUID?.()||("pulse-"+Math.random())),type:"PulseGlobalSelf"};
 PulseRealm.PulseSelf={PulseSelfIdentitya};
@@ -4028,9 +4029,9 @@ window.addEventListener("message", (event) => {
 
   if (event.data?.type === "FILL_PULSE_REALM") {
     // 1. Ensure PulseRealm exists and merge any initial keys sent by the extension
-    PulseRealm ??= {};
+    
     if (event.data.realm && typeof event.data.realm === "object") {
-      Object.assign(PulseRealm, event.data.realm);
+      PulseRealm = Object.assign(PulseBrowserRealm, event.data.realm);
     }
 
     // 2. Populate or update your website's PulseRealm values here
