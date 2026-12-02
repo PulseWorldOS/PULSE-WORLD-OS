@@ -10400,12 +10400,18 @@ function CheckBackTab() {
       }, interval3);
       // Force Chrome to rebuild the GPU layer
       // Add a temporary class that breaks the stale GPU layer
-      document.body.classList.add("pulse-gpu-reset");
-      // Remove it on the next frame so the repaint happens cleanly
+      // Trigger a clean compositor repaint on the root viewport without shifting layout
+      document.documentElement.classList.add("pulse-gpu-reset");
+
       requestAnimationFrame(() => {
-        document.body.classList.remove("pulse-gpu-reset");
-        startPulseLoop();
+        document.documentElement.classList.remove("pulse-gpu-reset");
+        
+        // Wait one additional frame so the layer cleanup settles before starting the loop
+        requestAnimationFrame(() => {
+          startPulseLoop();
+        });
       });
+
       await pbRenderCacheList2();
     } else {
       stopPulseLoop();
