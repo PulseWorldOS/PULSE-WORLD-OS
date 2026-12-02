@@ -4528,6 +4528,7 @@ let socketsRunOnce = false;
     const identityName = document.getElementById("identityName");
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
     
+    
     if (!MyPulseIdentity) {
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
       MyPulseIdentity = PulseTech.MyPulseIdentity ?? {};
@@ -4585,7 +4586,7 @@ let socketsRunOnce = false;
       HigherPanelSwitch.style.display = "block";
       if (HigherStatusPanel) {
         if (HigherPanelShown) {
-          pbPulseDetailsEarn.style.pointerEvents = "none";
+          if (!EarnDetailsHidden) pbPulseDetailsEarn.style.pointerEvents = "none";
           HigherPanelSwitch.style.opacity = "0.3";
           HigherStatusPanel.style.display = "block";
         } else {
@@ -4759,7 +4760,7 @@ let socketsRunOnce = false;
         HigherStatusPanel = document.getElementById("higherStatusPanel");
         if (!HigherPanelShown) {
           HigherPanelShown = true;
-          pbPulseDetailsEarn.style.pointerEvents = "none";
+          if (!EarnDetailsHidden) pbPulseDetailsEarn.style.pointerEvents = "none";
           HigherPanelSwitch.style.opacity = "0.3";
           HigherStatusPanel.style.display = "block";
         } else {
