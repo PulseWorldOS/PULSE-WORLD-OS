@@ -129,6 +129,8 @@ if (isPulseWorld(location.href)) {
     const src = vid.src || "";
     const isPulseStatus =
       src.includes("PulseStatus") ||
+      src.includes("engineVideo") ||
+      src.includes("emailVideo") ||
       src.includes("PulseStatus2");
 
     // ⭐ Trigger ONLY if identity video AND NOT PulseStatus
