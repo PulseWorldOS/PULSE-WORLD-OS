@@ -3123,6 +3123,14 @@ document.addEventListener("click", (e) => {
   displayStyle = false;
   if (PulseFrame2 && MinimizeStream) {
     // 3. Define the Escape handler and remove it once triggered
+    const handleNextEscape = (e) => {
+      if (e.key === "Escape") {
+        PulseFrame2.style.opacity = "0";
+        PulseFrame2.src = "about:blank";
+        document.removeEventListener("keydown", handleNextEscape);
+      }
+    };
+    // 3. Define the Escape handler and remove it once triggered
     const handleEscape = (e) => {
       if (e.key === "Escape") {
         PulseFrame2.style.height = "";
@@ -3133,6 +3141,7 @@ document.addEventListener("click", (e) => {
         MinimizeOverride = true;
 
         document.removeEventListener("keydown", handleEscape);
+        document.addEventListener("keydown", handleNextEscape);
       }
     };
     document.addEventListener("keydown", handleEscape);
@@ -6382,6 +6391,15 @@ function escapeMe() {
     PulseFrame2.style.width = "1250px";
 
     // 3. Define the Escape handler and remove it once triggered
+    const handleNextEscape = (e) => {
+      if (e.key === "Escape") {
+        PulseFrame2.style.opacity = "0";
+        PulseFrame2.src = "about:blank";
+        document.removeEventListener("keydown", handleNextEscape);
+      }
+    };
+    
+    // 3. Define the Escape handler and remove it once triggered
     const handleEscape2 = (e) => {
       if (e.key === "Escape") {
         PulseFrame2.style.height = originalStyles2.height;
@@ -6390,6 +6408,7 @@ function escapeMe() {
         PulseFrame2.style.objectFit = originalStyles2.objectFit;
 
         document.removeEventListener("keydown", handleEscape2);
+        document.addEventListener("keydown", handleNextEscape);
       }
     };
 
