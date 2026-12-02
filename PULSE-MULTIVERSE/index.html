@@ -9751,13 +9751,28 @@ async function initializeExoskeleton() {
   });
 }
 
-async function PulsesafeStorageSet(payload) {
-  localStorage.setItem("PulseWorld", payload);
+async function PulsesafeStorageSet(name, payload) {
+  try {
+    const serialized = JSON.stringify(payload);
+    localStorage.setItem(name, serialized);
+    return true;
+  } catch (error) {
+    console.error(`Failed to save "${name}" to localStorage:`, error);
+    return false;
+  }
 }
 
-async function PulsesafeStorageGet(name) {
-  localStorage.getItem(name);
+async function PulsesafeStorageGet(name, defaultValue = null) {
+  try {
+    const raw = localStorage.getItem(name);
+    if (raw === null) return defaultValue;
+    return JSON.parse(raw);
+  } catch (error) {
+    console.error(`Failed to read "${name}" from localStorage:`, error);
+    return defaultValue;
+  }
 }
+
 
 async function appendCompanionMessage(area, role, text, opts = {}) {
   const bubble = document.createElement("div");
