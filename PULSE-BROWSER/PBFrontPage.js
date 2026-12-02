@@ -4527,7 +4527,8 @@ let socketsRunOnce = false;
     const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
     const identityName = document.getElementById("identityName");
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
-    
+    // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+    initHigherAIConsoleOnTabStart(true);
     
     if (!MyPulseIdentity) {
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
@@ -4566,8 +4567,6 @@ let socketsRunOnce = false;
         aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
         CompanionDetailsMessage.style.display = "block";
       }
-      // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-      initHigherAIConsoleOnTabStart(true);
     }
 
     consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
