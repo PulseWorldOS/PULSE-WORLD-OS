@@ -15,6 +15,8 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
+
+let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;
 let gpuDescription = null;
 let gpuCapabilitySize = 0;

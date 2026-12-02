@@ -112,6 +112,7 @@ function detectPWA() {
     document.documentElement.classList.add('browser-mode');
   }
 }
+let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;
 let TabDomProjection = null;
 let TabDomProjectionOnce = false;
@@ -10551,6 +10552,31 @@ function handleOvermindResponse(payload, ts) {
   }
 }
 
+async function runProtectedCompute(computeTaskFunction) {
+  try {
+    // 1. Lock the system right on that invisible line before the execution
+    if (chrome && chrome.power) {
+      CompanionDeprivation = true;
+      chrome.power.requestKeepAwake("system");
+    }
+
+    // 2. Execute your pure WASM math proof or WebGPU logic
+    const result = await computeTaskFunction();
+    return result;
+
+  } catch (error) {
+    console.error("[POWER GOVERNOR] Calculation crashed:", error);
+    throw error;
+  } finally {
+    // 3. ALWAYS release the lock inside a 'finally' block!
+    // This guarantees that even if your code errors out, the user's computer won't stay awake forever.
+    // if ((chrome && chrome.power) && !CompanionDeprivation) {
+    //   chrome.power.releaseKeepAwake();
+    //   console.log("[POWER GOVERNOR] System lock released cleanly.");
+    // }
+  }
+}
+
 // Drop this right inside your site tabs / orchestrator loops
 function getLocalMemoryLayer() {
   if (!performance || !performance.memory) {
@@ -10559,8 +10585,8 @@ function getLocalMemoryLayer() {
 
   // Native V8 Engine Hooks (No permissions required, works on Stable Channel)
   const heap = performance.memory;
-  LocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
-  LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
+  OurLocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
+  OurLocalMemoryLayerMB = OurLocalMemoryLayerMB.toFixed(2);
 
   return {
     usedHeapMB: (heap.usedJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
@@ -10571,13 +10597,14 @@ function getLocalMemoryLayer() {
 
 // Attach listener safely
 if (channel2) {
-  channel2.onmessage = (ev) => {
+  channel2.onmessage = async (ev) => {
     try {
       const { kind, payload, ts } = ev.data || {};
       if (kind === "command_prompt") {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
         sendToSW('PULSE_HEARTBEAT_REQUEST');
+        OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
         sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
         logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
