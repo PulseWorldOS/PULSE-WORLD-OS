@@ -4756,17 +4756,25 @@ let socketsRunOnce = false;
     if (HigherPanelSwitch) {
       HigherPanelSwitch.onclick = async () => {
         HigherStatusPanel = document.getElementById("higherStatusPanel");
-        if (!HigherPanelShown) {
-          HigherPanelShown = true;
-          pbPulseDetailsEarn.style.pointerEvents = "none";
-          HigherPanelSwitch.style.opacity = "0.3";
-          HigherStatusPanel.style.display = "block";
+        if (HigherStatusPanel) {
+          if (HigherPanelShown) {
+            HigherPanelShown = true;
+            pbPulseDetailsEarn.style.pointerEvents = "none";
+            HigherPanelSwitch.style.opacity = "0.3";
+            HigherStatusPanel.style.display = "block";
+          } else {
+            HigherPanelShown = false;
+            pbPulseDetailsEarn.style.pointerEvents = "auto";
+            HigherPanelSwitch.style.opacity = "1";
+            HigherStatusPanel.style.display = "none";
+          }
         } else {
           HigherPanelShown = false;
           pbPulseDetailsEarn.style.pointerEvents = "auto";
           HigherPanelSwitch.style.opacity = "1";
           HigherStatusPanel.style.display = "none";
         }
+        
         PulsesafeStorageSet({ HigherPanelShown });
       };
     }
