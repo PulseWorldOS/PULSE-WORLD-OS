@@ -6706,6 +6706,7 @@ async function renderTemporary(snapshot, snapIndex, realm, link) {
 async function openNamedTab(name, url, skip) {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
+  FillRealms();
   if (PulseFrame2 && !skip) {
     if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
       MinimizeOverride = false;
