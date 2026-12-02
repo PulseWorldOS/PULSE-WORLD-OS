@@ -8939,7 +8939,9 @@ async function checkReboot() {
           earnerhelperpanel.style.pointerEvents = "auto";
         }, 2000);
         setTimeout(() => {
-          badge.classList.remove("talking")
+          badge.classList.remove("talking");
+          earnerhelperpanel.style.opacity = "0";
+          earnerhelperpanel.style.pointerEvents = "none";
         }, 10000); // hides after 3s
       };
     }
