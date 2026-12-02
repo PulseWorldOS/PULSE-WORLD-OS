@@ -9782,6 +9782,10 @@ ${rawPrompt}
     pulsepalSpeak("Pulse Pal: " + response);
     RunningAI = false;
 
+    setTimeout(() => {
+      earnerhelperpanel.style.opacity = "0";
+      earnerhelperpanel.style.pointerEvents = "none";
+    }, 10000);
   } catch (error) {
     console.error("Failed to initialize Pulse Pal (Gemini Nano) session:", error);
     RunningAI = false;
