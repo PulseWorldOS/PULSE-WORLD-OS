@@ -235,7 +235,7 @@ async function checkPersistentStorage(skip) {
   }
 }
 detectPWA();
-checkPersistentStorage(false);
+checkPersistentStorage(true);
 </script>
 </head>
 <body>
@@ -11301,6 +11301,7 @@ document.addEventListener("visibilitychange", () => {
       loadPulseIdentityContinual();
       pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
       updateBackButtonVisibility();      
+      checkPersistentStorage();
     }, 7000);
     SupabaseProtocol = setInterval(() => {
       console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
