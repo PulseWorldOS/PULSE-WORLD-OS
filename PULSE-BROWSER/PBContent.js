@@ -116,7 +116,9 @@ const PB_LOG4 = {
   }
 };
 
-if (isPulseWorld(location.href)) {
+const SiteName = location.href;
+
+if (isPulseWorld(SiteName) && SiteName.includes("-us")) {
   document.addEventListener("click", e => {
     const vid = e.target.closest("video");
     if (!vid) return;
