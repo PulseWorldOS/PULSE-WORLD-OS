@@ -4031,7 +4031,7 @@ window.addEventListener("message", (event) => {
     // 1. Ensure PulseRealm exists and merge any initial keys sent by the extension
     
     if (event.data.realm && typeof event.data.realm === "object") {
-      PulseRealm = Object.assign(PulseBrowserRealm, event.data.realm);
+      PulseRealm = Object.assign({}, event.data.realm);
     }
 
     // 2. Populate or update your website's PulseRealm values here
@@ -4041,8 +4041,8 @@ window.addEventListener("message", (event) => {
     // 3. Mirror into globalThis.PulseBrowserRealm[realmKey] so local scripts use the exact same path
     const hostname = window.location.hostname;
     const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
-    globalThis.PulseBrowserRealm ??= {};
-    globalThis.PulseBrowserRealm[realmKey] = PulseRealm;
+    PulseBrowserRealm ??= {};
+    PulseBrowserRealm[realmKey] = PulseRealm;
 
     // 4. Send the safely cloned domain slice back to the exact extension that asked
     event.source.postMessage(
