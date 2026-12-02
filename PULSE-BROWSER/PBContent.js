@@ -5,6 +5,7 @@
 // ============================================================================
 let gpuCapabilitySize = 0;
 let gpuDescription = null;
+let MoveableAIConsole = false;
 let PulseRealm = {};
 let PulseRealmSettings = {};
 let PulseDomScan = false;
@@ -1449,6 +1450,114 @@ async function runProtectedCompute(computeTaskFunction) {
   }
 }
 
+async function ResetAllPanelsLive(clearSavedStorage = true) {
+  await Promise.all([
+    ResetEarnerLive(clearSavedStorage),
+    ResetAILive(clearSavedStorage),
+    ResetMessengerLive(clearSavedStorage),
+  ]);
+}
+
+async function AIDragANDDrop(skip) {
+  const savedPositions = await chrome.storage.local.get([
+    "earner-helper-panel",
+  ]);
+
+  await Promise.all([
+    MoveStreamerLive(savedPositions, skip),
+  ]);
+  if (skip) PulseFrame2.style.cursor = "default";
+}
+// --- Initialization ---
+
+function createPanelLiveController({
+  elementId,
+  storageKey,
+  isHidden,
+  setPosVar,
+}) {
+  let destroyDrag = null;
+
+  async function move(POS, skip) {
+    const myPanel = document.getElementById(elementId);
+    if (!myPanel || isHidden()) return;
+
+    // Clean up any existing drag listeners before re-initializing
+    if (destroyDrag && typeof destroyDrag === "function") {
+      destroyDrag();
+      destroyDrag = null;
+    }
+
+    const savedPos = POS?.[storageKey];
+
+    // Apply saved position if valid (clamped so it stays on-screen)
+    if (savedPos && typeof savedPos.x === "number" && typeof savedPos.y === "number") {
+      setPosVar(savedPos);
+
+      const maxX = Math.max(0, window.innerWidth - myPanel.offsetWidth);
+      const maxY = Math.max(0, window.innerHeight - myPanel.offsetHeight);
+
+      myPanel.style.left = `${Math.max(0, Math.min(maxX, savedPos.x))}px`;
+      myPanel.style.top = `${Math.max(0, Math.min(maxY, savedPos.y))}px`;
+      myPanel.style.right = "auto";
+      myPanel.style.bottom = "auto";
+    }
+
+    if (!skip) {
+      destroyDrag = makePanelDraggable(myPanel, myPanel, {
+        keepInBounds: true,
+        onDragEnd: ({ x, y }) => {
+          const newPos = { x, y };
+          setPosVar(newPos);
+          PulsesafeStorageSet({ [storageKey]: newPos });
+        },
+      });
+    }
+
+    return destroyDrag;
+  }
+
+  async function reset(clearSavedStorage = true) {
+    const myPanel = document.getElementById(elementId);
+    
+    // 1. Remove drag event listeners and cursor styles
+    if (destroyDrag && typeof destroyDrag === "function") {
+      destroyDrag();
+      destroyDrag = null;
+    }
+
+    // 2. Restore original CSS layout
+    if (myPanel) {
+      myPanel.style.left = "";
+      myPanel.style.top = "";
+      myPanel.style.right = "";
+      myPanel.style.bottom = "";
+      myPanel.style.transform = "";
+    }
+
+    // 3. Optionally clear saved position
+    if (clearSavedStorage) {
+      setPosVar(null);
+      await PulsesafeStorageSet({ [storageKey]: null });
+    }
+  }
+
+  return { move, reset };
+}
+
+const aiController = createPanelLiveController({
+  elementId: "earner-inner-helper-panel",
+  storageKey: "panelAIPos",
+  isHidden: () => EarnDetailsHidden,
+  setPosVar: (val) => { panelAIPos = val; },
+});
+
+// --- Move & Reset Functions ---
+
+const MoveAILive = (POS, skip) => aiController.move(POS, skip);
+const ResetAILive = (clearSaved = true) => aiController.reset(clearSaved);
+
+
 async function gpuWarmExtra() {
   const elements = document.querySelectorAll("canvas, video");
   if (gpuEnabled !== "WebGPU") {
@@ -1496,6 +1605,10 @@ async function gpuWarmExtra() {
   
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
+    if (response.MoveableAIConsole) {
+      MoveableAIConsole = response.MoveableAIConsole;
+      AIDragANDDrop(false);
+    }
   });
 }
 

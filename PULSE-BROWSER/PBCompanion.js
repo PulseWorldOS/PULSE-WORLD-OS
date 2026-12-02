@@ -46,6 +46,7 @@ let CompanionDeprivation = false;
 let TakeOfflineSnapshot = false;
 let SaveandCloseStream = false;
 let MinimizeStream = false;
+let MoveableAIConsole = false;
 let HelperHudBoolean = false;
 let __PULSE_CACHE_FILE = null;
 let CompanionMessage = null;
@@ -2373,6 +2374,11 @@ chrome.runtime.onInstalled.addListener(async () => {
     contexts: ['all']
   });
   chrome.contextMenus.create({
+    id: 'movingAI',
+    title: '📺 PulseBrowser OS - AI Prime Movement',
+    contexts: ['all']
+  });
+  chrome.contextMenus.create({
     id: 'viewHUDOverlay',
     title: '📺 PulseBrowser - HUD Display',
     contexts: ['all']
@@ -2461,6 +2467,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     SaveandCloseStream = true;
   } else if (info.menuItemId === 'minStreaming') {
     MinimizeStream = true;
+  } else if (info.menuItemId === 'movingAI') {
+    MoveableAIConsole = true;
   } else if (info.menuItemId === 'flipAdblocker') {
     console.log("AdBlocker: ", PulseRealmSettings.adBlocker);
     if (PulseRealmSettings.adBlocker === "internal") {
@@ -3812,11 +3820,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           
           LocalMemoryLayerMB = Number(LocalMemoryLayerMB) + Number(WeLocalMemoryLayerMB);
           LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
-          sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB });
+          sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB, MoveableAIConsole });
           WeLocalMemoryLayerMB = 0;
         } else {
           WeLocalMemoryLayerMB = WeLocalMemoryLayerMBackup;
-          sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMBackup });
+          sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMBackup, MoveableAIConsole });
           WeLocalMemoryLayerMBackup = 0;
         }
       }
@@ -3824,7 +3832,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         WeLocalMemoryLayer = msg.OurLocalMemoryLayer;
         WeLocalMemoryLayerMB = Number(msg.OurLocalMemoryLayer.usedHeapMB.replace(" MB", "").trim());
         WeLocalMemoryLayerMBackup = WeLocalMemoryLayerMB;
-        sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB });
+        sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB, MoveableAIConsole });
       }
       break;
 
