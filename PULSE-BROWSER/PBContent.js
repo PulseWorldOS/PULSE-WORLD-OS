@@ -334,6 +334,7 @@ function OvermindCrossTabSync(payload) {
     channel.postMessage({
       kind: "command_prompt",
       payload,
+      memory: OurLocalMemoryLayerMB,
       ts: getTimestamp(),
     });
   } catch (err) {

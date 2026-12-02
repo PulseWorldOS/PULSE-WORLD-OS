@@ -15,7 +15,7 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
-
+let OurLocalMemoryLayerMB = 0;
 let gpuDescription = null;
 let gpuCapabilitySize = 0;
 let RunningAI = false;
@@ -821,6 +821,24 @@ self.addEventListener('message', event => {
   if (msg === 'PULSE_DEVICE_ON') {
     self.pulseDeviceActive = true;
     sendPulseHeartbeat();
+  }
+
+  // Store memory per tab/origin outside the message listener so it persists across infrequent messages
+  const tabMemoryMap = {};
+  let WeLocalMemoryLayerMB = 0;
+
+  // Inside your message listener (e.g., chrome.runtime.onMessage.addListener((msg, sender) => { ... }))
+  if (msg && msg.type === 'PULSE_MEMORY_TAB') {
+    // Use Number.isFinite so a valid 0 MB reading isn't skipped as falsy
+    if (typeof msg.siteOrigin === 'string' && Number.isFinite(Number(msg.OurLocalMemoryLayerMB))) {
+      
+      // 1. Update only the matching tab/siteOrigin in the map (create a composite key with sender.tab.id if two tabs share the same origin)
+      const tabKey = sender?.tab?.id ? `${sender.tab.id}_${msg.siteOrigin}` : msg.siteOrigin;
+      tabMemoryMap[tabKey] = Number(msg.OurLocalMemoryLayerMB);
+
+      // 2. Add up all entries in the map for the total
+      WeLocalMemoryLayerMB = Object.values(tabMemoryMap).reduce((sum, mb) => sum + mb, 0);
+    }
   }
 
   if (msg === 'PULSE_ASSUMED_VALUE') {

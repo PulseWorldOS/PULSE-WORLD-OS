@@ -112,6 +112,7 @@ function detectPWA() {
     document.documentElement.classList.add('browser-mode');
   }
 }
+let OurLocalMemoryLayerMB = 0;
 let TabDomProjection = null;
 let TabDomProjectionOnce = false;
 let TabDomProjectionBoolean = false;
@@ -10548,6 +10549,26 @@ function handleOvermindResponse(payload, ts) {
   }
 }
 
+// Drop this right inside your site tabs / orchestrator loops
+function getLocalMemoryLayer() {
+  if (!performance || !performance.memory) {
+    return { status: "Standard Engine Active" };
+  }
+
+  // Native V8 Engine Hooks (No permissions required, works on Stable Channel)
+  const heap = performance.memory;
+  LocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
+  LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
+
+  return {
+    usedHeapMB: (heap.usedJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
+    totalHeapMB: (heap.totalJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
+    heapLimitMB: ((heap.jsHeapSizeLimit) / 1024 / 1024).toFixed(2) + " MB"
+  };
+}
+
+const siteOrigin = location.origin;
+
 // Attach listener safely
 if (channel2) {
   channel2.onmessage = (ev) => {
@@ -10556,6 +10577,8 @@ if (channel2) {
       if (kind === "command_prompt") {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
+        sendToSW('PULSE_HEARTBEAT_REQUEST');
+        sendToSW('PULSE_MEMORY_TAB', siteOrigin, OurLocalMemoryLayerMB);
         logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {
