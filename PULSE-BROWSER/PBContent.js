@@ -117,8 +117,9 @@ const PB_LOG4 = {
 };
 
 const SiteName = location.href;
+const SiteHash = window.location.hash;
 
-if (isPulseWorld(SiteName) && (SiteName.includes("Founders") || SiteName.includes("Architects") || SiteName.includes("Team") || SiteName.includes("Players"))) {
+if (isPulseWorld(SiteName) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
   document.addEventListener("click", e => {
     const vid = e.target.closest("video");
     if (!vid) return;
