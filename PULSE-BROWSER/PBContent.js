@@ -1285,7 +1285,8 @@ function getLocalMemoryLayer() {
   // Native V8 Engine Hooks (No permissions required, works on Stable Channel)
   const heap = performance.memory;
   OurLocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
-
+  OurLocalMemoryLayerMB = OurLocalMemoryLayerMB.toFixed(2);
+  console.log("Tab Heap Memory: ", OurLocalMemoryLayerMB);
   
   return {
     usedHeapMB: (heap.usedJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
