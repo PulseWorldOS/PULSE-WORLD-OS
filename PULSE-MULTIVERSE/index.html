@@ -5556,11 +5556,8 @@ function toggleOffPanel () {
     PBIntervalFast = null;
   }
 }
+
 function togglePulseBandPanel() {
-  setTimeout(() => {
-    earnerhelperpanel.style.opacity = "1";
-    earnerhelperpanel.style.pointerEvents = "auto";
-  }, 2000);
   narMusic.muted = true;
   PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);
   if (!PBPanelOpen) {
@@ -8937,6 +8934,10 @@ async function checkReboot() {
         const img = badge.querySelector(".pulsepal-image");
         img.src = PulseRealm.PulsePalPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex";
         badge.classList.add("talking");
+        setTimeout(() => {
+          earnerhelperpanel.style.opacity = "1";
+          earnerhelperpanel.style.pointerEvents = "auto";
+        }, 2000);
         setTimeout(() => {
           badge.classList.remove("talking")
         }, 10000); // hides after 3s
