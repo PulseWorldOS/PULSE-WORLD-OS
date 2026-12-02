@@ -4570,7 +4570,7 @@ visibilityArmed = true;
 
 
   function MergedPickASpeech(message, imagePath) {
-    if (!badge || !talk) return;
+    if (!badge || !pulsepaltalk) return;
 
     const img = badge.querySelector(".pulsepal-image");
     const DEFAULT_IMAGE = "./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex";   // ⭐ your default face
@@ -4580,7 +4580,7 @@ visibilityArmed = true;
       PulseRealm.PulsePalPhoto = imagePath;
     }
 
-    talk.textContent = message;
+    pulsepaltalk.textContent = message;
     badge.classList.add("talking");
 
     // Clear any previous timers so speeches don't overlap
