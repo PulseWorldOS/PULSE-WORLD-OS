@@ -10607,7 +10607,7 @@ if (channel2) {
         sendToSW('PULSE_HEARTBEAT_REQUEST');
         OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
         sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
-        OvermindCrossTabSync(OurLocalMemoryLayer);
+        OvermindCrossTabSync(OvermindTheirOrders);
         logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {
