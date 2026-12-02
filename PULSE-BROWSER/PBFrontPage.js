@@ -5192,7 +5192,7 @@ async function pbRenderCacheList2() {
     PulseFrame = document.getElementById("PulseEarnerFrame");
     let frameUrl = new URL(PulseFrame.src);
     const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-    const targetRealm = globalThis.PulseBrowserRealm[realmKey] ??= {};
+    const targetRealm = PulseBrowserRealm[realmKey] ??= {};
     
     
     li.innerHTML = li.innerHTML + 
@@ -6996,7 +6996,7 @@ setInterval(async () => {
     if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
   });
   loadOrders();
-
+  await FillRealms();
   await pbRenderCacheList2();
 }, intervalB);
 
@@ -9725,30 +9725,28 @@ function CheckBackTab() {
         return;
       }
 
-      // Ensure globalThis.PulseBrowserRealm is a clean object
-      if (!globalThis.PulseBrowserRealm || globalThis.PulseBrowserRealm === globalThis) {
-        globalThis.PulseBrowserRealm = {};
+      // Ensure PulseBrowserRealm is a clean object
+      if (!PulseBrowserRealm || PulseBrowserRealm === globalThis) {
+        PulseBrowserRealm = {};
       }
 
       const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
       // Merge the incoming data into the specific realm sub-object
-      globalThis.PulseBrowserRealm[realmKey] = {
-        ...(globalThis.PulseBrowserRealm[realmKey] || {}),
+      PulseBrowserRealm[realmKey] = {
+        ...(PulseBrowserRealm[realmKey] || {}),
         ...event.data.realm
       };
 
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
-        globalThis.PulseBrowserRealm[realmKey]
+        PulseBrowserRealm[realmKey]
       );
     }
   });
 
-  // 3. Send the matching realm slice once the iframe finishes loading
-  if (PulseFrame) {
-    PulseFrame.addEventListener("load", () => {
-      let frameUrl;
+  async function FillRealms() {
+    let frameUrl;
       try {
         frameUrl = new URL(PulseFrame.src);
       } catch (e) {
@@ -9758,8 +9756,8 @@ function CheckBackTab() {
 
       const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
-      globalThis.PulseBrowserRealm ??= {};
-      const targetRealm = globalThis.PulseBrowserRealm[realmKey] ??= {};
+      PulseBrowserRealm ??= {};
+      const targetRealm = PulseBrowserRealm[realmKey] ??= {};
       PulseFrame = document.getElementById("PulseEarnerFrame");
 
       PulseFrame.contentWindow.postMessage(
@@ -9784,8 +9782,13 @@ function CheckBackTab() {
         },
         frameUrl.origin
       );
-    });
+  }
 
+  // 3. Send the matching realm slice once the iframe finishes loading
+  if (PulseFrame) {
+    PulseFrame.addEventListener("load", async () => {
+      await FillRealms();
+    });
   }
 
   function startPulseLoop() {
@@ -10234,22 +10237,7 @@ function CheckBackTab() {
       pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, 2700);
     gpuWarmExtra();
-    PulseFrame = document.getElementById("PulseEarnerFrame");
-    let frameUrl = new URL(PulseFrame.src);
-    // Clone DOM safely
-    const clone = document.documentElement.cloneNode(true);
-    ["audio", "iframe"].forEach(tag =>
-      clone.querySelectorAll(tag).forEach(el => el.remove())
-    );
-    
-    // 4. Send the safely cloned domain slice back to the exact extension that asked
-    PulseFrame.contentWindow.postMessage(
-      {
-        type: "PULSE_PROJECTION_DISPLAY",
-        realm: clone.innerHTML
-      },
-      frameUrl.origin
-    );
+    await FillRealms();
   }
 
   document.addEventListener("visibilitychange", async () => {
