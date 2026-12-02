@@ -3498,6 +3498,7 @@ let pwErrors = [];
           earnerhelperpanel.style.top = "30px";
           earnerhelperpanel.style.left = "240px";
           earnerhelperpanel.style.opacity = "1";
+          checkMe();
           earnerhelperpanel.style.pointerEvents = "auto";
           CompanionConsoleInput.value = "Explain What a user could do soon with a Swarm of AI models under your control?";
           if (aiLogBox) aiLogBox.style.display = "block";
@@ -3594,6 +3595,7 @@ async function loadInternalPage(name) {
   }
   PulseRealm.__PULSE_LAST_PAGE__ = PulseRealm.__PULSE_CURRENT_PAGE__ ?? "PulseWorldInventory";
   earnerhelperpanel.style.opacity = "1";
+  checkMe();
   earnerhelperpanel.style.pointerEvents = "auto";
   setTimeout(() => {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
@@ -4075,6 +4077,7 @@ function pulseConsoleOpen () {
     earnerhelperpanel.style.top = "30px";
     earnerhelperpanel.style.left = "780px";
     earnerhelperpanel.style.opacity = "1";
+    checkMe();
     earnerhelperpanel.style.pointerEvents = "auto";
     ConsoleOpen = true;
   } else {
@@ -4082,7 +4085,7 @@ function pulseConsoleOpen () {
     badge.classList.remove("talking");
     earnerhelperpanel.style.top = "340px";
     earnerhelperpanel.style.left = "210px";
-    earnerhelperpanel.style.opacity = "1";
+    earnerhelperpanel.style.opacity = "0";
     earnerhelperpanel.style.pointerEvents = "auto";
     ConsoleOpen = false;
   }
@@ -8991,6 +8994,7 @@ async function checkReboot() {
         img.src = PulseRealm.PulsePalPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex";
         badge.classList.add("talking");
         earnerhelperpanel.style.opacity = "1";
+          checkMe();
         earnerhelperpanel.style.pointerEvents = "auto";
         setTimeout(() => {
           CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
