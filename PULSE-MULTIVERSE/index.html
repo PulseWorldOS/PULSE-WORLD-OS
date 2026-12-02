@@ -3590,9 +3590,11 @@ async function loadInternalPage(name) {
   earnerhelperpanel.style.opacity = "1";
   earnerhelperpanel.style.pointerEvents = "auto";
   setTimeout(() => {
-    badge.classList.remove("talking");
-    earnerhelperpanel.style.opacity = "0";
-    earnerhelperpanel.style.pointerEvents = "none";
+    if (CompanionConsoleInput.value === "") {
+      badge.classList.remove("talking");
+      earnerhelperpanel.style.opacity = "0";
+      earnerhelperpanel.style.pointerEvents = "none";
+    }
   }, 10000); // hides after 3s
   const now = performance.now();
   const raw = (name || "").trim();
@@ -8943,9 +8945,11 @@ async function checkReboot() {
         earnerhelperpanel.style.opacity = "1";
         earnerhelperpanel.style.pointerEvents = "auto";
         setTimeout(() => {
-          badge.classList.remove("talking");
-          earnerhelperpanel.style.opacity = "0";
-          earnerhelperpanel.style.pointerEvents = "none";
+          if (CompanionConsoleInput.value === "") {
+            badge.classList.remove("talking");
+            earnerhelperpanel.style.opacity = "0";
+            earnerhelperpanel.style.pointerEvents = "none";
+          }
         }, 10000); // hides after 3s
       };
     }
@@ -9794,8 +9798,11 @@ ${rawPrompt}
     RunningAI = false;
 
     setTimeout(() => {
-      earnerhelperpanel.style.opacity = "0";
-      earnerhelperpanel.style.pointerEvents = "none";
+      if (CompanionConsoleInput.value === "") {
+        badge.classList.remove("talking");
+        earnerhelperpanel.style.opacity = "0";
+        earnerhelperpanel.style.pointerEvents = "none";
+      }
     }, 10000);
   } catch (error) {
     console.error("Failed to initialize Pulse Pal (Gemini Nano) session:", error);
