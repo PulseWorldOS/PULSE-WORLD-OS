@@ -3875,9 +3875,30 @@ function pulseAddressContainerDown(e) {
   placeCursorAtEnd(routeSpan);
 };
 
+function checkMe() {
+  document.addEventListener("click", (e) => {
+    // 3. Define the Escape handler and remove it once triggered
+    const handleEscape = (e) => {
+      if (e.key === "Escape") {
+        badge.classList.remove("talking");
+        earnerhelperpanel.style.opacity = "0";
+        earnerhelperpanel.style.pointerEvents = "none";
+        document.removeEventListener("keydown", handleEscape);
+      }
+    };
+    document.addEventListener("keydown", handleEscape);
+  });
+}
 
 function pulseRouteKey(event) {
   console.log("[PulseBrowser] Route key pressed:", event.key);
+  checkMe();
+  // OPEN CONSOLE ON TILDE
+  if (event.key === "Escape") {
+    checkMe();
+    return;
+  }
+  
   // OPEN CONSOLE ON TILDE
   if (event.key === "`") {
     pulseConsoleOpen();
@@ -10649,19 +10670,6 @@ if (CompanionConsoleSend) {
     }
   }
 };
-
-document.addEventListener("click", (e) => {
-  // 3. Define the Escape handler and remove it once triggered
-  const handleEscape = (e) => {
-    if (e.key === "Escape") {
-      badge.classList.remove("talking");
-      earnerhelperpanel.style.opacity = "0";
-      earnerhelperpanel.style.pointerEvents = "none";
-      document.removeEventListener("keydown", handleEscape);
-    }
-  };
-  document.addEventListener("keydown", handleEscape);
-});
 
 async function CheckEarnDetailsState() {  
   setTimeout(runLocalAI, 200);
