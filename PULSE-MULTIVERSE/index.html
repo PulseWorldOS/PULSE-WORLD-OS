@@ -9811,9 +9811,9 @@ ${rawPrompt}
 [PULSE PAL RESPONSE]:`;
     // 3. Fire the wrapped prompt
     const response = await aiSession.prompt(wrappedPrompt);
-
     console.log("🧠 AI Overmind:", response);
-    if (EarnDetailsHidden) safeSpeak(response);
+    if (aiLogBox) aiLogBox.appendChild(response);
+    safeSpeak(response);
     // 4. Update the DOM elements smoothly
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     let CompanionTitle = document.getElementById("CompanionTitle");
@@ -9841,7 +9841,7 @@ ${rawPrompt}
     consoleOvermindCognition.style.fontSize = "0.62rem";
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
 
-    // if (aiLogBox) aiLogBox.appendChild(response);
+    if (aiLogBox) aiLogBox.appendChild(response);
     pulsepalSpeak("Pulse Pal: " + response);
     RunningAI = false;
 
@@ -10563,6 +10563,7 @@ if (CompanionConsoleSend) {
         return;
       }
       const response = await aiSession.prompt(order);
+      if (aiLogBox) aiLogBox.appendChild(response);
       console.log("🧠 AI Overmind: ", response);
       setTimeout(async () => {
         appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
