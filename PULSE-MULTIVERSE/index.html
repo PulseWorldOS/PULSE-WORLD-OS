@@ -3494,7 +3494,6 @@ let pwErrors = [];
           logTab.classList.remove("active");
           tasksTab.classList.remove("active");
           CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
-          badge.classList.remove("talking");
           earnerhelperpanel.style.top = "30px";
           earnerhelperpanel.style.left = "240px";
           earnerhelperpanel.style.opacity = "1";
@@ -3600,7 +3599,6 @@ async function loadInternalPage(name) {
   setTimeout(() => {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     if (CompanionConsoleInput.value.trim() === "") {
-      badge.classList.remove("talking");
       earnerhelperpanel.style.opacity = "0";
       earnerhelperpanel.style.pointerEvents = "none";
     }
@@ -3882,7 +3880,6 @@ function checkMe() {
     // 3. Define the Escape handler and remove it once triggered
     const handleEscape = (e) => {
       if (e.key === "Escape") {
-        badge.classList.remove("talking");
         earnerhelperpanel.style.opacity = "0";
         earnerhelperpanel.style.pointerEvents = "none";
         document.removeEventListener("keydown", handleEscape);
@@ -4074,7 +4071,6 @@ function pulseConsoleOpen () {
   
   if (!ConsoleOpen) {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
-    badge.classList.remove("talking");
     earnerhelperpanel.style.top = "30px";
     earnerhelperpanel.style.left = "780px";
     earnerhelperpanel.style.opacity = "1";
@@ -4083,7 +4079,6 @@ function pulseConsoleOpen () {
     ConsoleOpen = true;
   } else {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
-    badge.classList.remove("talking");
     earnerhelperpanel.style.top = "340px";
     earnerhelperpanel.style.left = "210px";
     earnerhelperpanel.style.opacity = "0";
@@ -9000,7 +8995,6 @@ async function checkReboot() {
         setTimeout(() => {
           CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
           if (CompanionConsoleInput.value.trim() === "") {
-            badge.classList.remove("talking");
             earnerhelperpanel.style.opacity = "0";
             earnerhelperpanel.style.pointerEvents = "none";
           }
@@ -9854,7 +9848,6 @@ ${rawPrompt}
     setTimeout(() => {
       CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
       if (CompanionConsoleInput.value.trim() === "") {
-        badge.classList.remove("talking");
         earnerhelperpanel.style.opacity = "0";
         earnerhelperpanel.style.pointerEvents = "none";
       }
