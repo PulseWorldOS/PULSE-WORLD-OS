@@ -4544,6 +4544,7 @@ let socketsRunOnce = false;
         pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
         CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
         HigherAuthority.textContent = "🧠";
+        pbPulseDetailsEarn.style.pointerEvents = "auto";
         higherVisionAttachBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
