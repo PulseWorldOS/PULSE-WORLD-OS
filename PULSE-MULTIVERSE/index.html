@@ -3895,11 +3895,6 @@ function checkMe() {
 function pulseRouteKey(event) {
   console.log("[PulseBrowser] Route key pressed:", event.key);
   checkMe();
-  // OPEN CONSOLE ON TILDE
-  if (event.key === "Escape") {
-    checkMe();
-    return;
-  }
   
   // OPEN CONSOLE ON TILDE
   if (event.key === "`") {
@@ -3919,6 +3914,12 @@ function pulseRouteKey(event) {
     event.stopPropagation();
 
     if (pulseForm) pulseForm.requestSubmit();
+  }
+
+  // OPEN CONSOLE ON TILDE
+  if (event.key === "Escape") {
+    checkMe();
+    return;
   }
 }
 
