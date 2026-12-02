@@ -8419,6 +8419,7 @@ async function pulseTeleportKey(event) {
 
   if (key === "`") {
     link = "https://www.pulseworld.net";
+    pbPulseDetailsEarn.click();
   } else if (key === "b") {
     link = PulseRealmSettings.externalBankLink;
   } else if (key === "m") {
