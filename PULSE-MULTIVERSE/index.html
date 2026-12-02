@@ -174,7 +174,7 @@ function pulseClock() {
 
 function pulsepalSpeak(message) {
   pulsepaltalk = document.getElementById("pulsepal-talk");
-  pulsepaltalk.textContent = message;
+  pulsepaltalk.innerHTML = message;
   vaultBtn.style.display = "none";
   rewardsBtn.style.display = "none";
   badge = document.getElementById("pulsepal-badge");
