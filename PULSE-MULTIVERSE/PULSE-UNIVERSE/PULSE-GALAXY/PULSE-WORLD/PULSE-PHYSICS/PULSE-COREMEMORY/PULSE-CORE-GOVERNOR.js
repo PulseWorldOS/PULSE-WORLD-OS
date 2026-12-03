@@ -6,8 +6,37 @@
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
 
-import { PulseCoreMemory, createPulseCoreMemory, createPulseCoreSpeech} from "./PULSE-CORE-MEMORY.js";
-export const PulseCoreGMemory = PulseCoreMemory;
+import { createPulseCoreMemory, createPulseCoreSpeech } from "./PULSE-CORE-MEMORY.js";
+
+// Lazy proxy eliminates circular ESM TDZ inversion (`Cannot access 'PulseCoreMemory' before initialization`)
+function getLiveCoreMemory() {
+  if (!PulseRealm.PulseCoreMemory) {
+    PulseRealm.PulseCoreMemory = createPulseCoreMemory();
+  }
+  return PulseRealm.PulseCoreMemory;
+}
+
+export const PulseCoreGMemory = new Proxy({}, {
+  get(_target, prop) {
+    const mem = getLiveCoreMemory();
+    const val = mem ? mem[prop] : undefined;
+    return typeof val === "function" ? val.bind(mem) : val;
+  },
+  set(_target, prop, value) {
+    const mem = getLiveCoreMemory();
+    if (mem) mem[prop] = value;
+    return true;
+  },
+  has(_target, prop) {
+    const mem = getLiveCoreMemory();
+    return Boolean(mem && prop in mem);
+  },
+  ownKeys() {
+    const mem = getLiveCoreMemory();
+    return mem ? Reflect.ownKeys(mem) : [];
+  },
+});
+PulseRealm.PulseCoreGMemory = PulseCoreGMemory;
 
 // ============================================================================
 //  GOVERNOR EPOCH / PRESSURE GAUGES
@@ -216,12 +245,21 @@ function createBinaryDBRouter({ Memory, log, warn }) {
     }
   }
 
+  function bytesToBase64Safe(bytes) {
+    const CHUNK = 0x8000;
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    return btoa(bin);
+  }
+
   // localStorage / sessionStorage fallback
   function setLocalStorage(routeKey, key, bytes) {
     try {
       if (typeof localStorage === "undefined") return;
       const compositeKey = `PULSE_BINARY_DB::${routeKey}::${key}`;
-      const base64 = btoa(String.fromCharCode(...bytes));
+      const base64 = bytesToBase64Safe(bytes);
       localStorage.setItem(compositeKey, base64);
     } catch (err) {
       safeLog("LOCALSTORAGE_SET_ERROR", { error: String(err) });
@@ -248,7 +286,7 @@ function createBinaryDBRouter({ Memory, log, warn }) {
     try {
       if (typeof sessionStorage === "undefined") return;
       const compositeKey = `PULSE_BINARY_DB::${routeKey}::${key}`;
-      const base64 = btoa(String.fromCharCode(...bytes));
+      const base64 = bytesToBase64Safe(bytes);
       sessionStorage.setItem(compositeKey, base64);
     } catch (err) {
       safeLog("SESSIONSTORAGE_SET_ERROR", { error: String(err) });
@@ -690,10 +728,11 @@ export function createPulseCoreGovernor({
     overlay.Governor = PulseCoreGovernor;
   }
 
-  // global hooks (for organs that attach via self)
+  // global hooks (preserve live instance on PulseRealm.PulseCoreGovernor)
   try {
-    PulseRealm.CoreGovernor = { createPulseCoreGovernor };
-    PulseRealm.PulseCoreGovernor = createPulseCoreGovernor;
+    PulseRealm.CoreGovernor = { createPulseCoreGovernor, PulseCoreGovernor };
+    PulseRealm.PulseCoreGovernor = PulseCoreGovernor;
+    PulseRealm.createPulseCoreGovernor = createPulseCoreGovernor;
   } catch {}
 
   return PulseCoreGovernor;

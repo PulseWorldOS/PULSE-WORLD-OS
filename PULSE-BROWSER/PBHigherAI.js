@@ -1,35 +1,92 @@
 // ============================================================================
-//  PBHigherAI.js — MV3 Offscreen AI Host (PART 1: Setup, Worker RPC & ChatModel)
+//  PBHigherAI.js — MV3 Offscreen AI Host (LangChain + DeepAgents + WebLLM + Nano)
+//  Runs persistently inside PBHigherAI.html (Chrome MV3 offscreen document).
+//  - Spawns isolated WebLLM inference worker (PBHigherAIWorker.js)
+//  - Routes Nano profile tasks to Chrome's built-in LanguageModel (Gemini Nano)
+//    with automatic fallback to WebLLM (and vice-versa)
+//  - Hosts LangGraph + DeepAgents swarm orchestrator with stateful virtual files
+//    (StateBackend), persistent swarm tasks, and parallel multi-model crew tools
 // ============================================================================
-import { BaseChatModel, AIMessage, MemorySaver, z, tool, createDeepAgent, StateBackend, zodToJsonSchema } from "./PBDeepAgentWorker.js";
-
+import {
+  BaseChatModel,
+  AIMessage,
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+  MemorySaver,
+  z,
+  tool,
+  createDeepAgent,
+  StateBackend,
+  zodToJsonSchema,
+} from "./PBDeepAgentBundle.js";
+import {
+  HIGHER_MODELS,
+  HIGHER_DEFAULT_KEY,
+  promoteVerifiedVRAM,
+  demoteVerifiedVRAM,
+  getVerifiedRecord,
+  makeGpuSignature,
+} from "./PBHigherModels.js";
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
+const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
 const checkpointer = new MemorySaver();
 
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
 let lastProgressModelKey = null;
+let lastGpuInfo = null;
 const pendingRpcs = new Map();
 
 // ============================================================================
-//  MODEL REGISTRY (7 Gemini Nano Profiles + 162 WebLLM Model Capacity)
+//  MODEL REGISTRY (7 Gemini Nano Profiles + Full WebLLM Model Registry)
 // ============================================================================
-export const NANO_MODELS = [
-  "nano-default",
-  "nano-fast",
-  "nano-precise",
-  "nano-creative",
-  "nano-coder",
-  "nano-planner",
-  "nano-summarizer",
-];
+export const NANO_PROFILE_CONFIGS = {
+  "nano-default": {
+    temperature: 0.6,
+    topK: 40,
+    systemPrompt: "You are PulseWorld Gemini Nano (Default), a fast local assistant running inside PulseBrowser OS. Be direct, accurate, and concise.",
+  },
+  "nano-fast": {
+    temperature: 0.3,
+    topK: 20,
+    systemPrompt: "You are PulseWorld Gemini Nano (Fast). Respond immediately with short, crisp, actionable answers.",
+  },
+  "nano-precise": {
+    temperature: 0.1,
+    topK: 10,
+    systemPrompt: "You are PulseWorld Gemini Nano (Precise). Prioritize factual accuracy, strict formatting, and exact JSON/code when requested.",
+  },
+  "nano-creative": {
+    temperature: 0.9,
+    topK: 64,
+    systemPrompt: "You are PulseWorld Gemini Nano (Creative). Brainstorm original ideas, narratives, and fresh UI/design angles.",
+  },
+  "nano-coder": {
+    temperature: 0.15,
+    topK: 20,
+    systemPrompt: "You are PulseWorld Gemini Nano (Coder). Write clean, bug-free JavaScript/WebGPU/Chrome MV3 code with clear edge-case handling.",
+  },
+  "nano-planner": {
+    temperature: 0.2,
+    topK: 24,
+    systemPrompt: "You are PulseWorld Gemini Nano (Planner). Break complex objectives into concrete, ordered tasks and assign specialist roles.",
+  },
+  "nano-summarizer": {
+    temperature: 0.2,
+    topK: 20,
+    systemPrompt: "You are PulseWorld Gemini Nano (Summarizer). Condense long discussions and tool results into crisp, information-dense summaries.",
+  },
+};
+
+export const NANO_MODELS = Object.keys(NANO_PROFILE_CONFIGS);
 
 export const MODEL_REGISTRY = {
   nano: NANO_MODELS,
-  webllmMaxCapacity: 162,
-  webllmModels: new Set(),
+  webllmMaxCapacity: 200,
+  webllmModels: new Set(Object.keys(HIGHER_MODELS)),
   registerWebLLMModels(modelIds = []) {
     for (const id of modelIds) {
       if (typeof id === "string" && id.trim() && this.webllmModels.size < this.webllmMaxCapacity) {
@@ -38,9 +95,15 @@ export const MODEL_REGISTRY = {
     }
     return this.getCounts();
   },
+  isNanoModel(modelKey) {
+    return typeof modelKey === "string" && Object.prototype.hasOwnProperty.call(NANO_PROFILE_CONFIGS, modelKey);
+  },
+  isWebLLMModel(modelKey) {
+    return typeof modelKey === "string" && (Boolean(HIGHER_MODELS[modelKey]) || this.webllmModels.has(modelKey));
+  },
   isKnownModel(modelKey) {
     if (!modelKey) return true;
-    return this.nano.includes(modelKey) || this.webllmModels.has(modelKey);
+    return this.isNanoModel(modelKey) || this.isWebLLMModel(modelKey);
   },
   getCounts() {
     return {
@@ -52,6 +115,122 @@ export const MODEL_REGISTRY = {
 };
 
 // ============================================================================
+//  VERIFIED VRAM STORAGE BRIDGE (Offscreen has localStorage; Workers do not)
+// ============================================================================
+function readLocalVerifiedVramRecord(gpu = lastGpuInfo) {
+  try {
+    if (gpu && (gpu.vendor || gpu.description)) {
+      return getVerifiedRecord(makeGpuSignature(gpu));
+    }
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem("pulse_verified_vram_mb_v1") : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// ============================================================================
+//  CHROME BUILT-IN GEMINI NANO ENGINE (7 Profiles + Fallback)
+// ============================================================================
+async function checkChromeNanoAvailable() {
+  try {
+    if (typeof LanguageModel === "undefined" || typeof LanguageModel.availability !== "function") {
+      return { available: false, state: "unsupported" };
+    }
+    const state = await LanguageModel.availability();
+    return { available: state !== "unavailable", state };
+  } catch (err) {
+    return { available: false, state: "error", error: String(err?.message || err) };
+  }
+}
+
+function formatMessagesForNanoPrompt(messages = [], profileSystemPrompt = "") {
+  const parts = [];
+  if (profileSystemPrompt) {
+    parts.push(`[ROLE]\n${profileSystemPrompt}`);
+  }
+  for (const m of messages) {
+    const role = String(m?.role || "user").toUpperCase();
+    const content = typeof m?.content === "string"
+      ? m.content
+      : Array.isArray(m?.content)
+        ? m.content.map((p) => (typeof p === "string" ? p : p?.text || `[${p?.type || "block"}]`)).join("\n")
+        : String(m?.content ?? "");
+    if (content.trim()) {
+      parts.push(`[${role}]\n${content.trim()}`);
+    }
+  }
+  return parts.join("\n\n");
+}
+
+async function callNanoProfile(modelKey, messages = [], options = {}) {
+  const nanoCheck = await checkChromeNanoAvailable();
+  if (!nanoCheck.available) {
+    return { ok: false, unavailable: true, error: `Chrome Gemini Nano unavailable (${nanoCheck.state})` };
+  }
+
+  const profileKey = MODEL_REGISTRY.isNanoModel(modelKey) ? modelKey : "nano-default";
+  const cfg = NANO_PROFILE_CONFIGS[profileKey] || NANO_PROFILE_CONFIGS["nano-default"];
+  let session = null;
+  try {
+    session = await LanguageModel.create({
+      temperature: typeof options.temperature === "number" ? options.temperature : cfg.temperature,
+      topK: cfg.topK,
+      initialPrompts: [{ role: "system", content: cfg.systemPrompt }],
+      expectedOutputs: [{ type: "text", languages: ["en"] }],
+    });
+
+    const promptText = formatMessagesForNanoPrompt(messages, "");
+    const rawReply = await session.prompt(promptText);
+    const text = String(rawReply ?? "").trim();
+    return {
+      ok: true,
+      modelKey: profileKey,
+      modelLabel: `Gemini Nano (${profileKey})`,
+      message: { role: "assistant", content: text },
+      text,
+      engine: "chrome-nano",
+    };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  } finally {
+    try {
+      if (session && typeof session.destroy === "function") session.destroy();
+    } catch (_) {}
+  }
+}
+
+// ============================================================================
+//  PERSISTENT SWARM TASK BOARD (In-Memory + chrome.storage.local)
+// ============================================================================
+let swarmTasksCache = null;
+
+async function loadSwarmTasks() {
+  if (Array.isArray(swarmTasksCache)) return swarmTasksCache;
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const data = await chrome.storage.local.get([SWARM_TASKS_STORAGE_KEY]);
+      if (Array.isArray(data?.[SWARM_TASKS_STORAGE_KEY])) {
+        swarmTasksCache = data[SWARM_TASKS_STORAGE_KEY];
+        return swarmTasksCache;
+      }
+    }
+  } catch (_) {}
+  swarmTasksCache = [];
+  return swarmTasksCache;
+}
+
+async function saveSwarmTasks(tasks) {
+  swarmTasksCache = Array.isArray(tasks) ? tasks.slice(-100) : [];
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.set({ [SWARM_TASKS_STORAGE_KEY]: swarmTasksCache });
+    }
+  } catch (_) {}
+  return swarmTasksCache;
+}
+
+// ============================================================================
 //  WORKER LIFECYCLE & UNIFIED RPC
 // ============================================================================
 function broadcastRuntime(payload) {
@@ -61,7 +240,6 @@ function broadcastRuntime(payload) {
     });
   } catch (_) {}
 }
-
 
 function createWorker() {
   const w = new Worker(chrome.runtime.getURL("PBHigherAIWorker.js"), { type: "module" });
@@ -75,8 +253,24 @@ function createWorker() {
       if (entry) {
         clearTimeout(entry.timer);
         pendingRpcs.delete(msg.reqId);
+        if (msg.data?.gpuInfo) lastGpuInfo = msg.data.gpuInfo;
         entry.resolve(msg.data ?? { ok: true });
       }
+      return;
+    }
+
+    if (msg.kind === "vram_promote") {
+      if (msg.gpuInfo) lastGpuInfo = msg.gpuInfo;
+      promoteVerifiedVRAM(msg.loadedModelVramMB, msg.gpuInfo || lastGpuInfo, {
+        modelId: msg.modelId || "",
+        verifiedInferenceTurn: Boolean(msg.verifiedInferenceTurn),
+      });
+      return;
+    }
+
+    if (msg.kind === "vram_demote") {
+      if (msg.gpuInfo) lastGpuInfo = msg.gpuInfo;
+      demoteVerifiedVRAM(msg.failedModelVramMB, msg.gpuInfo || lastGpuInfo);
       return;
     }
 
@@ -154,6 +348,68 @@ function callWorkerRpc(op, payload = {}, timeoutMs = WORKER_RPC_TIMEOUT_MS) {
   });
 }
 
+/**
+ * Unified inference router: routes nano-* keys to Chrome Gemini Nano (with WebLLM fallback)
+ * and WebLLM keys to PBHigherAIWorker.js (with Chrome Gemini Nano fallback when WebLLM isn't enabled).
+ */
+async function invokeModelUnified({ modelKey = null, messages = [], tools = [], tool_choice, temperature = 0.2, max_tokens, stop } = {}) {
+  const wantsNano = MODEL_REGISTRY.isNanoModel(modelKey);
+
+  if (wantsNano) {
+    const nanoRes = await callNanoProfile(modelKey, messages, { temperature });
+    if (nanoRes.ok) return nanoRes;
+
+    // Fallback to active WebLLM worker if Gemini Nano isn't supported on this Chrome build
+    const fallbackKey = lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey]
+      ? lastProgressModelKey
+      : HIGHER_DEFAULT_KEY;
+    const workerRes = await callWorkerRpc("chat", {
+      modelKey: fallbackKey,
+      messages,
+      tools,
+      tool_choice,
+      temperature,
+      max_tokens,
+      stop,
+    });
+    if (workerRes && workerRes.ok !== false) return workerRes;
+    return {
+      ok: false,
+      error: `${nanoRes.error}; WebLLM fallback also unavailable (${workerRes?.error || "enable a Higher AI model first"})`,
+    };
+  }
+
+  // Primary path: WebLLM worker
+  const payload = {
+    modelKey: modelKey && HIGHER_MODELS[modelKey] ? modelKey : null,
+    messages,
+    tools,
+    tool_choice,
+    temperature,
+    stop,
+  };
+  if (typeof max_tokens === "number") payload.max_tokens = max_tokens;
+
+  const workerRes = await callWorkerRpc("chat", payload);
+  if (workerRes && workerRes.ok !== false) {
+    return workerRes;
+  }
+
+  // Automatic Gemini Nano fallback if WebLLM is not enabled/loaded yet
+  const nanoFallback = await callNanoProfile("nano-planner", messages, { temperature });
+  if (nanoFallback.ok) {
+    return nanoFallback;
+  }
+
+  return {
+    ok: false,
+    error: workerRes?.error || nanoFallback.error || "No local AI engine available (enable Higher AI or Chrome Gemini Nano)",
+  };
+}
+
+// ============================================================================
+//  LANGCHAIN BaseChatModel ADAPTER (PBHigherChatModel)
+// ============================================================================
 export class PBHigherChatModel extends BaseChatModel {
   constructor(fields = {}) {
     super(fields);
@@ -168,14 +424,13 @@ export class PBHigherChatModel extends BaseChatModel {
     return "pb-higher-webllm-worker";
   }
 
-  // Handles everything LangChain can pass to bindTools:
-  // tool()-created tools (name/description/zod schema) and
-  // specs that are already in OpenAI { type: "function", function } shape.
   _formatToolSpec(t) {
     if (t?.type === "function" && t?.function?.name) return t;
     const schema = t?.parameters ?? t?.schema;
     const parameters =
-      typeof schema?.parse === "function" ? zodToJsonSchema(schema) : schema ?? { type: "object", properties: {} };
+      schema && (typeof schema.parse === "function" || schema._zod)
+        ? zodToJsonSchema(schema)
+        : (schema ?? { type: "object", properties: {} });
     return {
       type: "function",
       function: {
@@ -197,13 +452,12 @@ export class PBHigherChatModel extends BaseChatModel {
     });
   }
 
-  // Multimodal passthrough (fix from earlier), so image blocks reach the worker
   _extractMessagePayload(m) {
     if (typeof m.content === "string") return m.content;
     if (Array.isArray(m.content)) {
       return m.content.map((block) =>
         typeof block === "string" || block?.type === "text"
-          ? typeof block === "string" ? block : block.text
+          ? (typeof block === "string" ? block : block.text)
           : block
       );
     }
@@ -238,9 +492,11 @@ export class PBHigherChatModel extends BaseChatModel {
       const textContent =
         typeof payload === "string"
           ? payload
-          : payload
-              .map((p) => (typeof p === "string" ? p : p?.type === "text" ? p.text : `[${p?.type ?? "block"}]`))
-              .join("\n");
+          : Array.isArray(payload)
+            ? payload
+                .map((p) => (typeof p === "string" ? p : p?.type === "text" ? p.text : `[${p?.type ?? "block"}]`))
+                .join("\n")
+            : String(payload ?? "");
 
       if (type === "system") {
         serialized.push({ role: "system", content: textContent });
@@ -274,13 +530,11 @@ export class PBHigherChatModel extends BaseChatModel {
     return serialized;
   }
 
-  // toolsActive gates the fallback parser so plain-text JSON answers
-  // (e.g. a user asking "output JSON") are never misread as tool calls
   _parseAiResponse(res, toolsActive) {
     const rawContent = String(res?.message?.content ?? res?.text ?? "");
     const { think, cleanedText } = extractThinkAndText(rawContent, res?.think || "");
     const resolvedModelKey = res?.modelKey || this.modelKey;
-    const meta = { think, modelKey: resolvedModelKey };
+    const meta = { think, modelKey: resolvedModelKey, engine: res?.engine || "webllm" };
 
     if (Array.isArray(res?.message?.tool_calls) && res.message.tool_calls.length > 0) {
       const normalizedCalls = res.message.tool_calls
@@ -313,21 +567,15 @@ export class PBHigherChatModel extends BaseChatModel {
         ? options.tools.map((t) => this._formatToolSpec(t))
         : this.boundTools;
 
-    const payload = {
+    const res = await invokeModelUnified({
       modelKey: this.modelKey,
       messages: this._serializeMessages(messages, activeTools),
       tools: activeTools,
       tool_choice: options?.tool_choice ?? this.toolChoice,
       temperature: options?.temperature ?? this.temperature,
+      max_tokens: options?.max_tokens ?? this.maxTokens,
       stop: options?.stop,
-    };
-
-    const resolvedMaxTokens = options?.max_tokens ?? this.maxTokens;
-    if (typeof resolvedMaxTokens === "number") {
-      payload.max_tokens = resolvedMaxTokens;
-    }
-
-    const res = await callWorkerRpc("chat", payload);
+    });
 
     if (!res || res.ok === false) {
       throw new Error(res?.error || "Worker chat RPC failed");
@@ -340,9 +588,38 @@ export class PBHigherChatModel extends BaseChatModel {
   }
 }
 
+// ============================================================================
+//  BUILT-IN SWARM & TASK MANAGEMENT TOOLS
+// ============================================================================
+const listRegisteredModelsTool = tool(
+  async () => {
+    const [status, nanoStatus] = await Promise.all([
+      callWorkerRpc("status", { autoResume: false, verifiedRecord: readLocalVerifiedVramRecord() }),
+      checkChromeNanoAvailable(),
+    ]);
+    return JSON.stringify({
+      nanoAvailable: nanoStatus.available,
+      nanoState: nanoStatus.state,
+      nanoModels: MODEL_REGISTRY.nano,
+      featuredWebllmModels: Object.keys(HIGHER_MODELS).slice(0, 16),
+      totalWebllmModels: MODEL_REGISTRY.webllmModels.size,
+      activeWebllmModel: status?.modelKey || null,
+      webllmReady: Boolean(status?.ready),
+      gpuTier: status?.gpuInfo?.tier || "unknown",
+      gpuVramMB: status?.gpuInfo?.vramMB || 0,
+    });
+  },
+  {
+    name: "list_registered_models",
+    description:
+      "Lists all 7 registered Gemini Nano profiles, active WebLLM models, and GPU readiness for swarm routing.",
+    schema: z.object({}),
+  }
+);
+
 const dispatchModelTaskTool = tool(
   async ({ targetModelKey, instruction }) => {
-    const rpcRes = await callWorkerRpc("chat", {
+    const rpcRes = await invokeModelUnified({
       modelKey: targetModelKey,
       messages: [{ role: "user", content: instruction }],
       temperature: 0.2,
@@ -353,34 +630,18 @@ const dispatchModelTaskTool = tool(
     return JSON.stringify({
       ok: true,
       modelKey: rpcRes.modelKey || targetModelKey,
+      engine: rpcRes.engine || "webllm",
       output: rpcRes.message?.content ?? rpcRes.text ?? "",
     });
   },
   {
     name: "dispatch_model_task",
     description:
-      "Assigns a sub-task to a registered Gemini Nano profile or WebLLM model and returns its output.",
+      "Assigns a single sub-task to a specific Gemini Nano profile (e.g. nano-coder, nano-critic, nano-planner) or WebLLM model key and returns its output.",
     schema: z.object({
-      targetModelKey: z.string().describe("Registered Nano or WebLLM model key"),
-      instruction: z.string().describe("Specific instruction for the target model"),
+      targetModelKey: z.string().describe("Registered Nano profile or WebLLM modelKey"),
+      instruction: z.string().describe("Specific task instruction for the target model"),
     }),
-  }
-);
-
-const listRegisteredModelsTool = tool(
-  async () => {
-    const status = await callWorkerRpc("status", { autoResume: false });
-    return JSON.stringify({
-      nanoModels: MODEL_REGISTRY.nano,
-      webllmModels: Array.from(MODEL_REGISTRY.webllmModels),
-      workerStatus: status,
-    });
-  },
-  {
-    name: "list_registered_models",
-    description:
-      "Lists all 7 registered Gemini Nano profiles and active WebLLM models available for task routing.",
-    schema: z.object({}),
   }
 );
 
@@ -388,14 +649,15 @@ const runParallelModelCrewTool = tool(
   async ({ jobs }) => {
     const results = await Promise.all(
       jobs.map(async (job) => {
-        const res = await callWorkerRpc("chat", {
+        const res = await invokeModelUnified({
           modelKey: job.modelKey,
           messages: [{ role: "user", content: job.prompt }],
           temperature: 0.2,
         });
         return {
           role: job.role,
-          modelKey: job.modelKey,
+          modelKey: res?.modelKey || job.modelKey,
+          engine: res?.engine || "webllm",
           ok: res?.ok !== false,
           output: res?.message?.content ?? res?.text ?? res?.error ?? "No output",
         };
@@ -406,7 +668,7 @@ const runParallelModelCrewTool = tool(
   {
     name: "run_parallel_model_crew",
     description:
-      "Dispatches different sub-tasks to multiple Nano and WebLLM models in parallel and returns all results.",
+      "Dispatches specialized sub-tasks to multiple Nano and/or WebLLM models in parallel so the swarm can collaborate and compare outputs.",
     schema: z.object({
       jobs: z.array(
         z.object({
@@ -419,23 +681,105 @@ const runParallelModelCrewTool = tool(
   }
 );
 
+const manageSwarmTasksTool = tool(
+  async ({ action, taskId, title, assignedModel, status, resultNote }) => {
+    const tasks = await loadSwarmTasks();
+    if (action === "list") {
+      return JSON.stringify({ ok: true, count: tasks.length, tasks });
+    }
+    if (action === "clear") {
+      await saveSwarmTasks([]);
+      return JSON.stringify({ ok: true, count: 0, tasks: [] });
+    }
+    if (action === "create") {
+      const id = taskId || `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const entry = {
+        id,
+        title: title || "Untitled swarm task",
+        assignedModel: assignedModel || "auto",
+        status: status || "pending",
+        resultNote: resultNote || "",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      tasks.push(entry);
+      await saveSwarmTasks(tasks);
+      return JSON.stringify({ ok: true, task: entry, count: tasks.length });
+    }
+    if (action === "update" || action === "complete") {
+      const target = tasks.find((t) => t.id === taskId) || tasks[tasks.length - 1];
+      if (!target) {
+        return JSON.stringify({ ok: false, error: `Task not found: ${taskId || "(empty)"}` });
+      }
+      if (title) target.title = title;
+      if (assignedModel) target.assignedModel = assignedModel;
+      target.status = action === "complete" ? "completed" : (status || target.status);
+      if (resultNote) target.resultNote = resultNote;
+      target.updatedAt = Date.now();
+      await saveSwarmTasks(tasks);
+      return JSON.stringify({ ok: true, task: target });
+    }
+    return JSON.stringify({ ok: false, error: `Unknown task action: ${action}` });
+  },
+  {
+    name: "manage_swarm_tasks",
+    description:
+      "Creates, updates, completes, lists, or clears persistent swarm tasks shared across the PulseBrowser AI session.",
+    schema: z.object({
+      action: z.enum(["list", "create", "update", "complete", "clear"]).describe("Task board operation"),
+      taskId: z.string().optional().describe("Existing task ID for update/complete"),
+      title: z.string().optional().describe("Short task description"),
+      assignedModel: z.string().optional().describe("Assigned Nano profile or WebLLM modelKey"),
+      status: z.enum(["pending", "in_progress", "completed", "blocked"]).optional().describe("Task status"),
+      resultNote: z.string().optional().describe("Summary or output note for the task"),
+    }),
+  }
+);
+
+export const DEFAULT_SWARM_TOOLS = [
+  listRegisteredModelsTool,
+  dispatchModelTaskTool,
+  runParallelModelCrewTool,
+  manageSwarmTasksTool,
+];
+
+// ============================================================================
+//  DEEP AGENT BUILDER & TASK RUNNER
+// ============================================================================
 export function buildHigherAgent({
   modelKey = null,
   tools = [],
-  systemPrompt = "You are PBHigherAI. Plan multi-step tasks, use tools when helpful, and write clear drafts to virtual files like /notes.md.",
+  systemPrompt = "You are PBHigherAI, the PulseWorld DeepAgent Swarm Director. Plan multi-step tasks with manage_swarm_tasks, delegate specialist subtasks with dispatch_model_task or run_parallel_model_crew, write clear artifacts to virtual files like /notes.md, and deliver a concise final answer.",
+  sharedContext = "",
 } = {}) {
   const model = new PBHigherChatModel({
     modelKey,
     temperature: 0.2,
   });
-  console.log("Attempting to Build a Higher Agent...");
+  const fullSystemPrompt = sharedContext
+    ? `${systemPrompt}\n\n[SHARED DUAL-AI SESSION CONTEXT]\n${sharedContext}`
+    : systemPrompt;
+
   return createDeepAgent({
     model,
     checkpointer,
     backend: (config) => new StateBackend(config),
-    tools: [listRegisteredModelsTool, runParallelModelCrewTool, ...tools],
-    systemPrompt,
+    tools: [...DEFAULT_SWARM_TOOLS, ...tools],
+    systemPrompt: fullSystemPrompt,
   });
+}
+
+function serializeAgentMessages(rawMessages = []) {
+  return (rawMessages || []).map((m) => ({
+    role: typeof m?._getType === "function" ? m._getType() : (m?.role || "unknown"),
+    name: m?.name || undefined,
+    content: typeof m?.content === "string"
+      ? m.content
+      : Array.isArray(m?.content)
+        ? m.content.map((p) => (typeof p === "string" ? p : p?.text || JSON.stringify(p))).join("\n")
+        : String(m?.content ?? ""),
+    toolCalls: Array.isArray(m?.tool_calls) && m.tool_calls.length > 0 ? m.tool_calls : undefined,
+  }));
 }
 
 export async function runHigherAgentTask({
@@ -444,28 +788,80 @@ export async function runHigherAgentTask({
   threadId = "default-thread",
   tools = [],
   systemPrompt,
+  sharedContext = "",
 }) {
-  if (modelKey) {
+  // Only switch WebLLM worker if an explicit WebLLM model key was requested and differs from current
+  if (modelKey && HIGHER_MODELS[modelKey] && modelKey !== lastProgressModelKey) {
     const switchRes = await callWorkerRpc("switch", { modelKey });
     if (switchRes && switchRes.ok === false) {
       throw new Error(switchRes.error || `Failed to switch to model '${modelKey}'`);
     }
   }
 
-  const agent = buildHigherAgent({ modelKey, tools, systemPrompt });
+  const agent = buildHigherAgent({ modelKey, tools, systemPrompt, sharedContext });
   const config = { configurable: { thread_id: threadId } };
 
   const result = await agent.invoke(
     { messages: [{ role: "user", content: prompt }] },
     config
   );
-  console.log("Attempting to Work a Higher Agent Task...");
-  const state = await agent.getState(config); 
-  return {
+  const state = await agent.getState(config);
+  const serializedMessages = serializeAgentMessages(result?.messages || []);
+  const finalAssistant = [...serializedMessages].reverse().find((m) => m.role === "ai" || m.role === "assistant");
+  const finalText = finalAssistant?.content || "";
+  const tasks = await loadSwarmTasks();
+  const files = state?.values?.files ?? {};
+
+  const responsePayload = {
     ok: true,
     threadId,
-    result,
-    files: state?.values?.files ?? {},
+    modelKey: modelKey || lastProgressModelKey || "auto",
+    text: finalText,
+    messages: serializedMessages,
+    files,
+    tasks,
+  };
+
+  broadcastRuntime({
+    type: "PB_HIGHER_AGENT_RESULT",
+    threadId,
+    prompt,
+    text: finalText,
+    modelKey: responsePayload.modelKey,
+    fileKeys: Object.keys(files),
+    taskCount: tasks.length,
+    ts: Date.now(),
+  });
+
+  return responsePayload;
+}
+
+// Re-export bundled LangChain/DeepAgents symbols for clean inspection/debugging
+export {
+  BaseChatModel,
+  AIMessage,
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+  MemorySaver,
+  z,
+  tool,
+  createDeepAgent,
+  StateBackend,
+  zodToJsonSchema,
+};
+
+// Expose debug handle on offscreen window for Chrome DevTools verification
+if (typeof globalThis !== "undefined") {
+  globalThis.__PBHigherAI = {
+    MODEL_REGISTRY,
+    NANO_MODELS,
+    PBHigherChatModel,
+    buildHigherAgent,
+    runHigherAgentTask,
+    checkChromeNanoAvailable,
+    loadSwarmTasks,
+    callWorkerRpc,
   };
 }
 
@@ -480,17 +876,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   (async () => {
     try {
+      const verifiedRecord = readLocalVerifiedVramRecord();
+
       if (Array.isArray(msg.registerWebLLMModels)) {
         MODEL_REGISTRY.registerWebLLMModels(msg.registerWebLLMModels);
       }
 
       if (msg.hydrateState && typeof msg.hydrateState === "object") {
-        await callWorkerRpc("hydrate", msg.hydrateState);
+        await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
       }
 
       if (msg.op === "ping") {
         getOrCreateWorker();
-        sendResponse({ ok: true, registry: MODEL_REGISTRY.getCounts() });
+        const nanoStatus = await checkChromeNanoAvailable();
+        sendResponse({
+          ok: true,
+          registry: MODEL_REGISTRY.getCounts(),
+          nano: nanoStatus,
+          deepAgentReady: true,
+        });
         return;
       }
 
@@ -508,8 +912,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const res = await callWorkerRpc("status", {
           autoResume: Boolean(msg.autoResume),
           refreshGpu: Boolean(msg.refreshGpu),
+          verifiedRecord,
         });
-        sendResponse(res);
+        const nanoStatus = await checkChromeNanoAvailable();
+        sendResponse({
+          ...(res || { ok: false }),
+          nano: nanoStatus,
+          deepAgentReady: true,
+          registry: MODEL_REGISTRY.getCounts(),
+        });
         return;
       }
 
@@ -517,16 +928,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (lastProgressStage === "error") {
           resetWorker("Respawning worker after previous load error");
           if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", msg.hydrateState);
+            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
           }
         }
-        let res = await callWorkerRpc("enable", { modelKey: msg.modelKey || null });
+        let res = await callWorkerRpc("enable", {
+          modelKey: msg.modelKey || null,
+          refreshGpu: Boolean(msg.refreshGpu),
+          verifiedRecord,
+        });
         if (!res || !res.ok) {
           resetWorker("Respawning worker after enable failure");
           if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", msg.hydrateState);
+            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
           }
-          res = await callWorkerRpc("enable", { modelKey: msg.modelKey || null });
+          res = await callWorkerRpc("enable", {
+            modelKey: msg.modelKey || null,
+            refreshGpu: Boolean(msg.refreshGpu),
+            verifiedRecord,
+          });
         }
         sendResponse(res);
         return;
@@ -536,14 +955,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (lastProgressStage === "loading" || lastProgressStage === "error") {
           resetWorker("Aborted stalled download to switch model");
           if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", msg.hydrateState);
+            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
           }
         }
         let res = await callWorkerRpc("switch", { modelKey: msg.modelKey });
         if (!res || !res.ok) {
           resetWorker("Respawning worker after switch failure");
           if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", msg.hydrateState);
+            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
           }
           res = await callWorkerRpc("switch", { modelKey: msg.modelKey });
         }
@@ -566,6 +985,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
+          sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
         });
         sendResponse(res);
         return;
@@ -574,11 +994,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.op === "agent") {
         const agentRes = await runHigherAgentTask({
           prompt: msg.prompt || "Plan and draft a summary file in /notes.md",
-          modelKey: msg.modelKey || lastProgressModelKey || null,
+          modelKey: msg.modelKey || null,
           threadId: msg.threadId || "default-thread",
           systemPrompt: msg.systemPrompt,
+          sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
         });
         sendResponse(agentRes);
+        return;
+      }
+
+      if (msg.op === "swarm_tasks") {
+        const tasks = await loadSwarmTasks();
+        if (msg.action === "clear") {
+          await saveSwarmTasks([]);
+          sendResponse({ ok: true, tasks: [] });
+          return;
+        }
+        sendResponse({ ok: true, tasks });
         return;
       }
 

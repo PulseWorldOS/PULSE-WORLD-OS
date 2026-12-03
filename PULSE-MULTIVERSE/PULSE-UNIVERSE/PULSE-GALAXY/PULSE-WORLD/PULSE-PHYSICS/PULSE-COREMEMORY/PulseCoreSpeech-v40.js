@@ -20,9 +20,13 @@ export function createPulseCoreSpeech_v40({
 
   if (!overlay) throw new Error("💾 PULSE CORE MEMORY v40 - [PulseCoreSpeech-v40] Missing overlay");
 
-  const Governor      = overlay.Governor;
-  const CoreMemory    = overlay.CoreMemory;
-  const MemoryManager = overlay.MemoryManager;
+  const getGovernor      = () => overlay.Governor || PulseRealm.PulseCoreGovernor || null;
+  const getCoreMemory    = () => overlay.CoreMemory || PulseRealm.PulseCoreMemory || null;
+  const getMemoryManager = () => overlay.MemoryManager || PulseRealm.PulseCoreMemoryManager?.instance || null;
+
+  const Governor      = getGovernor();
+  const CoreMemory    = getCoreMemory();
+  const MemoryManager = getMemoryManager();
 
   const state = {
     messages: [],
@@ -59,7 +63,9 @@ export function createPulseCoreSpeech_v40({
   // ---------------------------------------------------------------------------
   function loadFromCoreMemory() {
     try {
-      const snapshot = CoreMemory.getRouteSnapshot(routeId);
+      const mem = getCoreMemory();
+      if (!mem?.getRouteSnapshot) return;
+      const snapshot = mem.getRouteSnapshot(routeId);
       if (snapshot && Array.isArray(snapshot.messages)) {
         state.messages = [...snapshot.messages];
         state.lastUpdated = snapshot.lastUpdated || 0;
@@ -83,13 +89,13 @@ export function createPulseCoreSpeech_v40({
     const ctx = getContext();
 
     try {
-      overlay.canonicalize({
+      overlay.canonicalize?.({
         kind: "speech-event",
         event: evt,
         context: ctx
       });
 
-      overlay.touch(routeId, evt.timestamp, {
+      overlay.touch?.(routeId, evt.timestamp, {
         dataType: "speech-event",
         dnaTag,
         version
@@ -97,7 +103,7 @@ export function createPulseCoreSpeech_v40({
 
       state.lastUpdated = evt.timestamp;
 
-      CoreMemory.setRouteSnapshot(routeId, {
+      getCoreMemory()?.setRouteSnapshot?.(routeId, {
         messages: [...state.messages],
         lastUpdated: state.lastUpdated,
         lastUserMessage: state.lastUserMessage,

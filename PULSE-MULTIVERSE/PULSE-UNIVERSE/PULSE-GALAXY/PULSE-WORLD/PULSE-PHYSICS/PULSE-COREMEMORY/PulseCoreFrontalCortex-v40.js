@@ -47,8 +47,9 @@ export function createPulseCoreBrain({
 
   if (!overlay) throw new Error("💾 PULSE CORE MEMORY v40 - [PulseCoreFrontalCortex-v40] Missing overlay");
 
+  const getCoreMemory = () => coreMemory || overlay.CoreMemory || PulseRealm.PulseCoreMemory || null;
   const Governor      = overlay.Governor;
-  const CoreMemory    = coreMemory || overlay.CoreMemory;
+  const CoreMemory    = getCoreMemory();
   const MemoryManager = overlay.MemoryManager;
   const BinaryOverlay = overlay;
 

@@ -1119,12 +1119,13 @@ function getLocalMemoryLayer() {
   console.log("%c[PULSEWORLD CONTENT] PBContent.js (Ultra Edition v10.0) injected",
   "color:#00C8FF; font-weight:bold; font-family:monospace;");
 
+  // Inject as soon as document.body exists (do not block on slow deferred scripts),
+  // and also re-check on DOMContentLoaded in case an SPA hydrated/replaced body early.
+  injectHUD();
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", async () => {
+    document.addEventListener("DOMContentLoaded", () => {
       injectHUD();
-    });
-  } else {
-    injectHUD();
+    }, { once: true });
   }
 })();
 
@@ -1140,10 +1141,9 @@ function getLocalMemoryLayer() {
       return;
     }
 
+  injectPulseFlag();
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", injectPulseFlag);
-  } else {
-    injectPulseFlag();
+    document.addEventListener("DOMContentLoaded", injectPulseFlag, { once: true });
   }
 })();
 
@@ -1186,11 +1186,14 @@ function isValid(t) {
 }
 
 function HelperHud() {
+  if (!document.getElementById("pulsebrowser-dev-overlay")) {
+    injectHUD();
+  }
   const body = document.getElementById("pb-hud-body");
   const wrap = document.getElementById("pulsebrowser-dev-overlay");
       
   if (body) updateHUD(body);
-  if (wrap) wrap.style.display = "block";
+  if (wrap) wrap.style.display = "flex";
   if (body) body.style.display = "block";
 
   setTimeout(async () => {
@@ -1677,32 +1680,35 @@ setInterval(async () => {
 }, interval2);
 
 
+let _pbHudRetryArmed = false;
+
 async function injectHUD() {
-  // const STREAMING_SITES = [
-  //   "netflix.com","hulu.com","disneyplus.com","primevideo.com",
-  //   "amazon.com","hbomax.com","max.com","paramountplus.com",
-  //   "peacocktv.com","crunchyroll.com","youtube.com","twitch.tv"
-  // ];
-  // if (document.getElementById("pulsebrowser-dev-overlay")) return;
+  if (isInIframe()) return;
+  if (document.getElementById("pulsebrowser-dev-overlay")) return;
   if (!document.body) {
     setTimeout(() => {
       injectHUD();
     }, 50);
     return;
   }
-  if (isInIframe()) return;
-  if (window.innerHeight < 200 || window.innerWidth < 200) return;
-  // if (STREAMING_SITES.some(d => location.hostname.includes(d))) {
-
-  //   const flag = document.getElementById("pulseworld-flag");
-  //   if (flag) {
-  //     flag.textContent = "PulseBrowser OS (PIP Available)";
-  //     setTimeout(() => {
-  //       flag.textContent = "PulseBrowser OS";
-  //       flag.style.background = "#00C8FF";
-  //     }, 4000);
-  //   }
-  // }
+  // If tab opened in background / before layout, wait for visibility or resize instead of giving up permanently
+  if (window.innerHeight < 200 || window.innerWidth < 200) {
+    if (!_pbHudRetryArmed) {
+      _pbHudRetryArmed = true;
+      const retry = () => {
+        if (window.innerHeight >= 200 && window.innerWidth >= 200) {
+          _pbHudRetryArmed = false;
+          window.removeEventListener("resize", retry);
+          document.removeEventListener("visibilitychange", retry);
+          injectHUD();
+          injectPulseFlag();
+        }
+      };
+      window.addEventListener("resize", retry, { passive: true });
+      document.addEventListener("visibilitychange", retry);
+    }
+    return;
+  }
 
   const wrap = document.createElement("div");
   wrap.id = "pulsebrowser-dev-overlay";
@@ -1713,24 +1719,33 @@ async function injectHUD() {
     width: 260px;
     line-height: normal;
     display: flex;
+    flex-direction: column;
     flex-wrap: wrap;
     background: rgba(0,0,0,0.85);
     color: #00FF9C;
     font-family: monospace;
     font-size: clamp(8px, 2dvw, 11px);
     padding: 12px 16px;
-    border:1px solid #0FF;
+    border: 1px solid #0FF;
     border-radius: 40px;
-    z-index: 9999999999;
+    z-index: 2147483647;
     pointer-events: none;
     backdrop-filter: blur(4px);
-  `;
-  
-  wrap.innerHTML = `
-    <div style="font-weight:600; color:#0FF; margin-bottom:4px;"><b>🌐 PulseWorld OS Browser HUD</b></div>
-    <div id="pb-hud-body"></div>
+    box-sizing: border-box;
   `;
 
+  // Pure DOM creation (Trusted Types safe on Google, YouTube, Gmail, GitHub, etc.)
+  const header = document.createElement("div");
+  header.style.cssText = "font-weight:600; color:#0FF; margin-bottom:4px;";
+  const headerBold = document.createElement("b");
+  headerBold.textContent = "🌐 PulseWorld OS Browser HUD";
+  header.appendChild(headerBold);
+
+  const hudBody = document.createElement("div");
+  hudBody.id = "pb-hud-body";
+
+  wrap.appendChild(header);
+  wrap.appendChild(hudBody);
   document.body.appendChild(wrap);
 
   const sync = getSyncInterval3();
@@ -1741,13 +1756,13 @@ async function injectHUD() {
   setTimeout(async () => {
     body = document.getElementById("pb-hud-body");
     gpuWarmExtra();
-    updateHUD(body);
+    if (body) updateHUD(body);
     initWebGPUCompute();
   }, sync);
   
   setTimeout(() => {
     body = document.getElementById("pb-hud-body");
-    updateHUD(body);
+    if (body) updateHUD(body);
     PulseBrowserDomScan();
     if (isPulseWorld(location.href)) {
       start24HourSoakTest();
@@ -1942,40 +1957,46 @@ function fadeHUD(vid) {
 }
 
 async function updateHUD(body) {
+  if (!body) body = document.getElementById("pb-hud-body");
+  if (!body) return;
   chrome.runtime.sendMessage({ type: "PBREALM_GET" }, (realmRes) => {
+    if (chrome.runtime.lastError) return;
     chrome.runtime.sendMessage({ type: "PBSETTINGS_GET" }, (settingsRes) => {
-      
-      PulseRealm = realmRes.state || {};
-      PulseRealmSettings = settingsRes.settings || {};
+      if (chrome.runtime.lastError) return;
+      PulseRealm = (realmRes && realmRes.state) || {};
+      PulseRealmSettings = (settingsRes && settingsRes.settings) || {};
       
       // ---------------------------------------------
       // ⭐ DOM & LOAD TIMES
       // ---------------------------------------------
       let nav = performance.getEntriesByType("navigation")[0];
       let domTime = nav ? Math.round(nav.domContentLoadedEventEnd) :
-        Math.round(performance.timing.domContentLoadedEventEnd - performance.timing.navigationStart);
+        Math.round((performance.timing?.domContentLoadedEventEnd || 0) - (performance.timing?.navigationStart || 0));
 
       let loadTime = nav ? Math.round(nav.loadEventEnd) :
-        Math.round(performance.timing.loadEventEnd - performance.timing.navigationStart);
+        Math.round((performance.timing?.loadEventEnd || 0) - (performance.timing?.navigationStart || 0));
 
       // ---------------------------------------------
       // ⭐ WORKLOAD CALCULATION (KB)
       // ---------------------------------------------
+      const mutCount = Number(PulseRealm.mutationCount) || 0;
+      const warmAssets = Number(PulseRealm.warmAssetsTriggered) || 0;
+      const imgDecoded = Number(PulseRealm.imagesDecoded) || 0;
+      const warmPaths = Number(PulseRealm.warmPathsTriggered) || 0;
+      const memMB = Number(OurLocalMemoryLayerMB) || 0;
+
       const workloadKB =
-        (PulseRealm.mutationCount * 0.002) +   // DOM mutations (tiny)
-        (PulseRealm.warmAssetsTriggered * 5) + // micro-warm events (light)
-        (PulseRealm.imagesDecoded * 20) +      // decode warm cost (heavy)
-        (PulseRealm.warmPathsTriggered * 200); // warm-path cost (very heavy)
+        (mutCount * 0.002) +   // DOM mutations (tiny)
+        (warmAssets * 5) +     // micro-warm events (light)
+        (imgDecoded * 20) +    // decode warm cost (heavy)
+        (warmPaths * 200);     // warm-path cost (very heavy)
 
       const workloadMB = workloadKB / 1024;
 
       // ---------------------------------------------
       // ⭐ OPS/ms (operations per millisecond)
       // ---------------------------------------------
-      const ops = PulseRealm.mutationCount +
-                  PulseRealm.imagesDecoded +
-                  PulseRealm.warmPathsTriggered +
-                  PulseRealm.warmAssetsTriggered;
+      const ops = mutCount + imgDecoded + warmPaths + warmAssets;
 
       const opsPerMs = domTime > 0 ? (ops / domTime).toFixed(2) : "-";
 
@@ -2131,31 +2152,60 @@ async function updateHUD(body) {
 
 
       // ---------------------------------------------
-      // ⭐ HUD OUTPUT
+      // ⭐ HUD OUTPUT (Trusted Types safe pure DOM)
       // ---------------------------------------------
-      body.innerHTML = `
-        <font color="#0FF">Current World:</font> <font color="white">${currentEngine}</font><br/>
-        <font color="#0FF">About:</font> <font color="gold">${engineDescriptor}</font><br/>
-        <font color="#0FF">Domain:</font> ${PulseRealm.lastDomainClass || "-"}<br/>
-        <font color="#0FF">Messages:</font> <font color="red">${"No Active Messages"}</font><br/>
-        <hr style="border:0;border-top:1px solid #0FF;margin:6px 0;">
-        <b><font color="white">Local PulseBrowser Tab Stats</font></b><br/>
-        <font color="#0FF">PageReady:</font> ${domTime}ms <font color="gold">(Where We Help!)</font><br/>
-        <font color="#0FF">PageLoad:</font> ${loadTime}ms <font color="white">(Where We Can't!)</font><br/>
-        <font color="#0FF">Type:</font> ${refreshType}<br/>
-        <font color="#0FF">GPUWarm:</font> ${PulseRealm.gpuEnabled}<br/>
-        <hr style="border:0;border-top:1px solid #0FF;margin:6px 0;">
-        <b><font color="white">Global PulseBrowser OS Stats</font></b><br/>
-        <font color="#0FF">Pulse Ops/MS:</font> ${opsPerMs}<br/>
-        <font color="#0FF">Pulse Efficiency:</font> ${PEI}<br/>
-        <font color="#0FF">Memory Usage:</font> ${OurLocalMemoryLayerMB.toFixed(2)} MB<br/>
-        <font color="#0FF">Workload:</font> ${workloadMB.toFixed(2)} MB<br/>
-        <font color="#0FF">Mutations:</font> ${PulseRealm.mutationCount}<br/>
-        <font color="#0FF">WarmPaths:</font> ${PulseRealm.warmPathsTriggered}<br/>
-        <font color="#0FF">WarmAssets:</font> ${PulseRealm.warmAssetsTriggered}<br/>
-        <font color="#0FF">DecodeWarm:</font> ${PulseRealm.imagesDecoded}<br/>
-        <font color="#0FF">TS:</font> <font color="white">${new Date().toLocaleTimeString()}</font>
-      `;
+      const frag = document.createDocumentFragment();
+      const addLine = (label, value, valueColor, note, noteColor) => {
+        const lbl = document.createElement("span");
+        lbl.style.color = "#0FF";
+        lbl.textContent = label + " ";
+        frag.appendChild(lbl);
+
+        const val = document.createElement("span");
+        if (valueColor) val.style.color = valueColor;
+        val.textContent = String(value);
+        frag.appendChild(val);
+
+        if (note) {
+          const n = document.createElement("span");
+          if (noteColor) n.style.color = noteColor;
+          n.textContent = " " + note;
+          frag.appendChild(n);
+        }
+        frag.appendChild(document.createElement("br"));
+      };
+      const addDivider = (title) => {
+        const hr = document.createElement("hr");
+        hr.style.cssText = "border:0;border-top:1px solid #0FF;margin:6px 0;";
+        frag.appendChild(hr);
+        const b = document.createElement("b");
+        b.style.color = "white";
+        b.textContent = title;
+        frag.appendChild(b);
+        frag.appendChild(document.createElement("br"));
+      };
+
+      addLine("Current World:", currentEngine, "white");
+      addLine("About:", engineDescriptor, "gold");
+      addLine("Domain:", PulseRealm.lastDomainClass || "-");
+      addLine("Messages:", "No Active Messages", "red");
+      addDivider("Local PulseBrowser Tab Stats");
+      addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
+      addLine("PageLoad:", `${loadTime}ms`, null, "(Where We Can't!)", "white");
+      addLine("Type:", refreshType);
+      addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
+      addDivider("Global PulseBrowser OS Stats");
+      addLine("Pulse Ops/MS:", opsPerMs);
+      addLine("Pulse Efficiency:", PEI);
+      addLine("Memory Usage:", `${memMB.toFixed(2)} MB`);
+      addLine("Workload:", `${workloadMB.toFixed(2)} MB`);
+      addLine("Mutations:", mutCount);
+      addLine("WarmPaths:", warmPaths);
+      addLine("WarmAssets:", warmAssets);
+      addLine("DecodeWarm:", imgDecoded);
+      addLine("TS:", new Date().toLocaleTimeString(), "white");
+
+      body.replaceChildren(frag);
     });
   });
 }
@@ -2517,12 +2567,12 @@ document.addEventListener("click", e => {
 });
 
 function injectPulseFlag() {
-  // const STREAMING_SITES = [
-  //   "netflix.com","hulu.com","disneyplus.com","primevideo.com","sling.com", "facebook.com",
-  //   "amazon.com","hbomax.com","max.com","paramountplus.com",
-  //   "peacocktv.com","crunchyroll.com","youtube.com","twitch.tv"
-  // ];
   if (isInIframe()) return;
+  if (document.getElementById("pulseworld-flag")) return;
+  if (!document.body) {
+    setTimeout(injectPulseFlag, 50);
+    return;
+  }
   if (window.innerHeight < 200 || window.innerWidth < 200) return;
 
   const flag = document.createElement("div");
@@ -2569,12 +2619,15 @@ function injectPulseFlag() {
   }
 
   flag.onclick = () => {
+    if (!document.getElementById("pulsebrowser-dev-overlay")) {
+      injectHUD();
+    }
     const body = document.getElementById("pb-hud-body");
     const wrap = document.getElementById("pulsebrowser-dev-overlay");
         
-    updateHUD(body);
-    wrap.style.display = "block";
-    body.style.display = "block";
+    if (body) updateHUD(body);
+    if (wrap) wrap.style.display = "flex";
+    if (body) body.style.display = "block";
     flag.textContent = "PulseBrowser OS";
     flag.style.background = "#00FF9C";
 
@@ -2742,8 +2795,8 @@ setTimeout(emitFullPageContext, 400);
 
 // Create your preview panel
 function PulseBrowserPreview(text) {
-  let preview = document.createElement("div");
-  if (text) preview = document.getElementById("PulseBrowser-Preview");
+  if (!document.body) return;
+  let preview = document.getElementById("PulseBrowser-Preview") || document.createElement("div");
   preview.className = "PulseBrowser-Preview";
   preview.id = "PulseBrowser-Preview";
   preview.style.position = "fixed";

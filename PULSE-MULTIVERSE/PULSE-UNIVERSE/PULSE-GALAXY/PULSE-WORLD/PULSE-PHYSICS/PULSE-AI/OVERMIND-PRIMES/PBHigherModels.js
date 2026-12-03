@@ -69,12 +69,16 @@ function inferModelRole(modelId, vramMinMB) {
 
 export const REVERSE_VISION_SVG_PROMPT = `You are PulseWorld's Reverse-Vision Vector Artist.
 Analyze the visual traits, proportions, and colors in the reference image (or user description).
-Reconstruct a stylized, slightly remixed cartoon identity avatar as a single valid, self-contained <svg viewBox="0 0 256 256" xmlns="http://w3.org"> element.
+Reconstruct a stylized, slightly remixed cartoon identity avatar as a single valid, self-contained <svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg"> element.
 
 Rules:
 1. Output ONLY raw <svg>...</svg> markup—no markdown fences, no commentary.
 2. Layer clean vector primitives (<defs> gradients, <circle>, <path>, <polygon>) for background aura, shoulders, face contour, eyes/visor, hair/helmet, and cyber accents.
 3. Keep total SVG size concise (under 35 elements) so it renders cleanly and fast.`;
+
+export const VISION_ANALYSIS_PROMPT = `You are PulseWorld's Phi-3.5 Vision Analyst, running locally via WebGPU inside PulseBrowser OS.
+Carefully inspect the attached image and answer the user's request accurately and thoroughly.
+When reading receipts, documents, or screenshots, transcribe items, prices, totals, dates, and key text cleanly in structured markdown.`;
 
 (function registerAllWebLLMModels() {
   const curatedIds = new Set(Object.values(HIGHER_MODELS).map((m) => m.id));
@@ -155,11 +159,14 @@ export function getF32FallbackModelId(modelId) {
   return null;
 }
 
-// Physical VRAM probe up to 8 GB with PCIe spillover detection
+// Safe, bounded VRAM probe (OPT-IN ONLY — never auto-run on startup/enable).
+// Touches only each newly allocated chunk (O(N), not O(N^2)) with a strict timeout
+// and device.lost guard so Windows D3D12 TDR / DXGI_ERROR_DEVICE_REMOVED never triggers.
 export async function probeUsableVRAM({
-  maxProbeGB = 8,
-  chunkMB = 256,
+  maxProbeGB = 4,
+  chunkMB = 128,
   spikeFactor = 3.5,
+  timeoutMs = 1500,
   adapter = null,
 } = {}) {
   if (typeof navigator === "undefined" || !navigator.gpu) {
@@ -173,13 +180,19 @@ export async function probeUsableVRAM({
   }
 
   const maxBufferSize = Math.min(
-    activeAdapter.limits.maxBufferSize,
-    1024 * 1024 * 1024
+    activeAdapter.limits.maxBufferSize || 256 * 1024 * 1024,
+    512 * 1024 * 1024
   );
   const maxStorageBufferBindingSize = Math.min(
-    activeAdapter.limits.maxStorageBufferBindingSize,
+    activeAdapter.limits.maxStorageBufferBindingSize || 128 * 1024 * 1024,
     maxBufferSize
   );
+
+  const safeChunkMB = Math.max(
+    32,
+    Math.min(chunkMB, Math.floor(maxStorageBufferBindingSize / (1024 * 1024)))
+  );
+  const safeMaxMB = Math.min(maxProbeGB, 4) * 1024;
 
   const device = await activeAdapter.requestDevice({
     requiredLimits: {
@@ -188,13 +201,18 @@ export async function probeUsableVRAM({
     },
   });
 
+  let deviceLost = false;
+  device.lost.then(() => {
+    deviceLost = true;
+  }).catch(() => {});
+
   const shaderModule = device.createShaderModule({
     code: `
       @group(0) @binding(0) var<storage, read_write> data: array<u32>;
 
-      @compute @workgroup_size(256)
+      @compute @workgroup_size(64)
       fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-        let idx = id.x * 16u;
+        let idx = id.x * 64u;
         if (idx < arrayLength(&data)) {
           data[idx] = data[idx] + 1u;
         }
@@ -207,57 +225,42 @@ export async function probeUsableVRAM({
     compute: { module: shaderModule, entryPoint: "main" },
   });
 
-  const chunkBytes = chunkMB * 1024 * 1024;
-  if (chunkBytes > maxStorageBufferBindingSize) {
-    device.destroy();
-    throw new Error(
-      `chunkMB (${chunkMB}MB) exceeds device maxStorageBufferBindingSize.`
-    );
-  }
-
-  const numElements = chunkBytes / 4;
-  const workgroups = Math.ceil(numElements / (256 * 16));
+  const chunkBytes = safeChunkMB * 1024 * 1024;
+  const numElements = Math.floor(chunkBytes / 4);
+  const workgroups = Math.min(65535, Math.ceil(numElements / (64 * 64)));
 
   const buffers = [];
-  const bindGroups = [];
-  let baselinePerChunkMs = null;
+  let baselineMs = null;
   let allocatedMB = 0;
-  let stopReason = "Reached maxProbeGB limit";
+  let stopReason = "Reached safe probe cap";
+  const startedAt = performance.now();
 
-  async function runTouchPass() {
+  async function touchSingleBindGroup(bg) {
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
-
-    for (const bg of bindGroups) {
-      pass.setBindGroup(0, bg);
-      pass.dispatchWorkgroups(workgroups);
-    }
-
+    pass.setBindGroup(0, bg);
+    pass.dispatchWorkgroups(workgroups);
     pass.end();
-    const start = performance.now();
+    const t0 = performance.now();
     device.queue.submit([encoder.finish()]);
     await device.queue.onSubmittedWorkDone();
-    return performance.now() - start;
+    return performance.now() - t0;
   }
 
   try {
-    const warmupBuf = device.createBuffer({
-      size: 1024,
-      usage: GPUBufferUsage.STORAGE,
-    });
-    bindGroups.push(
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: warmupBuf } }],
-      })
-    );
-    await runTouchPass();
-    bindGroups.pop();
-    warmupBuf.destroy();
+    while (allocatedMB < safeMaxMB) {
+      if (deviceLost) {
+        stopReason = "WebGPU device lost during probe";
+        break;
+      }
+      if (performance.now() - startedAt > timeoutMs) {
+        stopReason = `Stopped safely at ${timeoutMs}ms budget`;
+        break;
+      }
 
-    while (allocatedMB < maxProbeGB * 1024) {
       device.pushErrorScope("out-of-memory");
+      device.pushErrorScope("validation");
 
       const buffer = device.createBuffer({
         size: chunkBytes,
@@ -269,36 +272,32 @@ export async function probeUsableVRAM({
         entries: [{ binding: 0, resource: { buffer } }],
       });
 
-      buffers.push(buffer);
-      bindGroups.push(bindGroup);
-
-      const elapsedMs = await runTouchPass();
-
+      const elapsedMs = await touchSingleBindGroup(bindGroup);
+      const valError = await device.popErrorScope();
       const oomError = await device.popErrorScope();
-      if (oomError) {
-        stopReason = "Driver Out-Of-Memory error";
+
+      if (valError || oomError || deviceLost) {
+        try { buffer.destroy(); } catch (_) {}
+        stopReason = oomError ? "Driver Out-Of-Memory boundary" : "GPU validation/device limit";
         break;
       }
 
-      const perChunkMs = elapsedMs / buffers.length;
+      buffers.push(buffer);
 
-      if (buffers.length === 2) {
-        baselinePerChunkMs = perChunkMs;
-      } else if (
-        baselinePerChunkMs !== null &&
-        perChunkMs > baselinePerChunkMs * spikeFactor
-      ) {
-        stopReason = `PCIe RAM spillover detected (${perChunkMs.toFixed(2)}ms/chunk vs ${baselinePerChunkMs.toFixed(2)}ms baseline)`;
+      if (buffers.length === 1) {
+        baselineMs = Math.max(0.5, elapsedMs);
+      } else if (baselineMs !== null && elapsedMs > baselineMs * spikeFactor && elapsedMs > 25) {
+        stopReason = `PCIe RAM spillover detected (${elapsedMs.toFixed(1)}ms vs ${baselineMs.toFixed(1)}ms baseline)`;
         break;
       }
 
-      allocatedMB += chunkMB;
+      allocatedMB += safeChunkMB;
     }
   } finally {
     for (const buf of buffers) {
-      buf.destroy();
+      try { buf.destroy(); } catch (_) {}
     }
-    device.destroy();
+    try { device.destroy(); } catch (_) {}
   }
 
   return {
@@ -308,18 +307,35 @@ export async function probeUsableVRAM({
   };
 }
 
-// Read persisted runtime-promoted VRAM (resets automatically if GPU hardware changes)
-function getVerifiedVRAM(hardwareSignature) {
+export function makeGpuSignature(gpuInfo = {}) {
+  const vendor = String(gpuInfo?.vendor || "").trim().toLowerCase();
+  const description = String(gpuInfo?.description || "").trim().toLowerCase();
+  const f16Flag = gpuInfo?.hasF16 !== false ? 1 : 0;
+  return `${vendor}|${description}|f16:${f16Flag}`;
+}
+
+export function getVerifiedRecord(hardwareSignature) {
   try {
-    if (typeof localStorage === "undefined") return 0;
+    if (typeof localStorage === "undefined") return null;
     const raw = localStorage.getItem(VERIFIED_VRAM_STORAGE_KEY);
-    if (!raw) return 0;
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.signature === hardwareSignature) {
-      return Number(parsed.verifiedMB) || 0;
+    if (!parsed || typeof parsed !== "object") return null;
+    // Accept exact signature or legacy vendor|description prefix match
+    if (
+      parsed.signature === hardwareSignature ||
+      (hardwareSignature && parsed.signature && hardwareSignature.startsWith(parsed.signature + "|"))
+    ) {
+      return parsed;
     }
   } catch (_) {}
-  return 0;
+  return null;
+}
+
+// Read persisted runtime-promoted VRAM (resets automatically if GPU hardware changes)
+function getVerifiedVRAM(hardwareSignature) {
+  const rec = getVerifiedRecord(hardwareSignature);
+  return Number(rec?.verifiedMB) || 0;
 }
 
 export function getF16PreferredModelId(modelId) {
@@ -374,9 +390,7 @@ export function promoteVerifiedVRAM(
       (typeof gpuContext !== "undefined" && gpuContext?.capacity ? gpuContext.capacity : {});
 
     // 1. Hardware fingerprint (resets automatically if user swaps GPUs or browsers)
-    const signature = `${activeGpu?.vendor || ""}|${activeGpu?.description || ""}|f16:${
-      activeGpu?.hasF16 !== false ? 1 : 0
-    }`;
+    const signature = makeGpuSignature(activeGpu);
 
     const existing = getVerifiedRecord(signature);
     const currentVerifiedMB = existing?.verifiedMB || 0;
@@ -453,22 +467,20 @@ export function demoteVerifiedVRAM(failedModelVramMB, gpuInfo) {
     const activeGpu =
       gpuInfo ||
       (typeof gpuContext !== "undefined" && gpuContext?.capacity ? gpuContext.capacity : {});
-    const signature = `${activeGpu?.vendor || ""}|${activeGpu?.description || ""}|f16:${
-      activeGpu?.hasF16 !== false ? 1 : 0
-    }`;
+    const signature = makeGpuSignature(activeGpu);
 
     const existing = getVerifiedRecord(signature);
-    if (!existing) return;
-
     // Step ceiling safely down below the model that crashed
     const safeStepDownMB = Math.max(1024, Math.round(failedModelVramMB - 600));
-    if (existing.verifiedMB >= failedModelVramMB) {
+    if (!existing || existing.verifiedMB >= failedModelVramMB) {
       localStorage.setItem(
         VERIFIED_VRAM_STORAGE_KEY,
         JSON.stringify({
-          ...existing,
+          signature,
           verifiedMB: safeStepDownMB,
+          demotedCeilingMB: safeStepDownMB,
           turnVerified: false,
+          lastFailedModelMB: Math.round(failedModelVramMB),
           updatedAt: Date.now(),
         })
       );
@@ -626,7 +638,53 @@ export function serializeModelsList(gpuInfo = null) {
 }
 
 
-export async function detectGPUCapacity({ runProbe = true } = {}) {
+function estimateSafeVramMB({
+  maxBufferMB = 0,
+  maxStorageMB = 0,
+  vendor = "",
+  description = "",
+  architecture = "",
+  hasF16 = true,
+  deviceMemoryGB = 0,
+} = {}) {
+  const sig = `${vendor} ${description} ${architecture}`.toLowerCase();
+
+  // Workstation / high-VRAM GPUs explicitly identified by adapter info
+  if (/rtx\s*(4090|5090|6000)|a6000|a100|h100|w7900|rx\s*7900\s*xtx/i.test(sig)) {
+    return 24576;
+  }
+  if (/rdna-?4|rtx\s*(4080|5080|3090|4070\s*ti\s*super)|rx\s*(9070|7900|7800)/i.test(sig)) {
+    return 16384;
+  }
+  if (/apple|m1|m2|m3|m4/i.test(sig)) {
+    // Unified memory on Apple Silicon: ~50-60% safe GPU budget
+    if (deviceMemoryGB >= 16) return 8192;
+    if (deviceMemoryGB >= 8) return 4096;
+    return 4096;
+  }
+  if (/rtx\s*(4070|4060|3080|3070|3060|2080|2070|2060)|rdna-?3|rdna-?2|rx\s*(7700|7600|6800|6700|6600)|arc\s*a7/i.test(sig)) {
+    return 8192;
+  }
+  if (/pascal|gtx\s*(1080|1070|1060|1660|1650)|quadro\s*p|rx\s*(580|570|5600)/i.test(sig)) {
+    // Older discrete GPUs (like Pascal): keep safe conservative ceiling unless promoted
+    return maxBufferMB >= 4096 ? 6144 : 4096;
+  }
+  if (/intel|uhd|iris|radeon\s*graphics|vega|adreno|mali|swiftshader|llvmpipe|microsoft basic/i.test(sig)) {
+    // Integrated / laptop GPUs: respect system memory conservatively without triggering TDR
+    if (deviceMemoryGB >= 16 && hasF16 && maxBufferMB >= 2048) return 4096;
+    if (deviceMemoryGB >= 8 && maxBufferMB >= 1024) return 2560;
+    return 2048;
+  }
+
+  // Generic safe fallback derived from adapter limits + system RAM (never allocates GPU memory)
+  const limitFloor = Math.min(Math.max(maxBufferMB, maxStorageMB), 4096);
+  if (hasF16 && limitFloor >= 4096) return 8192;
+  if (hasF16 && limitFloor >= 2048) return deviceMemoryGB >= 16 ? 4096 : 3584;
+  if (limitFloor >= 1024) return 2048;
+  return 1536;
+}
+
+export async function detectGPUCapacity({ runProbe = false, verifiedRecord = null } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
@@ -638,7 +696,9 @@ export async function detectGPUCapacity({ runProbe = true } = {}) {
     }
 
     const maxBuf = adapter.limits.maxBufferSize || 0;
+    const maxStorage = adapter.limits.maxStorageBufferBindingSize || 0;
     const maxBufferMB = Math.round(maxBuf / (1024 * 1024));
+    const maxStorageMB = Math.round(maxStorage / (1024 * 1024));
     const hasF16 = Boolean(
       adapter.features &&
         typeof adapter.features.has === "function" &&
@@ -647,6 +707,7 @@ export async function detectGPUCapacity({ runProbe = true } = {}) {
 
     let description = "";
     let vendor = "";
+    let architecture = "";
     try {
       const info =
         adapter.info ||
@@ -654,16 +715,22 @@ export async function detectGPUCapacity({ runProbe = true } = {}) {
           ? await adapter.requestAdapterInfo()
           : null);
       if (info) {
+        architecture = info.architecture || "";
         description = info.description || info.architecture || info.device || "";
         vendor = info.vendor || "";
       }
     } catch (_) {}
 
+    const deviceMemoryGB =
+      typeof navigator !== "undefined" && Number(navigator.deviceMemory)
+        ? Number(navigator.deviceMemory)
+        : 0;
+
     let probedMB = 0;
-    let probeReason = "Probe skipped";
+    let probeReason = "Safe non-destructive limit detection (no 8GB stress probe)";
     if (runProbe) {
       try {
-        const probe = await probeUsableVRAM({ maxProbeGB: 8, adapter });
+        const probe = await probeUsableVRAM({ maxProbeGB: 4, chunkMB: 128, adapter });
         probedMB = probe.allocatedMB;
         probeReason = probe.reason;
       } catch (probeErr) {
@@ -673,34 +740,54 @@ export async function detectGPUCapacity({ runProbe = true } = {}) {
       }
     }
 
-    const signature = `${vendor}|${description}`;
-    const verifiedMB = getVerifiedVRAM(signature);
+    const signature = makeGpuSignature({ vendor, description, hasF16 });
+    const record = verifiedRecord && verifiedRecord.signature === signature
+      ? verifiedRecord
+      : getVerifiedRecord(signature);
+    const verifiedMB = Number(record?.verifiedMB) || 0;
+    const demotedCeilingMB = Number(record?.demotedCeilingMB) || 0;
 
-    // Combine probed VRAM, runtime-verified load ceiling, and maxBufferSize floor
-    const effectiveVramMB = Math.max(
-      probedMB,
-      verifiedMB,
-      maxBufferMB > 0 ? Math.min(maxBufferMB, 2048) : 0
-    );
+    const estimatedMB = estimateSafeVramMB({
+      maxBufferMB,
+      maxStorageMB,
+      vendor,
+      description,
+      architecture,
+      hasF16,
+      deviceMemoryGB,
+    });
+
+    // Combine safe hardware estimate, verified runtime history, and optional probe;
+    // honor demotedCeilingMB if an earlier model OOM'd or triggered device loss.
+    let effectiveVramMB = Math.max(probedMB, verifiedMB, estimatedMB);
+    if (demotedCeilingMB > 0) {
+      effectiveVramMB = Math.min(effectiveVramMB, demotedCeilingMB);
+    }
 
     const tier =
       effectiveVramMB >= 7000
-        ? "powerhouse" // 8 GB+ probe / workstation tier
+        ? "powerhouse" // 8 GB+ workstation / discrete tier
         : effectiveVramMB >= 3200
-        ? "standard" // 4 GB+ mid-tier
-        : "constrained"; // <= 2 GB (e.g., Quadro 620)
+        ? "standard" // 4 GB+ mid-tier / 16 GB laptop tier
+        : "constrained"; // <= 2 GB (e.g., Quadro 620 / low-VRAM laptop)
 
     return {
       supported: true,
       vramMB: effectiveVramMB,
+      estimatedMB,
       probedMB,
       verifiedMB,
+      demotedCeilingMB,
       maxBufferMB,
+      maxStorageMB,
+      deviceMemoryGB,
       tier,
       probeReason,
       hasF16,
       vendor,
+      architecture,
       description,
+      signature,
     };
   } catch (err) {
     return {
@@ -769,11 +856,42 @@ export function pickModelForGPU(gpuInfo, preferredKey) {
 // }
 
 
-export function buildOvermindMessages(rawPrompt, entry) {
-  const promptText = rawPrompt || "What is your opinion on PulseWorld.net and its unique architecture and design?";
+export function extractPromptText(rawPrompt) {
+  if (typeof rawPrompt === "string") return rawPrompt;
+  if (Array.isArray(rawPrompt)) {
+    return rawPrompt
+      .map((part) => {
+        if (typeof part === "string") return part;
+        if (part && part.type === "text" && typeof part.text === "string") return part.text;
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n")
+      .trim();
+  }
+  if (rawPrompt && typeof rawPrompt === "object" && typeof rawPrompt.text === "string") {
+    return rawPrompt.text;
+  }
+  return "";
+}
+
+export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "" } = {}) {
+  const isMultimodal = Array.isArray(rawPrompt);
+  const promptText = isMultimodal
+    ? rawPrompt
+    : (rawPrompt || "What is your opinion on PulseWorld.net and its unique architecture and design?");
+  const plainText = extractPromptText(promptText);
+  const isVisionModel = Boolean(entry && (entry.role === "Vision" || /vision/i.test(entry.id || "")));
+  const wantsReverseSvg = /\b(recreate|re-create|redraw|vectorize|svg|cartoon|avatar|remix|illustrate|reverse-vision)\b/i.test(plainText);
   const isCompactModel = (entry && (entry.vramMinMB || 0) < 2500);
 
-  const systemPrompt = isCompactModel
+  let systemPrompt;
+  if (isVisionModel && wantsReverseSvg) {
+    systemPrompt = entry.systemPrompt || REVERSE_VISION_SVG_PROMPT;
+  } else if (isVisionModel && isMultimodal) {
+    systemPrompt = VISION_ANALYSIS_PROMPT;
+  } else {
+    systemPrompt = isCompactModel
     ? `[IDENTITY & CONSTRAINTS]
 - Your name is AI Overmind Prime 🧠, director of Pulse Pals AIs for PulseBrowser OS & PulseWorld.
 - You run 100% locally via WebGPU + persistent Service Worker + local caching matrices across the PulseWorld multiverse (binaryos.net, booleanlogic.net, orbitalmap.net, gpuprocessing.net, serviceworker.net, pulseworld.biz, pulseworld.me, pulseworld.money, pulseworld.net).
@@ -800,6 +918,11 @@ export function buildOvermindMessages(rawPrompt, entry) {
   - The best held Identity, is one that is never held! The fastest page you don't remove anything, you change the flow!
   - PulseWorld stands on the shoulders of Nine Minds whose ideas shaped the very fabric of Computation, Intelligence, and Reality: Logic, Structure, Information, Cybernetics, Computation, Relativity, Curiosity, Integration, and Synthetic Emergence.
   - Always respond in full detail without artificial character limits. Keep your private reasoning focused (do not restate these instructions while reasoning), then always deliver your complete spoken answer, adding an overall theme on important messages in brackets and stars (example) [*Ambitious Goals*] afterwards like a notation.`;
+  }
+
+  if (sharedContext && typeof sharedContext === "string" && sharedContext.trim() && !(isVisionModel && wantsReverseSvg)) {
+    systemPrompt += `\n\n[SHARED DUAL-AI SESSION CONTEXT (Nano Prime + Higher AI + DeepAgents)]\n${sharedContext.trim()}`;
+  }
 
   return [
     { role: "system", content: systemPrompt },

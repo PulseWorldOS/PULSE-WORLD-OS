@@ -36,8 +36,11 @@ export function createPulseCoreMemoryManager_v40({
     throw new Error("💾 PULSE CORE MEMORY v40 - [PulseCoreMemoryManager-v40] Missing overlay — must be injected");
   }
 
-  const Governor   = overlay.Governor;
-  const CoreMemory = overlay.CoreMemory;
+  const getGovernor   = () => overlay.Governor || PulseRealm.PulseCoreGovernor || null;
+  const getCoreMemory = () => overlay.CoreMemory || PulseRealm.PulseCoreMemory || null;
+
+  const Governor   = getGovernor();
+  const CoreMemory = getCoreMemory();
 
   // Governor surfaces
   const deviceCtx = Governor?.deviceContext    || {};
@@ -139,13 +142,13 @@ export function createPulseCoreMemoryManager_v40({
   // -------------------------------------------------------------------------
   function flush() {
     try {
-      CoreMemory.clearAll();
+      getCoreMemory()?.clearAll?.();
     } catch (err) {
       warn("[PulseCoreMemoryManager-v40] FLUSH_ERROR", String(err));
     }
 
     evaluateStorageTier();
-    state.lastFlush = PulseRealm.PulseNOW;
+    state.lastFlush = PulseRealm.PulseNOW || Date.now();
 
     safeLog("FLUSH", {
       tier:      state.storageTier,
@@ -164,7 +167,7 @@ export function createPulseCoreMemoryManager_v40({
       const daemonSnapshot   = daemon?.snapshot?.()   || {};
       const speechMessages   = speech?.messages?.()   || [];
 
-      CoreMemory.setRouteSnapshot("memory-hydration", {
+      getCoreMemory()?.setRouteSnapshot?.("memory-hydration", {
         lastPresence:    presenceSnapshot,
         lastDaemon:      daemonSnapshot,
         lastSpeechCount: speechMessages.length,
@@ -178,7 +181,7 @@ export function createPulseCoreMemoryManager_v40({
       warn("[PulseCoreMemoryManager-v40] HYDRATE_ERROR", String(err));
     }
 
-    state.lastHydrate = PulseRealm.PulseNOW;
+    state.lastHydrate = PulseRealm.PulseNOW || Date.now();
 
     safeLog("HYDRATE", {
       tier:      state.storageTier,
@@ -194,7 +197,7 @@ export function createPulseCoreMemoryManager_v40({
 
     if (p > 0.85) {
       try {
-        CoreMemory.clearAll();
+        getCoreMemory()?.clearAll?.();
       } catch (err) {
         warn("[PulseCoreMemoryManager-v40] HEAL_FLUSH_ERROR", String(err));
       }
@@ -202,7 +205,7 @@ export function createPulseCoreMemoryManager_v40({
 
     evaluateStorageTier();
     hydrate();
-    state.lastHeal = PulseRealm.PulseNOW;
+    state.lastHeal = PulseRealm.PulseNOW || Date.now();
 
     safeLog("HEAL", {
       pressure:  p,
@@ -219,7 +222,7 @@ export function createPulseCoreMemoryManager_v40({
     let coreSnapshot = {};
 
     try {
-      coreSnapshot = CoreMemory.getRouteSnapshot("global") || {};
+      coreSnapshot = getCoreMemory()?.getRouteSnapshot?.("global") || {};
     } catch (err) {
       warn("[PulseCoreMemoryManager-v40] SNAPSHOT_ERROR", String(err));
     }

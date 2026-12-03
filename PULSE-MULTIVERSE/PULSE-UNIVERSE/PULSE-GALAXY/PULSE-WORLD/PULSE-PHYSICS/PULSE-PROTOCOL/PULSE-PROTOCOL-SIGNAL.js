@@ -819,7 +819,21 @@ export const __PulseMergedState = {
 
   changed(next) {
     const prev = this.last;
-    const same = JSON.stringify(prev) === JSON.stringify(next);
+    const safeStringify = (val) => {
+      try {
+        const seen = new WeakSet();
+        return JSON.stringify(val, (_k, v) => {
+          if (v && typeof v === "object") {
+            if (seen.has(v)) return "[Circular]";
+            seen.add(v);
+          }
+          return v;
+        });
+      } catch {
+        return String(Date.now());
+      }
+    };
+    const same = safeStringify(prev) === safeStringify(next);
     if (!same) this.last = next;
     return !same;
   },

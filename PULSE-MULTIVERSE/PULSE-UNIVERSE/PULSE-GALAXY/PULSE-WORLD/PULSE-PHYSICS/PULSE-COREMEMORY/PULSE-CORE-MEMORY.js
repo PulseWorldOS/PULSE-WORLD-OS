@@ -9,12 +9,34 @@ const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
 
 import { PulseVitalsLogger, PulseVitalsMonitor, PulseUIFlow, PulseUIErrors, log, warn, error,  PulseProofReflex, PulseUIRouteMemory, PulsePageScanner} from "../../../../../_PROOF/PULSE-PROOF.js";
-import { createPulseBinaryOverlay }         from "./PulseCoreBinaryOverlay-v40.js";
+import { createPulseBinaryOverlay, PulseBinaryOverlayV40 } from "./PulseCoreBinaryOverlay-v40.js";
 import { createPulseCoreBrain }             from "./PulseCoreFrontalCortex-v40.js";
 import { createPulseCoreEvolutions }        from "./PulseCoreEvolution-v40.js";
 import { createPulseCoreLayerRules }        from "./PulseCoreLayers-v40.js";
 import { createPulseCoreMemoryManager_v40 } from "./PulseCoreMemoryManager-v40.js";
 import { createPulseCoreSpeech_v40 }        from "./PulseCoreSpeech-v40.js";
+
+function getSafeNow() {
+  return (typeof PulseRealm.PulseNOW === "number" && Number.isFinite(PulseRealm.PulseNOW))
+    ? PulseRealm.PulseNOW
+    : Date.now();
+}
+
+function getSafeLocalStorage() {
+  try {
+    if (PulseRealm.localStorage) return PulseRealm.localStorage;
+    if (typeof globalThis !== "undefined" && globalThis.localStorage) return globalThis.localStorage;
+  } catch {}
+  return null;
+}
+
+function getSafeSessionStorage() {
+  try {
+    if (PulseRealm.sessionStorage) return PulseRealm.sessionStorage;
+    if (typeof globalThis !== "undefined" && globalThis.sessionStorage) return globalThis.sessionStorage;
+  } catch {}
+  return null;
+}
 
 // ============================================================================
 //  CONSTANTS / VERSION
@@ -37,37 +59,17 @@ const MAX_SERIALIZED_BYTES  = 512 * 1024;
     signature: "identity-meta-core"
   };
 // ============================================================================
-//  BINARY ENCODING HELPERS (Uint8Array + compact JSON)
+//  BINARY ENCODING HELPERS (UTF-8 TextEncoder/Decoder + lossless Uint8Array)
 // ============================================================================
+const _utf8Encoder = new TextEncoder();
+const _utf8Decoder = new TextDecoder();
 
-function encodeToBinary(obj) {
-  const json = JSON.stringify(obj || {});
-  const len = json.length;
-  const buf = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    buf[i] = json.charCodeAt(i) & 0xff;
-  }
-  return buf;
-}
-
-function decodeFromBinary(buf) {
-  if (!(buf instanceof Uint8Array)) return null;
-  let json = "";
-  for (let i = 0; i < buf.length; i++) {
-    json += String.fromCharCode(buf[i]);
-  }
-  try {
-    return JSON.parse(json);
-  } catch {
-    return null;
-  }
-}
-
-// Fallback binary <-> base64 for localStorage/sessionStorage/text
 function binaryToBase64(buf) {
+  if (!(buf instanceof Uint8Array)) return "";
+  const CHUNK = 0x8000;
   let binary = "";
-  for (let i = 0; i < buf.length; i++) {
-    binary += String.fromCharCode(buf[i]);
+  for (let i = 0; i < buf.length; i += CHUNK) {
+    binary += String.fromCharCode.apply(null, buf.subarray(i, i + CHUNK));
   }
   return btoa(binary);
 }
@@ -81,6 +83,39 @@ function base64ToBinary(str) {
       buf[i] = binary.charCodeAt(i) & 0xff;
     }
     return buf;
+  } catch {
+    return null;
+  }
+}
+
+function encodeToBinary(obj) {
+  const json = JSON.stringify(obj || {}, (_k, v) => {
+    if (v instanceof Uint8Array) {
+      return { __pbBin: binaryToBase64(v) };
+    }
+    if (v instanceof Set) {
+      return { __pbSet: Array.from(v) };
+    }
+    return v;
+  });
+  return _utf8Encoder.encode(json);
+}
+
+function decodeFromBinary(buf) {
+  if (!(buf instanceof Uint8Array)) return null;
+  try {
+    const json = _utf8Decoder.decode(buf);
+    return JSON.parse(json, (_k, v) => {
+      if (v && typeof v === "object") {
+        if (typeof v.__pbBin === "string" && Object.keys(v).length === 1) {
+          return base64ToBinary(v.__pbBin) || new Uint8Array(0);
+        }
+        if (Array.isArray(v.__pbSet) && Object.keys(v).length === 1) {
+          return new Set(v.__pbSet);
+        }
+      }
+      return v;
+    });
   } catch {
     return null;
   }
@@ -185,8 +220,9 @@ async function writeBandToBinaryDB(key, data, meta, warn) {
 
 function readBandFromLocalStorage(key) {
   try {
-    if (!PulseRealm.localStorage) return { ok: false };
-    const raw = PulseRealm.localStorage.getItem(key);
+    const ls = getSafeLocalStorage();
+    if (!ls) return { ok: false };
+    const raw = ls.getItem(key);
     if (!raw) return { ok: true, data: undefined, meta: undefined };
 
     const parsed = JSON.parse(raw);
@@ -205,13 +241,14 @@ function readBandFromLocalStorage(key) {
 
 function writeBandToLocalStorage(key, data, meta) {
   try {
-    if (!PulseRealm.localStorage) return false;
+    const ls = getSafeLocalStorage();
+    if (!ls) return false;
     const buf = encodeToBinary(data);
     const payload = {
       data: binaryToBase64(buf),
       meta
     };
-    PulseRealm.localStorage.setItem(key, JSON.stringify(payload));
+    ls.setItem(key, JSON.stringify(payload));
     return true;
   } catch {
     return false;
@@ -220,8 +257,9 @@ function writeBandToLocalStorage(key, data, meta) {
 
 function readBandFromSessionStorage(key) {
   try {
-    if (!PulseRealm.sessionStorage) return { ok: false };
-    const raw = PulseRealm.sessionStorage.getItem(key);
+    const ss = getSafeSessionStorage();
+    if (!ss) return { ok: false };
+    const raw = ss.getItem(key);
     if (!raw) return { ok: true, data: undefined, meta: undefined };
 
     const parsed = JSON.parse(raw);
@@ -240,13 +278,14 @@ function readBandFromSessionStorage(key) {
 
 function writeBandToSessionStorage(key, data, meta) {
   try {
-    if (!PulseRealm.sessionStorage) return false;
+    const ss = getSafeSessionStorage();
+    if (!ss) return false;
     const buf = encodeToBinary(data);
     const payload = {
       data: binaryToBase64(buf),
       meta
     };
-    PulseRealm.sessionStorage.setItem(key, JSON.stringify(payload));
+    ss.setItem(key, JSON.stringify(payload));
     return true;
   } catch {
     return false;
@@ -257,7 +296,7 @@ function writeBandToSessionStorage(key, data, meta) {
 function readBandFromTextSnapshot(key) {
   try {
     const globalKey = `__PULSE_CORE_TEXT_SNAPSHOT_${key}`;
-    const raw = self[globalKey];
+    const raw = globalThis[globalKey];
     if (!raw) return { ok: true, data: undefined, meta: undefined };
 
     const parsed = JSON.parse(raw);
@@ -282,7 +321,7 @@ function writeBandToTextSnapshot(key, data, meta) {
       meta
     };
     const globalKey = `__PULSE_CORE_TEXT_SNAPSHOT_${key}`;
-    self[globalKey] = JSON.stringify(payload);
+    globalThis[globalKey] = JSON.stringify(payload);
     return true;
   } catch {
     return false;
@@ -361,11 +400,8 @@ export function createPulseCoreMemory({
     lastError: undefined
   };
 
-  // Bring up frontal cortex / evolution / layers once per spine
-  createPulseCoreBrain();
-  createPulseCoreEvolutions();
-  createPulseCoreLayerRules();
-  createPulseCoreMemoryManager_v40();
+  // Sub-organs are initialized right after PulseCoreMemory object is bound (below)
+  // so every organ receives a live CoreMemory reference instead of undefined.
 
   function safeLog(stage, details = {}) {
     try {
@@ -450,7 +486,7 @@ export function createPulseCoreMemory({
   //  ROUTE TTL / DNA PRUNING
   // -----------------------------------------------------------------------
   function pruneExpiredRoutes() {
-    const now = PulseRealm.PulseNOW;
+    const now = getSafeNow();
     const meta = Cache.routeMeta;
     let removed = 0;
 
@@ -478,13 +514,13 @@ export function createPulseCoreMemory({
   }
 
   function touchRouteMeta(routeId) {
-    const now = PulseRealm.PulseNOW;
+    const now = getSafeNow();
     if (!Cache.routeMeta[routeId]) {
       Cache.routeMeta[routeId] = { lastTouched: now, dnaTag, hotKeys: new Set() };
     } else {
       Cache.routeMeta[routeId].lastTouched = now;
       Cache.routeMeta[routeId].dnaTag = dnaTag;
-      if (!Cache.routeMeta[routeId].hotKeys) {
+      if (!Cache.routeMeta[routeId].hotKeys || !(Cache.routeMeta[routeId].hotKeys instanceof Set)) {
         Cache.routeMeta[routeId].hotKeys = new Set();
       }
     }
@@ -494,7 +530,7 @@ export function createPulseCoreMemory({
   //  LOAD / PREWARM
   // -----------------------------------------------------------------------
   function shouldReloadNow() {
-    const now = PulseRealm.PulseNOW;
+    const now = getSafeNow();
     const ONE_DAY = 24 * 60 * 60 * 1000;
     return !Cache.loaded || now - Cache.lastLoadEpoch > ONE_DAY;
   }
@@ -512,7 +548,7 @@ export function createPulseCoreMemory({
       Cache.data      = primary.data.data      || Object.create(null);
       Cache.routeMeta = primary.data.routeMeta || Object.create(null);
       Cache.loaded    = true;
-      Cache.lastLoadEpoch = PulseRealm.PulseNOW;
+      Cache.lastLoadEpoch = getSafeNow();
 
       Object.assign(Meta, primary.meta);
       Meta.lastLoadEpoch = Cache.lastLoadEpoch;
@@ -539,7 +575,7 @@ export function createPulseCoreMemory({
       Cache.data      = secondary.data.data      || Object.create(null);
       Cache.routeMeta = secondary.data.routeMeta || Object.create(null);
       Cache.loaded    = true;
-      Cache.lastLoadEpoch = PulseRealm.PulseNOW;
+      Cache.lastLoadEpoch = getSafeNow();
 
       Object.assign(Meta, secondary.meta);
       Meta.lastLoadEpoch = Cache.lastLoadEpoch;
@@ -561,7 +597,7 @@ export function createPulseCoreMemory({
 
     // Nothing found — reset
     Cache.loaded        = true;
-    Cache.lastLoadEpoch = PulseRealm.PulseNOW;
+    Cache.lastLoadEpoch = getSafeNow();
     Cache.data          = Object.create(null);
     Cache.routeMeta     = Object.create(null);
 
@@ -583,7 +619,7 @@ export function createPulseCoreMemory({
   // -----------------------------------------------------------------------
   async function bulkFlush() {
     try {
-      Meta.lastFlushEpoch = PulseRealm.PulseNOW;
+      Meta.lastFlushEpoch = getSafeNow();
 
       const payload = {
         data: Cache.data,
@@ -833,15 +869,17 @@ export function createPulseCoreMemory({
       const compositeKey = `PULSE_BINARY_DB::${routeId}::${key}`;
 
       // 1) localStorage
-      if (typeof localStorage !== "undefined") {
-        const base64 = btoa(String.fromCharCode(...bytes));
-        localStorage.setItem(compositeKey, base64);
+      const ls = getSafeLocalStorage();
+      if (ls) {
+        const base64 = binaryToBase64(bytes);
+        ls.setItem(compositeKey, base64);
       }
 
       // 2) sessionStorage
-      if (typeof sessionStorage !== "undefined") {
-        const base64 = btoa(String.fromCharCode(...bytes));
-        sessionStorage.setItem(compositeKey, base64);
+      const ss = getSafeSessionStorage();
+      if (ss) {
+        const base64 = binaryToBase64(bytes);
+        ss.setItem(compositeKey, base64);
       }
 
       // 3) IndexedDB
@@ -1096,6 +1134,23 @@ export function createPulseCoreMemory({
     dnaTag,
     version: CORE_VERSION
   };
+
+  // Bind live CoreMemory spine BEFORE initializing sub-organs so none capture undefined
+  PulseRealm.PulseCoreMemory = PulseCoreMemory;
+  try {
+    if (PulseBinaryOverlayV40) {
+      PulseBinaryOverlayV40.CoreMemory = PulseCoreMemory;
+    }
+  } catch {}
+
+  try {
+    createPulseCoreBrain({ coreMemory: PulseCoreMemory, overlay: PulseBinaryOverlayV40, dnaTag });
+    createPulseCoreEvolutions({ overlay: PulseBinaryOverlayV40, dnaTag });
+    createPulseCoreLayerRules();
+    createPulseCoreMemoryManager_v40({ overlay: PulseBinaryOverlayV40, dnaTag });
+  } catch (initErr) {
+    warn("[PulseCoreMemory-v40] SUB_ORGAN_INIT_WARN", String(initErr));
+  }
 
   safeLog("Initializing Components..", {
     version: CORE_VERSION,

@@ -1,576 +1,3 @@
-// // ============================================================================
-// //  PBHigherAIWorker.js — Dedicated Web Worker for WebLLM (OvermindPrimes)
-// //  Runs completely isolated from PBCompanion Service Worker (
-// //  WASM Earner SoakTest, WarmBoot) and UI threads.
-// // ============================================================================
-// import { CreateMLCEngine } from "./OvermindPrimes.js";
-// import {
-//   HIGHER_MODELS,
-//   HIGHER_DEFAULT_KEY,
-//   HIGHER_MAX_TOKENS,
-//   detectGPUCapacity,
-//   pickModelForGPU,
-//   resolveModelIdForGPU,
-//   getF32FallbackModelId,
-//   serializeModelsList,
-//   buildOvermindMessages,
-// } from "./PBHigherModels.js";
-
-// let epoch = 0;
-// let hydratedOnce = false;
-// let enabled = false;
-// let userDisabled = false;
-// let ready = false;
-// let loading = false;
-// let generating = false;
-// let phase = "idle"; // idle | loading | ready | prefill | generating | error
-// let errorText = null;
-// let lastProgress = null;
-// let activeModelKey = null;
-// let gpuInfo = null;
-// let activeEngine = null;
-// let enginePromise = null;
-// let queue = Promise.resolve();
-
-// // Finds the REAL closing </think> tag (case-insensitive), scanning from the END so any
-// // quoted or inline "</think>" inside reasoning (e.g. `</think>`, "</think>", `</think> block`)
-// // is never mistaken for the real end of thinking.
-// function pwFindThinkClose(text, from) {
-//   const lower = text.toLowerCase();
-//   let fallback = -1;
-//   let i = lower.length;
-//   while ((i = lower.lastIndexOf("</think>", i - 1)) !== -1 && i >= from) {
-//     const afterStr = text.slice(i + 8, i + 24);
-//     const afterChar = afterStr.charAt(0);
-//     const lineStart = text.lastIndexOf("\n", i - 1) + 1;
-//     const beforeSameLine = text.slice(Math.max(from, lineStart, i - 24), i);
-//     const quoted =
-//       afterChar === "`" || afterChar === "'" || afterChar === "\"" ||
-//       /[`'"]$/.test(beforeSameLine) ||
-//       /<think>/i.test(beforeSameLine) ||
-//       /\.\.\.$/.test(beforeSameLine) ||
-//       /^[ \t]*(?:block|tag|token|section|before|after|marker)/i.test(afterStr);
-//     if (quoted) continue;
-//     // Prefer a real block-closing </think> followed by newline or end-of-string
-//     if (afterChar === "" || afterChar === "\n" || afterChar === "\r") return i;
-//     if (fallback === -1) fallback = i;
-//   }
-//   return fallback;
-// }
-
-// // Splits model output into { hasThink, closed, think, answer }.
-// // Handles both "<think>…</think>answer" and template-prefixed thinking ("…</think>answer").
-// function pwSplitThink(raw) {
-//   const text = String(raw ?? "");
-//   const startMatch = text.match(/^\s*<think>/i);
-//   const bodyStart = startMatch ? startMatch[0].length : 0;
-//   const closeIdx = pwFindThinkClose(text, bodyStart);
-//   if (!startMatch && closeIdx === -1) {
-//     return { hasThink: false, closed: false, think: "", answer: text };
-//   }
-//   if (closeIdx === -1) {
-//     return { hasThink: true, closed: false, think: text.slice(bodyStart), answer: "" };
-//   }
-//   let answer = text.slice(closeIdx + 8);
-//   answer = answer.replace(/^\s*<think>\s*<\/think>\s*/i, "");
-//   return { hasThink: true, closed: true, think: text.slice(bodyStart, closeIdx), answer };
-// }
-
-// // Canonical form sent to the UI: quoted tags inside thoughts are neutralised so the
-// // renderer can never close the thinking block early.
-// function pwNormalizeThinkText(raw) {
-//   const s = pwSplitThink(raw);
-//   if (!s.hasThink) return String(raw ?? "");
-//   const safeThink = s.think.replace(/<\/?think>/gi, (t) => t.replace("<", "‹").replace(">", "›"));
-//   return "<think>\n" + safeThink.trim() + (s.closed ? "\n</think>\n\n" + s.answer.trimStart() : "");
-// }
-
-// function post(msg) {
-//   try {
-//     self.postMessage(msg);
-//   } catch (_) {}
-// }
-
-// function broadcastProgress(p) {
-//   lastProgress = p;
-//   post({ kind: "progress", progress: p });
-// }
-
-// async function unloadCurrentEngine() {
-//   const prev = activeEngine;
-//   activeEngine = null;
-//   enginePromise = null;
-//   ready = false;
-//   loading = false;
-//   generating = false;
-//   if (prev) {
-//     try {
-//       if (typeof prev.interruptGenerate === "function") prev.interruptGenerate();
-//     } catch (_) {}
-//     try {
-//       if (typeof prev.unload === "function") await prev.unload();
-//     } catch (_) {}
-//   }
-// }
-
-// async function ensureGPU(forceRefresh = false) {
-//   if (!gpuInfo || forceRefresh) {
-//     gpuInfo = await detectGPUCapacity();
-//   }
-//   return gpuInfo;
-// }
-
-// function startEngineLoad(modelKey) {
-//   if (enginePromise) return enginePromise;
-
-//   const chosenKey = (modelKey && HIGHER_MODELS[modelKey]) ? modelKey : (activeModelKey || HIGHER_DEFAULT_KEY);
-//   const entry = HIGHER_MODELS[chosenKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
-//   const myEpoch = ++epoch;
-
-//   activeModelKey = chosenKey;
-//   ready = false;
-//   loading = true;
-//   phase = "loading";
-//   errorText = null;
-
-//   broadcastProgress({
-//     stage: "loading",
-//     modelKey: chosenKey,
-//     modelLabel: entry.label,
-//     progress: 0,
-//     text: `Initializing ${entry.label}…`,
-//   });
-
-//   enginePromise = (async () => {
-//     await unloadCurrentEngineInternalExceptPromise();
-//     const gpu = await ensureGPU(false);
-//     let targetModelId = resolveModelIdForGPU(entry.id, gpu);
-//     const makeProgressCb = (labelSuffix = "") => (initProgress) => {
-//       if (myEpoch !== epoch) return;
-//       broadcastProgress({
-//         stage: "loading",
-//         modelKey: chosenKey,
-//         modelLabel: entry.label + labelSuffix,
-//         progress: initProgress.progress ?? 0,
-//         text: initProgress.text || "Loading…",
-//         timeElapsed: initProgress.timeElapsed || 0,
-//       });
-//     };
-
-//     const isExtendedCtxCandidate = !/\-1k/i.test(targetModelId) && (
-//       /Qwen3|DeepSeek-R1/i.test(targetModelId) || (entry.vramMinMB || 0) >= 4000
-//     );
-//     const loadWithOptionalExtendedCtx = async (modelIdToLoad, suffix) => {
-//       const cfg = { initProgressCallback: makeProgressCb(suffix) };
-//       if (isExtendedCtxCandidate) {
-//         try {
-//           return await CreateMLCEngine(modelIdToLoad, cfg, { context_window_size: 8192 });
-//         } catch (ctxErr) {
-//           const ctxMsg = String(ctxErr?.message || ctxErr);
-//           if (/sliding_window|context_window|memory|buffer|allocation/i.test(ctxMsg)) {
-//             return await CreateMLCEngine(modelIdToLoad, cfg);
-//           }
-//           throw ctxErr;
-//         }
-//       }
-//       return await CreateMLCEngine(modelIdToLoad, cfg);
-//     };
-
-//     let engine;
-//     try {
-//       engine = await loadWithOptionalExtendedCtx(targetModelId, targetModelId !== entry.id ? " [f32]" : "");
-//     } catch (firstErr) {
-//       const msgErr = String(firstErr?.message || firstErr);
-//       const f32Fallback = getF32FallbackModelId(targetModelId);
-//       if (f32Fallback && f32Fallback !== targetModelId && /ShaderModule|shader-f16|compute stage|index_kernel/i.test(msgErr)) {
-//         targetModelId = f32Fallback;
-//         engine = await loadWithOptionalExtendedCtx(targetModelId, " [f32]");
-//       } else {
-//         throw firstErr;
-//       }
-//     }
-//     if (myEpoch !== epoch) {
-//       try { await engine.unload(); } catch (_) {}
-//       throw new Error("Model switch cancelled this load");
-//     }
-//     activeEngine = engine;
-//     ready = true;
-//     loading = false;
-//     phase = "ready";
-//     errorText = null;
-//     broadcastProgress({
-//       stage: "ready",
-//       modelKey: chosenKey,
-//       modelLabel: entry.label,
-//       progress: 1,
-//       text: `${entry.label} Ready 🧠`,
-//     });
-//     return engine;
-//   })().catch((err) => {
-//     if (myEpoch === epoch) {
-//       enginePromise = null;
-//       activeEngine = null;
-//       ready = false;
-//       loading = false;
-//       phase = "error";
-//       errorText = err && err.message ? err.message : String(err);
-//       broadcastProgress({
-//         stage: "error",
-//         modelKey: chosenKey,
-//         modelLabel: entry.label,
-//         text: "AI failed to load: " + errorText,
-//       });
-//     }
-//     throw err;
-//   });
-
-//   return enginePromise;
-// }
-
-// async function unloadCurrentEngineInternalExceptPromise() {
-//   const prev = activeEngine;
-//   activeEngine = null;
-//   if (prev) {
-//     try {
-//       if (typeof prev.interruptGenerate === "function") prev.interruptGenerate();
-//     } catch (_) {}
-//     try {
-//       if (typeof prev.unload === "function") await prev.unload();
-//     } catch (_) {}
-//   }
-// }
-
-// async function getStatusSnapshot(autoResume = false) {
-//   const gpu = await ensureGPU(false);
-//   const recommendedKey = pickModelForGPU(gpu, null);
-//   const recommendedEntry = HIGHER_MODELS[recommendedKey];
-//   const modelKey = activeModelKey || recommendedKey;
-//   const entry = HIGHER_MODELS[modelKey] || recommendedEntry;
-
-//   if (autoResume && enabled && !userDisabled && !enginePromise && !loading && !ready) {
-//     startEngineLoad(modelKey).catch((err) => {
-//       console.error("[PBHigherAIWorker] Auto-resume failed:", err);
-//     });
-//   }
-
-//   return {
-//     ok: true,
-//     enabled,
-//     userDisabled,
-//     ready,
-//     loading,
-//     generating,
-//     phase,
-//     error: errorText,
-//     lastProgress,
-//     modelKey,
-//     modelLabel: entry.label,
-//     recommendedKey,
-//     recommendedLabel: recommendedEntry.label,
-//     gpuInfo: gpu,
-//     models: serializeModelsList(),
-//   };
-// }
-
-// async function runAsk(id, promptText) {
-//   if (!enabled) {
-//     post({
-//       kind: "reply",
-//       id,
-//       prompt: promptText || null,
-//       text: "⚠️ AI is not enabled yet. Click Enable to download and start the model first.",
-//       error: true,
-//     });
-//     return;
-//   }
-
-//   const chosenKey = activeModelKey || HIGHER_DEFAULT_KEY;
-//   const entry = HIGHER_MODELS[chosenKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
-
-//   try {
-//     generating = true;
-//     phase = ready ? "prefill" : "loading";
-//     post({
-//       kind: "stream",
-//       id,
-//       modelKey: chosenKey,
-//       modelLabel: entry.label,
-//       phase,
-//       text: "",
-//     });
-
-//     const engine = await startEngineLoad(chosenKey);
-//     phase = "prefill";
-//     post({
-//       kind: "stream",
-//       id,
-//       modelKey: chosenKey,
-//       modelLabel: entry.label,
-//       phase: "prefill",
-//       text: "",
-//     });
-
-//     try {
-//       if (typeof engine.resetChat === "function") {
-//         await engine.resetChat();
-//       }
-//     } catch (_) {}
-
-//     const messages = buildOvermindMessages(promptText, entry);
-//     const isReasoningModel = /Qwen3|DeepSeek-R1/i.test(entry.id || "");
-//     const maxTokens = isReasoningModel
-//       ? 6144
-//       : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
-
-//     const asyncChunks = await engine.chat.completions.create({
-//       messages,
-//       max_tokens: maxTokens,
-//       temperature: 0.6,
-//       top_p: 0.9,
-//       repetition_penalty: 1.1,
-//       stream: true,
-//     });
-
-//     let fullText = "";
-//     let lastEmitAt = 0;
-//     phase = "generating";
-
-//     for await (const chunk of asyncChunks) {
-//       const delta = chunk?.choices?.[0]?.delta?.content || "";
-//       if (delta) {
-//         fullText += delta;
-//         const now = Date.now();
-//         if (now - lastEmitAt >= 120) {
-//           lastEmitAt = now;
-//           post({
-//             kind: "stream",
-//             id,
-//             modelKey: chosenKey,
-//             modelLabel: entry.label,
-//             phase: "generating",
-//             text: pwNormalizeThinkText(fullText),
-//           });
-//         }
-//       }
-//     }
-
-//     // Safety net for <think> reasoning models: if the model filled the token/context
-//     // budget inside its thinking without outputting a spoken reply after the real </think>,
-//     // close </think> and run an immediate direct-answer pass (enable_thinking: false)
-//     // so the user always sees BOTH the full thought block AND the full spoken answer.
-//     // NOTE: uses pwSplitThink() so "<think>"/"</think>" words QUOTED inside the reasoning
-//     // (e.g. `<think>...</think>`) are never mistaken for the real end of thinking.
-//     const split = pwSplitThink(fullText);
-//     const hasThinkTag = split.hasThink;
-//     const spokenPart = hasThinkTag ? split.answer.trim() : fullText.trim();
-
-//     if (hasThinkTag && !spokenPart) {
-//       const thinkTail = split.think.trim().slice(-1600);
-//       fullText = "<think>\n" + split.think.trim() + "\n</think>\n\n";
-//       post({
-//         kind: "stream",
-//         id,
-//         modelKey: chosenKey,
-//         modelLabel: entry.label,
-//         phase: "generating",
-//         text: pwNormalizeThinkText(fullText),
-//       });
-
-//       try {
-//         if (typeof engine.resetChat === "function") {
-//           await engine.resetChat();
-//         }
-//         const followUpMessages = [
-//           messages[0],
-//           {
-//             role: "user",
-//             content: `${messages[1].content}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
-//           },
-//         ];
-//         const followUpChunks = await engine.chat.completions.create({
-//           messages: followUpMessages,
-//           max_tokens: 2048,
-//           temperature: 0.6,
-//           top_p: 0.9,
-//           repetition_penalty: 1.1,
-//           extra_body: { enable_thinking: false },
-//           stream: true,
-//         });
-//         let followUpText = "";
-//         for await (const chunk of followUpChunks) {
-//           const delta = chunk?.choices?.[0]?.delta?.content || "";
-//           if (delta) {
-//             followUpText += delta;
-//             const cleanedFollowUp = followUpText.replace(/^<think>\s*<\/think>\s*/i, "");
-//             const now = Date.now();
-//             if (now - lastEmitAt >= 120) {
-//               lastEmitAt = now;
-//               post({
-//                 kind: "stream",
-//                 id,
-//                 modelKey: chosenKey,
-//                 modelLabel: entry.label,
-//                 phase: "generating",
-//                 text: pwNormalizeThinkText(fullText + cleanedFollowUp),
-//               });
-//             }
-//           }
-//         }
-//         const finalFollowUp = followUpText.replace(/^<think>\s*<\/think>\s*/i, "").trim();
-//         if (finalFollowUp) {
-//           fullText += finalFollowUp;
-//         }
-//       } catch (followErr) {
-//         console.warn("[PBHigherAIWorker] Follow-up spoken pass failed:", followErr);
-//       }
-//     }
-
-//     generating = false;
-//     phase = "ready";
-
-//     const clean = pwNormalizeThinkText(fullText).trim();
-//     const finalText = clean || "⚠️ Model finished without output tokens — please try sending again.";
-//     post({
-//       kind: "reply",
-//       id,
-//       prompt: promptText || null,
-//       text: finalText,
-//       modelKey: chosenKey,
-//       modelLabel: entry.label,
-//       error: !clean,
-//     });
-//   } catch (err) {
-//     generating = false;
-//     phase = ready ? "ready" : "error";
-//     const errMsg = err && err.message ? err.message : String(err);
-//     // If the engine/device itself failed, clear promise so next call can cleanly recover
-//     if (/device|lost|disposed|not loaded|aborted/i.test(errMsg)) {
-//       enginePromise = null;
-//       activeEngine = null;
-//       ready = false;
-//     }
-//     post({
-//       kind: "reply",
-//       id,
-//       prompt: promptText || null,
-//       text: "⚠️ AI Overmind could not answer: " + errMsg,
-//       error: true,
-//     });
-//   }
-// }
-
-// self.onmessage = async (event) => {
-//   const msg = event.data;
-//   if (!msg || !msg.op) return;
-//   const reqId = msg.reqId;
-
-//   try {
-//     if (msg.op === "hydrate") {
-//       if (!hydratedOnce && !enabled && !userDisabled && !activeModelKey) {
-//         if (typeof msg.enabled === "boolean") enabled = msg.enabled;
-//         if (typeof msg.userDisabled === "boolean") userDisabled = msg.userDisabled;
-//         if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) activeModelKey = msg.modelKey;
-//       }
-//       hydratedOnce = true;
-//       const snap = await getStatusSnapshot(false);
-//       post({ kind: "rpc", reqId, data: snap });
-//       return;
-//     }
-
-//     if (msg.op === "status") {
-//       const gpu = await ensureGPU(Boolean(msg.refreshGpu));
-//       gpuInfo = gpu;
-//       const snap = await getStatusSnapshot(Boolean(msg.autoResume));
-//       post({ kind: "rpc", reqId, data: snap });
-//       return;
-//     }
-
-//     if (msg.op === "enable") {
-//       const gpu = await ensureGPU(true);
-//       const targetKey = pickModelForGPU(gpu, msg.modelKey || null);
-//       const changed = activeModelKey && activeModelKey !== targetKey;
-//       if (changed) {
-//         epoch++;
-//         await unloadCurrentEngine();
-//         lastProgress = null;
-//         errorText = null;
-//       }
-//       activeModelKey = targetKey;
-//       enabled = true;
-//       userDisabled = false;
-//       startEngineLoad(targetKey).catch((err) => {
-//         console.error("[PBHigherAIWorker] Pre-load failed:", err);
-//       });
-//       const entry = HIGHER_MODELS[targetKey];
-//       post({
-//         kind: "rpc",
-//         reqId,
-//         data: {
-//           ok: true,
-//           gpuInfo: gpu,
-//           modelKey: targetKey,
-//           modelLabel: entry.label,
-//           ready,
-//           loading,
-//           lastProgress,
-//         },
-//       });
-//       return;
-//     }
-
-//     if (msg.op === "switch") {
-//       const newKey = msg.modelKey;
-//       if (!newKey || !HIGHER_MODELS[newKey]) {
-//         post({ kind: "rpc", reqId, data: { ok: false, error: "Unknown model: " + newKey } });
-//         return;
-//       }
-//       epoch++;
-//       await unloadCurrentEngine();
-//       lastProgress = null;
-//       errorText = null;
-//       activeModelKey = newKey;
-//       enabled = true;
-//       userDisabled = false;
-//       const entry = HIGHER_MODELS[newKey];
-//       startEngineLoad(newKey).catch((err) => {
-//         console.error("[PBHigherAIWorker] Switch pre-load failed:", err);
-//       });
-//       post({
-//         kind: "rpc",
-//         reqId,
-//         data: {
-//           ok: true,
-//           modelKey: newKey,
-//           modelLabel: entry.label,
-//         },
-//       });
-//       return;
-//     }
-
-//     if (msg.op === "disable") {
-//       epoch++;
-//       enabled = false;
-//       userDisabled = true;
-//       lastProgress = null;
-//       errorText = null;
-//       phase = "idle";
-//       await unloadCurrentEngine();
-//       post({ kind: "rpc", reqId, data: { ok: true } });
-//       return;
-//     }
-
-//     if (msg.op === "ask") {
-//       const promptId = msg.promptId;
-//       const promptText = msg.prompt;
-//       const run = queue.then(() => runAsk(promptId, promptText));
-//       queue = run.catch(() => {});
-//       post({ kind: "rpc", reqId, data: { ok: true, id: promptId } });
-//       return;
-//     }
-//   } catch (err) {
-//     post({ kind: "rpc", reqId, data: { ok: false, error: err && err.message ? err.message : String(err) } });
-//   }
-// };
 // ============================================================================
 //  PBHigherAIWorker.js — Dedicated Web Worker for WebLLM (OvermindPrimes)
 //  Upgraded with Multi-Turn Agent Chat, Native + Universal Tool Calling
@@ -587,6 +14,7 @@ import {
   getF32FallbackModelId,
   serializeModelsList,
   buildOvermindMessages,
+  extractPromptText,
 } from "./PBHigherModels.js";
 
 let epoch = 0;
@@ -601,6 +29,7 @@ let errorText = null;
 let lastProgress = null;
 let activeModelKey = null;
 let gpuInfo = null;
+let verifiedVramRecord = null;
 let activeEngine = null;
 let enginePromise = null;
 let queue = Promise.resolve();
@@ -909,12 +338,12 @@ async function unloadCurrentEngine() {
 
 async function ensureGPU(forceRefresh = false) {
   if (!gpuInfo || forceRefresh) {
-    gpuInfo = await detectGPUCapacity();
+    gpuInfo = await detectGPUCapacity({ runProbe: false, verifiedRecord: verifiedVramRecord });
   }
   return gpuInfo;
 }
 
-function startEngineLoad(modelKey) {
+async function startEngineLoad(modelKey) {
   if (enginePromise) return enginePromise;
 
   const chosenKey = (modelKey && HIGHER_MODELS[modelKey]) ? modelKey : (activeModelKey || HIGHER_DEFAULT_KEY);
@@ -935,6 +364,32 @@ function startEngineLoad(modelKey) {
     text: `Initializing ${entry.label}…`,
   });
 
+  // // 1. Wake up your fast coordinator (or pick one of your 162 WebLLM models)
+  // await chrome.runtime.sendMessage({
+  //   target: "pb-offscreen-ai",
+  //   op: "enable",
+  //   modelKey: "nano-planner", // Or a 7B/8B WebLLM modelKey from your 162 list
+  // });
+
+  // // 2. Command the Deep Agent to orchestrate a real multi-model crew
+  // const swarmResponse = await chrome.runtime.sendMessage({
+  //   target: "pb-offscreen-ai",
+  //   op: "agent",
+  //   threadId: `swarm_${Date.now()}`,
+  //   prompt: [
+  //     "1. Call list_registered_models to see all 7 Nano profiles and available WebLLM models.",
+  //     "2. Call run_parallel_model_crew with 3 distinct jobs using different models from the registry:",
+  //     "   - Job A (nano-coder): Generate a working JavaScript helper function for WebGPU memory batching.",
+  //     "   - Job B (nano-critic): Audit that approach for Chrome MV3 offscreen memory leaks and edge cases.",
+  //     "   - Job C (best available WebLLM model or nano-architect): Design the fallback routing pipeline.",
+  //     "3. Synthesize all 3 outputs into a complete technical blueprint saved to /swarm_report.md.",
+  //     "4. Return the final synthesized blueprint."
+  //   ].join("\n"),
+  // });
+
+  // console.log("Swarm Final Output:", swarmResponse.result);
+  // console.log("Generated Virtual Files:", swarmResponse.files);
+
   enginePromise = (async () => {
     await unloadCurrentEngineInternalExceptPromise();
     const gpu = await ensureGPU(false);
@@ -951,34 +406,52 @@ function startEngineLoad(modelKey) {
       });
     };
 
-    const isExtendedCtxCandidate = !/\-1k/i.test(targetModelId) && (
-      /Qwen3|DeepSeek-R1/i.test(targetModelId) || (entry.vramMinMB || 0) >= 4000
-    );
-    const loadWithOptionalExtendedCtx = async (modelIdToLoad, suffix) => {
+    const isVisionModel = entry.role === "Vision" || /vision/i.test(targetModelId);
+    const gpuBudgetMB = Number(gpu?.vramMB) || 0;
+    const modelVramMB = Number(entry.vramMinMB) || 0;
+    // Never force 8192 KV-cache on Vision models, 1k/4k compiled models, or GPUs under 8GB
+    // (forcing 8192 KV-cache causes mid-cache-load freezes and DXGI_ERROR_DEVICE_REMOVED on laptops/mid-tier GPUs)
+    const isExtendedCtxCandidate =
+      !isVisionModel &&
+      !/\-1k|_cs4k/i.test(targetModelId) &&
+      gpuBudgetMB >= 8000 &&
+      modelVramMB <= gpuBudgetMB - 2500 &&
+      (/Qwen3|DeepSeek-R1/i.test(targetModelId) || modelVramMB >= 4500);
+
+    const loadWithSafeContext = async (modelIdToLoad, suffix) => {
       const cfg = { initProgressCallback: makeProgressCb(suffix) };
       if (isExtendedCtxCandidate) {
         try {
           return await CreateMLCEngine(modelIdToLoad, cfg, { context_window_size: 8192 });
         } catch (ctxErr) {
           const ctxMsg = String(ctxErr?.message || ctxErr);
-          if (/sliding_window|context_window|memory|buffer|allocation/i.test(ctxMsg)) {
+          if (/sliding_window|context_window|memory|buffer|allocation|out of memory|device/i.test(ctxMsg)) {
             return await CreateMLCEngine(modelIdToLoad, cfg);
           }
           throw ctxErr;
         }
       }
-      return await CreateMLCEngine(modelIdToLoad, cfg);
+      try {
+        return await CreateMLCEngine(modelIdToLoad, cfg);
+      } catch (stdErr) {
+        const stdMsg = String(stdErr?.message || stdErr);
+        // If cache-load hit VRAM ceiling on a non-vision model, retry once with compact 2048 context
+        if (!isVisionModel && /out of memory|buffer|allocation|memory/i.test(stdMsg) && !/DEVICE_REMOVED/i.test(stdMsg)) {
+          return await CreateMLCEngine(modelIdToLoad, cfg, { context_window_size: 2048 });
+        }
+        throw stdErr;
+      }
     };
 
     let engine;
     try {
-      engine = await loadWithOptionalExtendedCtx(targetModelId, targetModelId !== entry.id ? " [f32]" : "");
+      engine = await loadWithSafeContext(targetModelId, targetModelId !== entry.id ? " [f32]" : "");
     } catch (firstErr) {
       const msgErr = String(firstErr?.message || firstErr);
       const f32Fallback = getF32FallbackModelId(targetModelId);
       if (f32Fallback && f32Fallback !== targetModelId && /ShaderModule|shader-f16|compute stage|index_kernel/i.test(msgErr)) {
         targetModelId = f32Fallback;
-        engine = await loadWithOptionalExtendedCtx(targetModelId, " [f32]");
+        engine = await loadWithSafeContext(targetModelId, " [f32]");
       } else {
         throw firstErr;
       }
@@ -994,6 +467,13 @@ function startEngineLoad(modelKey) {
     loading = false;
     phase = "ready";
     errorText = null;
+    post({
+      kind: "vram_promote",
+      loadedModelVramMB: entry.vramMinMB,
+      modelId: targetModelId,
+      gpuInfo: gpu,
+      verifiedInferenceTurn: false,
+    });
     broadcastProgress({
       stage: "ready",
       modelKey: chosenKey,
@@ -1009,7 +489,18 @@ function startEngineLoad(modelKey) {
       ready = false;
       loading = false;
       phase = "error";
-      errorText = err && err.message ? err.message : String(err);
+      const rawErr = err && err.message ? err.message : String(err);
+      const isGpuOom = /DXGI_ERROR_DEVICE_REMOVED|0x887A0005|device.*lost|out[- ]of[- ]memory|allocation|createBuffer/i.test(rawErr);
+      if (isGpuOom) {
+        post({
+          kind: "vram_demote",
+          failedModelVramMB: entry.vramMinMB,
+          gpuInfo,
+        });
+        errorText = `GPU memory limit hit while loading ${entry.label} (${rawErr}). Try a lighter model (like Qwen 2.5 1.5B or 0.5B) or reload the tab if Windows reset the GPU driver.`;
+      } else {
+        errorText = rawErr;
+      }
       broadcastProgress({
         stage: "error",
         modelKey: chosenKey,
@@ -1065,7 +556,7 @@ async function getStatusSnapshot(autoResume = false) {
     recommendedLabel: recommendedEntry.label,
     boundToolCount: registeredTools.length,
     gpuInfo: gpu,
-    models: serializeModelsList(),
+    models: serializeModelsList(gpu),
   };
 }
 
@@ -1073,7 +564,7 @@ async function getStatusSnapshot(autoResume = false) {
 //  Single-Prompt Ask Handler (UI Stream)
 // ============================================================================
 
-async function runAsk(id, promptText) {
+async function runAsk(id, promptText, sharedContext = "") {
   if (!enabled) {
     post({
       kind: "reply",
@@ -1117,16 +608,19 @@ async function runAsk(id, promptText) {
       }
     } catch (_) {}
 
-    const messages = buildOvermindMessages(promptText, entry);
+    const messages = buildOvermindMessages(promptText, entry, { sharedContext });
+    const isVisionModel = entry.role === "Vision" || /vision/i.test(entry.id || "");
     const isReasoningModel = /Qwen3|DeepSeek-R1/i.test(entry.id || "");
-    const maxTokens = isReasoningModel
-      ? 6144
-      : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
+    const maxTokens = isVisionModel
+      ? 2048
+      : isReasoningModel
+        ? 6144
+        : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
 
     const asyncChunks = await engine.chat.completions.create({
       messages,
       max_tokens: maxTokens,
-      temperature: 0.6,
+      temperature: isVisionModel ? 0.35 : 0.6,
       top_p: 0.9,
       repetition_penalty: 1.1,
       stream: true,
@@ -1175,11 +669,12 @@ async function runAsk(id, promptText) {
         if (typeof engine.resetChat === "function") {
           await engine.resetChat();
         }
+        const followUpUserText = extractPromptText(messages[1].content) || "Answer the user's previous request.";
         const followUpMessages = [
           messages[0],
           {
             role: "user",
-            content: `${messages[1].content}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
+            content: `${followUpUserText}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
           },
         ];
         const followUpChunks = await engine.chat.completions.create({
@@ -1224,11 +719,23 @@ async function runAsk(id, promptText) {
     phase = "ready";
 
     const clean = pwNormalizeThinkText(fullText).trim();
+    if (clean) {
+      post({
+        kind: "vram_promote",
+        loadedModelVramMB: entry.vramMinMB,
+        modelId: entry.id,
+        gpuInfo,
+        verifiedInferenceTurn: true,
+      });
+    }
+    const safePromptSummary = Array.isArray(promptText)
+      ? (extractPromptText(promptText) || "[Vision Image Prompt]")
+      : (promptText || null);
     const finalText = clean || "⚠️ Model finished without output tokens — please try sending again.";
     post({
       kind: "reply",
       id,
-      prompt: promptText || null,
+      prompt: safePromptSummary,
       text: finalText,
       modelKey: chosenKey,
       modelLabel: entry.label,
@@ -1243,10 +750,13 @@ async function runAsk(id, promptText) {
       activeEngine = null;
       ready = false;
     }
+    const safePromptSummary = Array.isArray(promptText)
+      ? (extractPromptText(promptText) || "[Vision Image Prompt]")
+      : (promptText || null);
     post({
       kind: "reply",
       id,
-      prompt: promptText || null,
+      prompt: safePromptSummary,
       text: "⚠️ AI Overmind could not answer: " + errMsg,
       error: true,
     });
@@ -1414,6 +924,9 @@ self.onmessage = async (event) => {
 
   try {
     if (msg.op === "hydrate") {
+      if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
+        verifiedVramRecord = msg.verifiedRecord;
+      }
       if (!hydratedOnce && !enabled && !userDisabled && !activeModelKey) {
         if (typeof msg.enabled === "boolean") enabled = msg.enabled;
         if (typeof msg.userDisabled === "boolean") userDisabled = msg.userDisabled;
@@ -1426,6 +939,9 @@ self.onmessage = async (event) => {
     }
 
     if (msg.op === "status") {
+      if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
+        verifiedVramRecord = msg.verifiedRecord;
+      }
       const gpu = await ensureGPU(Boolean(msg.refreshGpu));
       gpuInfo = gpu;
       const snap = await getStatusSnapshot(Boolean(msg.autoResume));
@@ -1434,7 +950,10 @@ self.onmessage = async (event) => {
     }
 
     if (msg.op === "enable") {
-      const gpu = await ensureGPU(true);
+      if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
+        verifiedVramRecord = msg.verifiedRecord;
+      }
+      const gpu = await ensureGPU(Boolean(msg.refreshGpu));
       const targetKey = pickModelForGPU(gpu, msg.modelKey || null);
       const changed = activeModelKey && activeModelKey !== targetKey;
       if (changed) {
@@ -1507,12 +1026,26 @@ self.onmessage = async (event) => {
       return;
     }
 
-        if (msg.op === "registerTools") {
+    if (msg.op === "registerTools") {
       registeredTools = pwNormalizeTools(msg.tools || []);
       post({
         kind: "rpc",
         reqId,
         data: { ok: true, count: registeredTools.length },
+      });
+      return;
+    }
+
+    if (msg.op === "register_models") {
+      post({
+        kind: "rpc",
+        reqId,
+        data: {
+          ok: true,
+          nanoCount: Array.isArray(msg.nano) ? msg.nano.length : 0,
+          webllmCount: Object.keys(HIGHER_MODELS).length,
+          activeModelKey,
+        },
       });
       return;
     }
@@ -1530,7 +1063,8 @@ self.onmessage = async (event) => {
     if (msg.op === "ask") {
       const promptId = msg.promptId;
       const promptText = msg.prompt;
-      const run = queue.then(() => runAsk(promptId, promptText));
+      const sharedContext = typeof msg.sharedContext === "string" ? msg.sharedContext : "";
+      const run = queue.then(() => runAsk(promptId, promptText, sharedContext));
       queue = run.catch(() => {});
       post({ kind: "rpc", reqId, data: { ok: true, id: promptId } });
       return;

@@ -10396,16 +10396,23 @@ if (navigator.gpu) {
 
 // Check AI status from background
 async function checkHigherAIStatus(autoResume = true) {
+  if (typeof chrome === "undefined" || !chrome.runtime || typeof chrome.runtime.sendMessage !== "function") {
+    return null;
+  }
   return new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type: "PB_HIGHER_STATUS", autoResume }, (res) => {
-      if (chrome.runtime.lastError) { resolve(null); return; }
-      if (res && res.ok) {
-        higherAIEnabled = res.enabled;
-        resolve(res);
-      } else {
-        resolve(null);
-      }
-    });
+    try {
+      chrome.runtime.sendMessage({ type: "PB_HIGHER_STATUS", autoResume }, (res) => {
+        if (chrome.runtime.lastError) { resolve(null); return; }
+        if (res && res.ok) {
+          higherAIEnabled = res.enabled;
+          resolve(res);
+        } else {
+          resolve(null);
+        }
+      });
+    } catch (_) {
+      resolve(null);
+    }
   });
 }
 
@@ -10633,17 +10640,21 @@ if (channel2) {
 
 // Utility: load settings
 async function loadOrders(Value) {
-  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS" }, (response) => {
-    if (chrome.runtime.lastError) return;
-    if (!response || !response.ok) {
-      PB_LOG4.info("PB_GATHER_ORDERS unavailable or error", response);
-      return;
-    }
-    if (response.OvermindOrders) {
-      OvermindTheirOrders = response.OvermindOrders;
-      PB_LOG4.change("PB_GATHER_ORDERS", OvermindTheirOrders, response.OvermindOrders);
-    }
-  });
+  if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+    try {
+      chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS" }, (response) => {
+        if (chrome.runtime.lastError) return;
+        if (!response || !response.ok) {
+          PB_LOG4.info("PB_GATHER_ORDERS unavailable or error", response);
+          return;
+        }
+        if (response.OvermindOrders) {
+          OvermindTheirOrders = response.OvermindOrders;
+          PB_LOG4.change("PB_GATHER_ORDERS", OvermindTheirOrders, response.OvermindOrders);
+        }
+      });
+    } catch (_) {}
+  }
   if (Value) OvermindTheirOrders = Value;
   OvermindCrossTabSync(OvermindTheirOrders);
 }

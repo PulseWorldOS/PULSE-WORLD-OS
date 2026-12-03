@@ -112,16 +112,26 @@ export function createPulseBinaryOverlay({
     } catch {}
   }
 
+  let _Governor = Governor || null;
+  let _CoreMemory = CoreMemory || null;
+  let _MemoryManager = MemoryManager || null;
+
+  const getGov = () => _Governor || PulseRealm.PulseCoreGovernor || null;
+  const getMem = () => _CoreMemory || PulseRealm.PulseCoreMemory || null;
+  const getMgr = () => _MemoryManager || PulseRealm.PulseCoreMemoryManager?.instance || PulseRealm.PulseCoreMemoryManager || null;
+
   // -------------------------------------------------------------------------
   // CONTEXT AWARENESS (READ-ONLY)
   // -------------------------------------------------------------------------
   function getContext() {
+    const gov = getGov();
+    const mgr = getMgr();
     return {
-      wave:      Governor?.waveContextHint?.primaryWave || "unknown",
-      device:    Governor?.deviceContext?.platform      || "unknown",
-      tier:      MemoryManager?.storageTier?.()         || "indexeddb",
-      emergency: MemoryManager?.emergencyMode?.()       || false,
-      pressure:  MemoryManager?.pressure?.()            || 0
+      wave:      gov?.waveContextHint?.primaryWave || "unknown",
+      device:    gov?.deviceContext?.platform      || "unknown",
+      tier:      mgr?.storageTier?.()              || "indexeddb",
+      emergency: mgr?.emergencyMode?.()            || false,
+      pressure:  mgr?.pressure?.()                 || 0
     };
   }
 
@@ -225,7 +235,7 @@ export function createPulseBinaryOverlay({
   }
 
   // -------------------------------------------------------------------------
-  // SUPER OVERLAY OBJECT
+  // SUPER OVERLAY OBJECT (dynamic organ refs + touch/markHot compatibility)
   // -------------------------------------------------------------------------
   const PulseBinaryOverlay = {
     canonicalize,
@@ -234,17 +244,50 @@ export function createPulseBinaryOverlay({
     expand,
     flushRam,
 
+    touch(routeId, timestamp = Date.now(), meta = {}) {
+      try {
+        const mem = getMem();
+        if (mem?.Cache?.routeMeta) {
+          mem.Cache.routeMeta[routeId] = {
+            ...(mem.Cache.routeMeta[routeId] || {}),
+            lastTouched: timestamp,
+            dnaTag: meta.dnaTag || dnaTag,
+          };
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    markHot(routeId, key) {
+      try {
+        const mem = getMem();
+        if (mem?.Cache?.hotLoop) {
+          const id = `${routeId}:${key}`;
+          mem.Cache.hotLoop[id] = (mem.Cache.hotLoop[id] || 0) + 1;
+          return mem.Cache.hotLoop[id];
+        }
+        return 0;
+      } catch {
+        return 0;
+      }
+    },
+
     getContext,
     signatures: Scratch.signatures,
     compressed: Scratch.compressed,
+    overlaySignature: "binary-super-overlay",
 
     dnaTag,
     version,
-
-    Governor,
-    CoreMemory,
-    MemoryManager
   };
+
+  Object.defineProperties(PulseBinaryOverlay, {
+    Governor: { enumerable: false, configurable: true, get: () => getGov(), set: (v) => { _Governor = v; } },
+    CoreMemory: { enumerable: false, configurable: true, get: () => getMem(), set: (v) => { _CoreMemory = v; } },
+    MemoryManager: { enumerable: false, configurable: true, get: () => getMgr(), set: (v) => { _MemoryManager = v; } },
+  });
 
   // -------------------------------------------------------------------------
   // ADAPTER INJECTION — context-aware
@@ -275,8 +318,9 @@ export function createPulseBinaryOverlay({
 // ============================================================================
 export const PulseBinaryOverlayV40 = createPulseBinaryOverlay();
 
-PulseRealm.PulseBinaryOverlay = {
+PulseRealm.PulseBinaryOverlay = PulseBinaryOverlayV40;
+PulseRealm.createPulseBinaryOverlay = createPulseBinaryOverlay;
+PulseRealm.BinaryOverlay = {
   createPulseBinaryOverlay,
   PulseBinaryOverlayV40
 };
-PulseRealm.PulseBinaryOverlay = createPulseBinaryOverlay;

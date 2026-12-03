@@ -14,6 +14,7 @@ import {
   getF32FallbackModelId,
   serializeModelsList,
   buildOvermindMessages,
+  extractPromptText,
 } from "./PBHigherModels.js";
 
 let epoch = 0;
@@ -28,6 +29,7 @@ let errorText = null;
 let lastProgress = null;
 let activeModelKey = null;
 let gpuInfo = null;
+let verifiedVramRecord = null;
 let activeEngine = null;
 let enginePromise = null;
 let queue = Promise.resolve();
@@ -336,7 +338,7 @@ async function unloadCurrentEngine() {
 
 async function ensureGPU(forceRefresh = false) {
   if (!gpuInfo || forceRefresh) {
-    gpuInfo = await detectGPUCapacity();
+    gpuInfo = await detectGPUCapacity({ runProbe: false, verifiedRecord: verifiedVramRecord });
   }
   return gpuInfo;
 }
@@ -404,34 +406,52 @@ async function startEngineLoad(modelKey) {
       });
     };
 
-    const isExtendedCtxCandidate = !/\-1k/i.test(targetModelId) && (
-      /Qwen3|DeepSeek-R1/i.test(targetModelId) || (entry.vramMinMB || 0) >= 4000
-    );
-    const loadWithOptionalExtendedCtx = async (modelIdToLoad, suffix) => {
+    const isVisionModel = entry.role === "Vision" || /vision/i.test(targetModelId);
+    const gpuBudgetMB = Number(gpu?.vramMB) || 0;
+    const modelVramMB = Number(entry.vramMinMB) || 0;
+    // Never force 8192 KV-cache on Vision models, 1k/4k compiled models, or GPUs under 8GB
+    // (forcing 8192 KV-cache causes mid-cache-load freezes and DXGI_ERROR_DEVICE_REMOVED on laptops/mid-tier GPUs)
+    const isExtendedCtxCandidate =
+      !isVisionModel &&
+      !/\-1k|_cs4k/i.test(targetModelId) &&
+      gpuBudgetMB >= 8000 &&
+      modelVramMB <= gpuBudgetMB - 2500 &&
+      (/Qwen3|DeepSeek-R1/i.test(targetModelId) || modelVramMB >= 4500);
+
+    const loadWithSafeContext = async (modelIdToLoad, suffix) => {
       const cfg = { initProgressCallback: makeProgressCb(suffix) };
       if (isExtendedCtxCandidate) {
         try {
           return await CreateMLCEngine(modelIdToLoad, cfg, { context_window_size: 8192 });
         } catch (ctxErr) {
           const ctxMsg = String(ctxErr?.message || ctxErr);
-          if (/sliding_window|context_window|memory|buffer|allocation/i.test(ctxMsg)) {
+          if (/sliding_window|context_window|memory|buffer|allocation|out of memory|device/i.test(ctxMsg)) {
             return await CreateMLCEngine(modelIdToLoad, cfg);
           }
           throw ctxErr;
         }
       }
-      return await CreateMLCEngine(modelIdToLoad, cfg);
+      try {
+        return await CreateMLCEngine(modelIdToLoad, cfg);
+      } catch (stdErr) {
+        const stdMsg = String(stdErr?.message || stdErr);
+        // If cache-load hit VRAM ceiling on a non-vision model, retry once with compact 2048 context
+        if (!isVisionModel && /out of memory|buffer|allocation|memory/i.test(stdMsg) && !/DEVICE_REMOVED/i.test(stdMsg)) {
+          return await CreateMLCEngine(modelIdToLoad, cfg, { context_window_size: 2048 });
+        }
+        throw stdErr;
+      }
     };
 
     let engine;
     try {
-      engine = await loadWithOptionalExtendedCtx(targetModelId, targetModelId !== entry.id ? " [f32]" : "");
+      engine = await loadWithSafeContext(targetModelId, targetModelId !== entry.id ? " [f32]" : "");
     } catch (firstErr) {
       const msgErr = String(firstErr?.message || firstErr);
       const f32Fallback = getF32FallbackModelId(targetModelId);
       if (f32Fallback && f32Fallback !== targetModelId && /ShaderModule|shader-f16|compute stage|index_kernel/i.test(msgErr)) {
         targetModelId = f32Fallback;
-        engine = await loadWithOptionalExtendedCtx(targetModelId, " [f32]");
+        engine = await loadWithSafeContext(targetModelId, " [f32]");
       } else {
         throw firstErr;
       }
@@ -447,6 +467,13 @@ async function startEngineLoad(modelKey) {
     loading = false;
     phase = "ready";
     errorText = null;
+    post({
+      kind: "vram_promote",
+      loadedModelVramMB: entry.vramMinMB,
+      modelId: targetModelId,
+      gpuInfo: gpu,
+      verifiedInferenceTurn: false,
+    });
     broadcastProgress({
       stage: "ready",
       modelKey: chosenKey,
@@ -462,7 +489,18 @@ async function startEngineLoad(modelKey) {
       ready = false;
       loading = false;
       phase = "error";
-      errorText = err && err.message ? err.message : String(err);
+      const rawErr = err && err.message ? err.message : String(err);
+      const isGpuOom = /DXGI_ERROR_DEVICE_REMOVED|0x887A0005|device.*lost|out[- ]of[- ]memory|allocation|createBuffer/i.test(rawErr);
+      if (isGpuOom) {
+        post({
+          kind: "vram_demote",
+          failedModelVramMB: entry.vramMinMB,
+          gpuInfo,
+        });
+        errorText = `GPU memory limit hit while loading ${entry.label} (${rawErr}). Try a lighter model (like Qwen 2.5 1.5B or 0.5B) or reload the tab if Windows reset the GPU driver.`;
+      } else {
+        errorText = rawErr;
+      }
       broadcastProgress({
         stage: "error",
         modelKey: chosenKey,
@@ -518,7 +556,7 @@ async function getStatusSnapshot(autoResume = false) {
     recommendedLabel: recommendedEntry.label,
     boundToolCount: registeredTools.length,
     gpuInfo: gpu,
-    models: serializeModelsList(),
+    models: serializeModelsList(gpu),
   };
 }
 
@@ -526,7 +564,7 @@ async function getStatusSnapshot(autoResume = false) {
 //  Single-Prompt Ask Handler (UI Stream)
 // ============================================================================
 
-async function runAsk(id, promptText) {
+async function runAsk(id, promptText, sharedContext = "") {
   if (!enabled) {
     post({
       kind: "reply",
@@ -570,16 +608,19 @@ async function runAsk(id, promptText) {
       }
     } catch (_) {}
 
-    const messages = buildOvermindMessages(promptText, entry);
+    const messages = buildOvermindMessages(promptText, entry, { sharedContext });
+    const isVisionModel = entry.role === "Vision" || /vision/i.test(entry.id || "");
     const isReasoningModel = /Qwen3|DeepSeek-R1/i.test(entry.id || "");
-    const maxTokens = isReasoningModel
-      ? 6144
-      : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
+    const maxTokens = isVisionModel
+      ? 2048
+      : isReasoningModel
+        ? 6144
+        : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
 
     const asyncChunks = await engine.chat.completions.create({
       messages,
       max_tokens: maxTokens,
-      temperature: 0.6,
+      temperature: isVisionModel ? 0.35 : 0.6,
       top_p: 0.9,
       repetition_penalty: 1.1,
       stream: true,
@@ -628,11 +669,12 @@ async function runAsk(id, promptText) {
         if (typeof engine.resetChat === "function") {
           await engine.resetChat();
         }
+        const followUpUserText = extractPromptText(messages[1].content) || "Answer the user's previous request.";
         const followUpMessages = [
           messages[0],
           {
             role: "user",
-            content: `${messages[1].content}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
+            content: `${followUpUserText}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
           },
         ];
         const followUpChunks = await engine.chat.completions.create({
@@ -677,11 +719,23 @@ async function runAsk(id, promptText) {
     phase = "ready";
 
     const clean = pwNormalizeThinkText(fullText).trim();
+    if (clean) {
+      post({
+        kind: "vram_promote",
+        loadedModelVramMB: entry.vramMinMB,
+        modelId: entry.id,
+        gpuInfo,
+        verifiedInferenceTurn: true,
+      });
+    }
+    const safePromptSummary = Array.isArray(promptText)
+      ? (extractPromptText(promptText) || "[Vision Image Prompt]")
+      : (promptText || null);
     const finalText = clean || "⚠️ Model finished without output tokens — please try sending again.";
     post({
       kind: "reply",
       id,
-      prompt: promptText || null,
+      prompt: safePromptSummary,
       text: finalText,
       modelKey: chosenKey,
       modelLabel: entry.label,
@@ -696,10 +750,13 @@ async function runAsk(id, promptText) {
       activeEngine = null;
       ready = false;
     }
+    const safePromptSummary = Array.isArray(promptText)
+      ? (extractPromptText(promptText) || "[Vision Image Prompt]")
+      : (promptText || null);
     post({
       kind: "reply",
       id,
-      prompt: promptText || null,
+      prompt: safePromptSummary,
       text: "⚠️ AI Overmind could not answer: " + errMsg,
       error: true,
     });
@@ -867,6 +924,9 @@ self.onmessage = async (event) => {
 
   try {
     if (msg.op === "hydrate") {
+      if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
+        verifiedVramRecord = msg.verifiedRecord;
+      }
       if (!hydratedOnce && !enabled && !userDisabled && !activeModelKey) {
         if (typeof msg.enabled === "boolean") enabled = msg.enabled;
         if (typeof msg.userDisabled === "boolean") userDisabled = msg.userDisabled;
@@ -879,6 +939,9 @@ self.onmessage = async (event) => {
     }
 
     if (msg.op === "status") {
+      if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
+        verifiedVramRecord = msg.verifiedRecord;
+      }
       const gpu = await ensureGPU(Boolean(msg.refreshGpu));
       gpuInfo = gpu;
       const snap = await getStatusSnapshot(Boolean(msg.autoResume));
@@ -887,7 +950,10 @@ self.onmessage = async (event) => {
     }
 
     if (msg.op === "enable") {
-      const gpu = await ensureGPU(true);
+      if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
+        verifiedVramRecord = msg.verifiedRecord;
+      }
+      const gpu = await ensureGPU(Boolean(msg.refreshGpu));
       const targetKey = pickModelForGPU(gpu, msg.modelKey || null);
       const changed = activeModelKey && activeModelKey !== targetKey;
       if (changed) {
@@ -960,12 +1026,26 @@ self.onmessage = async (event) => {
       return;
     }
 
-        if (msg.op === "registerTools") {
+    if (msg.op === "registerTools") {
       registeredTools = pwNormalizeTools(msg.tools || []);
       post({
         kind: "rpc",
         reqId,
         data: { ok: true, count: registeredTools.length },
+      });
+      return;
+    }
+
+    if (msg.op === "register_models") {
+      post({
+        kind: "rpc",
+        reqId,
+        data: {
+          ok: true,
+          nanoCount: Array.isArray(msg.nano) ? msg.nano.length : 0,
+          webllmCount: Object.keys(HIGHER_MODELS).length,
+          activeModelKey,
+        },
       });
       return;
     }
@@ -983,7 +1063,8 @@ self.onmessage = async (event) => {
     if (msg.op === "ask") {
       const promptId = msg.promptId;
       const promptText = msg.prompt;
-      const run = queue.then(() => runAsk(promptId, promptText));
+      const sharedContext = typeof msg.sharedContext === "string" ? msg.sharedContext : "";
+      const run = queue.then(() => runAsk(promptId, promptText, sharedContext));
       queue = run.catch(() => {});
       post({ kind: "rpc", reqId, data: { ok: true, id: promptId } });
       return;

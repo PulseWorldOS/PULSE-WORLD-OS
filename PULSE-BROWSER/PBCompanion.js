@@ -1624,6 +1624,112 @@ let higherActiveModelKey = null;
 let higherGpuInfo = null;
 let higherOffscreenCreating = null;
 
+// ============================================================================
+//  SHARED DUAL-AI CONTEXT BUS (Prime Nano <-> Higher AI <-> DeepAgents Swarm)
+//  Stores concise rolling summaries (never auto-greetings) so both Nano and
+//  Higher AI stay aware of each other across the entire session.
+// ============================================================================
+const SHARED_AI_CONTEXT_STORAGE_KEY = "pulseSharedAIContext_v1";
+const SHARED_AI_CONTEXT_MAX_ENTRIES = 16;
+let sharedAIContextEntries = [];
+let sharedAIContextLoaded = false;
+
+function stripThinkAndHtmlForContext(rawText, maxLen = 280) {
+  if (Array.isArray(rawText)) {
+    rawText = rawText
+      .map((p) => (typeof p === "string" ? p : p?.type === "text" ? p.text : p?.type === "image_url" ? "[Image Attached]" : ""))
+      .filter(Boolean)
+      .join(" ");
+  }
+  const clean = String(rawText ?? "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, "[Generated SVG Graphic]")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean.length <= maxLen) return clean;
+  return clean.slice(0, maxLen - 1).trimEnd() + "…";
+}
+
+const sharedAIContextInitPromise = new Promise((resolve) => {
+  chrome.storage.local.get([SHARED_AI_CONTEXT_STORAGE_KEY], (res) => {
+    if (!chrome.runtime.lastError && Array.isArray(res?.[SHARED_AI_CONTEXT_STORAGE_KEY])) {
+      sharedAIContextEntries = res[SHARED_AI_CONTEXT_STORAGE_KEY].slice(-SHARED_AI_CONTEXT_MAX_ENTRIES);
+    }
+    sharedAIContextLoaded = true;
+    resolve();
+  });
+});
+
+function appendSharedAIContext({ source = "higher", modelLabel = "", userText = "", assistantText = "", meta = null } = {}) {
+  const cleanUser = stripThinkAndHtmlForContext(userText, 180);
+  const cleanAssistant = stripThinkAndHtmlForContext(assistantText, 300);
+  // Never persist empty turns or automatic startup greetings
+  if (!cleanUser && source !== "deepagent") return null;
+  if (!cleanAssistant) return null;
+
+  const entry = {
+    id: `ctx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    source,
+    modelLabel: String(modelLabel || source),
+    userText: cleanUser,
+    assistantText: cleanAssistant,
+    meta: meta || undefined,
+    ts: Date.now(),
+  };
+
+  // Deduplicate immediate identical updates
+  const prev = sharedAIContextEntries[sharedAIContextEntries.length - 1];
+  if (prev && prev.source === entry.source && prev.userText === entry.userText && prev.assistantText === entry.assistantText) {
+    return prev;
+  }
+
+  sharedAIContextEntries.push(entry);
+  if (sharedAIContextEntries.length > SHARED_AI_CONTEXT_MAX_ENTRIES) {
+    sharedAIContextEntries = sharedAIContextEntries.slice(-SHARED_AI_CONTEXT_MAX_ENTRIES);
+  }
+  safeStorageSet({ [SHARED_AI_CONTEXT_STORAGE_KEY]: sharedAIContextEntries });
+
+  try {
+    chrome.runtime.sendMessage({
+      type: "PB_SHARED_CONTEXT_UPDATED",
+      entry,
+      count: sharedAIContextEntries.length,
+    }, () => { void chrome.runtime.lastError; });
+  } catch (_) {}
+
+  return entry;
+}
+
+function formatSharedAIContext(entries = sharedAIContextEntries, { sinceTs = 0, excludeSource = null, maxChars = 1800 } = {}) {
+  if (!Array.isArray(entries) || entries.length === 0) return "";
+  const filtered = entries.filter((e) => {
+    if (!e) return false;
+    if (sinceTs && (e.ts || 0) <= sinceTs) return false;
+    if (excludeSource && e.source === excludeSource) return false;
+    return true;
+  });
+  if (filtered.length === 0) return "";
+
+  const lines = [];
+  let total = 0;
+  // Build from most recent backwards so latest context is never truncated
+  for (let i = filtered.length - 1; i >= 0; i--) {
+    const e = filtered[i];
+    const tag = e.source === "nano"
+      ? "Prime Nano"
+      : e.source === "deepagent"
+        ? "DeepAgent Swarm"
+        : `Higher AI (${e.modelLabel || "WebLLM"})`;
+    const metaSuffix = e.meta?.fileKeys?.length ? ` [Files: ${e.meta.fileKeys.join(", ")}]` : "";
+    const line = `- [${tag}] User: "${e.userText || "(task)"}" -> Reply: "${e.assistantText}"${metaSuffix}`;
+    if (total + line.length + 1 > maxChars && lines.length > 0) break;
+    lines.unshift(line);
+    total += line.length + 1;
+  }
+  return lines.join("\n");
+}
+
 async function detectGPUCapacity(forceRefresh = false) {
   if (higherGpuInfo && !forceRefresh) return higherGpuInfo;
   higherGpuInfo = await detectSharedGPUCapacity();
@@ -1798,6 +1904,35 @@ const higherInitStoragePromise = new Promise((resolve) => {
   });
 });
 
+// Keep Higher AI offscreen host persistently alive during active sessions
+// so toggling back to Prime Nano on the front page never tears down Higher AI.
+async function keepHigherOffscreenWarm(autoResume = false) {
+  await higherInitStoragePromise;
+  if (!higherEnabled || higherUserDisabled) return;
+  try {
+    await sendToOffscreenAI(autoResume ? "status" : "ping", {
+      autoResume,
+      hydrateState: {
+        enabled: higherEnabled,
+        userDisabled: higherUserDisabled,
+        modelKey: higherActiveModelKey,
+      },
+    });
+  } catch (_) {}
+}
+
+// Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
+higherInitStoragePromise.then(() => {
+  if (higherEnabled && !higherUserDisabled) {
+    keepHigherOffscreenWarm(true);
+  }
+});
+setInterval(() => {
+  if (higherEnabled && !higherUserDisabled) {
+    keepHigherOffscreenWarm(false);
+  }
+}, 45000);
+
 function deliverHigherReply(payload) {
   HigherIntellect = payload.text;
   HigherIntellectId = payload.id;
@@ -1846,9 +1981,12 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
   });
 
   // Prefer the dedicated Offscreen + Web Worker AI host (isolated from SW & Earner)
+  await sharedAIContextInitPromise;
+  const sharedContextBlock = formatSharedAIContext(sharedAIContextEntries, { maxChars: 1800 });
   const offscreenRes = await sendToOffscreenAI("ask", {
     promptId: id,
     prompt: MyLowerIntellect || null,
+    sharedContext: sharedContextBlock,
     hydrateState: {
       enabled: higherEnabled,
       userDisabled: higherUserDisabled,
@@ -1869,7 +2007,9 @@ async function runHigherAI(MyLowerIntellect, id) {
     const engine = await getHigherEngine();
     const modelKey = higherActiveModelKey || HIGHER_DEFAULT_KEY;
     const entry = HIGHER_MODELS[modelKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
-    const messages = buildOvermindMessages(MyLowerIntellect, entry);
+    await sharedAIContextInitPromise;
+    const sharedContextBlock = formatSharedAIContext(sharedAIContextEntries, { maxChars: 1800 });
+    const messages = buildOvermindMessages(MyLowerIntellect, entry, { sharedContext: sharedContextBlock });
     const maxTokens = (entry.vramMinMB || 0) < 2500 ? 1024 : HIGHER_MAX_TOKENS;
 
     const asyncChunks = await engine.chat.completions.create({
@@ -3352,6 +3492,34 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       },
       higherPendingRequest: null,
     });
+    if (msg.prompt && !msg.error && msg.text) {
+      sharedAIContextInitPromise.then(() => {
+        appendSharedAIContext({
+          source: "higher",
+          modelLabel: msg.modelLabel || msg.modelKey || higherActiveModelKey || "Higher AI",
+          userText: msg.prompt,
+          assistantText: msg.text,
+        });
+      });
+    }
+    return;
+  }
+  if (msg.type === "PB_HIGHER_AGENT_RESULT") {
+    if (msg.text) {
+      sharedAIContextInitPromise.then(() => {
+        appendSharedAIContext({
+          source: "deepagent",
+          modelLabel: msg.modelKey || "DeepAgent Swarm",
+          userText: msg.prompt || "DeepAgent Swarm Task",
+          assistantText: msg.text,
+          meta: {
+            threadId: msg.threadId,
+            fileKeys: Array.isArray(msg.fileKeys) ? msg.fileKeys : [],
+            taskCount: msg.taskCount || 0,
+          },
+        });
+      });
+    }
     return;
   }
 
@@ -3549,6 +3717,103 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
       })();
       return true;
+
+    case "PB_HIGHER_AGENT": {
+      (async () => {
+        try {
+          await higherInitStoragePromise;
+          await sharedAIContextInitPromise;
+          const busContext = formatSharedAIContext(sharedAIContextEntries, { maxChars: 1800 });
+          const mergedSharedContext = [busContext, msg.sharedContext || ""].filter(Boolean).join("\n");
+          const offRes = await sendToOffscreenAI("agent", {
+            prompt: msg.prompt || "",
+            modelKey: msg.modelKey || null,
+            threadId: msg.threadId || "default-thread",
+            systemPrompt: msg.systemPrompt,
+            sharedContext: mergedSharedContext,
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+            },
+          });
+          if (!offRes) {
+            sendResponse({ ok: false, error: "Offscreen DeepAgent host unavailable" });
+            return;
+          }
+          sendResponse(offRes);
+        } catch (err) {
+          sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_SHARED_CONTEXT_APPEND": {
+      (async () => {
+        await sharedAIContextInitPromise;
+        const entry = appendSharedAIContext({
+          source: msg.source || "nano",
+          modelLabel: msg.modelLabel || (msg.source === "nano" ? "Gemini Nano Prime" : "Higher AI"),
+          userText: msg.userText || "",
+          assistantText: msg.assistantText || "",
+          meta: msg.meta || null,
+        });
+        sendResponse({ ok: true, entry, count: sharedAIContextEntries.length });
+      })();
+      return true;
+    }
+
+    case "PB_SHARED_CONTEXT_GET": {
+      (async () => {
+        await sharedAIContextInitPromise;
+        const sinceTs = Number(msg.sinceTs) || 0;
+        const excludeSource = msg.excludeSource || null;
+        const maxChars = Number(msg.maxChars) || 1600;
+        const formatted = formatSharedAIContext(sharedAIContextEntries, { sinceTs, excludeSource, maxChars });
+        const latestTs = sharedAIContextEntries.length > 0
+          ? sharedAIContextEntries[sharedAIContextEntries.length - 1].ts
+          : 0;
+        sendResponse({
+          ok: true,
+          entries: sharedAIContextEntries,
+          formatted,
+          latestTs,
+          count: sharedAIContextEntries.length,
+        });
+      })();
+      return true;
+    }
+
+    case "PB_SHARED_CONTEXT_CLEAR": {
+      (async () => {
+        await sharedAIContextInitPromise;
+        sharedAIContextEntries = [];
+        safeStorageSet({ [SHARED_AI_CONTEXT_STORAGE_KEY]: [] });
+        sendResponse({ ok: true, count: 0 });
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_REGISTER_MODELS": {
+      (async () => {
+        const offRes = await sendToOffscreenAI("register_models", {
+          models: Array.isArray(msg.models) ? msg.models : [],
+        });
+        sendResponse(offRes || { ok: false, error: "Offscreen AI host unavailable" });
+      })();
+      return true;
+    }
+
+    case "PB_SWARM_TASKS": {
+      (async () => {
+        const offRes = await sendToOffscreenAI("swarm_tasks", {
+          action: msg.action || "list",
+        });
+        sendResponse(offRes || { ok: false, error: "Offscreen AI host unavailable" });
+      })();
+      return true;
+    }
 
     case "PB_COMPANION_RESUME":
       ServiceWorkerOnline = true;

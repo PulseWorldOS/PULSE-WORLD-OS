@@ -2203,6 +2203,24 @@ function renderAIMarkdown(raw, opts = {}) {
     text = thinkHtml + "\n" + thinkParts.answer.trimStart();
   }
 
+  // 1b. Sanitized inline <svg>...</svg> (for Reverse-Vision SVG avatars)
+  text = text.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, (rawSvg) => {
+    let safeSvg = rawSvg
+      .replace(/xmlns=(["'])http:\/\/w3\.org\1/i, 'xmlns="http://www.w3.org/2000/svg"')
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/javascript:/gi, "");
+    if (!/\bxmlns\s*=/i.test(safeSvg)) {
+      safeSvg = safeSvg.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    return keep(
+      `<div class="pw-svg-preview" style="margin:6px auto;padding:6px;background:rgba(5,12,24,0.85);border:1px solid rgba(0,255,200,0.45);border-radius:10px;max-width:220px;text-align:center;">` +
+      safeSvg +
+      `</div>`
+    );
+  });
+
   // 2. fenced code blocks -> <pre> with a copy button
   text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n?([\s\S]*?)(?:```|$)/g, (_, lang, code) =>
     keep(`<div class="pw-code" style="margin:4px 0;border:1px solid #234;border-radius:6px;background:#050a12">` +
@@ -2218,8 +2236,8 @@ function renderAIMarkdown(raw, opts = {}) {
   text = escapeHTML(text);
 
   // 5. images / links (http(s) and inline data:image only — never javascript:)
-  text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+)\)/g,
-    (_, alt, url) => `<img src="${url}" alt="${alt}" style="max-width:100%;border-radius:6px;display:block;margin:4px 0">`);
+  text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+\/=]+)\)/g,
+    (_, alt, url) => `<img src="${url}" alt="${alt}" style="max-width:${url.startsWith("data:") ? "160px;max-height:160px;object-fit:contain;border:1px solid #00c8ff;margin:4px auto" : "100%;margin:4px 0"};border-radius:8px;display:block">`);
   text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
     '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#0FF">$1</a>');
 
@@ -2427,8 +2445,10 @@ function updateHigherStream(msg) {
   const hasStreamText = Boolean(msg.text && msg.text.trim());
   if (!hasStreamText) {
     if (msg.phase === "loading") {
-      plain = `⏳ Loading ${msg.modelLabel || "model"} into GPU…`;
+      plain = `⏳ Loading ${msg.modelLabel || "model"} into GPU — your answer will start automatically once loaded…`;
     } else if (msg.phase === "prefill") {
+      // Reset the thinking timer when model finishes loading and actual prompt inference begins
+      higherThinkingStartedAt = Date.now();
       plain = `🧠 ${msg.modelLabel || "AI"} reading prompt…`;
     }
   }
@@ -2489,14 +2509,16 @@ function startHigherThinkingWatch() {
     const elapsedSec = Math.max(1, Math.round((Date.now() - higherThinkingStartedAt) / 1000));
     // Only overwrite plain thinking line if not already rendering streamed tokens
     if (!thinkingEl.querySelector("div")) {
-      if (status.loading && status.lastProgress) {
-        const pct = Math.round((status.lastProgress.progress || 0) * 100);
-        const detail = status.lastProgress.text || `Loading ${status.modelLabel}`;
-        thinkingEl.textContent = `⏳ ${detail}${pct > 0 && pct < 100 ? ` (${pct}%)` : ""} — answer will start automatically… (${elapsedSec}s)`;
+      if (status.loading) {
+        const pct = Math.round((status.lastProgress?.progress || 0) * 100);
+        const detail = status.lastProgress?.text || `Loading ${status.modelLabel || "model"}`;
+        thinkingEl.textContent = `⏳ ${detail}${pct > 0 && pct < 100 ? ` (${pct}%)` : ""} — answer will start once model finishes loading…`;
       } else if (status.phase === "prefill") {
         thinkingEl.textContent = `🧠 ${status.modelLabel || "AI"} is reading your prompt… (${elapsedSec}s)`;
       } else if (status.generating) {
         thinkingEl.textContent = `🧠 ${status.modelLabel || "AI"} is generating… (${elapsedSec}s)`;
+      } else if (!status.ready) {
+        thinkingEl.textContent = `⏳ Preparing ${status.modelLabel || "AI"}…`;
       } else {
         thinkingEl.textContent = `🧠 AI Overmind is thinking… (${elapsedSec}s)`;
       }
@@ -2569,6 +2591,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   // [Phase 2] Progress updates during model download
   if (msg && msg.type === "PB_HIGHER_PROGRESS") {
     showHigherProgress(msg);
+    sendResponse({ ok: true });
+  }
+  if (msg && msg.type === "PB_SHARED_CONTEXT_UPDATED") {
+    window.__lastSharedAIContext = msg.entry || null;
     sendResponse({ ok: true });
   }
 });
@@ -3029,6 +3055,134 @@ function disableHigherAI() {
   if (area) appendHigherMessage(area, "🌐 Overmind", "AI disabled. Model unloaded to free memory.", { persist: false });
 }
 
+// Run a LangChain + DeepAgents multi-step swarm task via the persistent MV3 offscreen host
+window.runPulseDeepAgent = function runPulseDeepAgent(prompt, opts = {}) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      {
+        type: "PB_HIGHER_AGENT",
+        prompt: String(prompt || ""),
+        modelKey: opts.modelKey || null,
+        threadId: opts.threadId || `swarm_${Date.now()}`,
+        systemPrompt: opts.systemPrompt,
+        sharedContext: opts.sharedContext || "",
+      },
+      (res) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve(res || { ok: false, error: "No response from DeepAgent host" });
+      }
+    );
+  });
+};
+
+window.getPulseSwarmTasks = function getPulseSwarmTasks(action = "list") {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_SWARM_TASKS", action }, (res) => {
+      if (chrome.runtime.lastError) {
+        resolve({ ok: false, tasks: [], error: chrome.runtime.lastError.message });
+        return;
+      }
+      resolve(res || { ok: false, tasks: [] });
+    });
+  });
+};
+
+// ============================================================================
+//  DUAL-AI SHARED CONTEXT BRIDGE (Prime Nano <-> Higher AI <-> DeepAgents)
+// ============================================================================
+let lastNanoSyncedContextTs = 0;
+
+function fetchSharedAIContext({ sinceTs = 0, excludeSource = null, maxChars = 1400 } = {}) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      { type: "PB_SHARED_CONTEXT_GET", sinceTs, excludeSource, maxChars },
+      (res) => {
+        if (chrome.runtime.lastError || !res || !res.ok) {
+          resolve({ ok: false, entries: [], formatted: "", latestTs: sinceTs, count: 0 });
+          return;
+        }
+        resolve(res);
+      }
+    );
+  });
+}
+
+function pushSharedAIContext({ source = "nano", modelLabel = "Gemini Nano Prime", userText = "", assistantText = "", meta = null } = {}) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      { type: "PB_SHARED_CONTEXT_APPEND", source, modelLabel, userText, assistantText, meta },
+      (res) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false });
+          return;
+        }
+        resolve(res || { ok: false });
+      }
+    );
+  });
+}
+
+async function ensureNanoSessionHealthy() {
+  if (typeof LanguageModel === "undefined") return false;
+  if (!aiSession) {
+    try {
+      const ctx = await fetchSharedAIContext({ maxChars: 1200 });
+      await initializeExoskeleton(ctx.formatted || "");
+      if (ctx.latestTs) lastNanoSyncedContextTs = ctx.latestTs;
+      return Boolean(aiSession);
+    } catch (_) {
+      return false;
+    }
+  }
+  // Check Chrome Gemini Nano native context quota; roll over cleanly before overflow
+  try {
+    const usage = Number(aiSession.inputUsage ?? aiSession.tokensSoFar ?? 0);
+    const quota = Number(aiSession.inputQuota ?? aiSession.maxTokens ?? 0);
+    if (quota > 0 && usage / quota >= 0.8) {
+      const ctx = await fetchSharedAIContext({ maxChars: 1200 });
+      try { aiSession.destroy(); } catch (_) {}
+      aiSession = null;
+      await initializeExoskeleton(ctx.formatted || "");
+      if (ctx.latestTs) lastNanoSyncedContextTs = ctx.latestTs;
+    }
+  } catch (_) {}
+  return Boolean(aiSession);
+}
+
+async function buildNanoPromptWithSharedContext(userOrder) {
+  const delta = await fetchSharedAIContext({
+    sinceTs: lastNanoSyncedContextTs,
+    excludeSource: "nano",
+    maxChars: 1400,
+  });
+  if (delta.latestTs && delta.latestTs > lastNanoSyncedContextTs) {
+    lastNanoSyncedContextTs = delta.latestTs;
+  }
+  if (!delta.formatted) return userOrder;
+  return (
+    `[LIVE DUAL-AI SYNC FROM HIGHER AI & DEEPAGENT SWARM — use this knowledge naturally if relevant]\n` +
+    `${delta.formatted}\n\n` +
+    `[CURRENT USER MESSAGE]\n${userOrder}`
+  );
+}
+
+window.getPulseSharedContext = fetchSharedAIContext;
+window.clearPulseSharedContext = function clearPulseSharedContext() {
+  lastNanoSyncedContextTs = 0;
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_SHARED_CONTEXT_CLEAR" }, (res) => {
+      if (chrome.runtime.lastError) {
+        resolve({ ok: false });
+        return;
+      }
+      resolve(res || { ok: true, count: 0 });
+    });
+  });
+};
+
 // Check AI status from background
 async function checkHigherAIStatus(autoResume = true) {
   return new Promise((resolve) => {
@@ -3331,11 +3485,7 @@ if (CompanionConsoleSend) {
       } else {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       }
-      if (!aiSession && typeof LanguageModel !== "undefined") {
-        try {
-          await initializeExoskeleton();
-        } catch (_) {}
-      }
+      await ensureNanoSessionHealthy();
       if (!aiSession) {
         // Seamless fallback to local Qwen/WebLLM when Chrome's experimental Gemini Nano isn't enabled
         presentFallbackPending = true;
@@ -3361,11 +3511,19 @@ if (CompanionConsoleSend) {
         loadOrders();
         return;
       }
-      const response = await aiSession.prompt(order);
+      const bridgedOrder = await buildNanoPromptWithSharedContext(order);
+      const response = await aiSession.prompt(bridgedOrder);
       console.log("🧠 AI Overmind: ", response);
+      // Sync Prime Nano turn immediately into the Shared Dual-AI Context Bus
+      pushSharedAIContext({
+        source: "nano",
+        modelLabel: "Gemini Nano Prime",
+        userText: originalText || order,
+        assistantText: response,
+      });
       setTimeout(async () => {
         appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
-        if (text.includes("Overmind Orders")) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
+        if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       }, 300);
       swSize = await getSWSize();
       aiSize = await getAISize();
@@ -3451,6 +3609,43 @@ if (CompanionConsoleSend) {
       });
 
     } else {
+      // Direct DeepAgents Swarm shortcut: `/agent <goal>` or `/swarm <goal>`
+      if (/^\/(agent|swarm)\b/i.test((originalText || "").trim())) {
+        const swarmPrompt = originalText.trim().replace(/^\/(agent|swarm)\s*/i, "").trim();
+        if (!swarmPrompt) {
+          appendHigherMessage(consoleOvermindCognition, "🐝 DeepAgent Swarm", "Usage: `/swarm <your multi-step task>` (example: `/swarm break down a WebGPU cache audit into 3 tasks and save /notes.md`)", { persist: false });
+          return;
+        }
+        appendHigherMessage(consoleOvermindCognition, "user", originalText.trim());
+        showHigherThinking("🐝 DeepAgent Swarm is planning & orchestrating tools…");
+        const selectedKey = document.getElementById("higherModelSelect")?.value || null;
+        const swarmRes = await window.runPulseDeepAgent(swarmPrompt, {
+          modelKey: higherAIEnabled ? (higherLastStatus?.modelKey || selectedKey) : "nano-planner",
+          threadId: `frontpage_swarm_${Date.now()}`,
+        });
+        hideHigherThinking();
+        if (swarmRes && swarmRes.ok) {
+          const fileList = Object.keys(swarmRes.files || {});
+          const fileSuffix = fileList.length > 0 ? `\n\n**Virtual Files:** ${fileList.map((f) => `\`${f}\``).join(", ")}` : "";
+          const taskSuffix = Array.isArray(swarmRes.tasks) && swarmRes.tasks.length > 0
+            ? `\n**Swarm Tasks Tracked:** ${swarmRes.tasks.length}`
+            : "";
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "🐝 DeepAgent Swarm",
+            (swarmRes.text || "✅ Swarm task completed.") + fileSuffix + taskSuffix
+          );
+        } else {
+          appendHigherMessage(
+            consoleOvermindCognition,
+            "🐝 DeepAgent Swarm",
+            `❌ Swarm task failed: ${swarmRes?.error || "Enable Higher AI or Chrome Gemini Nano first."}`,
+            { persist: false }
+          );
+        }
+        return;
+      }
+
       // Check if the user attached or pasted an image for Phi-3.5 Vision
       const visionPayload =
         typeof window.getPulseVisionPayload === "function"
@@ -3459,7 +3654,7 @@ if (CompanionConsoleSend) {
 
       if (visionPayload.needsClarification) {
         // Display the assistant's question in your chat UI without sending to WebLLM yet
-        appendAssistantMessage(visionPayload.promptUserMessage);
+        appendHigherMessage(consoleOvermindCognition, "👁️ Vision", visionPayload.promptUserMessage, { persist: false });
         return; // Keeps pendingVisionDataUrl alive for your next reply!
       }
       // Otherwise, send visionPayload.content straight to Phi-3.5 Vision!
@@ -3481,6 +3676,9 @@ if (CompanionConsoleSend) {
           ? "phi-3.5-vision"
           : selectedKey;
 
+      let modelJustStartedLoading = false;
+      const activeLoadedKey = higherLastStatus?.modelKey || selectedKey || "";
+
       // Higher Intellect: show what the user typed/attached, then prepare or switch model
       if (!higherAIEnabled) {
         appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
@@ -3488,7 +3686,7 @@ if (CompanionConsoleSend) {
           appendHigherMessage(
             consoleOvermindCognition,
             "👁️ Vision Input",
-            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+            `![Vision Reference](${visionPayload.imageUrl})`,
             { persist: false }
           );
         }
@@ -3502,13 +3700,14 @@ if (CompanionConsoleSend) {
         );
         const started = await enableHigherAI(targetModelKey);
         if (!started) return;
+        modelJustStartedLoading = !higherLastStatus?.ready;
       } else {
         appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
         if (visionPayload.hasImage && visionPayload.imageUrl) {
           appendHigherMessage(
             consoleOvermindCognition,
             "👁️ Vision Input",
-            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+            `![Vision Reference](${visionPayload.imageUrl})`,
             { persist: false }
           );
         }
@@ -3516,8 +3715,7 @@ if (CompanionConsoleSend) {
         if (
           visionPayload.hasImage &&
           typeof switchHigherModel === "function" &&
-          typeof higherCurrentModelKey !== "undefined" &&
-          !/vision/i.test(higherCurrentModelKey || "")
+          !/vision/i.test(activeLoadedKey)
         ) {
           appendHigherMessage(
             consoleOvermindCognition,
@@ -3527,13 +3725,17 @@ if (CompanionConsoleSend) {
           );
           const switched = await switchHigherModel("phi-3.5-vision");
           if (!switched) return;
+          modelJustStartedLoading = true;
         }
       }
 
+      const isCurrentlyLoading = modelJustStartedLoading || Boolean(higherLastStatus?.loading) || !higherLastStatus?.ready;
       showHigherThinking(
-        visionPayload.hasImage
-          ? "👁️ Phi-3.5 Vision is analyzing image & synthesizing vector graphics…"
-          : "🧠 AI Overmind is thinking…"
+        isCurrentlyLoading
+          ? `⏳ Waiting for ${higherLastStatus?.modelLabel || (visionPayload.hasImage ? "Phi-3.5 Vision" : "AI model")} to finish loading before answering…`
+          : (visionPayload.hasImage
+            ? "👁️ Phi-3.5 Vision is analyzing image & synthesizing response…"
+            : "🧠 AI Overmind is thinking…")
       );
 
       // Pass multimodal array when an image is attached, or plain text otherwise
@@ -3700,9 +3902,15 @@ if (CompanionConsoleSend) {
 };
 
 
-async function initializeExoskeleton() {
+async function initializeExoskeleton(seedContext = "") {
+  const basePrompt =
+    "You are AI Overmind Prime, a fast local cybernetic cognitive assistant inside PulseBrowser OS working side-by-side with Higher AI (WebLLM) and the DeepAgent Swarm across the PulseWorld multiverse.";
+  const fullSystemPrompt = seedContext && seedContext.trim()
+    ? `${basePrompt}\n\n[RECENT SHARED DUAL-AI SESSION CONTEXT]\n${seedContext.trim()}`
+    : basePrompt;
   aiSession = await LanguageModel.create({
-    systemPrompt: "You are a local, cybernetic cognitive assistant with access to the PulseWorld multiverse and Chrome's browser",
+    initialPrompts: [{ role: "system", content: fullSystemPrompt }],
+    systemPrompt: fullSystemPrompt,
     expectedOutputs: [{ type: "text", languages: ["en"] }]
   });
 }
@@ -3714,15 +3922,21 @@ async function wipeMemory() {
     aiSession.destroy(); 
     aiSession = null;
   }
+  lastNanoSyncedContextTs = 0;
   // 2. Clear your local memory buffers completely
   PulsePalMemoryAIBuffer = [];
   PulsesafeStorageSet({ PulsePalMemoryAIBuffer: [] });
   chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearPal: true }, () => { void chrome.runtime.lastError; });
+  if (PulseCogMemoryAIBuffer.length === 0) {
+    chrome.runtime.sendMessage({ type: "PB_SHARED_CONTEXT_CLEAR" }, () => { void chrome.runtime.lastError; });
+  }
   
   console.log("Memory purged. The AI knows absolutely nothing about you anymore.");
   
   // 3. Re-instantiate a clean slate
-  await initializeExoskeleton();
+  if (typeof LanguageModel !== "undefined") {
+    try { await initializeExoskeleton(); } catch (_) {}
+  }
 }
 
 // The Absolute Kill Switch Button
@@ -3737,6 +3951,10 @@ async function wipeHigherMemory() {
     higherPendingRequest: null,
   });
   chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearCog: true }, () => { void chrome.runtime.lastError; });
+  if (PulsePalMemoryAIBuffer.length === 0) {
+    lastNanoSyncedContextTs = 0;
+    chrome.runtime.sendMessage({ type: "PB_SHARED_CONTEXT_CLEAR" }, () => { void chrome.runtime.lastError; });
+  }
   console.log("Memory purged. The AI knows absolutely nothing about you anymore.");
 }
 // Compress text to a tiny binary array for local storage
@@ -4732,8 +4950,8 @@ let socketsRunOnce = false;
           CognitionTitle.style.display = "block";
           aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
           CompanionDetailsMessage.style.display = "none";
-          // // Check GPU, enable/resume right model, and display switcher
-          // initHigherAIConsoleOnTabStart(true);
+          // Keep Prime Nano alive in memory while checking/refreshing Higher AI offscreen status
+          initHigherAIConsoleOnTabStart(false);
         } else {
           HigherAuthorityShown = false;
           CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
@@ -4747,6 +4965,10 @@ let socketsRunOnce = false;
           CognitionTitle.style.display = "none";
           aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
           CompanionDetailsMessage.style.display = "block";
+          // Keep Higher AI alive in offscreen host while ensuring fast Prime Nano stays ready
+          if (!aiSession && typeof LanguageModel !== "undefined") {
+            ensureNanoSessionHealthy().catch(() => {});
+          }
         }
         PulsesafeStorageSet({ HigherAuthorityShown });
         loadOrders();
