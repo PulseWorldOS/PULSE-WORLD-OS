@@ -693,8 +693,12 @@ export function createPulseCoreMemory({
     try {
       if (value instanceof Uint8Array) return value;
       if (value instanceof ArrayBuffer) return new Uint8Array(value);
-      const enc = new TextEncoder();
-      return enc.encode(JSON.stringify(value ?? null));
+      const json = JSON.stringify(value ?? null, (_k, v) => {
+        if (v instanceof Uint8Array) return { __pbBin: binaryToBase64(v) };
+        if (v instanceof Set) return { __pbSet: Array.from(v) };
+        return v;
+      });
+      return _utf8Encoder.encode(json);
     } catch {
       return new Uint8Array(0);
     }
@@ -703,10 +707,19 @@ export function createPulseCoreMemory({
   function decodeBinary(bytes) {
     try {
       if (!(bytes instanceof Uint8Array)) return null;
-      const dec = new TextDecoder();
-      const text = dec.decode(bytes);
+      const text = _utf8Decoder.decode(bytes);
       try {
-        return JSON.parse(text);
+        return JSON.parse(text, (_k, v) => {
+          if (v && typeof v === "object") {
+            if (typeof v.__pbBin === "string" && Object.keys(v).length === 1) {
+              return base64ToBinary(v.__pbBin) || new Uint8Array(0);
+            }
+            if (Array.isArray(v.__pbSet) && Object.keys(v).length === 1) {
+              return new Set(v.__pbSet);
+            }
+          }
+          return v;
+        });
       } catch {
         return text;
       }

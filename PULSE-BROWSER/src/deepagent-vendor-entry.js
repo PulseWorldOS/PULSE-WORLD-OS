@@ -19,8 +19,18 @@ export {
   BASE_AGENT_PROMPT,
 } from "deepagents/browser";
 export { MemorySaver } from "@langchain/langgraph/web";
+import { AsyncLocalStorage } from "async_hooks";
+import { AsyncLocalStorageProviderSingleton } from "@langchain/core/singletons";
 import { z } from "zod";
 import { zodToJsonSchema as legacyZodToJsonSchema } from "zod-to-json-schema";
+
+// Register our Promise-aware browser AsyncLocalStorage shim so LangGraph getConfig()
+// and DeepAgents StateBackend virtual files (write_file/edit_file/read_file) work in MV3!
+try {
+  if (typeof AsyncLocalStorageProviderSingleton?.initializeGlobalInstance === "function") {
+    AsyncLocalStorageProviderSingleton.initializeGlobalInstance(new AsyncLocalStorage());
+  }
+} catch (_) {}
 
 // Enforce jitless mode so Zod v4 never attempts dynamic codegen under Chrome MV3 CSP
 try {

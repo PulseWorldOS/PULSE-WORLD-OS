@@ -23,6 +23,8 @@ import {
 import {
   HIGHER_MODELS,
   HIGHER_DEFAULT_KEY,
+  pickModelForGPU,
+  serializeModelsList,
   promoteVerifiedVRAM,
   demoteVerifiedVRAM,
   getVerifiedRecord,
@@ -30,6 +32,7 @@ import {
 } from "./PBHigherModels.js";
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
+const STATUS_RPC_TIMEOUT_MS = 3000;
 const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
 const checkpointer = new MemorySaver();
 
@@ -37,8 +40,63 @@ let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
 let lastProgressModelKey = null;
+let lastProgressPayload = null;
 let lastGpuInfo = null;
+let hostState = { enabled: false, userDisabled: false, modelKey: null };
+let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
+
+function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
+  const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
+  const recommendedKey = pickModelForGPU(gpu, null);
+  const recommendedEntry = HIGHER_MODELS[recommendedKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
+  const activeKey = (hostState.modelKey && HIGHER_MODELS[hostState.modelKey])
+    ? hostState.modelKey
+    : (lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey] ? lastProgressModelKey : recommendedKey);
+  const activeEntry = HIGHER_MODELS[activeKey] || recommendedEntry;
+  const isDisabled = Boolean(hostState.userDisabled || !hostState.enabled);
+  const isLoading = loadingOverride !== null
+    ? Boolean(loadingOverride)
+    : (!isDisabled && lastProgressStage === "loading");
+  const isReady = !isDisabled && !isLoading && lastProgressStage === "ready";
+  return {
+    ok: true,
+    enabled: !isDisabled,
+    userDisabled: Boolean(hostState.userDisabled),
+    ready: isReady,
+    loading: isLoading,
+    generating: false,
+    phase: isDisabled ? "idle" : (isLoading ? "loading" : (isReady ? "ready" : "idle")),
+    error: (!isDisabled && lastProgressStage === "error") ? (lastProgressPayload?.text || "AI failed to load") : null,
+    lastProgress: isDisabled ? null : lastProgressPayload,
+    modelKey: activeKey,
+    modelLabel: activeEntry.label,
+    recommendedKey,
+    recommendedLabel: recommendedEntry.label,
+    gpuInfo: gpu,
+    models: serializeModelsList(gpu),
+  };
+}
+
+function enqueueControl(fn) {
+  const run = controlChain.then(fn, fn);
+  controlChain = run.catch(() => {});
+  return run;
+}
+
+function mergeHostHydrateState(h) {
+  if (!h || typeof h !== "object") return;
+  if (h.userDisabled === true && h.enabled === false) {
+    hostState.enabled = false;
+    hostState.userDisabled = true;
+  } else {
+    if (typeof h.enabled === "boolean") hostState.enabled = h.enabled;
+    if (typeof h.userDisabled === "boolean") hostState.userDisabled = h.userDisabled;
+  }
+  if (h.modelKey && HIGHER_MODELS[h.modelKey]) {
+    hostState.modelKey = h.modelKey;
+  }
+}
 
 // ============================================================================
 //  MODEL REGISTRY (7 Gemini Nano Profiles + Full WebLLM Model Registry)
@@ -274,6 +332,7 @@ function createWorker() {
   const w = new Worker(resolveHigherWorkerUrl(), { type: "module" });
 
   w.onmessage = (event) => {
+    if (w !== worker) return;
     const msg = event.data;
     if (!msg) return;
 
@@ -304,13 +363,19 @@ function createWorker() {
     }
 
     if (msg.kind === "progress" && msg.progress) {
-      lastProgressStage = msg.progress.stage || null;
-      lastProgressModelKey = msg.progress.modelKey || lastProgressModelKey;
+      // Drop stale loading/ready ticks if user already turned Higher AI off
+      if (hostState.userDisabled && msg.progress.stage !== "disabled") {
+        return;
+      }
+      lastProgressStage = msg.progress.stage === "disabled" ? null : (msg.progress.stage || null);
+      lastProgressPayload = msg.progress.stage === "disabled" ? null : msg.progress;
+      if (msg.progress.modelKey) lastProgressModelKey = msg.progress.modelKey;
       broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...msg.progress });
       return;
     }
 
     if (msg.kind === "stream") {
+      if (hostState.userDisabled) return;
       broadcastRuntime({
         type: "PB_HIGHER_STREAM",
         id: msg.id,
@@ -337,6 +402,7 @@ function createWorker() {
   };
 
   w.onerror = (err) => {
+    if (w !== worker) return;
     const errText = err && err.message ? err.message : "AI Worker crashed";
     worker = null;
     lastProgressStage = "error";
@@ -819,8 +885,8 @@ export async function runHigherAgentTask({
   systemPrompt,
   sharedContext = "",
 }) {
-  // Only switch WebLLM worker if an explicit WebLLM model key was requested and differs from current
-  if (modelKey && HIGHER_MODELS[modelKey] && modelKey !== lastProgressModelKey) {
+  // Only switch WebLLM worker if an explicit WebLLM model key was requested AND Higher AI is not userDisabled
+  if (!hostState.userDisabled && modelKey && HIGHER_MODELS[modelKey] && modelKey !== lastProgressModelKey) {
     const switchRes = await callWorkerRpc("switch", { modelKey });
     if (switchRes && switchRes.ok === false) {
       throw new Error(switchRes.error || `Failed to switch to model '${modelKey}'`);
@@ -839,7 +905,10 @@ export async function runHigherAgentTask({
   const finalAssistant = [...serializedMessages].reverse().find((m) => m.role === "ai" || m.role === "assistant");
   const finalText = finalAssistant?.content || "";
   const tasks = await loadSwarmTasks();
-  const files = state?.values?.files ?? {};
+  const files = {
+    ...(state?.values?.files || {}),
+    ...(result?.files || {}),
+  };
 
   const responsePayload = {
     ok: true,
@@ -891,11 +960,11 @@ if (typeof globalThis !== "undefined") {
     checkChromeNanoAvailable,
     loadSwarmTasks,
     callWorkerRpc,
+    getHostState: () => ({ ...hostState }),
   };
 }
 
-// Pre-warm Worker immediately
-getOrCreateWorker();
+// Worker is spawned lazily on first active RPC so disabled/web-page contexts stay zero-overhead.
 
 // ============================================================================
 //  MV3 RUNTIME MESSAGE ROUTER (guarded for both Chrome Extension & Web Page use)
@@ -912,12 +981,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         MODEL_REGISTRY.registerWebLLMModels(msg.registerWebLLMModels);
       }
 
-      if (msg.hydrateState && typeof msg.hydrateState === "object") {
-        await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
-      }
-
       if (msg.op === "ping") {
-        getOrCreateWorker();
+        if (!hostState.userDisabled) {
+          getOrCreateWorker();
+        }
         const nanoStatus = await checkChromeNanoAvailable();
         sendResponse({
           ok: true,
@@ -938,15 +1005,67 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return;
       }
 
-      if (msg.op === "status") {
-        const res = await callWorkerRpc("status", {
-          autoResume: Boolean(msg.autoResume),
-          refreshGpu: Boolean(msg.refreshGpu),
-          verifiedRecord,
+      if (msg.op === "select") {
+        const res = await enqueueControl(async () => {
+          if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) {
+            hostState.modelKey = msg.modelKey;
+          }
+          if (msg.hydrateState && typeof msg.hydrateState === "object") {
+            mergeHostHydrateState(msg.hydrateState);
+          }
+          if (!worker) {
+            return { ok: true, modelKey: hostState.modelKey };
+          }
+          return await callWorkerRpc("select", { modelKey: hostState.modelKey });
         });
+        sendResponse(res || { ok: true, modelKey: hostState.modelKey });
+        return;
+      }
+
+      if (msg.op === "status") {
+        if (msg.hydrateState && typeof msg.hydrateState === "object") {
+          mergeHostHydrateState(msg.hydrateState);
+        }
         const nanoStatus = await checkChromeNanoAvailable();
+        // Fast path 1: If disabled and no worker is running, answer immediately without spawning a worker!
+        if (hostState.userDisabled && !worker) {
+          sendResponse({
+            ...buildFastStatusSnapshot({ loadingOverride: false }),
+            nano: nanoStatus,
+            deepAgentReady: true,
+            registry: MODEL_REGISTRY.getCounts(),
+          });
+          return;
+        }
+        // Fast path 2: If worker is actively downloading/compiling WebAssembly, NEVER block status for 120s!
+        if (lastProgressStage === "loading" && !hostState.userDisabled) {
+          sendResponse({
+            ...buildFastStatusSnapshot({ loadingOverride: true }),
+            nano: nanoStatus,
+            deepAgentReady: true,
+            registry: MODEL_REGISTRY.getCounts(),
+          });
+          return;
+        }
+        if (msg.hydrateState && typeof msg.hydrateState === "object") {
+          await callWorkerRpc(
+            "hydrate",
+            { ...hostState, force: Boolean(msg.hydrateState.force || hostState.userDisabled), verifiedRecord },
+            STATUS_RPC_TIMEOUT_MS
+          );
+        }
+        const res = await callWorkerRpc(
+          "status",
+          {
+            autoResume: hostState.userDisabled ? false : Boolean(msg.autoResume),
+            refreshGpu: Boolean(msg.refreshGpu),
+            verifiedRecord,
+          },
+          STATUS_RPC_TIMEOUT_MS
+        );
+        const finalStatus = (res && res.ok) ? res : buildFastStatusSnapshot();
         sendResponse({
-          ...(res || { ok: false }),
+          ...finalStatus,
           nano: nanoStatus,
           deepAgentReady: true,
           registry: MODEL_REGISTRY.getCounts(),
@@ -955,60 +1074,114 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "enable") {
-        if (lastProgressStage === "error") {
-          resetWorker("Respawning worker after previous load error");
-          if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
-          }
+        if (msg.hydrateState && typeof msg.hydrateState === "object") {
+          mergeHostHydrateState(msg.hydrateState);
         }
-        let res = await callWorkerRpc("enable", {
-          modelKey: msg.modelKey || null,
-          refreshGpu: Boolean(msg.refreshGpu),
-          verifiedRecord,
-        });
-        if (!res || !res.ok) {
-          resetWorker("Respawning worker after enable failure");
-          if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
+        const requestedPre = (msg.modelKey && HIGHER_MODELS[msg.modelKey])
+          ? msg.modelKey
+          : (hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? hostState.modelKey : null);
+        // Preemptively kill any different in-flight download before entering queue
+        if (lastProgressStage === "loading" && requestedPre && lastProgressModelKey && lastProgressModelKey !== requestedPre) {
+          resetWorker("Preempted previous download to enable " + requestedPre);
+        }
+        const res = await enqueueControl(async () => {
+          const requestedKey = requestedPre;
+          hostState.enabled = true;
+          hostState.userDisabled = false;
+          if (requestedKey) hostState.modelKey = requestedKey;
+
+          if (
+            lastProgressStage === "error" ||
+            (lastProgressStage === "loading" && requestedKey && lastProgressModelKey && lastProgressModelKey !== requestedKey)
+          ) {
+            resetWorker("Respawning worker before enabling " + (requestedKey || "selected model"));
           }
-          res = await callWorkerRpc("enable", {
-            modelKey: msg.modelKey || null,
+          await callWorkerRpc("hydrate", { ...hostState, force: true, verifiedRecord });
+          let enableRes = await callWorkerRpc("enable", {
+            modelKey: requestedKey,
             refreshGpu: Boolean(msg.refreshGpu),
             verifiedRecord,
           });
-        }
+          if (!enableRes || !enableRes.ok) {
+            resetWorker("Respawning worker after enable failure");
+            await callWorkerRpc("hydrate", { ...hostState, force: true, verifiedRecord });
+            enableRes = await callWorkerRpc("enable", {
+              modelKey: requestedKey,
+              refreshGpu: Boolean(msg.refreshGpu),
+              verifiedRecord,
+            });
+          }
+          if (enableRes && enableRes.ok && enableRes.modelKey) {
+            hostState.modelKey = enableRes.modelKey;
+          }
+          return enableRes;
+        });
         sendResponse(res);
         return;
       }
 
       if (msg.op === "switch") {
-        if (lastProgressStage === "loading" || lastProgressStage === "error") {
-          resetWorker("Aborted stalled download to switch model");
-          if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
-          }
+        const newKey = msg.modelKey;
+        if (!newKey || !HIGHER_MODELS[newKey]) {
+          sendResponse({ ok: false, error: "Unknown model: " + newKey });
+          return;
         }
-        let res = await callWorkerRpc("switch", { modelKey: msg.modelKey });
-        if (!res || !res.ok) {
-          resetWorker("Respawning worker after switch failure");
-          if (msg.hydrateState && typeof msg.hydrateState === "object") {
-            await callWorkerRpc("hydrate", { ...msg.hydrateState, verifiedRecord });
-          }
-          res = await callWorkerRpc("switch", { modelKey: msg.modelKey });
+        // HARD PREEMPT: If another model is currently downloading/compiling, terminate worker immediately
+        // so switching models takes <2s instead of waiting behind a busy WebLLM download!
+        if (
+          lastProgressStage === "error" ||
+          (lastProgressStage === "loading" && lastProgressModelKey && lastProgressModelKey !== newKey)
+        ) {
+          resetWorker("Preempted previous download to switch to " + newKey);
         }
+        const res = await enqueueControl(async () => {
+          hostState.enabled = true;
+          hostState.userDisabled = false;
+          hostState.modelKey = newKey;
+
+          if (
+            lastProgressStage === "error" ||
+            (lastProgressStage === "loading" && lastProgressModelKey && lastProgressModelKey !== newKey)
+          ) {
+            resetWorker("Aborted previous download to switch to " + newKey);
+          }
+          await callWorkerRpc("hydrate", { ...hostState, force: true, verifiedRecord });
+          let switchRes = await callWorkerRpc("switch", { modelKey: newKey });
+          if (!switchRes || !switchRes.ok) {
+            resetWorker("Respawning worker after switch failure");
+            await callWorkerRpc("hydrate", { ...hostState, force: true, verifiedRecord });
+            switchRes = await callWorkerRpc("switch", { modelKey: newKey });
+          }
+          return switchRes;
+        });
         sendResponse(res);
         return;
       }
 
       if (msg.op === "disable") {
-        if (lastProgressStage === "loading") {
-          resetWorker("Download cancelled by user");
-          sendResponse({ ok: true });
-          return;
+        // HARD PREEMPTIVE CANCEL — NEVER wait behind enqueueControl or a busy downloading worker!
+        hostState.enabled = false;
+        hostState.userDisabled = true;
+        if (msg.hydrateState && msg.hydrateState.modelKey && HIGHER_MODELS[msg.hydrateState.modelKey]) {
+          hostState.modelKey = msg.hydrateState.modelKey;
         }
-        const res = await callWorkerRpc("disable");
-        sendResponse(res);
+        // Terminate worker immediately (stops any download & settles any blocked RPC in <1ms)
+        resetWorker("Disabled by user");
+        broadcastRuntime({
+          type: "PB_HIGHER_PROGRESS",
+          stage: "disabled",
+          modelKey: hostState.modelKey,
+          modelLabel: hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? HIGHER_MODELS[hostState.modelKey].label : null,
+          progress: 0,
+          text: "AI disabled by user.",
+        });
+        sendResponse({ ok: true, enabled: false, userDisabled: true, modelKey: hostState.modelKey });
         return;
+      }
+
+      if (msg.hydrateState && typeof msg.hydrateState === "object") {
+        mergeHostHydrateState(msg.hydrateState);
+        await callWorkerRpc("hydrate", { ...hostState, force: Boolean(msg.hydrateState.force), verifiedRecord });
       }
 
       if (msg.op === "ask") {
@@ -1067,6 +1240,7 @@ export function resetWorker(reason = "Resetting AI worker") {
   worker = null;
   lastProgressStage = null;
   lastProgressModelKey = null;
+  lastProgressPayload = null;
   if (prev) {
     try {
       prev.terminate();

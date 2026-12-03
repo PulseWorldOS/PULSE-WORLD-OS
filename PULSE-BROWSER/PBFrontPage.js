@@ -1142,7 +1142,7 @@ function getWebGLRendererFallback() {
   }
 }
 
-async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
+async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
@@ -1207,8 +1207,8 @@ async function initWebGPUCompute() {
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
 
-  // Runs the 8 GB probe once using the existing adapter & merges any verified runtime VRAM
-  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: true });
+  // Safe non-destructive GPU detection (never runs an 8 GB VRAM stress probe)
+  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: false });
 
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
@@ -2613,7 +2613,6 @@ function getNextBiggerModelKey(currentKey) {
 
 function getHighRamWarningText(modelEntry, gpu) {
   if (!modelEntry || (!modelEntry.highRam && (modelEntry.vramMinMB || 0) < 4000)) return "";
-  if (gpuCapabilitySize <= modelEntry.vramMinMB) gpuCapabilitySize = modelEntry.vramMinMB;
   const gb = (modelEntry.vramMinMB / 1000).toFixed(1);
   const vramNote = (gpu && gpu.supported && gpu.vramMB && modelEntry.vramMinMB > gpu.vramMB)
     ? ` (exceeds detected ${gpu.vramMB}MB buffer)`
@@ -2622,6 +2621,17 @@ function getHighRamWarningText(modelEntry, gpu) {
     return `⚠️ Very High RAM/VRAM (~${gb} GB)${vramNote} — only for high-memory workstations; lighter PCs may lag or fail.`;
   }
   return `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — great for heavy decisions, may slow down lighter devices.`;
+}
+
+function syncHigherTitle(statusOrInfo) {
+  const titleEl = document.getElementById("CognitionTitle");
+  if (!titleEl || !statusOrInfo) return;
+  const label = statusOrInfo.modelLabel || statusOrInfo.recommendedLabel || "Choose Your Partner";
+  if (statusOrInfo.userDisabled || statusOrInfo.enabled === false) {
+    titleEl.textContent = `🌐 AI Overmind [AI Off • ${label}]`;
+  } else {
+    titleEl.textContent = `🌐 AI Overmind [${label}]`;
+  }
 }
 
 function renderHigherStatusPanel(status, checkingText) {
@@ -2700,11 +2710,14 @@ function renderHigherStatusPanel(status, checkingText) {
     )}</b> available)`;
     stateColor = "#ffbe76";
   } else {
-    stateText = `⏸️ AI Off • Recommended: <b>${escapeHTML(
-      status.recommendedLabel
+    const pickedLabel = status.modelLabel || status.recommendedLabel;
+    const labelKind = status.modelKey && status.modelKey !== status.recommendedKey ? "Selected" : "Recommended";
+    stateText = `⏸️ AI Off • ${labelKind}: <b>${escapeHTML(
+      pickedLabel
     )}</b>`;
     stateColor = "#bfefff";
   }
+  syncHigherTitle(status);
 
   const models = Array.isArray(status.models) ? status.models : [];
   const safeBudgetMB = gpu.supported
@@ -2730,9 +2743,11 @@ function renderHigherStatusPanel(status, checkingText) {
 
     const supportsF16 = gpu.hasF16 !== false;
 
-    // Hide bloated f32 duplicates on f16-capable GPUs (keep f32 only if GPU lacks shader-f16)
+    // Hide bloated f32 duplicates on f16-capable GPUs, EXCEPT always keep the currently selected/active model visible
+    // so <select> never silently falls back to option #1 (Phi 3.5 Vision) while a different model is loaded!
     const visibleModels = models
       .filter((m) => {
+        if (m.key === status.modelKey) return true;
         const isF32 = /f32/i.test(m.id || m.key);
         if (supportsF16 && isF32) return false;
         return true;
@@ -2742,6 +2757,18 @@ function renderHigherStatusPanel(status, checkingText) {
         const nameB = b.name || b.label || b.id || b.key || '';
         return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
       });
+
+  const hasActiveOpt = visibleModels.some((m) => m.key === status.modelKey);
+  if (!hasActiveOpt && status.modelKey) {
+    visibleModels.unshift({
+      key: status.modelKey,
+      id: status.modelKey,
+      label: status.modelLabel || status.modelKey,
+      vramMinMB: 0,
+      role: "General",
+      group: "featured",
+    });
+  }
 
   // Top 5 highest-capability models that safely fit this GPU, with Phi-3.5 Vision pinned at #1!
   const fittingModels = visibleModels
@@ -2888,6 +2915,9 @@ function renderHigherStatusPanel(status, checkingText) {
   const warnEl = document.getElementById("higherRamWarning");
 
   if (selectEl) {
+    if (status.modelKey && selectEl.value !== status.modelKey) {
+      selectEl.value = status.modelKey;
+    }
     selectEl.onchange = () => {
       const picked = models.find((m) => m.key === selectEl.value);
       if (tipEl) {
@@ -2903,33 +2933,54 @@ function renderHigherStatusPanel(status, checkingText) {
         warnEl.style.color = isExtreme ? "#ff6b81" : "#ffbe76";
         warnEl.style.display = warnMsg ? "block" : "none";
       }
+      // Remember user's preferred dropdown choice without triggering any background download
+      if (picked && !higherAIEnabled) {
+        chrome.runtime.sendMessage({ type: "PB_HIGHER_SELECT_MODEL", modelKey: picked.key }, () => {
+          void chrome.runtime.lastError;
+        });
+      }
     };
   }
 
   if (loadBtn && selectEl) {
     loadBtn.onclick = async () => {
       const chosen = selectEl.value;
-      if (!higherAIEnabled) {
-        await enableHigherAI(chosen);
-      } else {
-        await switchHigherModel(chosen);
+      loadBtn.disabled = true;
+      try {
+        if (!higherAIEnabled) {
+          await enableHigherAI(chosen);
+        } else {
+          await switchHigherModel(chosen);
+        }
+      } finally {
+        loadBtn.disabled = false;
       }
     };
   }
 
   if (biggerBtn && nextBiggerKey) {
     biggerBtn.onclick = async () => {
-    await switchHigherModel(nextBiggerKey);
+      biggerBtn.disabled = true;
+      try {
+        await switchHigherModel(nextBiggerKey);
+      } finally {
+        biggerBtn.disabled = false;
+      }
     };
   }
   if (toggleBtn) {
     toggleBtn.onclick = async () => {
-      if (status.enabled) {
-        disableHigherAI();
-        const refreshed = await checkHigherAIStatus(false);
-        if (refreshed) renderHigherStatusPanel(refreshed);
-      } else {
-        await enableHigherAI(selectEl ? selectEl.value : null);
+      toggleBtn.disabled = true;
+      try {
+        if (status.enabled) {
+          await disableHigherAI();
+          const refreshed = await checkHigherAIStatus(false);
+          if (refreshed) renderHigherStatusPanel(refreshed);
+        } else {
+          await enableHigherAI(selectEl ? selectEl.value : (status.modelKey || null));
+        }
+      } finally {
+        toggleBtn.disabled = false;
       }
     };
   }
@@ -2940,13 +2991,44 @@ function renderHigherStatusPanel(status, checkingText) {
 // Show download / loading progress in the Higher console status panel
 function showHigherProgress(info) {
   const { area, statusPanel } = ensureHigherConsoleContainers();
-  if (!area) return;
+  if (!area || !info) return;
+
+  if (info.stage === "disabled") {
+    higherAIEnabled = false;
+    const existingBar = document.getElementById("higherProgressBar");
+    if (existingBar) existingBar.remove();
+    hideHigherThinking();
+    if (higherLastStatus) {
+      higherLastStatus.enabled = false;
+      higherLastStatus.userDisabled = true;
+      higherLastStatus.loading = false;
+      higherLastStatus.ready = false;
+      higherLastStatus.error = null;
+      if (info.modelKey) higherLastStatus.modelKey = info.modelKey;
+      if (info.modelLabel) higherLastStatus.modelLabel = info.modelLabel;
+      renderHigherStatusPanel(higherLastStatus);
+    }
+    return;
+  }
+
+  // Ignore stale loading/ready events if user explicitly turned Higher AI off
+  if (higherLastStatus && higherLastStatus.userDisabled && !higherAIEnabled) {
+    return;
+  }
 
   if (info.stage === "loading" && higherLastStatus) {
+    higherLastStatus.enabled = true;
+    higherLastStatus.userDisabled = false;
     higherLastStatus.loading = true;
     higherLastStatus.ready = false;
     higherLastStatus.error = null;
+    if (info.modelKey) higherLastStatus.modelKey = info.modelKey;
     if (info.modelLabel) higherLastStatus.modelLabel = info.modelLabel;
+    syncHigherTitle(higherLastStatus);
+    const selectEl = document.getElementById("higherModelSelect");
+    if (selectEl && info.modelKey && selectEl.value !== info.modelKey) {
+      selectEl.value = info.modelKey;
+    }
     const stateEl = document.getElementById("higherStateLine");
     if (stateEl) {
       stateEl.style.color = "#ffd166";
@@ -2981,9 +3063,11 @@ function showHigherProgress(info) {
     higherAIEnabled = true;
     if (higherLastStatus) {
       higherLastStatus.enabled = true;
+      higherLastStatus.userDisabled = false;
       higherLastStatus.ready = true;
       higherLastStatus.loading = false;
       higherLastStatus.error = null;
+      if (info.modelKey) higherLastStatus.modelKey = info.modelKey;
       if (info.modelLabel) higherLastStatus.modelLabel = info.modelLabel;
       renderHigherStatusPanel(higherLastStatus);
     }
@@ -3008,10 +3092,23 @@ function showHigherProgress(info) {
   }
 }
 
-// Enable AI — sends message to background to detect GPU and load model
+// Enable AI — sends message to background to detect GPU and load chosen model
 async function enableHigherAI(modelKey) {
   const area = document.getElementById("consoleOvermindCognition");
-  renderHigherStatusPanel(null, "Checking your GPU and enabling right model…");
+  const existingStateEl = document.getElementById("higherStateLine");
+  const chosenEntry = higherLastStatus?.models?.find((m) => m.key === modelKey);
+  const chosenLabel = chosenEntry?.label || modelKey || "your chosen model";
+  if (existingStateEl && higherLastStatus) {
+    existingStateEl.style.color = "#ffd166";
+    existingStateEl.innerHTML = `⏳ Enabling: <b>${escapeHTML(chosenLabel)}</b>…`;
+    if (modelKey) {
+      higherLastStatus.modelKey = modelKey;
+      if (chosenEntry?.label) higherLastStatus.modelLabel = chosenEntry.label;
+      syncHigherTitle({ ...higherLastStatus, enabled: true, userDisabled: false });
+    }
+  } else {
+    renderHigherStatusPanel(null, "Checking your GPU and preparing your chosen model…");
+  }
   if (area) {
     appendHigherMessage(area, "🌐 Overmind", "🔍 Checking your GPU and preparing AI…", { persist: false });
   }
@@ -3045,12 +3142,24 @@ async function enableHigherAI(modelKey) {
   });
 }
 
-// Disable AI — tell background to unload the model
-function disableHigherAI() {
-  chrome.runtime.sendMessage({ type: "PB_HIGHER_DISABLE" }, () => { void chrome.runtime.lastError; });
+// Disable AI — await background unload & persistent Off state so it NEVER re-enables on its own
+async function disableHigherAI() {
   higherAIEnabled = false;
+  if (higherLastStatus) {
+    higherLastStatus.enabled = false;
+    higherLastStatus.userDisabled = true;
+    higherLastStatus.loading = false;
+    higherLastStatus.ready = false;
+  }
   const bar = document.getElementById("higherProgressBar");
   if (bar) bar.remove();
+  hideHigherThinking();
+  await new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_HIGHER_DISABLE" }, () => {
+      void chrome.runtime.lastError;
+      resolve();
+    });
+  });
   const area = document.getElementById("consoleOvermindCognition");
   if (area) appendHigherMessage(area, "🌐 Overmind", "AI disabled. Model unloaded to free memory.", { persist: false });
 }
@@ -3198,51 +3307,59 @@ async function checkHigherAIStatus(autoResume = true) {
   });
 }
 
-// Run on every tab start (and when switching to Higher AI) — works even when SW is already running
+// Run on every tab start (and when switching to Higher AI) — works even when SW is already running.
+// Respects user's Off state and hand-picked model choice (never forces an unsolicited download).
+let higherInitInFlight = null;
 async function initHigherAIConsoleOnTabStart(autoEnableIfSupported = false) {
-  await hydrateHigherHistoryOnce();
-  renderHigherStatusPanel(null, "Checking GPU & enabling right model…");
+  if (higherInitInFlight) return higherInitInFlight;
+  higherInitInFlight = (async () => {
+    await hydrateHigherHistoryOnce();
+    renderHigherStatusPanel(null, "Checking AI status…");
 
-  // Deliver any reply that finished while the tab was reloading/closed
-  try {
-    const store = await chrome.storage.local.get(["higherLastReply", "higherLastDeliveredReplyId", "higherPendingRequest"]);
-    const last = store.higherLastReply;
-    if (last && last.id != null && last.prompt && last.id !== store.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
-      showHigherReply({
-        id: last.id,
-        text: last.text,
-        prompt: last.prompt,
-      });
-    } else if (store.higherPendingRequest && store.higherPendingRequest.startedAt && (Date.now() - store.higherPendingRequest.startedAt) < 10 * 60 * 1000) {
-      higherThinkingStartedAt = store.higherPendingRequest.startedAt;
-      showHigherThinking("🧠 AI Overmind is finishing your previous request…");
+    // Deliver any reply that finished while the tab was reloading/closed
+    try {
+      const store = await chrome.storage.local.get(["higherLastReply", "higherLastDeliveredReplyId", "higherPendingRequest"]);
+      const last = store.higherLastReply;
+      if (last && last.id != null && last.prompt && last.id !== store.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
+        showHigherReply({
+          id: last.id,
+          text: last.text,
+          prompt: last.prompt,
+        });
+      } else if (store.higherPendingRequest && store.higherPendingRequest.startedAt && (Date.now() - store.higherPendingRequest.startedAt) < 10 * 60 * 1000) {
+        higherThinkingStartedAt = store.higherPendingRequest.startedAt;
+        showHigherThinking("🧠 AI Overmind is finishing your previous request…");
+      }
+    } catch (_) {}
+
+    let status = await checkHigherAIStatus(true);
+    if (!status) {
+      renderHigherStatusPanel(null, "Waking PulseCompanion service worker & checking GPU…");
+      await new Promise((r) => setTimeout(r, 500));
+      status = await checkHigherAIStatus(true);
     }
-  } catch (_) {}
+    if (!status) {
+      renderHigherStatusPanel(null, "PulseCompanion service worker unavailable — click 🧠 to retry.");
+      return;
+    }
 
-  let status = await checkHigherAIStatus(true);
-  if (!status) {
-    renderHigherStatusPanel(null, "Waking PulseCompanion service worker & checking GPU…");
-    await new Promise((r) => setTimeout(r, 500));
-    status = await checkHigherAIStatus(true);
-  }
-  if (!status) {
-    renderHigherStatusPanel(null, "PulseCompanion service worker unavailable — click 🧠 to retry.");
-    return;
-  }
+    renderHigherStatusPanel(status);
 
-  renderHigherStatusPanel(status);
+    // Only auto-enable if caller explicitly opted in AND user did NOT turn AI off;
+    // always preserve user's hand-picked modelKey over recommendedKey!
+    if (!status.enabled && !status.userDisabled && status.gpuInfo?.supported && autoEnableIfSupported) {
+      await enableHigherAI(status.modelKey || status.recommendedKey);
+      return;
+    }
 
-  // If still not enabled and GPU is supported (and user didn't explicitly turn AI off),
-  // enable the right model automatically when requested (or on user click)
-  if (!status.enabled && !status.userDisabled && status.gpuInfo?.supported && autoEnableIfSupported) {
-    await enableHigherAI(status.recommendedKey);
-    return;
-  }
-
-  // If actively downloading in background, restore progress bar immediately
-  if (status.loading && status.lastProgress) {
-    showHigherProgress(status.lastProgress);
-  }
+    // If actively downloading in background (and not disabled), restore progress bar immediately
+    if (status.enabled && !status.userDisabled && status.loading && status.lastProgress) {
+      showHigherProgress(status.lastProgress);
+    }
+  })().finally(() => {
+    higherInitInFlight = null;
+  });
+  return higherInitInFlight;
 }
 
 // Switch to a different model (e.g. a bigger Qwen model)
@@ -4065,168 +4182,23 @@ function getReadableName(url) {
 }
 
 /**
- * Probes usable dedicated VRAM by allocating chunks and timing a compute shader pass
- * until an Out-Of-Memory error or PCIe system RAM spillover spike occurs.
- *
- * @param {Object} options
- * @param {number} [options.maxProbeGB=16] - Stop probing once this amount is verified.
- * @param {number} [options.chunkMB=256] - Size of each allocation step in MB.
- * @param {number} [options.spikeFactor=3.5] - Multiplier over baseline time that signals RAM spillover.
- * @returns {Promise<{estimatedGB: number, reason: string}>}
+ * Non-destructive GPU VRAM estimator (replaces legacy 8 GB allocation stress loop that
+ * triggered DXGI_ERROR_DEVICE_REMOVED on Windows and froze low/mid VRAM GPUs).
  */
-
 async function probeUsableVRAM({
-  maxProbeGB = 8,
-  chunkMB = 256,
-  spikeFactor = 3.5,
+  maxProbeGB = 4,
 } = {}) {
   if (!navigator.gpu) {
     throw new Error("WebGPU is not supported in this browser.");
   }
-  // 1. Detect Windows once at startup
-  const isWindows = navigator.userAgentData?.platform === "Windows" || 
-                    /Windows/i.test(navigator.userAgent);
-  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
-  const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
-  const adapter = await navigator.gpu.requestAdapter(adapterOptions);
-  if (!adapter) {
-    throw new Error("No WebGPU adapter found.");
+  const cap = await detectGPUCapacity(null, { runProbe: false });
+  if (!cap || !cap.supported) {
+    throw new Error(cap?.reason || "No WebGPU adapter found.");
   }
-
-  // Request higher buffer limits if the hardware supports them
-  const maxBufferSize = Math.min(
-    adapter.limits.maxBufferSize,
-    1024 * 1024 * 1024 // Cap single buffer at 1 GB for stability
-  );
-  const maxStorageBufferBindingSize = Math.min(
-    adapter.limits.maxStorageBufferBindingSize,
-    maxBufferSize
-  );
-
-  const device = await adapter.requestDevice({
-    requiredLimits: {
-      maxBufferSize,
-      maxStorageBufferBindingSize,
-    },
-  });
-
-  // Simple compute shader that reads and writes across a buffer to force physical allocation
-  const shaderModule = device.createShaderModule({
-    code: `
-      @group(0) @binding(0) var<storage, read_write> data: array<u32>;
-
-      @compute @workgroup_size(256)
-      fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-        let idx = id.x * 16u; // Stride across cache lines
-        if (idx < arrayLength(&data)) {
-          data[idx] = data[idx] + 1u;
-        }
-      }
-    `,
-  });
-
-  const pipeline = device.createComputePipeline({
-    layout: "auto",
-    compute: { module: shaderModule, entryPoint: "main" },
-  });
-
-  const chunkBytes = chunkMB * 1024 * 1024;
-  if (chunkBytes > maxStorageBufferBindingSize) {
-    throw new Error(`chunkMB (${chunkMB}MB) exceeds device maxStorageBufferBindingSize.`);
-  }
-
-  const numElements = chunkBytes / 4;
-  const workgroups = Math.ceil(numElements / (256 * 16));
-
-  const buffers = [];
-  const bindGroups = [];
-  let baselinePerChunkMs = null;
-  let allocatedMB = 0;
-  let stopReason = "Reached maxProbeGB limit";
-
-  // Helper to run one compute pass across ALL currently allocated buffers
-  async function runTouchPass() {
-    const encoder = device.createCommandEncoder();
-    const pass = encoder.beginComputePass();
-    pass.setPipeline(pipeline);
-
-    for (const bg of bindGroups) {
-      pass.setBindGroup(0, bg);
-      pass.dispatchWorkgroups(workgroups);
-    }
-
-    pass.end();
-    const start = performance.now();
-    device.queue.submit([encoder.finish()]);
-    await device.queue.onSubmittedWorkDone();
-    return performance.now() - start;
-  }
-
-  try {
-    // Warm up the shader pipeline once so JIT compilation doesn't skew timing
-    const warmupBuf = device.createBuffer({
-      size: 1024,
-      usage: GPUBufferUsage.STORAGE,
-    });
-    bindGroups.push(
-      device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: warmupBuf } }],
-      })
-    );
-    await runTouchPass();
-    bindGroups.pop();
-    warmupBuf.destroy();
-
-    // Main allocation & timing loop
-    while (allocatedMB < maxProbeGB * 1024) {
-      device.pushErrorScope("out-of-memory");
-
-      const buffer = device.createBuffer({
-        size: chunkBytes,
-        usage: GPUBufferUsage.STORAGE,
-      });
-
-      const bindGroup = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer } }],
-      });
-
-      buffers.push(buffer);
-      bindGroups.push(bindGroup);
-
-      // Force physical memory commit and time the pass
-      const elapsedMs = await runTouchPass();
-
-      const oomError = await device.popErrorScope();
-      if (oomError) {
-        stopReason = "Driver Out-Of-Memory error";
-        break;
-      }
-
-      const perChunkMs = elapsedMs / buffers.length;
-
-      // Establish baseline after the 2nd chunk (avoids cold-start noise)
-      if (buffers.length === 2) {
-        baselinePerChunkMs = perChunkMs;
-      } else if (baselinePerChunkMs !== null && perChunkMs > baselinePerChunkMs * spikeFactor) {
-        stopReason = `PCIe RAM spillover detected (${perChunkMs.toFixed(2)}ms/chunk vs ${baselinePerChunkMs.toFixed(2)}ms baseline)`;
-        break;
-      }
-
-      allocatedMB += chunkMB;
-    }
-  } finally {
-    // Always free all VRAM immediately after probing
-    for (const buf of buffers) {
-      buf.destroy();
-    }
-    device.destroy();
-  }
-
+  const cappedMB = Math.min(cap.vramMB || 1024, maxProbeGB * 1024);
   return {
-    estimatedGB: Number((allocatedMB / 1024).toFixed(2)),
-    reason: stopReason,
+    estimatedGB: Number((cappedMB / 1024).toFixed(2)),
+    reason: "Safe non-destructive WebGPU limit check (no VRAM stress allocation)",
   };
 }
 
@@ -4745,8 +4717,8 @@ let socketsRunOnce = false;
     const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
     const identityName = document.getElementById("identityName");
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
-    // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-    initHigherAIConsoleOnTabStart(true);
+    // [Phase 2+] Check GPU status & resume ONLY if user previously enabled a model (never auto-download if Off/unpicked)
+    initHigherAIConsoleOnTabStart(false);
     
     if (!MyPulseIdentity) {
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
@@ -4793,11 +4765,9 @@ let socketsRunOnce = false;
     HigherStatusPanel = document.getElementById("higherStatusPanel");
     const Panel = await chrome.storage.local.get(["HigherPanelShown"]);
     HigherPanelShown = Panel.HigherPanelShown ?? true;
-    const status = await checkHigherAIStatus(false);
     CognitionTitle = document.getElementById("CognitionTitle");
-    if (CognitionTitle && status) {
-      const showUS = `[${status.modelLabel}]`;
-      CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
+    if (CognitionTitle && higherLastStatus) {
+      syncHigherTitle(higherLastStatus);
     }
 
     if (HigherAuthorityShown) {
@@ -9770,7 +9740,7 @@ if (MemoryWipe) {
       });
       await pbRenderCacheList2();
     }, 500);
-    initHigherAIConsoleOnTabStart(true);
+    initHigherAIConsoleOnTabStart(false);
   });
 
 }

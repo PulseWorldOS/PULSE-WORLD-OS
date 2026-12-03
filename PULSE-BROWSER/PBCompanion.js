@@ -1623,6 +1623,44 @@ let higherUserDisabled = false;
 let higherActiveModelKey = null;
 let higherGpuInfo = null;
 let higherOffscreenCreating = null;
+let higherControlQueue = Promise.resolve();
+
+function enqueueHigherControl(fn) {
+  const run = higherControlQueue.then(fn, fn);
+  higherControlQueue = run.catch(() => {});
+  return run;
+}
+
+function canUseHigherOffscreen() {
+  return typeof chrome !== "undefined" && Boolean(chrome.offscreen && chrome.offscreen.createDocument);
+}
+
+async function hasLiveHigherOffscreen() {
+  if (!canUseHigherOffscreen()) return false;
+  try {
+    if (typeof chrome.runtime.getContexts === "function") {
+      const contexts = await chrome.runtime.getContexts({
+        contextTypes: ["OFFSCREEN_DOCUMENT"],
+        documentUrls: [chrome.runtime.getURL("PBHigherAI.html")],
+      });
+      return Boolean(contexts && contexts.length > 0);
+    }
+  } catch (_) {}
+  return false;
+}
+
+function persistHigherState(patch) {
+  return new Promise((resolve) => {
+    try {
+      chrome.storage.local.set(patch, () => {
+        void chrome.runtime.lastError;
+        resolve();
+      });
+    } catch (_) {
+      resolve();
+    }
+  });
+}
 
 // ============================================================================
 //  SHARED DUAL-AI CONTEXT BUS (Prime Nano <-> Higher AI <-> DeepAgents Swarm)
@@ -1962,11 +2000,11 @@ function deliverHigherReply(payload) {
 async function callHigherAI(MyLowerIntellect, explicitId) {
   await higherInitStoragePromise;
   const id = explicitId || (++higherReqCounter);
-  if (!higherEnabled) {
+  if (!higherEnabled || higherUserDisabled) {
     deliverHigherReply({
       id,
       prompt: MyLowerIntellect || null,
-      text: "⚠️ AI is not enabled yet. Click the Enable button to download and start the model first.",
+      text: "⚠️ AI is currently turned off. Click Enable or Load to start your chosen model first.",
       error: true,
     });
     return;
@@ -1983,17 +2021,26 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
   // Prefer the dedicated Offscreen + Web Worker AI host (isolated from SW & Earner)
   await sharedAIContextInitPromise;
   const sharedContextBlock = formatSharedAIContext(sharedAIContextEntries, { maxChars: 1800 });
-  const offscreenRes = await sendToOffscreenAI("ask", {
-    promptId: id,
-    prompt: MyLowerIntellect || null,
-    sharedContext: sharedContextBlock,
-    hydrateState: {
-      enabled: higherEnabled,
-      userDisabled: higherUserDisabled,
-      modelKey: higherActiveModelKey,
-    },
-  });
-  if (offscreenRes && offscreenRes.ok) {
+  if (canUseHigherOffscreen()) {
+    const offscreenRes = await sendToOffscreenAI("ask", {
+      promptId: id,
+      prompt: MyLowerIntellect || null,
+      sharedContext: sharedContextBlock,
+      hydrateState: {
+        enabled: higherEnabled,
+        userDisabled: higherUserDisabled,
+        modelKey: higherActiveModelKey,
+      },
+    });
+    if (offscreenRes && offscreenRes.ok) {
+      return;
+    }
+    deliverHigherReply({
+      id,
+      prompt: MyLowerIntellect || null,
+      text: "⚠️ AI Overmind host could not accept request: " + (offscreenRes?.error || "Offscreen worker busy or unavailable"),
+      error: true,
+    });
     return;
   }
 
@@ -2955,8 +3002,8 @@ async function initWebGPUCompute() {
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
 
-  // Runs the 8 GB probe once using the existing adapter & merges any verified runtime VRAM
-  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: true });
+  // Safe non-destructive GPU capacity check (never runs an 8 GB VRAM stress probe)
+  const GPUCapacity = await detectGPUCapacity(false);
 
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
@@ -3461,6 +3508,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   // Keep SW fallback state fresh when Offscreen AI host emits progress/replies
   if (msg.type === "PB_HIGHER_PROGRESS") {
+    if (msg.stage === "disabled") {
+      higherEngineLoading = false;
+      higherEngineReady = false;
+      higherLastProgress = null;
+      return;
+    }
+    // Ignore stale loading/ready ticks if user already turned Higher AI off
+    if (higherUserDisabled || !higherEnabled) {
+      return;
+    }
     higherLastProgress = msg;
     if (msg.stage === "ready") {
       higherEngineReady = true;
@@ -3571,24 +3628,82 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     // ---- Phase 2: On-Demand AI Enable / Status / Model Switch ----
 
+    case "PB_HIGHER_SELECT_MODEL": {
+      const pickedKey = msg.modelKey;
+      if (!pickedKey || !HIGHER_MODELS[pickedKey]) {
+        sendResponse({ ok: false, error: "Unknown model: " + pickedKey });
+        break;
+      }
+      enqueueHigherControl(async () => {
+        await higherInitStoragePromise;
+        // Save user's hand-picked model preference without enabling or starting any download
+        if (!higherEnabled || (!higherEngineLoading && !higherEngineReady)) {
+          higherActiveModelKey = pickedKey;
+          await persistHigherState({ higherActiveModelKey: pickedKey });
+          if (await hasLiveHigherOffscreen()) {
+            await sendToOffscreenAI("select", {
+              modelKey: pickedKey,
+              hydrateState: {
+                enabled: higherEnabled,
+                userDisabled: higherUserDisabled,
+                modelKey: higherActiveModelKey,
+              },
+            });
+          }
+        }
+        sendResponse({ ok: true, modelKey: higherActiveModelKey || pickedKey });
+      });
+      return true;
+    }
+
     case "PB_HIGHER_ENABLE": {
-      (async () => {
+      enqueueHigherControl(async () => {
         try {
           await higherInitStoragePromise;
-          const offRes = await sendToOffscreenAI("enable", { modelKey: msg.modelKey || null });
-          if (offRes && offRes.ok) {
-            higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
-            higherActiveModelKey = offRes.modelKey;
-            higherEnabled = true;
-            higherUserDisabled = false;
-            safeStorageSet({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: offRes.modelKey });
-            sendResponse(offRes);
+          // Always honor explicit choice first, then saved hand-picked model, NEVER overturning it
+          const requestedKey = (msg.modelKey && HIGHER_MODELS[msg.modelKey])
+            ? msg.modelKey
+            : (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey] ? higherActiveModelKey : null);
+
+          higherEnabled = true;
+          higherUserDisabled = false;
+          if (requestedKey) higherActiveModelKey = requestedKey;
+          await persistHigherState({
+            higherEnabled: true,
+            higherUserDisabled: false,
+            ...(requestedKey ? { higherActiveModelKey: requestedKey } : {}),
+          });
+
+          if (canUseHigherOffscreen()) {
+            const offRes = await sendToOffscreenAI("enable", {
+              modelKey: requestedKey,
+              hydrateState: {
+                enabled: true,
+                userDisabled: false,
+                modelKey: requestedKey,
+                force: true,
+              },
+            });
+            if (offRes && offRes.ok) {
+              higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
+              if (!higherUserDisabled && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
+                higherActiveModelKey = offRes.modelKey;
+                await persistHigherState({
+                  higherEnabled: true,
+                  higherUserDisabled: false,
+                  higherActiveModelKey: offRes.modelKey,
+                });
+              }
+              sendResponse(offRes);
+              return;
+            }
+            // Offscreen IS supported — never spin up a second duplicate SW engine!
+            sendResponse(offRes || { ok: false, error: "Offscreen AI host failed to enable model" });
             return;
           }
 
           const gpuInfo = await detectGPUCapacity(true);
-          const preferredKey = msg.modelKey || null;
-          const modelKey = pickModelForGPU(gpuInfo, preferredKey);
+          const modelKey = pickModelForGPU(gpuInfo, requestedKey);
           const changedModel = higherActiveModelKey && higherActiveModelKey !== modelKey;
           if (changedModel) {
             higherEngineEpoch++;
@@ -3597,9 +3712,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             higherEngineError = null;
           }
           higherActiveModelKey = modelKey;
-          higherEnabled = true;
-          higherUserDisabled = false;
-          safeStorageSet({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: modelKey });
+          await persistHigherState({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: modelKey });
           const entry = HIGHER_MODELS[modelKey];
           console.log(`🧠 AI enabled — GPU: ${gpuInfo.vramMB || "?"}MB — Model: ${entry.label}`);
           getHigherEngine().catch((err) => console.error("🧠 Pre-load failed:", err));
@@ -3615,56 +3728,91 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         } catch (err) {
           sendResponse({ ok: false, error: err.message || String(err) });
         }
-      })();
+      });
       return true;
     }
 
     case "PB_HIGHER_STATUS": {
       (async () => {
         await higherInitStoragePromise;
-        const offRes = await sendToOffscreenAI("status", {
-          autoResume: Boolean(msg.autoResume),
-          refreshGpu: Boolean(msg.refreshGpu),
-          hydrateState: {
-            enabled: higherEnabled,
-            userDisabled: higherUserDisabled,
-            modelKey: higherActiveModelKey,
-          },
-        });
-        if (offRes && offRes.ok) {
-          higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
-          higherActiveModelKey = offRes.modelKey || higherActiveModelKey;
-          higherEnabled = Boolean(offRes.enabled);
-          higherUserDisabled = Boolean(offRes.userDisabled);
-          sendResponse(offRes);
-          return;
+        // Wait briefly (max 150ms) for any quick transition without ever stalling behind a slow download
+        await Promise.race([
+          higherControlQueue.catch(() => {}),
+          new Promise((r) => setTimeout(r, 150)),
+        ]);
+
+        const offscreenAlive = await hasLiveHigherOffscreen();
+        const shouldQueryOffscreen = canUseHigherOffscreen() && (offscreenAlive || (higherEnabled && !higherUserDisabled));
+
+        if (shouldQueryOffscreen) {
+          const offRes = await sendToOffscreenAI("status", {
+            autoResume: (!higherUserDisabled && higherEnabled) ? Boolean(msg.autoResume) : false,
+            refreshGpu: Boolean(msg.refreshGpu),
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+              force: higherUserDisabled,
+            },
+          });
+          if (offRes && offRes.ok) {
+            higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
+            // Authoritative Off-state protection: stale offscreen response can NEVER undo userDisabled=true!
+            if (higherUserDisabled) {
+              const preferredKey = (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey])
+                ? higherActiveModelKey
+                : offRes.modelKey;
+              const preferredEntry = HIGHER_MODELS[preferredKey] || HIGHER_MODELS[offRes.recommendedKey];
+              sendResponse({
+                ...offRes,
+                enabled: false,
+                userDisabled: true,
+                ready: false,
+                loading: false,
+                modelKey: preferredKey,
+                modelLabel: preferredEntry ? preferredEntry.label : offRes.modelLabel,
+              });
+              return;
+            }
+            // Never overwrite a saved hand-picked model with recommendedKey while disabled
+            if (offRes.enabled && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
+              higherActiveModelKey = offRes.modelKey;
+            } else if (!higherActiveModelKey && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
+              higherActiveModelKey = offRes.modelKey;
+            }
+            sendResponse(offRes);
+            return;
+          }
         }
 
-        const gpuInfo = await detectGPUCapacity(true);
+        // Fast zero-overhead status path when Higher AI is Off (does not even spawn Offscreen/Worker!)
+        const gpuInfo = await detectGPUCapacity(Boolean(msg.refreshGpu));
         const recommendedKey = pickModelForGPU(gpuInfo, null);
-        const recommendedEntry = HIGHER_MODELS[recommendedKey];
-        const modelKey = higherActiveModelKey || recommendedKey;
+        const recommendedEntry = HIGHER_MODELS[recommendedKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
+        const modelKey = (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey])
+          ? higherActiveModelKey
+          : recommendedKey;
         const entry = HIGHER_MODELS[modelKey] || recommendedEntry;
 
-        if (msg.autoResume && higherEnabled && !higherUserDisabled && !higherEnginePromise && !higherEngineLoading) {
+        if (!canUseHigherOffscreen() && msg.autoResume && higherEnabled && !higherUserDisabled && !higherEnginePromise && !higherEngineLoading) {
           higherActiveModelKey = modelKey;
           getHigherEngine().catch((err) => console.error("🧠 Auto-resume failed:", err));
         }
 
         sendResponse({
           ok: true,
-          enabled: higherEnabled,
+          enabled: higherUserDisabled ? false : higherEnabled,
           userDisabled: higherUserDisabled,
-          ready: higherEngineReady,
-          loading: higherEngineLoading,
-          error: higherEngineError,
-          lastProgress: higherLastProgress,
+          ready: higherUserDisabled ? false : higherEngineReady,
+          loading: higherUserDisabled ? false : higherEngineLoading,
+          error: higherUserDisabled ? null : higherEngineError,
+          lastProgress: higherUserDisabled ? null : higherLastProgress,
           modelKey,
           modelLabel: entry.label,
           recommendedKey,
           recommendedLabel: recommendedEntry.label,
           gpuInfo,
-          models: serializeModelsList(),
+          models: serializeModelsList(gpuInfo),
         });
       })();
       return true;
@@ -3676,14 +3824,30 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: "Unknown model: " + newKey });
         break;
       }
-      (async () => {
-        const offRes = await sendToOffscreenAI("switch", { modelKey: newKey });
-        if (offRes && offRes.ok) {
-          higherActiveModelKey = newKey;
-          higherEnabled = true;
-          higherUserDisabled = false;
-          safeStorageSet({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: newKey });
-          sendResponse(offRes);
+      enqueueHigherControl(async () => {
+        await higherInitStoragePromise;
+        // Persist user's explicit switch IMMEDIATELY before awaiting offscreen so no race can overturn it
+        higherActiveModelKey = newKey;
+        higherEnabled = true;
+        higherUserDisabled = false;
+        await persistHigherState({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: newKey });
+
+        if (canUseHigherOffscreen()) {
+          const offRes = await sendToOffscreenAI("switch", {
+            modelKey: newKey,
+            hydrateState: {
+              enabled: true,
+              userDisabled: false,
+              modelKey: newKey,
+              force: true,
+            },
+          });
+          if (offRes && offRes.ok) {
+            sendResponse(offRes);
+            return;
+          }
+          // Offscreen IS supported — never spawn a duplicate CreateMLCEngine in the Service Worker!
+          sendResponse(offRes || { ok: false, error: "Offscreen AI host failed to switch model" });
           return;
         }
 
@@ -3691,30 +3855,47 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await unloadSWEngine();
         higherEngineError = null;
         higherLastProgress = null;
-        higherActiveModelKey = newKey;
-        higherEnabled = true;
-        higherUserDisabled = false;
-        safeStorageSet({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: newKey });
         const entry = HIGHER_MODELS[newKey];
         console.log(`🧠 Switching model to ${entry.label}`);
         getHigherEngine().catch((err) => console.error("🧠 Switch pre-load failed:", err));
         sendResponse({ ok: true, modelKey: newKey, modelLabel: entry.label });
-      })();
+      });
       return true;
     }
 
     case "PB_HIGHER_DISABLE":
       (async () => {
-        await sendToOffscreenAI("disable");
+        await higherInitStoragePromise;
+        // HARD PREEMPTIVE DISABLE: Never wait behind higherControlQueue (which could be waiting on a download)!
         higherEngineEpoch++;
         higherEnabled = false;
         higherUserDisabled = true;
-        await unloadSWEngine();
+        higherEngineReady = false;
+        higherEngineLoading = false;
         higherEngineError = null;
         higherLastProgress = null;
-        safeStorageSet({ higherEnabled: false, higherUserDisabled: true, higherPendingRequest: null });
+        await persistHigherState({ higherEnabled: false, higherUserDisabled: true, higherPendingRequest: null });
+
+        if (await hasLiveHigherOffscreen()) {
+          await sendToOffscreenAI("disable", {
+            hydrateState: {
+              enabled: false,
+              userDisabled: true,
+              modelKey: higherActiveModelKey,
+              force: true,
+            },
+          });
+        }
+        await unloadSWEngine();
+        broadcastHigherProgress({
+          stage: "disabled",
+          modelKey: higherActiveModelKey,
+          modelLabel: higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey] ? HIGHER_MODELS[higherActiveModelKey].label : null,
+          progress: 0,
+          text: "AI disabled by user.",
+        });
         console.log("🧠 AI disabled by user");
-        sendResponse({ ok: true });
+        sendResponse({ ok: true, enabled: false, userDisabled: true, modelKey: higherActiveModelKey });
       })();
       return true;
 

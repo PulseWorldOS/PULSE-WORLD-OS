@@ -28,6 +28,7 @@ let phase = "idle"; // idle | loading | ready | prefill | generating | error
 let errorText = null;
 let lastProgress = null;
 let activeModelKey = null;
+let loadingModelKey = null;
 let gpuInfo = null;
 let verifiedVramRecord = null;
 let activeEngine = null;
@@ -323,6 +324,7 @@ async function unloadCurrentEngine() {
   const prev = activeEngine;
   activeEngine = null;
   enginePromise = null;
+  loadingModelKey = null;
   ready = false;
   loading = false;
   generating = false;
@@ -344,13 +346,33 @@ async function ensureGPU(forceRefresh = false) {
 }
 
 async function startEngineLoad(modelKey) {
-  if (enginePromise) return enginePromise;
+  if (!enabled || userDisabled) {
+    throw new Error("Higher AI is disabled by user.");
+  }
 
   const chosenKey = (modelKey && HIGHER_MODELS[modelKey]) ? modelKey : (activeModelKey || HIGHER_DEFAULT_KEY);
   const entry = HIGHER_MODELS[chosenKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
+
+  // Reuse already-ready engine for the exact same model
+  if (activeEngine && ready && activeModelKey === chosenKey) {
+    return activeEngine;
+  }
+
+  // Coalesce duplicate in-flight load requests for the EXACT same model
+  if (enginePromise && loadingModelKey === chosenKey) {
+    return enginePromise;
+  }
+
+  // Switching away from a different in-flight or loaded model: cancel & unload first so two models NEVER download together
+  if (enginePromise || activeEngine) {
+    epoch++;
+    await unloadCurrentEngine();
+  }
+
   const myEpoch = ++epoch;
 
   activeModelKey = chosenKey;
+  loadingModelKey = chosenKey;
   ready = false;
   loading = true;
   phase = "loading";
@@ -358,6 +380,7 @@ async function startEngineLoad(modelKey) {
 
   broadcastProgress({
     stage: "loading",
+    epoch: myEpoch,
     modelKey: chosenKey,
     modelLabel: entry.label,
     progress: 0,
@@ -395,9 +418,10 @@ async function startEngineLoad(modelKey) {
     const gpu = await ensureGPU(false);
     let targetModelId = resolveModelIdForGPU(entry.id, gpu);
     const makeProgressCb = (labelSuffix = "") => (initProgress) => {
-      if (myEpoch !== epoch) return;
+      if (myEpoch !== epoch || userDisabled || !enabled) return;
       broadcastProgress({
         stage: "loading",
+        epoch: myEpoch,
         modelKey: chosenKey,
         modelLabel: entry.label + labelSuffix,
         progress: initProgress.progress ?? 0,
@@ -456,13 +480,14 @@ async function startEngineLoad(modelKey) {
         throw firstErr;
       }
     }
-    if (myEpoch !== epoch) {
+    if (myEpoch !== epoch || userDisabled || !enabled) {
       try {
         await engine.unload();
       } catch (_) {}
-      throw new Error("Model switch cancelled this load");
+      throw new Error("Model switch or disable cancelled this load");
     }
     activeEngine = engine;
+    loadingModelKey = null;
     ready = true;
     loading = false;
     phase = "ready";
@@ -476,6 +501,7 @@ async function startEngineLoad(modelKey) {
     });
     broadcastProgress({
       stage: "ready",
+      epoch: myEpoch,
       modelKey: chosenKey,
       modelLabel: entry.label,
       progress: 1,
@@ -485,9 +511,15 @@ async function startEngineLoad(modelKey) {
   })().catch((err) => {
     if (myEpoch === epoch) {
       enginePromise = null;
+      loadingModelKey = null;
       activeEngine = null;
       ready = false;
       loading = false;
+      if (userDisabled || !enabled) {
+        phase = "idle";
+        errorText = null;
+        return;
+      }
       phase = "error";
       const rawErr = err && err.message ? err.message : String(err);
       const isGpuOom = /DXGI_ERROR_DEVICE_REMOVED|0x887A0005|device.*lost|out[- ]of[- ]memory|allocation|createBuffer/i.test(rawErr);
@@ -503,6 +535,7 @@ async function startEngineLoad(modelKey) {
       }
       broadcastProgress({
         stage: "error",
+        epoch: myEpoch,
         modelKey: chosenKey,
         modelLabel: entry.label,
         text: "AI failed to load: " + errorText,
@@ -927,12 +960,42 @@ self.onmessage = async (event) => {
       if (msg.verifiedRecord && typeof msg.verifiedRecord === "object") {
         verifiedVramRecord = msg.verifiedRecord;
       }
-      if (!hydratedOnce && !enabled && !userDisabled && !activeModelKey) {
+      const force = Boolean(msg.force);
+      // Always honor explicit userDisabled=true from persistent storage so Off state can never be undone
+      if (msg.userDisabled === true && msg.enabled === false) {
+        epoch++;
+        enabled = false;
+        userDisabled = true;
+        lastProgress = null;
+        errorText = null;
+        phase = "idle";
+        if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) {
+          activeModelKey = msg.modelKey;
+        }
+        await unloadCurrentEngine();
+      } else if (force || !hydratedOnce) {
         if (typeof msg.enabled === "boolean") enabled = msg.enabled;
         if (typeof msg.userDisabled === "boolean") userDisabled = msg.userDisabled;
-        if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) activeModelKey = msg.modelKey;
+        if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) {
+          activeModelKey = msg.modelKey;
+        }
+      } else if (msg.modelKey && HIGHER_MODELS[msg.modelKey] && !activeModelKey) {
+        activeModelKey = msg.modelKey;
       }
       hydratedOnce = true;
+      const snap = await getStatusSnapshot(false);
+      post({ kind: "rpc", reqId, data: snap });
+      return;
+    }
+
+    if (msg.op === "select") {
+      const pickedKey = msg.modelKey;
+      if (pickedKey && HIGHER_MODELS[pickedKey]) {
+        // Remember user's chosen model without starting any download or overturning an active load
+        if (!loading && !ready) {
+          activeModelKey = pickedKey;
+        }
+      }
       const snap = await getStatusSnapshot(false);
       post({ kind: "rpc", reqId, data: snap });
       return;
@@ -954,8 +1017,13 @@ self.onmessage = async (event) => {
         verifiedVramRecord = msg.verifiedRecord;
       }
       const gpu = await ensureGPU(Boolean(msg.refreshGpu));
-      const targetKey = pickModelForGPU(gpu, msg.modelKey || null);
-      const changed = activeModelKey && activeModelKey !== targetKey;
+      // Honor explicit msg.modelKey first, then user's saved activeModelKey, NEVER overturning it with recommendedKey!
+      const preferred =
+        (msg.modelKey && HIGHER_MODELS[msg.modelKey])
+          ? msg.modelKey
+          : (activeModelKey && HIGHER_MODELS[activeModelKey] ? activeModelKey : null);
+      const targetKey = pickModelForGPU(gpu, preferred);
+      const changed = (activeModelKey && activeModelKey !== targetKey) || (loadingModelKey && loadingModelKey !== targetKey);
       if (changed) {
         epoch++;
         await unloadCurrentEngine();
@@ -991,6 +1059,22 @@ self.onmessage = async (event) => {
         post({ kind: "rpc", reqId, data: { ok: false, error: "Unknown model: " + newKey } });
         return;
       }
+      // If the exact requested model is already ready or loading, don't tear it down unnecessarily
+      if (enabled && !userDisabled && activeModelKey === newKey && (ready || (loading && loadingModelKey === newKey))) {
+        const entry = HIGHER_MODELS[newKey];
+        post({
+          kind: "rpc",
+          reqId,
+          data: {
+            ok: true,
+            modelKey: newKey,
+            modelLabel: entry.label,
+            ready,
+            loading,
+          },
+        });
+        return;
+      }
       epoch++;
       await unloadCurrentEngine();
       lastProgress = null;
@@ -1022,7 +1106,16 @@ self.onmessage = async (event) => {
       errorText = null;
       phase = "idle";
       await unloadCurrentEngine();
-      post({ kind: "rpc", reqId, data: { ok: true } });
+      const entry = activeModelKey && HIGHER_MODELS[activeModelKey] ? HIGHER_MODELS[activeModelKey] : null;
+      broadcastProgress({
+        stage: "disabled",
+        epoch,
+        modelKey: activeModelKey,
+        modelLabel: entry ? entry.label : null,
+        progress: 0,
+        text: "AI disabled by user.",
+      });
+      post({ kind: "rpc", reqId, data: { ok: true, enabled: false, userDisabled: true, modelKey: activeModelKey } });
       return;
     }
 

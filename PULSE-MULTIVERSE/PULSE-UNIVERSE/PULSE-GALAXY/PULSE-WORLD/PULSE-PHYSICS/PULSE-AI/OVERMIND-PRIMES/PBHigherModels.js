@@ -545,7 +545,7 @@ function resolveEntryForGPU(key, entry, supportsF16) {
 // Returns up to 8 top-fitting F16 models across distinct roles (Flagship, Coding, Reasoning, Vision, etc.)
 export function getRecommendedModelsForGPU(
   gpuInfo,
-  { reserveMB = 700, limit = 8 } = {}
+  { reserveMB = 700, limit = 8, excludeHeavyLegacy = false } = {}
 ) {
   if (!gpuInfo || !gpuInfo.supported) {
     return [HIGHER_FALLBACK_KEY];
@@ -565,9 +565,22 @@ export function getRecommendedModelsForGPU(
     }
   }
 
+  const isLegacyOrExtreme = (entry) =>
+    entry.role === "Legacy Heavy" ||
+    entry.role === "Workstation" ||
+    Boolean(entry.extremeRam) ||
+    (entry.vramMinMB || 0) >= 8000;
+
   const fitting = normalized
-    .filter(({ entry }) => (entry.vramMinMB || 0) <= budgetMB)
+    .filter(({ entry }) => {
+      if ((entry.vramMinMB || 0) > budgetMB) return false;
+      if (excludeHeavyLegacy && isLegacyOrExtreme(entry)) return false;
+      return true;
+    })
     .sort((a, b) => {
+      // Never push Legacy Heavy (13B) or Workstation (70B) ahead of modern curated models
+      const heavyDiff = (isLegacyOrExtreme(a.entry) ? 1 : 0) - (isLegacyOrExtreme(b.entry) ? 1 : 0);
+      if (heavyDiff !== 0) return heavyDiff;
       const featDiff =
         (b.entry.group === "featured" ? 1 : 0) - (a.entry.group === "featured" ? 1 : 0);
       if (featDiff !== 0) return featDiff;
@@ -816,6 +829,7 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
 // }
 
 export function pickModelForGPU(gpuInfo, preferredKey) {
+  // Always honor an explicit or previously hand-picked model choice — never overturn it
   if (preferredKey && HIGHER_MODELS[preferredKey]) return preferredKey;
   if (!gpuInfo || !gpuInfo.supported) return HIGHER_FALLBACK_KEY;
 
@@ -824,15 +838,23 @@ export function pickModelForGPU(gpuInfo, preferredKey) {
   // Constrained (< 2.5 GB, like Quadro 620): use ultra-light 0.5B fallback
   if (vram < 2500) return HIGHER_FALLBACK_KEY;
 
-  // Standard (2.5 GB - 6.9 GB): use default 1.5B
-  if (vram < 7000 && HIGHER_MODELS[HIGHER_DEFAULT_KEY]) {
+  // Standard (2.5 GB - 6.9 GB): use fast default 1.5B (or 3B on 4.5GB+)
+  if (vram < 4500 && HIGHER_MODELS[HIGHER_DEFAULT_KEY]) {
     return HIGHER_DEFAULT_KEY;
   }
+  if (vram < 7000 && HIGHER_MODELS["qwen-3b"]) {
+    return "qwen-3b";
+  }
 
-  // Powerhouse (7 GB+ probe): pick top-fitting high-capability model (e.g. 7B/8B)
+  // Powerhouse (7 GB+): default to a fast, modern, reliable model (Qwen 2.5 7B / Qwen 3 8B),
+  // NEVER auto-selecting Legacy Heavy 13B (11.8 GB) or Workstation 70B (31 GB) unless user picks it.
+  if (HIGHER_MODELS["qwen-7b"] && vram >= 5500) {
+    return "qwen-7b";
+  }
   const best = getRecommendedModelsForGPU(gpuInfo, {
     reserveMB: 700,
     limit: 1,
+    excludeHeavyLegacy: true,
   });
   return best[0] || HIGHER_DEFAULT_KEY;
 }

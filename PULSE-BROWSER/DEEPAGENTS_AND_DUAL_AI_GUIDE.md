@@ -7,7 +7,13 @@ This guide explains everything updated in PulseBrowser OS and PulseCoreMemory in
 ## 1. What Was Fixed & Upgraded
 
 ### A. Higher AI, WebGPU Safety, Cache Loads & Phi-3.5 Vision
-- **No more 8 GB VRAM crash (`DXGI_ERROR_DEVICE_REMOVED 0x887A0005`):** `detectGPUCapacity()` in `PULSE-BROWSER/PBHigherModels.js` now defaults to non-destructive hardware limit detection (`runProbe = false`). It reads WebGPU adapter limits, FP16 support, device memory, and verified history without stress-allocating 8 GB of buffers.
+- **No more 8 GB VRAM crash (`DXGI_ERROR_DEVICE_REMOVED 0x887A0005`):** `detectGPUCapacity()` in `PULSE-BROWSER/PBHigherModels.js`, `PBFrontPage.js`, `PBCompanion.js`, and `PBContent.js` now defaults to non-destructive hardware limit detection (`runProbe = false`). The legacy 8 GB stress allocation loop in `PBFrontPage.js` was also removed, and previewing 70B models no longer inflates the displayed GPU VRAM.
+- **User model choice is always respected (no 13B override or dual downloads):**
+  - Default GPU recommendations on 8 GB to 32 GB GPUs now pick fast modern models (such as `qwen-7b`), never forcing the 11.8 GB `Llama 2 13B` legacy model over a user's hand-picked model.
+  - Opening a new tab checks status cleanly and only resumes your already-enabled hand-picked model (never triggering unsolicited downloads when AI is Off).
+  - Strictly one WebLLM model loads at a time. Switching models immediately cancels any prior in-flight download, and `PBCompanion.js` never spins up a duplicate Service Worker engine alongside the offscreen worker.
+  - Clicking **Off** is preemptive and instant, persists `higherUserDisabled: true` before any status check can race, remembers your chosen model in the dropdown without downloading it, and stays 100% Off across reloads and new tabs.
+  - The top header (`#CognitionTitle`), status line, progress bar, and model dropdown all stay synced to the exact same active `modelKey` and `modelLabel`.
 - **No more mid-cache-load freezes:** `PULSE-BROWSER/PBHigherAIWorker.js` no longer forces an `8192` context window on laptops, mid-tier GPUs, or Vision models. Extended context is only used on 8 GB+ GPUs with ample headroom, and text models automatically retry with a compact `2048` context if VRAM gets tight.
 - **Verified VRAM promotion & crash demotion now persist:** Workers do not have `localStorage`, so `PBHigherAIWorker.js` now reports `vram_promote` and `vram_demote` events back to the offscreen host `PBHigherAI.js`, which saves verified hardware ceilings accurately using a consistent GPU signature.
 - **Accurate loading vs thinking status:** `PBFrontPage.js` now keeps the banner on `Waiting for model to finish loading...` until the model actually starts reading your prompt (`prefill`), resetting the thinking timer at inference time.

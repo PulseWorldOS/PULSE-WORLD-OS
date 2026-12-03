@@ -550,7 +550,7 @@ async function pulseGPUInspector(adapter, device) {
 }
 
 
-async function detectGPUCapacity(existingAdapter = null, { runProbe = true } = {}) {
+async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = {}) {
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
       return { supported: false, reason: "WebGPU not available" };
@@ -599,8 +599,8 @@ async function initWebGPUCompute() {
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
 
-  // Runs the 8 GB probe once using the existing adapter & merges any verified runtime VRAM
-  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: true });
+  // Safe non-destructive GPU capacity check (never runs an 8 GB VRAM stress probe)
+  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: false });
 
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
