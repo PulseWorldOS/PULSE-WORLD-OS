@@ -4,7 +4,10 @@
 //        + CNS / Binary / DualBand / Remote Endpoint (v31, PulseBand-aware)
 // ============================================================================
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
-
+const PULSE_PORT_SERVICE      = "https://port.serviceworker.net"; // PORT == FILES
+const PULSE_PORT_ORIGIN       = "https://port.pulseworld.net";  // FILES
+const PULSE_PORT_BINARY       = "https://port.binaryos.net";  // EMAILS
+const PULSE_TOUCH_COOKIE_NAMEV = "PulseTouchPassport.v35"; // upgraded: trust‑layer passport
 
 import { pulseband as PulseBand } from "../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-BAND/PULSE-BAND.js";
 import { initCheckBand } from "../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-BAND/PULSE-BAND-CHECK.js";
