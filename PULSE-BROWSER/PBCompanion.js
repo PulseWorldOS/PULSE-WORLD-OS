@@ -1930,16 +1930,18 @@ function getHigherEngine() {
 }
 
 const higherInitStoragePromise = new Promise((resolve) => {
-  chrome.storage.local.get(["higherEnabled", "higherUserDisabled", "higherActiveModelKey"], (res) => {
-    if (!chrome.runtime.lastError && res) {
-      if (res.higherEnabled) higherEnabled = true;
-      if (res.higherUserDisabled) higherUserDisabled = true;
-      if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
-        higherActiveModelKey = res.higherActiveModelKey;
+  if (chrome) {
+    chrome.storage.local.get(["higherEnabled", "higherUserDisabled", "higherActiveModelKey"], (res) => {
+      if (!chrome.runtime.lastError && res) {
+        if (res.higherEnabled) higherEnabled = true;
+        if (res.higherUserDisabled) higherUserDisabled = true;
+        if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
+          higherActiveModelKey = res.higherActiveModelKey;
+        }
       }
-    }
-    resolve();
-  });
+      resolve();
+    });
+  }
 });
 
 // Keep Higher AI offscreen host persistently alive during active sessions
