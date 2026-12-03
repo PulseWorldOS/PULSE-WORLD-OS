@@ -216,6 +216,16 @@ async function loadSwarmTasks() {
       }
     }
   } catch (_) {}
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(SWARM_TASKS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed)) {
+        swarmTasksCache = parsed;
+        return swarmTasksCache;
+      }
+    }
+  } catch (_) {}
   swarmTasksCache = [];
   return swarmTasksCache;
 }
@@ -227,6 +237,11 @@ async function saveSwarmTasks(tasks) {
       await chrome.storage.local.set({ [SWARM_TASKS_STORAGE_KEY]: swarmTasksCache });
     }
   } catch (_) {}
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(SWARM_TASKS_STORAGE_KEY, JSON.stringify(swarmTasksCache));
+    }
+  } catch (_) {}
   return swarmTasksCache;
 }
 
@@ -235,14 +250,28 @@ async function saveSwarmTasks(tasks) {
 // ============================================================================
 function broadcastRuntime(payload) {
   try {
-    chrome.runtime.sendMessage(payload, () => {
-      void chrome.runtime.lastError;
-    });
+    if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+      chrome.runtime.sendMessage(payload, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+  } catch (_) {}
+  try {
+    if (typeof globalThis !== "undefined" && typeof globalThis.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      globalThis.dispatchEvent(new CustomEvent("pb-higher-event", { detail: payload }));
+    }
   } catch (_) {}
 }
 
+function resolveHigherWorkerUrl() {
+  if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.getURL === "function") {
+    return chrome.runtime.getURL("PBHigherAIWorker.js");
+  }
+  return new URL("./PBHigherAIWorker.js", import.meta.url).href;
+}
+
 function createWorker() {
-  const w = new Worker(chrome.runtime.getURL("PBHigherAIWorker.js"), { type: "module" });
+  const w = new Worker(resolveHigherWorkerUrl(), { type: "module" });
 
   w.onmessage = (event) => {
     const msg = event.data;
@@ -869,8 +898,9 @@ if (typeof globalThis !== "undefined") {
 getOrCreateWorker();
 
 // ============================================================================
-//  MV3 RUNTIME MESSAGE ROUTER
+//  MV3 RUNTIME MESSAGE ROUTER (guarded for both Chrome Extension & Web Page use)
 // ============================================================================
+if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "pb-offscreen-ai") return;
 
@@ -1022,6 +1052,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   return true;
 });
+}
 
 function settleAllPendingRpcs(errorMessage) {
   for (const [id, entry] of pendingRpcs.entries()) {

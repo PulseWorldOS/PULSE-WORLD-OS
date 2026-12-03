@@ -315,14 +315,16 @@ async function runHigherAI(MyLowerIntellect, id) {
         const nowTs = Date.now();
         if (nowTs - lastEmitAt >= 120) {
           lastEmitAt = nowTs;
-          chrome.runtime.sendMessage({
-            type: "PB_HIGHER_STREAM",
-            id,
-            modelKey,
-            modelLabel: entry.label,
-            phase: "generating",
-            text: rawText,
-          }, () => { void chrome.runtime.lastError; });
+          if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+            chrome.runtime.sendMessage({
+              type: "PB_HIGHER_STREAM",
+              id,
+              modelKey,
+              modelLabel: entry.label,
+              phase: "generating",
+              text: rawText,
+            }, () => { void chrome.runtime.lastError; });
+          }
         }
       }
     }

@@ -146,16 +146,23 @@ if (!PulseRealm.__gpuWarmPath) {
 // ---------------------------------------------------------------------------
 // ATOMIC OPERATIONS — RUN ONLY ONCE
 // ---------------------------------------------------------------------------
+const hasSAB = typeof SharedArrayBuffer !== "undefined";
 if (!PulseRealm.__atomic.counter) {
-  PulseRealm.__atomic.counter = new Int32Array(new SharedArrayBuffer(4));
+  PulseRealm.__atomic.counter = new Int32Array(hasSAB ? new SharedArrayBuffer(4) : new ArrayBuffer(4));
   console.log("⚛️ Atomic Counter Initialized");
 } else {
   console.log("⚛️ Atomic Counter Already Exists — Skipping");
 }
 
 PulseRealm.atomicIncrement ??= () => {
-  Atomics.add(PulseRealm.__atomic.counter, 0, 1);
-  const v = Atomics.load(PulseRealm.__atomic.counter, 0);
+  let v;
+  if (hasSAB && PulseRealm.__atomic.counter.buffer instanceof SharedArrayBuffer) {
+    Atomics.add(PulseRealm.__atomic.counter, 0, 1);
+    v = Atomics.load(PulseRealm.__atomic.counter, 0);
+  } else {
+    PulseRealm.__atomic.counter[0] += 1;
+    v = PulseRealm.__atomic.counter[0];
+  }
   console.log("⚛️ [PULSEWORLD::Atomic] Counter:", v);
   return v;
 };
@@ -164,7 +171,7 @@ PulseRealm.atomicIncrement ??= () => {
 // SHAREDARRAYBUFFER — RUN ONLY ONCE
 // ---------------------------------------------------------------------------
 if (!PulseRealm.__sab.buffer) {
-  PulseRealm.__sab.buffer = new SharedArrayBuffer(1024);
+  PulseRealm.__sab.buffer = hasSAB ? new SharedArrayBuffer(1024) : new ArrayBuffer(1024);
   PulseRealm.__sab.view = new Uint8Array(PulseRealm.__sab.buffer);
   console.log("📡 SAB Initialized");
 } else {
