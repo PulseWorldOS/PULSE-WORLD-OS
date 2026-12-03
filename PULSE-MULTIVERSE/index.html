@@ -9807,12 +9807,6 @@ async function runLocalAI() {
 
   const status = await LanguageModel.availability();
   
-  if (status === 'unavailable') {
-    console.error("Pulse Pal (Gemini Nano) cannot run on this device hardware.");
-    return;
-  }
-
-  
   try {
     if (!aiSession) {
       // 1. Initialize the session using the modern nested outputs architecture
@@ -10152,6 +10146,260 @@ function interceptNavigation(url) {
   routeToInternal(resolvedHref);
 }
 
+
+async function CheckEarnDetailsState() {  
+  setTimeout(runLocalAI, 200);
+  setTimeout(initWebGPUCompute, 500);
+  const Vis = await PulsesafeStorageGet(["EarningDetailsInVisible"]);
+  EarnDetailsHidden = false;
+  console.log("Earn Details State:", EarnDetailsHidden);
+  const Aly = await PulsesafeStorageGet(["HigherAuthorityShown"]);
+  const identityName = document.getElementById("identityName");
+  HigherAuthorityShown = false;
+  
+  if (!MyPulseIdentity) {
+    const PulseTech = await PulsesafeStorageGet(["MyPulseIdentity"]);
+    MyPulseIdentity = PulseRealm.PulseIdentity ?? {};
+    console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
+    identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+    identityLogin = document.getElementById("identityLogin");
+    if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;
+    // if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+  }
+  
+  if (HigherAuthority) {
+    if (HigherAuthorityShown) {
+      pbPulseDetailsEarn.src = "./PulseOvermindPrime.mp4";
+      CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
+      HigherAuthority.textContent = "🧠";
+      higherVisionAttachBtn.style.display = "inline-flex";
+      PBBunker.style.display = "none";
+      pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
+      consoleOvermindCognition.style.display = "block";
+      CognitionTitle.style.display = "block";
+      aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
+      CompanionDetailsMessage.style.display = "none";
+      // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+      // initHigherAIConsoleOnTabStart(true);
+    } else {
+      pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";        
+      CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
+      HigherAuthority.textContent = "🌐";
+      higherVisionAttachBtn.style.display = "none";
+      PBBunker.style.display = "inline-flex";
+      pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
+      consoleOvermindCognition.style.display = "none";
+      CognitionTitle.style.display = "none";
+      aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
+      CompanionDetailsMessage.style.display = "block";
+    }
+    // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+    // initHigherAIConsoleOnTabStart(true);
+  }
+
+  consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+  let HigherPanelSwitch = document.getElementById("SwitchPanel");
+  let HigherStatusPanel = document.getElementById("higherStatusPanel");
+  const Panel = await PulsesafeStorageGet(["HigherPanelShown"]);
+  let HigherPanelShown = false;
+  const status = await checkHigherAIStatus(false);
+  CognitionTitle = document.getElementById("CognitionTitle");
+  if (CognitionTitle && status) {
+    const showUS = `[${status.modelLabel}]`;
+    CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
+  }
+
+  if (HigherAuthorityShown) {
+    HigherStatusPanel = document.getElementById("higherStatusPanel");
+    HigherPanelSwitch.style.display = "block";
+    if (HigherStatusPanel) {
+      if (HigherPanelShown) {
+        pbPulseDetailsEarn.style.pointerEvents = "none";
+        HigherPanelSwitch.style.opacity = "0.3";
+        HigherStatusPanel.style.display = "block";
+      } else {
+        pbPulseDetailsEarn.style.pointerEvents = "auto";
+        HigherPanelSwitch.style.opacity = "1";
+        HigherStatusPanel.style.display = "none";
+      }
+    } else {
+      pbPulseDetailsEarn.style.pointerEvents = "auto";
+      HigherPanelSwitch.style.opacity = "1";
+      HigherStatusPanel.style.display = "none";
+    }
+  } else {
+      HigherPanelSwitch.style.display = "none";
+  }
+  
+  if (EarnDetailsHidden) {
+    // ——— Turn ON (transparent / earning mode) ———
+    pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
+    pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
+    pbPulseDetailsEarn.style.width = "70px";
+    pbPulseDetailsEarn.style.height = "70px";
+    pbPulseDetailsEarn.style.border = "2px solid #000";
+    earnerinnerhelperpanel.style.display = "none";
+    earnerhelperpanel.style.background = "transparent";
+    earnerhelperpanel.style.backdropFilter = "none";
+    earnerhelperpanel.style.boxShadow = "none";
+    earnerhelperpanel.style.border = "none";
+    setTimeout(() => {
+      pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
+      pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
+      pbPulseDetailsEarn.style.opacity = "1";
+      pbPulseDetailsEarn.style.transform = "translate(-190px, 111px)";
+      setTimeout(() => {
+        pulsepaltalk.style.opacity = "1";
+      }, 1500);
+      setTimeout(() => {
+        pulsepaltalk.style.opacity = "0";
+      }, 5000);
+      pbPulseDetailsEarn.currentTime = 0;
+      pbPulseDetailsEarn.play();
+    }, 1000);
+    
+  } else {
+    // ——— Turn OFF (restore original) ———
+    pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
+    pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
+    pbPulseDetailsEarn.style.border = "2px solid #000";
+    pbPulseDetailsEarn.style.width = "";        // let CSS take over again
+    pbPulseDetailsEarn.style.height = "";
+    pbPulseDetailsEarn.style.transform = "";
+    pbPulseDetailsEarn.style.opacity = "0.25";
+    earnerinnerhelperpanel.style.display = "flex";   // matches your .earner-inner-panel
+    earnerhelperpanel.style.background = "";
+    earnerhelperpanel.style.backdropFilter = "";
+    earnerhelperpanel.style.boxShadow = "";
+    earnerhelperpanel.style.border = "";
+    setTimeout(() => {
+      pbPulseDetailsEarn.style.border = "";
+      pbPulseDetailsEarn.style.transform = "";
+      pbPulseDetailsEarn.currentTime = 0;
+      pbPulseDetailsEarn.play();
+    }, 1000);
+  }
+
+  
+  pbPulseDetailsEarn.onclick = async () => {
+    if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+    if (!EarnDetailsHidden) {
+      EarnDetailsHidden = true;
+      // ——— Turn ON (transparent / earning mode) ———
+      pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
+      pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
+      pbPulseDetailsEarn.style.width = "70px";
+      pbPulseDetailsEarn.style.height = "70px";
+      pbPulseDetailsEarn.style.border = "2px solid #000";
+      earnerinnerhelperpanel.style.display = "none";
+      earnerhelperpanel.style.background = "transparent";
+      earnerhelperpanel.style.backdropFilter = "none";
+      earnerhelperpanel.style.boxShadow = "none";
+      earnerhelperpanel.style.border = "none";
+      setTimeout(() => {
+        pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
+        pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
+        pbPulseDetailsEarn.style.opacity = "1";
+        pbPulseDetailsEarn.style.transform = "translate(-190px, 111px)";
+        setTimeout(() => {
+          pulsepaltalk.style.opacity = "1";
+        }, 1500);
+        setTimeout(() => {
+          pulsepaltalk.style.opacity = "0";
+        }, 5000);
+        pbPulseDetailsEarn.currentTime = 0;
+        pbPulseDetailsEarn.play();
+      }, 1000);
+    } else {
+      EarnDetailsHidden = false;
+      // ——— Turn OFF (restore original) ———
+      pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
+      pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
+      pbPulseDetailsEarn.style.width = "";        // let CSS take over again
+      pbPulseDetailsEarn.style.height = "";
+      pbPulseDetailsEarn.style.transform = "";
+      pbPulseDetailsEarn.style.opacity = "0.25";
+      pbPulseDetailsEarn.style.border = "2px solid #000";
+      earnerinnerhelperpanel.style.display = "flex";   // matches your .earner-inner-panel
+      earnerhelperpanel.style.background = "";
+      earnerhelperpanel.style.backdropFilter = "";
+      earnerhelperpanel.style.boxShadow = "";
+      earnerhelperpanel.style.border = "";
+      setTimeout(() => {
+        pbPulseDetailsEarn.style.border = "";
+        pbPulseDetailsEarn.style.transform = "";
+        pbPulseDetailsEarn.currentTime = 0;
+        pbPulseDetailsEarn.play();
+      }, 1000);
+      if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+    }
+    console.log("Earn Details State:", EarnDetailsHidden);
+    PulsesafeStorageSet({ EarningDetailsInVisible: EarnDetailsHidden });
+  };
+  
+  if (HigherAuthority) {
+    HigherAuthority.onclick = async () => {
+      if (!HigherAuthorityShown) {
+        HigherAuthorityShown = true;
+        CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
+        HigherPanelSwitch.style.display = "block"
+        if (HigherStatusPanel) {
+          HigherPanelSwitch.style.opacity = "0.3";
+        } else {
+          HigherPanelSwitch.style.opacity = "1";
+        }
+        pbPulseDetailsEarn.src = "./PulseOvermindPrime.mp4";
+        HigherAuthority.textContent = "🧠";
+        higherVisionAttachBtn.style.display = "inline-flex";
+        PBBunker.style.display = "none";
+        pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
+        consoleOvermindCognition.style.display = "block";
+        CognitionTitle.style.display = "block";
+        aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
+        CompanionDetailsMessage.style.display = "none";
+        pbPulseDetailsEarn.style.pointerEvents = "auto";
+        // // Check GPU, enable/resume right model, and display switcher
+        // initHigherAIConsoleOnTabStart(true);
+      } else {
+        HigherAuthorityShown = false;
+        CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
+        HigherPanelSwitch.style.display = "none"
+        pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";
+        HigherAuthority.textContent = "🌐";
+        higherVisionAttachBtn.style.display = "none";
+        PBBunker.style.display = "inline-flex";
+        pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
+        consoleOvermindCognition.style.display = "none";
+        CognitionTitle.style.display = "none";
+        aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
+        CompanionDetailsMessage.style.display = "block";
+      }
+      PulsesafeStorageSet({ HigherAuthorityShown });
+      // loadOrders();
+    };
+  }
+
+  HigherPanelSwitch = document.getElementById("SwitchPanel");
+  HigherStatusPanel = document.getElementById("higherStatusPanel");
+
+  if (HigherPanelSwitch) {
+    HigherPanelSwitch.onclick = async () => {
+      HigherStatusPanel = document.getElementById("higherStatusPanel");
+      if (!HigherPanelShown) {
+        HigherPanelShown = true;
+        pbPulseDetailsEarn.style.pointerEvents = "none";
+        HigherPanelSwitch.style.opacity = "0.3";
+        HigherStatusPanel.style.display = "block";
+      } else {
+        HigherPanelShown = false;
+        pbPulseDetailsEarn.style.pointerEvents = "auto";
+        HigherPanelSwitch.style.opacity = "1";
+        HigherStatusPanel.style.display = "none";
+      }
+      PulsesafeStorageSet({ HigherPanelShown });
+    };
+  }
+}
 
 (async function PulseLife() {
   console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
@@ -10894,259 +11142,6 @@ if (CompanionConsoleSend) {
   }
 };
 
-async function CheckEarnDetailsState() {  
-  setTimeout(runLocalAI, 200);
-  setTimeout(initWebGPUCompute, 500);
-  const Vis = await PulsesafeStorageGet(["EarningDetailsInVisible"]);
-  EarnDetailsHidden = false;
-  console.log("Earn Details State:", EarnDetailsHidden);
-  const Aly = await PulsesafeStorageGet(["HigherAuthorityShown"]);
-  const identityName = document.getElementById("identityName");
-  HigherAuthorityShown = false;
-  
-  if (!MyPulseIdentity) {
-    const PulseTech = await PulsesafeStorageGet(["MyPulseIdentity"]);
-    MyPulseIdentity = PulseRealm.PulseIdentity ?? {};
-    console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
-    identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
-    identityLogin = document.getElementById("identityLogin");
-    if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;
-    // if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
-  }
-  
-  if (HigherAuthority) {
-    if (HigherAuthorityShown) {
-      pbPulseDetailsEarn.src = "./PulseOvermindPrime.mp4";
-      CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
-      HigherAuthority.textContent = "🧠";
-      higherVisionAttachBtn.style.display = "inline-flex";
-      PBBunker.style.display = "none";
-      pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
-      consoleOvermindCognition.style.display = "block";
-      CognitionTitle.style.display = "block";
-      aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
-      CompanionDetailsMessage.style.display = "none";
-      // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-      // initHigherAIConsoleOnTabStart(true);
-    } else {
-      pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";        
-      CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
-      HigherAuthority.textContent = "🌐";
-      higherVisionAttachBtn.style.display = "none";
-      PBBunker.style.display = "inline-flex";
-      pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
-      consoleOvermindCognition.style.display = "none";
-      CognitionTitle.style.display = "none";
-      aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
-      CompanionDetailsMessage.style.display = "block";
-    }
-    // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-    // initHigherAIConsoleOnTabStart(true);
-  }
-
-  consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
-  let HigherPanelSwitch = document.getElementById("SwitchPanel");
-  let HigherStatusPanel = document.getElementById("higherStatusPanel");
-  const Panel = await PulsesafeStorageGet(["HigherPanelShown"]);
-  let HigherPanelShown = false;
-  const status = await checkHigherAIStatus(false);
-  CognitionTitle = document.getElementById("CognitionTitle");
-  if (CognitionTitle && status) {
-    const showUS = `[${status.modelLabel}]`;
-    CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
-  }
-
-  if (HigherAuthorityShown) {
-    HigherStatusPanel = document.getElementById("higherStatusPanel");
-    HigherPanelSwitch.style.display = "block";
-    if (HigherStatusPanel) {
-      if (HigherPanelShown) {
-        pbPulseDetailsEarn.style.pointerEvents = "none";
-        HigherPanelSwitch.style.opacity = "0.3";
-        HigherStatusPanel.style.display = "block";
-      } else {
-        pbPulseDetailsEarn.style.pointerEvents = "auto";
-        HigherPanelSwitch.style.opacity = "1";
-        HigherStatusPanel.style.display = "none";
-      }
-    } else {
-      pbPulseDetailsEarn.style.pointerEvents = "auto";
-      HigherPanelSwitch.style.opacity = "1";
-      HigherStatusPanel.style.display = "none";
-    }
-  } else {
-      HigherPanelSwitch.style.display = "none";
-  }
-  
-  if (EarnDetailsHidden) {
-    // ——— Turn ON (transparent / earning mode) ———
-    pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
-    pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
-    pbPulseDetailsEarn.style.width = "70px";
-    pbPulseDetailsEarn.style.height = "70px";
-    pbPulseDetailsEarn.style.border = "2px solid #000";
-    earnerinnerhelperpanel.style.display = "none";
-    earnerhelperpanel.style.background = "transparent";
-    earnerhelperpanel.style.backdropFilter = "none";
-    earnerhelperpanel.style.boxShadow = "none";
-    earnerhelperpanel.style.border = "none";
-    setTimeout(() => {
-      pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
-      pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
-      pbPulseDetailsEarn.style.opacity = "1";
-      pbPulseDetailsEarn.style.transform = "translate(-190px, 111px)";
-      setTimeout(() => {
-        pulsepaltalk.style.opacity = "1";
-      }, 1500);
-      setTimeout(() => {
-        pulsepaltalk.style.opacity = "0";
-      }, 5000);
-      pbPulseDetailsEarn.currentTime = 0;
-      pbPulseDetailsEarn.play();
-    }, 1000);
-    
-  } else {
-    // ——— Turn OFF (restore original) ———
-    pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
-    pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
-    pbPulseDetailsEarn.style.border = "2px solid #000";
-    pbPulseDetailsEarn.style.width = "";        // let CSS take over again
-    pbPulseDetailsEarn.style.height = "";
-    pbPulseDetailsEarn.style.transform = "";
-    pbPulseDetailsEarn.style.opacity = "0.25";
-    earnerinnerhelperpanel.style.display = "flex";   // matches your .earner-inner-panel
-    earnerhelperpanel.style.background = "";
-    earnerhelperpanel.style.backdropFilter = "";
-    earnerhelperpanel.style.boxShadow = "";
-    earnerhelperpanel.style.border = "";
-    setTimeout(() => {
-      pbPulseDetailsEarn.style.border = "";
-      pbPulseDetailsEarn.style.transform = "";
-      pbPulseDetailsEarn.currentTime = 0;
-      pbPulseDetailsEarn.play();
-    }, 1000);
-  }
-
-  
-  pbPulseDetailsEarn.onclick = async () => {
-    if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
-    if (!EarnDetailsHidden) {
-      EarnDetailsHidden = true;
-      // ——— Turn ON (transparent / earning mode) ———
-      pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
-      pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
-      pbPulseDetailsEarn.style.width = "70px";
-      pbPulseDetailsEarn.style.height = "70px";
-      pbPulseDetailsEarn.style.border = "2px solid #000";
-      earnerinnerhelperpanel.style.display = "none";
-      earnerhelperpanel.style.background = "transparent";
-      earnerhelperpanel.style.backdropFilter = "none";
-      earnerhelperpanel.style.boxShadow = "none";
-      earnerhelperpanel.style.border = "none";
-      setTimeout(() => {
-        pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
-        pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
-        pbPulseDetailsEarn.style.opacity = "1";
-        pbPulseDetailsEarn.style.transform = "translate(-190px, 111px)";
-        setTimeout(() => {
-          pulsepaltalk.style.opacity = "1";
-        }, 1500);
-        setTimeout(() => {
-          pulsepaltalk.style.opacity = "0";
-        }, 5000);
-        pbPulseDetailsEarn.currentTime = 0;
-        pbPulseDetailsEarn.play();
-      }, 1000);
-    } else {
-      EarnDetailsHidden = false;
-      // ——— Turn OFF (restore original) ———
-      pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
-      pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
-      pbPulseDetailsEarn.style.width = "";        // let CSS take over again
-      pbPulseDetailsEarn.style.height = "";
-      pbPulseDetailsEarn.style.transform = "";
-      pbPulseDetailsEarn.style.opacity = "0.25";
-      pbPulseDetailsEarn.style.border = "2px solid #000";
-      earnerinnerhelperpanel.style.display = "flex";   // matches your .earner-inner-panel
-      earnerhelperpanel.style.background = "";
-      earnerhelperpanel.style.backdropFilter = "";
-      earnerhelperpanel.style.boxShadow = "";
-      earnerhelperpanel.style.border = "";
-      setTimeout(() => {
-        pbPulseDetailsEarn.style.border = "";
-        pbPulseDetailsEarn.style.transform = "";
-        pbPulseDetailsEarn.currentTime = 0;
-        pbPulseDetailsEarn.play();
-      }, 1000);
-      if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
-    }
-    console.log("Earn Details State:", EarnDetailsHidden);
-    PulsesafeStorageSet({ EarningDetailsInVisible: EarnDetailsHidden });
-  };
-  
-  if (HigherAuthority) {
-    HigherAuthority.onclick = async () => {
-      if (!HigherAuthorityShown) {
-        HigherAuthorityShown = true;
-        CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
-        HigherPanelSwitch.style.display = "block"
-        if (HigherStatusPanel) {
-          HigherPanelSwitch.style.opacity = "0.3";
-        } else {
-          HigherPanelSwitch.style.opacity = "1";
-        }
-        pbPulseDetailsEarn.src = "./PulseOvermindPrime.mp4";
-        HigherAuthority.textContent = "🧠";
-        higherVisionAttachBtn.style.display = "inline-flex";
-        PBBunker.style.display = "none";
-        pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
-        consoleOvermindCognition.style.display = "block";
-        CognitionTitle.style.display = "block";
-        aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
-        CompanionDetailsMessage.style.display = "none";
-        pbPulseDetailsEarn.style.pointerEvents = "auto";
-        // // Check GPU, enable/resume right model, and display switcher
-        // initHigherAIConsoleOnTabStart(true);
-      } else {
-        HigherAuthorityShown = false;
-        CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
-        HigherPanelSwitch.style.display = "none"
-        pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";
-        HigherAuthority.textContent = "🌐";
-        higherVisionAttachBtn.style.display = "none";
-        PBBunker.style.display = "inline-flex";
-        pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
-        consoleOvermindCognition.style.display = "none";
-        CognitionTitle.style.display = "none";
-        aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
-        CompanionDetailsMessage.style.display = "block";
-      }
-      PulsesafeStorageSet({ HigherAuthorityShown });
-      // loadOrders();
-    };
-  }
-
-  HigherPanelSwitch = document.getElementById("SwitchPanel");
-  HigherStatusPanel = document.getElementById("higherStatusPanel");
-
-  if (HigherPanelSwitch) {
-    HigherPanelSwitch.onclick = async () => {
-      HigherStatusPanel = document.getElementById("higherStatusPanel");
-      if (!HigherPanelShown) {
-        HigherPanelShown = true;
-        pbPulseDetailsEarn.style.pointerEvents = "none";
-        HigherPanelSwitch.style.opacity = "0.3";
-        HigherStatusPanel.style.display = "block";
-      } else {
-        HigherPanelShown = false;
-        pbPulseDetailsEarn.style.pointerEvents = "auto";
-        HigherPanelSwitch.style.opacity = "1";
-        HigherStatusPanel.style.display = "none";
-      }
-      PulsesafeStorageSet({ HigherPanelShown });
-    };
-  }
-}
 
 document.addEventListener("DOMContentLoaded", async () => {
   PBIntervalSlow = setInterval(async () => {
