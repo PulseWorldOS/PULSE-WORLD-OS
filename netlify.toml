@@ -9,6 +9,8 @@
 #        the browser raises:  "Request header field X is not allowed by
 #        Access-Control-Allow-Headers in preflight response."
 # ============================================================================
+
+# ============================================================================
 [[headers]]
   for = "/*"
   [headers.values]
@@ -21,7 +23,8 @@
     Access-Control-Allow-Headers = "Accept, Accept-Language, Accept-Encoding, Authorization, Cache-Control, Content-Type, Content-Length, DNT, If-Modified-Since, Keep-Alive, Origin, Pragma, Range, Referer, User-Agent, X-Requested-With, X-HTTP-Method-Override, x-pulse-mode"
     Access-Control-Max-Age       = "86400"
     Content-Security-Policy      = "default-src *; script-src * 'unsafe-inline' 'wasm-unsafe-eval'; connect-src * blob: ws: wss: https:; worker-src * blob: https:;  img-src * data: blob: https:;"
-
+    Permissions-Policy           = "language-model=*, summarizer=*, writer=*, rewriter=*, translator=*, language-detector=*, proofreader=*"
+# ============================================================================
 
 [[headers]]
   for = "/404.html"
