@@ -1135,6 +1135,7 @@ const PBQuantumPrefetch = {
 (async function safeWarmPathStart() {
   const settings = await pbLoadExtensionSettings();
   PulseRealmSettings = settings;
+  OurLocalMemoryLayer = await getLocalMemoryLayer();
   // Start immediately if DOM is already interactive or complete
   if (document.readyState !== "loading") {
     startWarmPath();
@@ -1151,7 +1152,6 @@ const PBQuantumPrefetch = {
     startWarmPath();
     createPulseScreen();
   });
-  OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
 })();
 
 function cacheit(link) {
