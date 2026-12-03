@@ -1085,8 +1085,24 @@ const PBQuantumPrefetch = {
     this.letsgo(linkURL.href);    
     console.log("[PBQuantumPrefetch] Prefetched hovered link:", linkURL.href);
   }
-
 };
+
+function getLocalMemoryLayer() {
+  if (!performance || !performance.memory) {
+    return { status: "Standard Engine Active" };
+  }
+
+  // Native V8 Engine Hooks (No permissions required, works on Stable Channel)
+  const heap = performance.memory;
+  OurLocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
+  console.log("Tab Heap Memory: ", OurLocalMemoryLayerMB);
+  
+  return {
+    usedHeapMB: (heap.usedJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
+    totalHeapMB: (heap.totalJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
+    heapLimitMB: ((heap.jsHeapSizeLimit) / 1024 / 1024).toFixed(2) + " MB"
+  };
+}
 
 // ---------------------------------------------------------------------------
 // 2. HUD INJECTION (DevOverlay) — SAFE VERSION
@@ -1275,23 +1291,6 @@ function warmCSSImages() {
     img.src = src;
     warmImageDecode(img);
   });
-}
-
-function getLocalMemoryLayer() {
-  if (!performance || !performance.memory) {
-    return { status: "Standard Engine Active" };
-  }
-
-  // Native V8 Engine Hooks (No permissions required, works on Stable Channel)
-  const heap = performance.memory;
-  OurLocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
-  console.log("Tab Heap Memory: ", OurLocalMemoryLayerMB);
-  
-  return {
-    usedHeapMB: (heap.usedJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
-    totalHeapMB: (heap.totalJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
-    heapLimitMB: ((heap.jsHeapSizeLimit) / 1024 / 1024).toFixed(2) + " MB"
-  };
 }
 
 // Intelligent throttle window
