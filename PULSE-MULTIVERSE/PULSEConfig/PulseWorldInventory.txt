@@ -1358,6 +1358,7 @@ async function savebutton() {
     const hasValidRealEmail = emailValue && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue) && !/^(youremail|unknown)@domain\.com$/i.test(emailValue);
     const hasStripeId = typeof savedIdentity.tokenID === "string" && /^acct_[A-Za-z0-9]+$/.test(savedIdentity.tokenID);
     let stripeOnboardingUrl = null;
+    
     let linkedStripeId = savedIdentity.tokenID || null;
 
     if (hasValidRealEmail && !hasStripeId) {
@@ -1406,6 +1407,9 @@ async function savebutton() {
 
     renderDashboard(PulseRealm.PulseIdentityStore.readJSON("PulseIdentity"));
     console.log("[SaveButton] Identity + Supabase + Stripe sync complete.");
+    if (!stripeOnboardingUrl) {
+      stripeOnboardingUrl = PulseRealm.PulseBankURL ?? "https://billing.stripe.com/p/login/4gM14mdIx8kK1w13KcfIs00";
+    }
 
     if (stripeOnboardingUrl) {
       PulseRealm.PulseWorldPopup(
