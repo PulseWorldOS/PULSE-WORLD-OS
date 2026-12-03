@@ -5662,7 +5662,7 @@ async function pbRenderStorageStats2(history) {
     GpuBuffer = higherAIGpuGB;
   }
 
-  higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#0FF">/</font></strong>${GpuSize} GB GPU</span>`;
+  higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#0FF"> /</font></strong>${GpuSize} GB GPU</span>`;
 
   // ⭐ Dynamic color zones
   let percentColor = "lightgreen";
