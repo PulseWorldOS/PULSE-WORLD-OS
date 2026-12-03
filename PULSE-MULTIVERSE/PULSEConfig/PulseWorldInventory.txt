@@ -1408,7 +1408,7 @@ async function savebutton() {
     renderDashboard(PulseRealm.PulseIdentityStore.readJSON("PulseIdentity"));
     console.log("[SaveButton] Identity + Supabase + Stripe sync complete.");
     if (!stripeOnboardingUrl) {
-      stripeOnboardingUrl = PulseRealm.PulseBankURL ?? "https://billing.stripe.com/p/login/4gM14mdIx8kK1w13KcfIs00";
+      stripeOnboardingUrl = PulseRealm.PulseBankURL ?? "https://connect.stripe.com/express_login";
     }
 
     if (stripeOnboardingUrl) {
