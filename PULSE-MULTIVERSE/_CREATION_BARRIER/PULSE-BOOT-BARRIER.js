@@ -60,8 +60,8 @@ PulseRealm.ReadPulseTouchInternal = readPulseTouchInternal;
 
 function getCurrentCoordinates() {
   try {
-    if (PulseRealm.ReadPulseTouchInternal) {
-      const touch = PulseRealm.ReadPulseTouchInternal({
+    if (readPulseTouchInternal) {
+      const touch = readPulseTouchInternal({
         coord: "W0.P0.R0.S0.SH0.PORTAL",
       });
       return touch.coord || null;

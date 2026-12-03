@@ -169,10 +169,63 @@ try {
     err,
   );
 }
+async function readPulseTouchInternal(defaults = {}) {
+  const name = PULSE_TOUCH_COOKIE_NAMEV + "=";
+  const raw = document.cookie.split("; ").find(c => c.startsWith(name));
+  if (!raw) return { ...defaults };
+
+  const value = raw.replace(name, "");
+
+  try {
+    const b64 = value
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(value.length + (4 - (value.length % 4)) % 4, "=");
+
+    const json = atob(b64);
+    const passport = JSON.parse(json);
+
+    // ============================================================
+    // ⭐ RESTORE PulseGlobal
+    // ============================================================
+    if (passport.PulseGlobal && typeof passport.PulseGlobal === "object") {
+      PulseRealm.PulseGlobalNow = passport.PulseGlobal;
+
+      if (PulseRealm.booted === 1) {
+        PulseRealm.bootVideo = 1;
+        PulseRealm.bootWorld = 1;
+      }
+    }
+
+    // ============================================================
+    // ⭐ RETURN FULL TOUCH OBJECT (NOW WITH PAGE)
+    // ============================================================
+    return {
+      version:     passport.v        || defaults.version  || "v35",
+      coord:       passport.coord    || defaults.coord    || "W0.P0.R0.S0.SH0.PORTAL",
+      page:        passport.page     || defaults.page     || PulseRealm.__PULSE_CURRENT_PAGE__ || "PulseWorldReality",
+      mode:        passport.mode     || defaults.mode     || "",
+      presence:    passport.presence || defaults.presence || "",
+      band:        passport.band     || defaults.band     || "symbolic",
+      isMobile:    passport.isMobile,
+      ts:          passport.lastSeen ? Number(passport.lastSeen) : null,
+      intel:       passport.signature || null,
+
+      PulseGlobal: passport.PulseGlobal || null,
+      booted:      passport.booted     ?? null,
+      bootVideo:   passport.bootVideo  ?? null,
+      bootWorld:   passport.bootWorld  ?? null
+    };
+
+  } catch {
+    PulseRealm.PulseGlobalNow = PulseRealm.PulseGlobalNow || {};
+    return { ...defaults, PulseGlobal: PulseRealm.PulseGlobalNow };
+  }
+}
 function getCurrentCoordinates() {
   try {
-    if (PulseRealm.ReadPulseTouchInternal) {
-      const touch = PulseRealm.ReadPulseTouchInternal({
+    if (readPulseTouchInternal) {
+      const touch = readPulseTouchInternal({
         coord: "W0.P0.R0.S0.SH0.PORTAL",
       });
       return touch.coord || null;
