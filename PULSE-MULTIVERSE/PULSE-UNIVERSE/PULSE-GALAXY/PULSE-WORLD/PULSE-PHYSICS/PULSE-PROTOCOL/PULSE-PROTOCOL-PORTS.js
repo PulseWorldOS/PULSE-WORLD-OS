@@ -218,7 +218,8 @@ export const ProtocolPulsePort = {
       return null;
     }
 
-    const resolvedPath = resolveEvolutionFilePath(filePath);
+    // const resolvedPath = resolveEvolutionFilePath(filePath);
+    const resolvedPath = "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js";
 
     try {
       const resolved = PATH.resolve(resolvedPath);
