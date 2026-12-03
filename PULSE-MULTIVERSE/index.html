@@ -122,6 +122,9 @@ const DEFAULT_PHOTO = "./_EXPRESSIONS/_PEX/BUILD/FrustratedLogo.webp.pex";
 const DEFAULT_ALIAS = "./_EXPRESSIONS/_PEX/BUILD/FrustratedAlias.webp.pex";
 const DEFAULT_BIZ = "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizLogo.webp.pex";
 const DEFAULT_BIZ_ALIAS = "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizAlias.webp.pex";
+const PULSE_TOUCH_COOKIE_NAMEX = "PulseTouchPassport.v35"; // upgraded: trust‑layer passport
+const PULSE_TOUCH_MAX_AGEX = 999999;
+const PULSE_TOUCH_VERSIONX = "40.0-IMMORTAL-INTEL-HYBRID";
 let RunningAI = false;
 let aiSession = null;
 let assumedValue = 0;
@@ -234,6 +237,65 @@ async function checkPersistentStorage(skip) {
   );
   }
 }
+async function readPulseTouchInternal(defaults = {}) {
+  const name = PULSE_TOUCH_COOKIE_NAMEX + "=";
+  const raw = document.cookie.split("; ").find(c => c.startsWith(name));
+  if (!raw) return { ...defaults };
+
+  const value = raw.replace(name, "");
+
+  try {
+    const b64 = value
+      .replace(/-/g, "+")
+      .replace(/_/g, "/")
+      .padEnd(value.length + (4 - (value.length % 4)) % 4, "=");
+
+    const json = atob(b64);
+    const passport = JSON.parse(json);
+
+    if (passport.PulseGlobal && typeof passport.PulseGlobal === "object") {
+      PulseRealm.PulseGlobalNow = passport.PulseGlobal;
+
+      if (PulseRealm.booted === 1) {
+        PulseRealm.bootVideo = 1;
+        PulseRealm.bootWorld = 1;
+      }
+    }
+
+    return {
+      version:      passport.version      || defaults.version      || "v35",
+      coord:        passport.coord        || defaults.coord        || "W0.P0.R0.S0.SH0.PORTAL",
+      mode:         passport.mode         || defaults.mode         || "",
+      page:         passport.page         || defaults.page         || PulseRealm.__PULSE_CURRENT_PAGE__ || "PulseWorldReality",
+      presence:     passport.presence     || defaults.presence     || "",
+      band:         passport.band         || defaults.band         || "binary",
+      isMobile:     passport.isMobile     || isTouchMobile,
+      ts:           passport.ts           || null,
+      intel:        passport.intel        || null,
+
+      identity:     passport.identity     || defaults.identity     || {},
+      displayName:  passport.identity?.displayName ?? defaults.identity?.displayName ?? PulseRealm.PulseUser,
+
+      PulseGlobal:  passport.PulseGlobal || null,
+      booted:       passport.booted     ?? null,
+      bootVideo:    passport.bootVideo  ?? null,
+      bootWorld:    passport.bootWorld  ?? null
+    };
+
+  } catch {
+    PulseRealm.PulseGlobalNow = window || {};
+    PulseRealm.PulseIdentity = defaults.identity || {};
+
+    return {
+      ...defaults,
+      PulseGlobal: PulseRealm.PulseGlobalNow,
+      identity:     defaults.identity ?? PulseRealm.PulseIdentity ?? {},
+      displayName:  defaults.identity?.displayName ?? PulseRealm.PulseUser
+    };
+  }
+}
+
+PulseRealm.ReadPulseTouchInternal = readPulseTouchInternal;
 detectPWA();
 checkPersistentStorage(true);
 </script>
@@ -1824,9 +1886,6 @@ PulseRealm.__LOAD_START = performance.now();
 let PBPanelOpen = false;
 let GhostProtocolActivated = false;
 log(`✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::EXPRESSION] Pulse World Route PRIMARY DOM Expression Ready — ${(PulseRealm.__LOAD_START - PulseRealm.__DOM_START).toFixed(1)}ms`,"color:#H02FHA; font-weight:bold; font-family:monospace;");
-const PULSE_TOUCH_COOKIE_NAMEX = "PulseTouchPassport.v35"; // upgraded: trust‑layer passport
-const PULSE_TOUCH_MAX_AGEX = 999999;
-const PULSE_TOUCH_VERSIONX = "40.0-IMMORTAL-INTEL-HYBRID";
 const narMusic = document.getElementById("narMusic");
 const pulseEngine = document.querySelector(".pulse-engine-chamber");
 const topmenu = document.getElementById("topmenu");
@@ -8174,66 +8233,6 @@ const PulseColorsIndex = PulseRealm.PulseColors;
 const PulseColorFallbackIndex = PulseRealm.PulseColorFallback;
 const PulseIconsIndex = PulseRealm.PulseIcons;
 const PulseIconsFallbackIndex = PulseRealm.PulseIconsFallback;
-
-async function readPulseTouchInternal(defaults = {}) {
-  const name = PULSE_TOUCH_COOKIE_NAMEX + "=";
-  const raw = document.cookie.split("; ").find(c => c.startsWith(name));
-  if (!raw) return { ...defaults };
-
-  const value = raw.replace(name, "");
-
-  try {
-    const b64 = value
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-      .padEnd(value.length + (4 - (value.length % 4)) % 4, "=");
-
-    const json = atob(b64);
-    const passport = JSON.parse(json);
-
-    if (passport.PulseGlobal && typeof passport.PulseGlobal === "object") {
-      PulseRealm.PulseGlobalNow = passport.PulseGlobal;
-
-      if (PulseRealm.booted === 1) {
-        PulseRealm.bootVideo = 1;
-        PulseRealm.bootWorld = 1;
-      }
-    }
-
-    return {
-      version:      passport.version      || defaults.version      || "v35",
-      coord:        passport.coord        || defaults.coord        || "W0.P0.R0.S0.SH0.PORTAL",
-      mode:         passport.mode         || defaults.mode         || "",
-      page:         passport.page         || defaults.page         || PulseRealm.__PULSE_CURRENT_PAGE__ || "PulseWorldReality",
-      presence:     passport.presence     || defaults.presence     || "",
-      band:         passport.band         || defaults.band         || "binary",
-      isMobile:     passport.isMobile     || isTouchMobile,
-      ts:           passport.ts           || null,
-      intel:        passport.intel        || null,
-
-      identity:     passport.identity     || defaults.identity     || {},
-      displayName:  passport.identity?.displayName ?? defaults.identity?.displayName ?? PulseRealm.PulseUser,
-
-      PulseGlobal:  passport.PulseGlobal || null,
-      booted:       passport.booted     ?? null,
-      bootVideo:    passport.bootVideo  ?? null,
-      bootWorld:    passport.bootWorld  ?? null
-    };
-
-  } catch {
-    PulseRealm.PulseGlobalNow = window || {};
-    PulseRealm.PulseIdentity = defaults.identity || {};
-
-    return {
-      ...defaults,
-      PulseGlobal: PulseRealm.PulseGlobalNow,
-      identity:     defaults.identity ?? PulseRealm.PulseIdentity ?? {},
-      displayName:  defaults.identity?.displayName ?? PulseRealm.PulseUser
-    };
-  }
-}
-
-PulseRealm.ReadPulseTouchInternal = readPulseTouchInternal;
 
 function levenshtein(a, b) {
   const m = [];
