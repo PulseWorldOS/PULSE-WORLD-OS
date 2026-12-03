@@ -3456,6 +3456,12 @@ async function runLocalAI() {
 
   const status = await LanguageModel.availability();
   
+  if (status === 'unavailable') {
+    console.warn("Pulse Pal (Gemini Nano) cannot run on this device hardware.");
+    return;
+  }
+
+  
   try {
     if (!aiSession) {
       // 1. Initialize the session using the modern nested outputs architecture
