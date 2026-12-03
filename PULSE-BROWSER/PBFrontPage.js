@@ -5640,7 +5640,7 @@ async function pbRenderStorageStats2(history) {
   const quotaGB = (localQuota / (1024 * 1024 * 1024)).toFixed(2);
   const swKB = (swSize / 1024).toFixed(2);
   const syncKB = (aiSize / 1024).toFixed(2);
-  const higherAIGpuGB = (higherAIGpuMB / (1024)).toFixed(1);
+  const higherAIGpuGB = (higherAIGpuMB / (1024)).toFixed(0);
   const gpuCapabilitySizeGB = (gpuCapabilitySize/1024).toFixed(0);
   let GpuBuffer = "0.00";
   let GpuSize = gpuCapabilitySizeGB ?? "0";
