@@ -2,7 +2,7 @@
 // PulseWifiProcessWorker-v1.js
 // PURE PACKETS — PHONE-SAFE — WIFI PACING ENGINE
 // ============================================================================
-import { strandedDNAWifiJob_v40 } from "../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-STRANDED-DNA.js";
+
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
 // ============================================================================
