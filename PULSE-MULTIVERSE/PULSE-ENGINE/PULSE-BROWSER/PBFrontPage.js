@@ -232,7 +232,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   const SHARED_ALLOW = "accelerometer *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; sync-xhr *; usb *; web-share *; xr-spatial-tracking *";
   const SHARED_SANDBOX = "allow-scripts allow-presentation allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
-  function spawnPulseFrames(containerId, intervalMs = 75) {
+  function spawnPulseFrames(containerId, intervalMs = 2000) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
@@ -272,7 +272,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
 
   // Create dynamic Pulse iframes cleanly and keep global references synced
-  spawnPulseFrames("pulse-frame-container", 75);
+  spawnPulseFrames("pulse-frame-container", 2000);
 
   // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
   const lockViewportScroll = () => {
