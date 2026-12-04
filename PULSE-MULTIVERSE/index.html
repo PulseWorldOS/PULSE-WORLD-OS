@@ -10179,7 +10179,7 @@ async function CheckEarnDetailsState() {
     identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
     identityLogin = document.getElementById("identityLogin");
     if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;
-    // if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+    PulsesafeStorageSet({ MyPulseIdentity });
   }
   
   if (HigherAuthority) {
