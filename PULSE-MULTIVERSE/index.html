@@ -4090,15 +4090,6 @@ window.addEventListener("message", (event) => {
   }
 
   if (event.data?.type === "FILL_PULSE_REALM") {
-    // 1. Ensure PulseRealm is a plain object and NOT a Window reference
-    if (
-      !globalThis.PulseRealm ||
-      typeof globalThis.PulseRealm !== "object" ||
-      globalThis.PulseRealm === globalThis.PulseRealm.window
-    ) {
-      globalThis.PulseRealm = {};
-    }
-
     if (
       event.data.realm &&
       typeof event.data.realm === "object" &&
