@@ -1930,19 +1930,26 @@ function getHigherEngine() {
 }
 
 const higherInitStoragePromise = new Promise((resolve) => {
-  if (chrome) {
-    chrome.storage.local.get(["higherEnabled", "higherUserDisabled", "higherActiveModelKey"], (res) => {
-      if (!chrome.runtime.lastError && res) {
-        if (res.higherEnabled) higherEnabled = true;
-        if (res.higherUserDisabled) higherUserDisabled = true;
-        if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
-          higherActiveModelKey = res.higherActiveModelKey;
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    chrome.storage.local.get(
+      ["higherEnabled", "higherUserDisabled", "higherActiveModelKey"],
+      (res) => {
+        if (!chrome.runtime?.lastError && res) {
+          if (res.higherEnabled) higherEnabled = true;
+          if (res.higherUserDisabled) higherUserDisabled = true;
+          if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
+            higherActiveModelKey = res.higherActiveModelKey;
+          }
         }
+        resolve();
       }
-      resolve();
-    });
+    );
+  } else {
+    // Prevents the promise from hanging if running on a normal web page or offscreen doc
+    resolve();
   }
 });
+
 
 // Keep Higher AI offscreen host persistently alive during active sessions
 // so toggling back to Prime Nano on the front page never tears down Higher AI.
