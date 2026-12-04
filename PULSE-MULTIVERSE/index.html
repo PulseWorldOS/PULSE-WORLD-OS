@@ -10325,7 +10325,7 @@ async function CheckEarnDetailsState() {
       HigherStatusPanel.style.display = "none";
     }
   } else {
-      HigherPanelSwitch.style.display = "none";
+    HigherPanelSwitch.style.display = "none";
   }
   
   if (EarnDetailsHidden) {
@@ -10434,6 +10434,8 @@ async function CheckEarnDetailsState() {
     PulsesafeStorageSet({ EarningDetailsInVisible: EarnDetailsHidden });
   };
   
+  HigherStatusPanel = document.getElementById("higherStatusPanel");
+  
   if (HigherAuthority) {
     HigherAuthority.onclick = async () => {
       if (!HigherAuthorityShown) {
@@ -10476,11 +10478,9 @@ async function CheckEarnDetailsState() {
     };
   }
 
-  HigherPanelSwitch = document.getElementById("SwitchPanel");
-  HigherStatusPanel = document.getElementById("higherStatusPanel");
-
   if (HigherPanelSwitch) {
     HigherPanelSwitch.onclick = async () => {
+      HigherStatusPanel = document.getElementById("higherStatusPanel");
       if (!HigherPanelShown) {
         HigherPanelShown = true;
         pbPulseDetailsEarn.style.pointerEvents = "none";
