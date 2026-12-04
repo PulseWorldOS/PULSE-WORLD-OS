@@ -7,9 +7,10 @@ let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseSnapIndex = 0;
 let MinimizeStream = false;
-let aiswSwize = 0;
-let aisw2Swize = 0;
-let aisw3Swize = 0;
+let aiswSize = 0;
+let aisw2Size = 0;
+let aisw3Size = 0;
+let aisw4Size = 0;
 let MinimizeOverride = false;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
@@ -1911,9 +1912,10 @@ async function runLocalAI() {
     consoleOvermindCognition.style.fontSize = "0.62rem";
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     swSize = await getSWSize();
-    aiswSwize = await getSWAISize();
-    aisw2Swize = await getSWAI2Size();
-    aisw3Swize = await getSWAI3Size();
+    aiswSize = await getSWAISize();
+    aisw2Size = await getSWAI2Size();
+    aisw3Size = await getSWAI3Size();
+    aisw4Size = await getSWAI4Size();
     aiSize = await getAISize();
     higherAISize = await getHigherAISize();
     loadOrders();
@@ -3889,9 +3891,10 @@ if (CompanionConsoleSend) {
         if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       }, 300);
       swSize = await getSWSize();
-      aiswSwize = await getSWAISize();
-      aisw2Swize = await getSWAI2Size();
-      aisw3Swize = await getSWAI3Size();
+      aiswSize = await getSWAISize();
+      aisw2Size = await getSWAI2Size();
+      aisw3Size = await getSWAI3Size();
+      aisw4Size = await getSWAI4Size();
       aiSize = await getAISize();
       higherAISize = await getHigherAISize();
       loadOrders();
@@ -5771,7 +5774,16 @@ async function getSWSize() {
     return 0;
   }
 }
-
+async function getSWAI4Size() {
+  try {
+    const url = chrome.runtime.getURL("OvermindPrimes.js");
+    const res = await fetch(url);
+    const text = await res.text();
+    return new Blob([text]).size; // returns size in bytes
+  } catch (e) {
+    return 0;
+  }
+}
 async function getSWAISize() {
   try {
     const url = chrome.runtime.getURL("PBHigherAI.js");
@@ -5833,9 +5845,10 @@ async function pbRenderStorageStats2(history) {
   const localUsed = estimate.usage || 0;
   const localQuota = estimate.quota || 1;
   swSize = await getSWSize();
-  aiswSwize = await getSWAISize();
-  aisw2Swize = await getSWAI2Size();
-  aisw3Swize = await getSWAI3Size();
+  aiswSize = await getSWAISize();
+  aisw2Size = await getSWAI2Size();
+  aisw3Size = await getSWAI3Size();
+  aisw4Size = await getSWAI4Size();
   aiSize = await getAISize();
   higherAISize = await getHigherAISize();
   // ⭐ SYNC STORAGE (chrome.storage.sync)
