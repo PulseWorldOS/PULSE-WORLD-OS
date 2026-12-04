@@ -4692,14 +4692,25 @@ PulseRealm.sendPulseSMS = async function(payload = {}) {
   return res.json();
 };
 
-async function CheckHostMessages() {
+async function CheckHostMessages(options) {
   if (onLine) {
+    const force = Boolean(options?.force);
+    if (!force && PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__) return null;
+
+    try {
+      let locationResult = { ok: false };
+      if (!options?.skipGeo) {
+        locationResult = await ensureLocationAccess({
+          desiredAccuracy: 30,
+          maxWaitTime: 12000
+        });
+      }
     const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
     const storedPhotos = PulseIdentityStore.readJSON("PulsePhotos") || {};
     const storedProximity = JSON.parse(localStorage.getItem("PulseProximityCoords") || "{}");
     const identitySQL = document.getElementById("identitySQL");
     const locationproximity = storedProximity ?? locationResult;
-    try {
+
       fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-pulse-mode": "sync" },
