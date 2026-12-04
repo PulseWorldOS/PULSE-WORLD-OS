@@ -3451,15 +3451,13 @@ async function runLocalAI() {
     return;
   }
   RunningAI = true;
-  
-  let LastMessage = null;
 
   const status = await LanguageModel.availability();
   
-  if (status === 'unavailable') {
-    console.warn("Pulse Pal (Gemini Nano) cannot run on this device hardware.");
-    return;
-  }
+  // if (status === 'unavailable') {
+  //   console.warn("Pulse Pal (Gemini Nano) cannot run on this device hardware.");
+  //   return;
+  // }
 
   
   try {
