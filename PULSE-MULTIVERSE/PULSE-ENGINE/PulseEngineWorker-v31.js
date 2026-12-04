@@ -656,7 +656,7 @@ export function createPulseCompass({
       advantageScore: result.metrics.advantageScore ?? null,
       jobType: result.metrics.jobType || null,
       intent: result.metrics.intent || null,
-      wifiHint: null,
+      wifiHint: result.wifiHint || null,
       healthSnapshot: health,
       health: healthSnapshot
     });
