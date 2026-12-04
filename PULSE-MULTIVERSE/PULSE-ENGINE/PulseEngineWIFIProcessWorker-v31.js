@@ -425,7 +425,6 @@ export const PulseWifiProcessWorker = createPulseWifiProcessWorker({
   pulseEngineHook: PulseRealm.PULSE_ENGINE_WIFI_HOOK || null
 });
 
-PulseRealm.PULSE_STRANDED_DNA_HOOK = strandedDNAWifiJob_v40;
 export const PulseWifiWorker = PulseWifiProcessWorker;
 
 PulseRealm.WifiProcessWorker = {
