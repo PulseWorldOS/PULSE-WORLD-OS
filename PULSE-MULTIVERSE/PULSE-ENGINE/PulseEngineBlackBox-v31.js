@@ -27,11 +27,6 @@
 // ============================================================================
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
-
-
-
-
-
 export function createPulseCompassReporter({
   Compass,
   PulseDB,
@@ -47,7 +42,8 @@ export function createPulseCompassReporter({
   advantageContext = {},
   earnEngine = null,        // EarnEngine miner telemetry (optional)
   gpuProcessWorker = null,  // GPU worker telemetry (optional)
-  harmonicsWorker = null    // Harmonics worker telemetry (optional)
+  harmonicsWorker = null,    // Harmonics worker telemetry (optional)
+  wifiWorker = null    // Harmonics worker telemetry (optional)
 } = {}) {
   if (!Compass) throw new Error("[PulseCompassReporter-v31] Compass required.");
   if (!PulseDB) throw new Error("[PulseCompassReporter-v31] PulseDB required.");
@@ -57,12 +53,14 @@ export function createPulseCompassReporter({
   const SNAPSHOT_COLLECTION    = "pulse:v31:Motion_Engine_Snapshots";
   const EARN_COLLECTION        = "pulse:v31:EarnEngine_Logs";
   const HARMONICS_COLLECTION   = "pulse:v31:Harmonics_Worker_Logs";
+  const WIFI_COLLECTION        = "pulse:v31:Wifi_Worker_Logs";
 
   PulseDB.ensureCollection(MOTION_COLLECTION);
   PulseDB.ensureCollection(GPU_COLLECTION);
   PulseDB.ensureCollection(SNAPSHOT_COLLECTION);
   PulseDB.ensureCollection(EARN_COLLECTION);
   PulseDB.ensureCollection(HARMONICS_COLLECTION);
+  PulseDB.ensureCollection(WIFI_COLLECTION);
 
   function buildEnvelope(entry) {
     return {
@@ -183,6 +181,47 @@ export function createPulseCompassReporter({
   }
 
   // ---------------------------------------------------------------------------
+  // GPU
+  // ---------------------------------------------------------------------------
+  async function recordWifiHint({ job, hint }) {
+    if (!hint) return;
+
+    const entry = buildEnvelope({
+      type: "wifi_hint",
+      lane: job.lane || null,
+      jobId: job.jobId || job.id || null,
+      jobType: job.jobType || job.type || null,
+      band: job.band || "symbolic",
+      intent: job.intent || null,
+      dnaTag: job.dnaTag || null,
+      cosmos: job.cosmos || job.cosmosContext || cosmosContext,
+      wifi: hint.wifi || null,
+      advantageScore: hint.advantageScore ?? null,
+      advantageBoost: hint.advantageBoost ?? null,
+      suggestions: hint.suggestions || [],
+      capabilityProfile: hint.capabilityProfile || null
+    });
+
+    await PulseDB.append(WIFI_COLLECTION, entry);
+    if (trace) console.log("[Reporter-v31] WIFI hint recorded:", entry);
+  }
+
+  async function recordWifiTick(tickResult) {
+    if (!tickResult) return;
+
+    const entry = buildEnvelope({
+      type: "wifi_tick",
+      ticks: tickResult.ticks ?? null,
+      wifiMode: tickResult.wifiMode || null,
+      wifiIds: tickResult.wifiIds || null,
+      capabilityProfile: tickResult.capabilityProfile || null
+    });
+
+    await PulseDB.append(WIFI_COLLECTION, entry);
+    if (trace) console.log("[Reporter-v31] WIFI tick recorded:", entry);
+  }
+
+  // ---------------------------------------------------------------------------
   // HARMONICS
   // ---------------------------------------------------------------------------
   async function recordHarmonicsHint({ job, hint }) {
@@ -284,6 +323,7 @@ export function createPulseCompassReporter({
   async function getAllSnapshots()     { return PulseDB.read(SNAPSHOT_COLLECTION); }
   async function getAllEarnLogs()      { return PulseDB.read(EARN_COLLECTION); }
   async function getAllHarmonicsLogs() { return PulseDB.read(HARMONICS_COLLECTION); }
+  async function getAllWifiLogs() { return PulseDB.read(WIFI_COLLECTION); }
 // ---------------------------------------------------------------------------
 // ANALYTICS: FILTERED VIEWS (SAFE VERSION)
 // ---------------------------------------------------------------------------
@@ -316,6 +356,16 @@ async function getGPUHints() {
 async function getGPUTicks() {
   const logs = await getAllGPULogs();
   return (Array.isArray(logs) ? logs : []).filter(e => e && e.type === "gpu_tick");
+}
+
+async function getWifiHints() {
+  const logs = await getAllWifiLogs();
+  return (Array.isArray(logs) ? logs : []).filter(e => e && e.type === "wifi_hint");
+}
+
+async function getWifiTicks() {
+  const logs = await getAllWifiLogs();
+  return (Array.isArray(logs) ? logs : []).filter(e => e && e.type === "wifi_tick");
 }
 
 async function getHarmonicsHints() {
@@ -375,7 +425,9 @@ async function getEarnCycles() {
     // GPU
     recordGPUHint,
     recordGPUTick,
-
+    // WIFI
+    recordWifiHint,
+    recordWifiTick,
     // Harmonics
     recordHarmonicsHint,
     recordHarmonicsTick,
@@ -398,6 +450,10 @@ async function getEarnCycles() {
     getAllGPULogs,
     getGPUHints,
     getGPUTicks,
+
+    getAllWifiLogs,
+    getWifiHints,
+    getWifiTicks,
 
     getAllSnapshots,
     getEngineSnapshots,
