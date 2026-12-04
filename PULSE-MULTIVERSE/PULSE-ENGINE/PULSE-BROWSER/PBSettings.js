@@ -1254,32 +1254,4 @@ if (location.href.includes("PBSettings.html")) {
     };
   }
 
-
-  // if (document.getElementById("tetherBtn")) {
-  //   document.getElementById("tetherBtn").onclick = () => {
-  //     if (document.getElementById("tetherCode").value && document.getElementById("tetherCode").value.length === 4) {
-  //       try {
-  //         fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
-  //           method: "POST",
-  //           headers: { "Content-Type": "application/json", "x-pulse-mode": "sync" },
-  //           body: JSON.stringify({ action: "extsync", tetherCode: document.getElementById("tetherCode").value.trim(), host: "PulseBrowser OS", online: online2, inactive: false })
-  //         }).then((response) => {
-  //           if (!response.ok) document.getElementById("tetherCode").value = "";
-  //         }).catch(() => {
-  //           document.getElementById("tetherCode").style.backgroundColor = "red";
-  //         });
-  //       } catch (err) {
-  //         document.getElementById("tetherCode").style.backgroundColor = "red";
-  //         setTimeout(() => {
-  //           document.getElementById("tetherCode").style.backgroundColor = "#1a1a1d";
-  //         }, 2000);
-  //       }
-  //     } else {
-  //       document.getElementById("tetherCode").style.backgroundColor = "red";
-  //       setTimeout(() => {
-  //         document.getElementById("tetherCode").style.backgroundColor = "#1a1a1d";
-  //       }, 2000);
-  //     };
-  //   };
-  // };
 }

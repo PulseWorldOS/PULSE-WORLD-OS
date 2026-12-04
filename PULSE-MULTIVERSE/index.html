@@ -130,6 +130,7 @@ let aiSession = null;
 let assumedValue = 0;
 let totalassumedValue = 0;
 let lastEarnBatch = null;
+let HostHigherMessage = null;
 let identity = PulseRealm.PulseIdentity;
 let aiLogBox = document.getElementById("pw-console-ai");
 let meshVideo = document.getElementById("meshVideo");
@@ -4655,6 +4656,15 @@ PulseRealm.pullIdentityByStripeId = async function(stripeID) {
   return res.json();
 };
 
+PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
+  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
+    body: JSON.stringify({ action: "getByStripeId", stripeID })
+  });
+  return res.json();
+};
+
 PulseRealm.sendPulseSMS = async function(payload = {}) {
   const res = await fetch("/.netlify/functions/PULSE-SERVER-SMS", {
     method: "POST",
@@ -4669,6 +4679,32 @@ PulseRealm.sendPulseSMS = async function(payload = {}) {
   });
   return res.json();
 };
+
+async function CheckHostMessages() {
+  if (online) {
+    const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
+    const storedPhotos = PulseIdentityStore.readJSON("PulsePhotos") || {};
+    const storedProximity = JSON.parse(localStorage.getItem("PulseProximityCoords") || "{}");
+    const identitySQL = document.getElementById("identitySQL");
+    const locationproximity = storedProximity ?? locationResult;
+    try {
+      fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-pulse-mode": "sync" },
+        body: JSON.stringify({ action: "extsync", identity: storedIdentity, host: "PulseWorld OS", online, inactive: false })
+      }).then((response) => {
+        if (!response.ok) console.error("Error Attempting To Sync Messages");
+        if (response.synced) HostHigherMessage = response.synced;
+      }).catch(() => {
+        console.error("Bigger Error Attempting To Sync Messages");
+      });
+    } catch (err) {}
+    if (HostHigherMessage && HostHigherMessage !== "") {
+      appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
+      HostHigherMessage = null;
+    }
+  };
+}
 
 PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
 
@@ -11162,6 +11198,7 @@ if (CompanionConsoleSend) {
 
 document.addEventListener("DOMContentLoaded", async () => {
   PBIntervalSlow = setInterval(async () => {
+    CheckHostMessages();
     timeClock.textContent = pulseClock();
     timeClock.style.color = "#0FF";
     speedPulse.textContent = PulseRealm.PulseSpeed;
@@ -11311,6 +11348,7 @@ document.addEventListener("visibilitychange", () => {
     clearInterval(SupabaseProtocol);
   } else {
     StarlinkGhostProtocol = setInterval(() => {
+      CheckHostMessages();
       timeClock.textContent = pulseClock();
       timeClock.style.color = "#0FF";
       speedPulse.textContent = PulseRealm.PulseSpeed;

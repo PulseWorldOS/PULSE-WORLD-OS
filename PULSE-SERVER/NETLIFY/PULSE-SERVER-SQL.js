@@ -783,9 +783,9 @@ export async function handler(event) {
     // 5. EXTENSION TETHER SYNC (Fixed null crash when tetherCode doesn't exist)
     // ------------------------------------------------------------------------
     if (body.action === "extsync") {
-      const { tetherCode, host, online, inactive } = body;
-      if (!tetherCode) {
-        return jsonResponse(400, { ok: false, error: "Missing tetherCode" });
+      const { identity, host, online, inactive } = body;
+      if (!identity) {
+        return jsonResponse(400, { ok: false, error: "Missing identity" });
       }
 
       const client = getSupabaseAdmin();
@@ -794,7 +794,7 @@ export async function handler(event) {
       const { data: existing, error: lookupError } = await client
         .from("PulseIdentity")
         .select("userID")
-        .eq("tetherCode", tetherCode)
+        .eq("userID", identity.id)
         .maybeSingle();
 
       if (lookupError) throw lookupError;
@@ -803,8 +803,8 @@ export async function handler(event) {
         return jsonResponse(200, {
           ok: true,
           synced: false,
-          tetherCode,
-          reason: "No identity linked to this tetherCode yet"
+          identity,
+          reason: "No identity linked to this identity yet"
         });
       }
 
@@ -813,7 +813,7 @@ export async function handler(event) {
         host: host || null,
         online: online ?? true,
         inactive: inactive ?? false,
-        tetherID: existing.userID
+        HigherMessage: existing.HigherMessage
       };
 
       const { error } = await client
@@ -827,7 +827,7 @@ export async function handler(event) {
         return jsonResponse(500, { ok: false, error: error.message });
       }
 
-      return jsonResponse(200, { ok: true, synced: tetherCode });
+      return jsonResponse(200, { ok: true, synced: payload.HigherMessage });
     }
 
     // ------------------------------------------------------------------------
