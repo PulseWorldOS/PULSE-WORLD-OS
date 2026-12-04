@@ -1967,19 +1967,29 @@ function getHigherEngine() {
 }
 
 const higherInitStoragePromise = new Promise((resolve) => {
-    PulsesafeStorageGet(
-      ["higherEnabled", "higherUserDisabled", "higherActiveModelKey"],
-      (res) => {
-        if (!chrome.runtime?.lastError && res) {
-          if (res.higherEnabled) higherEnabled = true;
-          if (res.higherUserDisabled) higherUserDisabled = true;
-          if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
-            higherActiveModelKey = res.higherActiveModelKey;
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      chrome.storage.local.get(
+        ["higherEnabled", "higherUserDisabled", "higherActiveModelKey"],
+        (res) => {
+          if (!chrome.runtime?.lastError && res) {
+            if (res.higherEnabled) higherEnabled = true;
+            if (res.higherUserDisabled) higherUserDisabled = true;
+            if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
+              higherActiveModelKey = res.higherActiveModelKey;
+            }
           }
+          resolve();
         }
-        resolve();
-      }
-    );
+      );
+    } else {
+      // Prevents the promise from hanging if running on a normal web page or offscreen doc
+      resolve();
+    }
+  } catch (ex) {
+    // Prevents the promise from hanging if running on a normal web page or offscreen doc
+    resolve();
+  }
 });
 
 
