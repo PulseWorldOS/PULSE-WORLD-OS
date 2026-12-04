@@ -780,12 +780,16 @@ export async function handler(event) {
     }
 
     // ------------------------------------------------------------------------
-    // 5. EXTENSION TETHER SYNC (Fixed null crash when tetherCode doesn't exist)
+    // 5. EXTENSION TETHER SYNC (Reads & clears queued HigherMessage)
     // ------------------------------------------------------------------------
     if (body.action === "extsync") {
       const { identity, host, online, inactive } = body;
-      if (!identity) {
-        return jsonResponse(400, { ok: false, error: "Missing identity" });
+      const userId = typeof identity === "object" && identity !== null
+        ? (identity.id || identity.userID || identity.userId)
+        : identity;
+
+      if (!userId) {
+        return jsonResponse(400, { ok: false, error: "Missing identity ID" });
       }
 
       const client = getSupabaseAdmin();
@@ -793,27 +797,32 @@ export async function handler(event) {
 
       const { data: existing, error: lookupError } = await client
         .from("PulseIdentity")
-        .select("userID")
-        .eq("userID", identity.id)
+        .select("userID, HigherMessage")
+        .eq("userID", userId)
         .maybeSingle();
 
-      if (lookupError) throw lookupError;
+      if (lookupError) {
+        console.error("❌ [PULSE-SQL] extsync lookup error:", lookupError);
+        return jsonResponse(500, { ok: false, error: lookupError.message });
+      }
 
       if (!existing) {
         return jsonResponse(200, {
           ok: true,
           synced: false,
-          identity,
+          identity: userId,
           reason: "No identity linked to this identity yet"
         });
       }
+
+      const pendingMessage = existing.HigherMessage || null;
 
       const payload = {
         lastUpdated: now,
         host: host || null,
         online: online ?? true,
         inactive: inactive ?? false,
-        HigherMessage: "This is a Test!"
+        ...(pendingMessage ? { HigherMessage: null } : {})
       };
 
       const { error } = await client
@@ -823,12 +832,17 @@ export async function handler(event) {
 
       if (error) {
         if (isDuplicateError(error)) return duplicateResponse("identity");
-        console.error("❌ [PULSE-SQL] extsync error:", error);
+        console.error("❌ [PULSE-SQL] extsync update error:", error);
         return jsonResponse(500, { ok: false, error: error.message });
       }
 
-      return jsonResponse(200, { ok: true, synced: payload.HigherMessage });
+      return jsonResponse(200, {
+        ok: true,
+        synced: pendingMessage || true,
+        message: pendingMessage
+      });
     }
+
 
     // ------------------------------------------------------------------------
     // 6. ADMIN READ (All Identities + Alias & Stripe Metadata)

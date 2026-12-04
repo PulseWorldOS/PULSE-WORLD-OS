@@ -4692,44 +4692,72 @@ PulseRealm.sendPulseSMS = async function(payload = {}) {
   return res.json();
 };
 
+PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
+
 async function CheckHostMessages(options) {
-  if (onLine) {
-    const force = Boolean(options?.force);
-    if (!force && PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__) return null;
+  if (!navigator.onLine) return null;
 
-    try {
-      let locationResult = { ok: false };
-      if (!options?.skipGeo) {
-        locationResult = await ensureLocationAccess({
-          desiredAccuracy: 30,
-          maxWaitTime: 12000
-        });
-      }
-    const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
-    const storedPhotos = PulseIdentityStore.readJSON("PulsePhotos") || {};
-    const storedProximity = JSON.parse(localStorage.getItem("PulseProximityCoords") || "{}");
-    const identitySQL = document.getElementById("identitySQL");
-    const locationproximity = storedProximity ?? locationResult;
+  const force = Boolean(options?.force);
+  if (!force && PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__) return null;
 
-      fetch("/.netlify/functions/PULSE-SERVER-SQL", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-pulse-mode": "sync" },
-        body: JSON.stringify({ action: "extsync", identity: storedIdentity, host: "PulseWorld OS", online, inactive: false })
-      }).then((response) => {
-        if (!response.ok) console.error("Error Attempting To Sync Messages");
-        if (response.synced) HostHigherMessage = response.synced;
-        if (HostHigherMessage && HostHigherMessage !== "") {
-          appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
-          HostHigherMessage = null;
-        }
-      }).catch(() => {
-        console.error("Bigger Error Attempting To Sync Messages");
+  try {
+    let locationResult = { ok: false };
+    if (!options?.skipGeo) {
+      locationResult = await ensureLocationAccess({
+        desiredAccuracy: 30,
+        maxWaitTime: 12000
       });
-    } catch (err) {}
-  };
+    }
+
+    const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
+    const identityId = storedIdentity.id || storedIdentity.userID || storedIdentity.userId;
+
+    if (!identityId) {
+      console.warn("CheckHostMessages skipped: No identity ID found in PulseIdentityStore", storedIdentity);
+      return null;
+    }
+
+    const storedProximity = JSON.parse(localStorage.getItem("PulseProximityCoords") || "{}");
+    const locationproximity = Object.keys(storedProximity).length ? storedProximity : locationResult;
+
+    const response = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-pulse-mode": "sync"
+      },
+      body: JSON.stringify({
+        action: "extsync",
+        identity: { ...storedIdentity, id: identityId },
+        host: "PulseWorld OS",
+        online: navigator.onLine,
+        inactive: false
+      })
+    });
+
+    if (!response.ok) {
+      console.error("Error Attempting To Sync Messages:", response.status);
+      return null;
+    }
+
+    const data = await response.json();
+
+    if (data.synced) {
+      HostHigherMessage = data.synced;
+    }
+
+    if (HostHigherMessage && HostHigherMessage !== "") {
+      appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
+      HostHigherMessage = null;
+    }
+
+    return data;
+  } catch (err) {
+    console.error("Bigger Error Attempting To Sync Messages:", err);
+    return null;
+  }
 }
 
-PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
 
 async function pulseSupabaseSync(options = {}) {
   const force = Boolean(options?.force);
