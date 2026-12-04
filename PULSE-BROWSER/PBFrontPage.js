@@ -5657,12 +5657,14 @@ async function pbRenderStorageStats2(history) {
   } else {
     higherAIDisplay = higherAIGB + " GB";
   }
-
+  const FullGPUBuffer = 0;
+  const NanoModelGB = 3.17;
   if (higherAIBytes > 0) {
     GpuBuffer = higherAIGpuGB;
   }
+  FullGPUBuffer = NanoModelGB + GpuBuffer;
 
-  higherGPUAIDisplay = `<span style="color:${ColorA}">~${GpuBuffer}<strong><font color="#0FF"> /</font></strong>${GpuSize} GB GPU</span>`;
+  higherGPUAIDisplay = `<span style="color:${ColorA}">~${FullGPUBuffer}<strong><font color="#0FF"> /</font></strong>${GpuSize} GB GPU</span>`;
 
   // ⭐ Dynamic color zones
   let percentColor = "lightgreen";
@@ -5781,7 +5783,7 @@ async function pbRenderStorageStats2(history) {
         </div>
 
         <div style="flex:1;">
-          <strong>Higher AI Mind:</strong><br>
+          <strong>AI Swarm Mind:</strong><br>
           • <span style="color:lightgreen">${higherGPUAIDisplay}</span><br>
 
           <strong>System Quota:</strong><br>
