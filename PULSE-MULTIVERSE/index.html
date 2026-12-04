@@ -3684,16 +3684,7 @@ async function loadInternalPage(name) {
     }, 1500);
   }
   PulseRealm.__PULSE_LAST_PAGE__ = PulseRealm.__PULSE_CURRENT_PAGE__ ?? "PulseWorldInventory";
-  earnerhelperpanel.style.opacity = "1";
-  checkMe();
-  earnerhelperpanel.style.pointerEvents = "auto";
-  setTimeout(() => {
-    CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
-    if (CompanionConsoleInput.value.trim() === "") {
-      earnerhelperpanel.style.opacity = "0";
-      earnerhelperpanel.style.pointerEvents = "none";
-    }
-  }, 10000); // hides after 3s
+  
   const now = performance.now();
   const raw = (name || "").trim();
   cameraBtn.style.display = "none";
@@ -3883,6 +3874,16 @@ async function loadInternalPage(name) {
       }
     }
 
+    earnerhelperpanel.style.opacity = "1";
+    checkMe();
+    earnerhelperpanel.style.pointerEvents = "auto";
+    setTimeout(() => {
+      CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+      if (CompanionConsoleInput.value.trim() === "") {
+        earnerhelperpanel.style.opacity = "0";
+        earnerhelperpanel.style.pointerEvents = "none";
+      }
+    }, 10000); // hides after 3s
 
     console.log("📜 PulseHistory:", H.stack, "Index:", H.index );
 
