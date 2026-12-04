@@ -421,7 +421,7 @@ export const PulseWifiProcessWorker = createPulseWifiProcessWorker({
       shardId: "s:primary"
     },
   // you will wire these to strandedDNA / pulseengine:
-  strandedDnaHook: PulseRealm.PULSE_STRANDED_DNA_HOOK || strandedDNAWifiJob_v40,
+  strandedDnaHook: PulseRealm.PULSE_STRANDED_DNA_HOOK || null,
   pulseEngineHook: PulseRealm.PULSE_ENGINE_WIFI_HOOK || null
 });
 
