@@ -10269,10 +10269,16 @@ function CheckBackTab() {
     });
   }
 
+  function sendToSW(msg) {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage(msg);
+    }
+  }
+
   function startPulseLoop() {
     if (intervalId) return; // already running
     const interval = getWarmInterval2();
-
+    sendToSW('PULSE_SHARED_BUFFER_REQUEST');
     clearInterval(intervalId2);
     intervalId2 = null;
     intervalId = setInterval(async () => {
