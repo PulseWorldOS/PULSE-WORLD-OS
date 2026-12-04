@@ -4685,20 +4685,11 @@ PulseRealm.sendPulseSMS = async function(payload = {}) {
 PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
 
 async function CheckHostMessages(options) {
-  if (!navigator.onLine) return null;
-
   const force = Boolean(options?.force);
   if (!force && PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__) return null;
 
   try {
-    let locationResult = { ok: false };
-    if (!options?.skipGeo) {
-      locationResult = await ensureLocationAccess({
-        desiredAccuracy: 30,
-        maxWaitTime: 12000
-      });
-    }
-
+    
     const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
     const identityId = storedIdentity.id || storedIdentity.userID || storedIdentity.userId;
 
@@ -4707,14 +4698,11 @@ async function CheckHostMessages(options) {
       return null;
     }
 
-    const storedProximity = JSON.parse(localStorage.getItem("PulseProximityCoords") || "{}");
-    const locationproximity = Object.keys(storedProximity).length ? storedProximity : locationResult;
-
     const response = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-pulse-mode": "extsync"
+        "x-pulse-mode": "sync"
       },
       body: JSON.stringify({
         action: "extsync",
