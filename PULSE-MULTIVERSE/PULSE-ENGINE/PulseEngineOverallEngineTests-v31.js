@@ -36,6 +36,12 @@ import {
   detectDeviceProfile as detectHarmonicsProfile
 } from "./PulseEngineHarmonicsProcessWorker-v31.js";
 
+// NEW: WiFi worker import (your v1 WiFi worker)
+import {
+  PulseWifiProcessWorker,
+  detectWifiProfile
+} from "./PulseEngineWIFIProcessWorker-v31.js"; // adjust path to your WiFi worker file
+
 import {
   submit as forwardSubmit,
   submitPixel as forwardSubmitPixel,
@@ -209,6 +215,20 @@ export function testMetaAndDeviceProfile() {
       typeof harmonicsProfile.harmonicsTier === "string",
       "harmonicsTier missing"
     );
+    const wifiProfile = detectWifiProfile();
+    assert(
+      wifiProfile && typeof wifiProfile === "object",
+      "Wifi profile missing"
+    );
+    assert(
+      typeof wifiProfile.wifiScore === "number",
+      "wifiScore missing"
+    );
+    assert(
+      typeof wifiProfile.wifiTier === "string",
+      "wifiTier missing"
+    );
+  
   });
 }
 
