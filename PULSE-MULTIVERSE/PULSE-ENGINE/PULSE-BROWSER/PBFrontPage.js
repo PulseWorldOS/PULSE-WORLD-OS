@@ -7,6 +7,7 @@ let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseSnapIndex = 0;
 let MinimizeStream = false;
+let aiswSwize = 0;
 let MinimizeOverride = false;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
@@ -1908,6 +1909,7 @@ async function runLocalAI() {
     consoleOvermindCognition.style.fontSize = "0.62rem";
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     swSize = await getSWSize();
+    aiswSwize = await getSWAISize();
     aiSize = await getAISize();
     higherAISize = await getHigherAISize();
     loadOrders();
@@ -3883,6 +3885,7 @@ if (CompanionConsoleSend) {
         if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       }, 300);
       swSize = await getSWSize();
+      aiswSwize = await getSWAISize();
       aiSize = await getAISize();
       higherAISize = await getHigherAISize();
       loadOrders();
@@ -5763,6 +5766,17 @@ async function getSWSize() {
   }
 }
 
+async function getSWAISize() {
+  try {
+    const url = chrome.runtime.getURL("PBHigherAI.js");
+    const res = await fetch(url);
+    const text = await res.text();
+    return new Blob([text]).size; // returns size in bytes
+  } catch (e) {
+    return 0;
+  }
+}
+
 async function getHigherAISize() {
   try {
     return new Blob([PulseCogMemoryAIBuffer]).size; // returns size in bytes
@@ -5793,6 +5807,7 @@ async function pbRenderStorageStats2(history) {
   const localUsed = estimate.usage || 0;
   const localQuota = estimate.quota || 1;
   swSize = await getSWSize();
+  aiswSwize = await getSWAISize();
   aiSize = await getAISize();
   higherAISize = await getHigherAISize();
   // ⭐ SYNC STORAGE (chrome.storage.sync)
@@ -5800,7 +5815,7 @@ async function pbRenderStorageStats2(history) {
     chrome.storage.sync.get(null, resolve)
   );
   const syncBytes = new Blob([JSON.stringify(syncItems)]).size;
-  swSize = syncBytes + swSize;
+  swSize = syncBytes + swSize + aiswSwize;
   // console.log("SW/Sync Size: ", swSize);  
   aiSize = aiSize + aiSettingsSize;
   // console.log("aiSettingsSize Size: ", aiSettingsSize);
