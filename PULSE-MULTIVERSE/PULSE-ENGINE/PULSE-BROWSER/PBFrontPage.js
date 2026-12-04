@@ -5033,7 +5033,6 @@ async function CheckEarnState() {
     securitypanel.style.opacity = "0";
     securityinnerpanel.style.pointerEvents = "none";
   }
-  CheckEarnDetailsState();
   PulseFrame = document.getElementById("PulseEarnerFrame");
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   PulseFrameA = document.getElementById("PulseEarner2Frame");
@@ -5266,6 +5265,7 @@ async function CheckEarnState() {
   };
 }
 
+setTimeout(CheckEarnDetailsState, 50);
 setTimeout(CheckEarnState, 50);
 setTimeout(CheckforMessagesState, 50);
 
