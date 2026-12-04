@@ -10270,8 +10270,12 @@ function CheckBackTab() {
   }
 
   function sendToSW(msg) {
-    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage(msg);
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage(msg);
+      }
+    } catch (err) {
+      chrome.runtime.sendMessage({ type: msg});
     }
   }
 
