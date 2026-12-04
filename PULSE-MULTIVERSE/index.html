@@ -695,6 +695,8 @@ let ButtonsNeedRestored = false;
 let gpuEnabled = "GPU Driver Error";
 let PulsePalMemoryAIBuffer = [];
 let PulseCogMemoryAIBuffer = [];
+let HigherPanelSwitch = document.getElementById("SwitchPanel");
+let HigherStatusPanel = document.getElementById("higherStatusPanel");
 
 if (isInIframe()) {
   console.log("Running inside an iframe");
@@ -10293,8 +10295,8 @@ async function CheckEarnDetailsState() {
   }
 
   consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
-  let HigherPanelSwitch = document.getElementById("SwitchPanel");
-  let HigherStatusPanel = document.getElementById("higherStatusPanel");
+  HigherPanelSwitch = document.getElementById("SwitchPanel");
+  HigherStatusPanel = document.getElementById("higherStatusPanel");
   const Panel = await PulsesafeStorageGet(["HigherPanelShown"]);
   let HigherPanelShown = false;
   const status = await checkHigherAIStatus(false);
