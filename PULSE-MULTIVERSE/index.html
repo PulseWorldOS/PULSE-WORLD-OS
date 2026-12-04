@@ -11248,8 +11248,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     capability.textContent = PulseRealm.PulseCapability;
     pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     savePageToCookie();
-    PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);    
-    CheckHostMessages();
+    PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);   
   }, 7000);
 
      // ============================================================
@@ -11407,6 +11406,7 @@ document.addEventListener("visibilitychange", () => {
     SupabaseProtocol = setInterval(() => {
       console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
       pulseSupabaseSync();
+      CheckHostMessages();
     }, 30000);
   }
 });
