@@ -259,7 +259,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
 
   // Example: Creates one iframe every 3 seconds
-  spawnPulseFrames("pulse-frame-container", 3000);
+  spawnPulseFrames("pulse-frame-container", 100);
 
   PulseFrame = document.getElementById("PulseEarnerFrame");
   PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
