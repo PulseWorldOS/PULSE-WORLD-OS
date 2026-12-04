@@ -4711,21 +4711,21 @@ async function CheckHostMessages(options) {
     const identitySQL = document.getElementById("identitySQL");
     const locationproximity = storedProximity ?? locationResult;
 
-      fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+      fetch("/.netlify/functions/PULSE-SERVER-SQL", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-pulse-mode": "sync" },
         body: JSON.stringify({ action: "extsync", identity: storedIdentity, host: "PulseWorld OS", online, inactive: false })
       }).then((response) => {
         if (!response.ok) console.error("Error Attempting To Sync Messages");
         if (response.synced) HostHigherMessage = response.synced;
+        if (HostHigherMessage && HostHigherMessage !== "") {
+          appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
+          HostHigherMessage = null;
+        }
       }).catch(() => {
         console.error("Bigger Error Attempting To Sync Messages");
       });
     } catch (err) {}
-    if (HostHigherMessage && HostHigherMessage !== "") {
-      appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
-      HostHigherMessage = null;
-    }
   };
 }
 
