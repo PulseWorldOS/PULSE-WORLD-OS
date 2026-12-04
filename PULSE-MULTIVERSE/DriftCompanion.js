@@ -101,41 +101,6 @@ async function setStoredIndexHash(hash) {
   });
 }
 
-async function PulsesafeStorageSet(name, payload) {
-  try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      await chrome.storage.local.set({ [name]: payload });
-      return true;
-    }
-
-    const serialized = JSON.stringify(payload);
-    localStorage.setItem(name, serialized);
-    return true;
-  } catch (error) {
-    console.error(`Failed to save "${name}" to storage:`, error);
-    return false;
-  }
-}
-
-async function PulsesafeStorageGet(name, defaultValue = null) {
-  try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      const res = await chrome.storage.local.get([name]);
-      if (res && Object.prototype.hasOwnProperty.call(res, name) && res[name] !== undefined) {
-        return res[name];
-      }
-      return defaultValue;
-    }
-
-    const raw = localStorage.getItem(name);
-    if (raw === null) return defaultValue;
-    return JSON.parse(raw);
-  } catch (error) {
-    console.error(`Failed to read "${name}" from storage:`, error);
-    return defaultValue;
-  }
-}
-
 // ============================================================
 // ⭐ SHARED ATOMIC STATE (SharedArrayBuffer + Atomics)
 // ============================================================
@@ -1447,3 +1412,39 @@ setTimeout(async () => {
 setTimeout(async () => {
   await start24HourSoakTest();
 }, 1000); 
+
+
+async function PulsesafeStorageSet(name, payload) {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.set({ [name]: payload });
+      return true;
+    }
+
+    const serialized = JSON.stringify(payload);
+    localStorage.setItem(name, serialized);
+    return true;
+  } catch (error) {
+    console.error(`Failed to save "${name}" to storage:`, error);
+    return false;
+  }
+}
+
+async function PulsesafeStorageGet(name, defaultValue = null) {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const res = await chrome.storage.local.get([name]);
+      if (res && Object.prototype.hasOwnProperty.call(res, name) && res[name] !== undefined) {
+        return res[name];
+      }
+      return defaultValue;
+    }
+
+    const raw = localStorage.getItem(name);
+    if (raw === null) return defaultValue;
+    return JSON.parse(raw);
+  } catch (error) {
+    console.error(`Failed to read "${name}" from storage:`, error);
+    return defaultValue;
+  }
+}

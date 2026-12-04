@@ -88,11 +88,48 @@ let GLOBALSTART = Date.now();
 let totalUsed = 0;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
+
+
+async function PulsesafeStorageSet(name, payload) {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.set({ [name]: payload });
+      return true;
+    }
+
+    const serialized = JSON.stringify(payload);
+    localStorage.setItem(name, serialized);
+    return true;
+  } catch (error) {
+    console.error(`Failed to save "${name}" to storage:`, error);
+    return false;
+  }
+}
+
+async function PulsesafeStorageGet(name, defaultValue = null) {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const res = await chrome.storage.local.get([name]);
+      if (res && Object.prototype.hasOwnProperty.call(res, name) && res[name] !== undefined) {
+        return res[name];
+      }
+      return defaultValue;
+    }
+
+    const raw = localStorage.getItem(name);
+    if (raw === null) return defaultValue;
+    return JSON.parse(raw);
+  } catch (error) {
+    console.error(`Failed to read "${name}" from storage:`, error);
+    return defaultValue;
+  }
+}
+
 // Persistent favicon cache stored in chrome.storage.local
 // Local in-memory mirror for speed
 let PBROWSERFAVICON_CACHE = {};
 // Load cache from storage at startup
-chrome.storage.local.get(["PulseFaviconSystem"], (res) => {
+PulsesafeStorageGet(["PulseFaviconSystem"], (res) => {
   if (res.PulseFaviconSystem) {
     PBROWSERFAVICON_CACHE = res.PulseFaviconSystem;
     saveCache();
@@ -256,7 +293,7 @@ class StorageQueue {
 
     try {
       // Executes the native Chrome write sequentially
-      await chrome.storage.local.set(dataObject);
+      await PulsesafeStorageSet(dataObject);
     } catch (error) {
       console.error("[STORAGE GOVERNOR] Quota write blocked:", error);
     }
@@ -274,7 +311,7 @@ function safeStorageSet(dataObject) {
   orchestratorQueue.enqueue(dataObject);
 }
 
-chrome.storage.local.get(["globalStart"], (res) => {
+PulsesafeStorageGet(["globalStart"], (res) => {
   if (!res.globalStart) {
     GLOBALSTART = Date.now();
     safeStorageSet({ globalStart: GLOBALSTART });
@@ -1117,12 +1154,12 @@ async function getUserConformity() {
     // userInfo.email is "" because "identity.email" was omitted
     const currentId = userInfo.id;
 
-    chrome.storage.local.get(['savedUserId'], (result) => {
+    PulsesafeStorageGet(['savedUserId'], (result) => {
       if (result.savedUserId === currentId) {
         console.log("Match: Same Google account.");
       } else {
         console.log("Mismatch: Different Google account (or first run).");
-        chrome.storage.local.set({ savedUserId: currentId });
+        PulsesafeStorageSet({ savedUserId: currentId });
       }
     });
   });
@@ -1652,7 +1689,7 @@ async function hasLiveHigherOffscreen() {
 function persistHigherState(patch) {
   return new Promise((resolve) => {
     try {
-      chrome.storage.local.set(patch, () => {
+      PulsesafeStorageSet(patch, () => {
         void chrome.runtime.lastError;
         resolve();
       });
@@ -1690,7 +1727,7 @@ function stripThinkAndHtmlForContext(rawText, maxLen = 280) {
 }
 
 const sharedAIContextInitPromise = new Promise((resolve) => {
-  chrome.storage.local.get([SHARED_AI_CONTEXT_STORAGE_KEY], (res) => {
+  PulsesafeStorageGet([SHARED_AI_CONTEXT_STORAGE_KEY], (res) => {
     if (!chrome.runtime.lastError && Array.isArray(res?.[SHARED_AI_CONTEXT_STORAGE_KEY])) {
       sharedAIContextEntries = res[SHARED_AI_CONTEXT_STORAGE_KEY].slice(-SHARED_AI_CONTEXT_MAX_ENTRIES);
     }
@@ -1931,7 +1968,7 @@ function getHigherEngine() {
 
 const higherInitStoragePromise = new Promise((resolve) => {
   if (typeof chrome !== "undefined" && chrome.storage?.local) {
-    chrome.storage.local.get(
+    PulsesafeStorageGet(
       ["higherEnabled", "higherUserDisabled", "higherActiveModelKey"],
       (res) => {
         if (!chrome.runtime?.lastError && res) {
@@ -2229,7 +2266,7 @@ async function pbPrefetch(urls = []) {
   if (!urls || urls.length === 0) return;
 
   // ⭐ Load permanent per-URL fail-cache
-  const store = await chrome.storage.local.get(["pb_fail_cache"]);
+  const store = await PulsesafeStorageGet(["pb_fail_cache"]);
   const fails = store.pb_fail_cache || {};
 
   let warmedCount = 0;
@@ -2282,7 +2319,7 @@ async function pbPreload(origin) {
     : PB_GENERIC_ASSETS.map(p => origin + p);
 
   // ⭐ Load permanent per-URL fail-cache
-  const store = await chrome.storage.local.get(["pb_fail_cache"]);
+  const store = await PulsesafeStorageGet(["pb_fail_cache"]);
   const fails = store.pb_fail_cache || {};
 
   let warmedCount = 0;
@@ -2472,7 +2509,7 @@ async function pbHomeWarmBoot() {
 
 async function pbLoadExtensionSettings() {
   try {
-    const result = await chrome.storage.local.get([EXTENSION_SETTINGS_KEY]);
+    const result = await PulsesafeStorageGet([EXTENSION_SETTINGS_KEY]);
     const settings = result[EXTENSION_SETTINGS_KEY] || {};
 
     return settings;
@@ -2939,7 +2976,7 @@ async function initializeExoskeleton() {
 
 
 function backToOriginal() {
-  chrome.storage.local.get("originalTabId", data => {
+  PulsesafeStorageGet("originalTabId", data => {
     if (data.originalTabId) {
       chrome.tabs.update(data.originalTabId, { active: true });
     }
@@ -4059,7 +4096,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
         }
       }
-       chrome.storage.local.get(["ServiceWorkerOnline"], (res) => {
+       PulsesafeStorageGet(["ServiceWorkerOnline"], (res) => {
         if (res.ServiceWorkerOnline !== undefined) {
           ServiceWorkerOnline = res.ServiceWorkerOnline;
         }
@@ -4869,7 +4906,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             PulsePalMemoryAIBuffer = msg.PulsePalMemoryAIBuffer.slice(-100);
             safeStorageSet({ PulsePalMemoryAIBuffer });
           } else if (!hasRealUserChat(PulsePalMemoryAIBuffer)) {
-            const SessionAI = await chrome.storage.local.get(["PulsePalMemoryAIBuffer"]);
+            const SessionAI = await PulsesafeStorageGet(["PulsePalMemoryAIBuffer"]);
             const storedPal = Array.isArray(SessionAI.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
             PulsePalMemoryAIBuffer = hasRealUserChat(storedPal) ? storedPal : [];
             if (storedPal.length > 0 && PulsePalMemoryAIBuffer.length === 0) {
@@ -4884,7 +4921,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             PulseCogMemoryAIBuffer = msg.PulseCogMemoryAIBuffer.slice(-100);
             safeStorageSet({ PulseCogMemoryAIBuffer });
           } else if (!hasRealUserChat(PulseCogMemoryAIBuffer)) {
-            const HigherSessionAI = await chrome.storage.local.get(["PulseCogMemoryAIBuffer"]);
+            const HigherSessionAI = await PulsesafeStorageGet(["PulseCogMemoryAIBuffer"]);
             const storedCog = Array.isArray(HigherSessionAI.PulseCogMemoryAIBuffer) ? HigherSessionAI.PulseCogMemoryAIBuffer : [];
             PulseCogMemoryAIBuffer = hasRealUserChat(storedCog) ? storedCog : [];
             if (storedCog.length > 0 && PulseCogMemoryAIBuffer.length === 0) {
@@ -5304,7 +5341,7 @@ const PBUniversalBoost2 = {
     const base = origin.endsWith("/") ? origin.slice(0, -1) : origin;
 
     // ⭐ Load permanent per-URL fail-cache
-    const store = await chrome.storage.local.get(["pb_fail_cache"]);
+    const store = await PulsesafeStorageGet(["pb_fail_cache"]);
     const fails = store.pb_fail_cache || {};
 
     // ⭐ HARD BLOCK: skip all non-web origins
@@ -5546,7 +5583,7 @@ const PBGlobalAssetMap = {
     if (!origin) return;
 
     // ⭐ Load permanent per-URL fail-cache
-    const store = await chrome.storage.local.get(["pb_fail_cache"]);
+    const store = await PulsesafeStorageGet(["pb_fail_cache"]);
     const fails = store.pb_fail_cache || {};
 
     const urlsToWarm = [];
