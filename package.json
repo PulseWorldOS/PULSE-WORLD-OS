@@ -37,7 +37,7 @@
     "start": "node PULSE-MULTIVERSE/PulseWorldDevice.js",
     "build:multiverse": "node PULSE-MULTIVERSE/esbuild.config.mjs",
     "build:world": "node PULSE-MULTIVERSE/esbuild.config.mjs",
-    "build:deepagent": "node PULSE-BROWSER/build-deepagent.mjs",
+    "build:deepagent": "node PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/build-deepagent.mjs",
     "test": "echo \"Error: no test specified\" && exit 1",
     "pex": "node PULSE-MULTIVERSE/_EXPRESSIONS/_PEX/PULSE-EXPRESSION-EXTENSION.js",
     "pex-one": "node PULSE-MULTIVERSE/_EXPRESSIONS/_PEX/PULSE-EXPRESSION-EXTENSION.js --single"

@@ -286,19 +286,19 @@ export function createPulseEvolutionaryImpulseV33({
   // CONTEXT FUSION — v33
   // ------------------------------------------------------------------------
   function fuseContextV33(context) {
-    const route = Router?.RouterState.currentRoute || "unknown";
-    const prevRoute = Router?.RouterState.previousRoute || null;
-    const upcoming = Router?.RouterState.upcomingRoute || null;
+    const route = Router?.RouterState?.currentRoute || "unknown";
+    const prevRoute = Router?.RouterState?.previousRoute || null;
+    const upcoming = Router?.RouterState?.upcomingRoute || null;
 
-    const pageLineage = Evolution.getPageLineage() || {};
-    const bootPath = Evolution.getBootPath() || "unknown";
-    const evoStage = Evolution.getStage() || "unknown";
+    const pageLineage = (typeof Evolution?.getPageLineage === "function" && Evolution.getPageLineage()) || {};
+    const bootPath = (typeof Evolution?.getBootPath === "function" && Evolution.getBootPath()) || Evolution?.bootPath || "unknown";
+    const evoStage = (typeof Evolution?.getStage === "function" && Evolution.getStage()) || Evolution?.stage || "unknown";
 
-    const memTier = Memory.getTier() || "info";
-    const memChannel = Memory.getChannel() || "memory";
+    const memTier = (typeof Memory?.getTier === "function" && Memory.getTier()) || "info";
+    const memChannel = (typeof Memory?.getChannel === "function" && Memory.getChannel()) || "memory";
 
-    const iqSkills = IQMap.getRouteUISkills(route) || {};
-    const iqUpcoming = IQMap.planUpcomingSkills([upcoming]) || {};
+    const iqSkills = (typeof IQMap?.getRouteUISkills === "function" && IQMap.getRouteUISkills(route)) || {};
+    const iqUpcoming = (typeof IQMap?.planUpcomingSkills === "function" && IQMap.planUpcomingSkills([upcoming])) || {};
 
     return {
       route,
@@ -423,7 +423,7 @@ export function createPulseEvolutionaryImpulseV33({
     ImpulseStateV33.lastComplexityHint = envelope.bandMetrics.complexityHint;
 
     try {
-      CNS.emitImpulse("PulseEvolutionaryImpulse-v33", envelope);
+      CNS?.emitImpulse?.("PulseEvolutionaryImpulse-v33", envelope);
       safeLog("IMPULSE_OK", {
         mode: envelope.modeKind,
         route: envelope.route,
@@ -494,7 +494,7 @@ export function createPulseEvolutionaryImpulseV33({
 
       // Warm CNS channel
       try {
-        CNS.emitImpulse("PulseEvolutionaryImpulse-v33", envelope);
+        CNS?.emitImpulse?.("PulseEvolutionaryImpulse-v33", envelope);
       } catch (err) {
         warn("[PulseEvolutionaryImpulse-v33] PREWARM_IMPULSE_ERROR", String(err));
       }

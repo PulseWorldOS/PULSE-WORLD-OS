@@ -6,28 +6,30 @@ This guide explains everything updated in PulseBrowser OS and PulseCoreMemory in
 
 ## 1. What Was Fixed & Upgraded
 
-### A. Higher AI, WebGPU Safety, Cache Loads & Phi-3.5 Vision
-- **No more 8 GB VRAM crash (`DXGI_ERROR_DEVICE_REMOVED 0x887A0005`):** `detectGPUCapacity()` in `PULSE-BROWSER/PBHigherModels.js`, `PBFrontPage.js`, `PBCompanion.js`, and `PBContent.js` now defaults to non-destructive hardware limit detection (`runProbe = false`). The legacy 8 GB stress allocation loop in `PBFrontPage.js` was also removed, and previewing 70B models no longer inflates the displayed GPU VRAM.
-- **User model choice is always respected (no 13B override or dual downloads):**
-  - Default GPU recommendations on 8 GB to 32 GB GPUs now pick fast modern models (such as `qwen-7b`), never forcing the 11.8 GB `Llama 2 13B` legacy model over a user's hand-picked model.
+### A. Higher AI, WebGPU Safety, Cache Loads, Low-GPU Nano & Phi-3.5 Vision
+- **No more 8 GB VRAM crash (`DXGI_ERROR_DEVICE_REMOVED 0x887A0005`):** `detectGPUCapacity()` in `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/PBHigherModels.js`, `PBFrontPage.js`, `PBCompanion.js`, and `PBContent.js` now defaults to non-destructive hardware limit detection (`runProbe = false`). The legacy 8 GB stress allocation loop in `PBFrontPage.js` was also removed, and previewing 70B models no longer inflates the displayed GPU VRAM.
+- **Low-GPU hardware & Gemini Nano safety:** `PBCompanion.js` and `PBFrontPage.js` now cleanly check `LanguageModel.availability() === "unavailable"` before creating a Nano session and wrap `initWebGPUCompute()` so low-VRAM systems stay completely error-free.
+- **User model choice is always respected (plus intentional MoE multi-model crews):**
+  - Default GPU recommendations on 8 GB to 32 GB GPUs pick fast modern models (such as `qwen-7b`), never forcing the 11.8 GB `Llama 2 13B` legacy model over a user's hand-picked model.
   - Opening a new tab checks status cleanly and only resumes your already-enabled hand-picked model (never triggering unsolicited downloads when AI is Off).
-  - Strictly one WebLLM model loads at a time. Switching models immediately cancels any prior in-flight download, and `PBCompanion.js` never spins up a duplicate Service Worker engine alongside the offscreen worker.
+  - Switching models immediately cancels any prior in-flight download, and `PBCompanion.js` never spins up a duplicate Service Worker engine alongside the offscreen worker.
   - Clicking **Off** is preemptive and instant, persists `higherUserDisabled: true` before any status check can race, remembers your chosen model in the dropdown without downloading it, and stays 100% Off across reloads and new tabs.
-  - The top header (`#CognitionTitle`), status line, progress bar, and model dropdown all stay synced to the exact same active `modelKey` and `modelLabel`.
-- **No more mid-cache-load freezes:** `PULSE-BROWSER/PBHigherAIWorker.js` no longer forces an `8192` context window on laptops, mid-tier GPUs, or Vision models. Extended context is only used on 8 GB+ GPUs with ample headroom, and text models automatically retry with a compact `2048` context if VRAM gets tight.
-- **Verified VRAM promotion & crash demotion now persist:** Workers do not have `localStorage`, so `PBHigherAIWorker.js` now reports `vram_promote` and `vram_demote` events back to the offscreen host `PBHigherAI.js`, which saves verified hardware ceilings accurately using a consistent GPU signature.
-- **Accurate loading vs thinking status:** `PBFrontPage.js` now keeps the banner on `Waiting for model to finish loading...` until the model actually starts reading your prompt (`prefill`), resetting the thinking timer at inference time.
+  - Users can still intentionally install and keep multiple models in browser storage for Mixture-of-Experts (`run_parallel_model_crew` / `dispatch_model_task`) workflows whenever Higher AI is turned On.
+- **No more mid-cache-load freezes:** `PBHigherAIWorker.js` no longer forces an `8192` context window on laptops, mid-tier GPUs, or Vision models. Extended context is only used on 8 GB+ GPUs with ample headroom, and text models automatically retry with a compact `2048` context if VRAM gets tight.
+- **Verified VRAM promotion & crash demotion now persist:** Workers do not have `localStorage`, so `PBHigherAIWorker.js` reports `vram_promote` and `vram_demote` events back to the offscreen host `PBHigherAI.js`, which saves verified hardware ceilings accurately using a consistent GPU signature.
+- **Accurate loading vs thinking status:** `PBFrontPage.js` keeps the banner on `Waiting for model to finish loading...` until the model actually starts reading your prompt (`prefill`), resetting the thinking timer at inference time.
 - **Phi-3.5 Vision image input & Reverse-Vision SVG fixed:**
-  - Added `data:` to `connect-src` in `PULSE-BROWSER/manifest.json` so Chrome MV3 CSP allows WebLLM's internal `fetch("data:image/...")` call (fixes the `Failed to fetch` CSP error on attached images).
+  - Updated `manifest.json` and `netlify.toml` Content Security Policy (`style-src`, `style-src-elem`, `style-src-attr`, `connect-src * data: blob:`, `worker-src`, `font-src`, `frame-src`) so both `www.pulseworld.net` inline styles and WebLLM's `fetch("data:image/...")` call work cleanly with zero CSP errors.
   - Replaced raw `<img ...>` HTML strings in `PBFrontPage.js` with markdown image previews so attached photos render as clean `160px` thumbnails instead of flooding chat with base64 text.
-  - Replaced undefined `appendAssistantMessage(...)` with `appendHigherMessage(...)` and fixed auto-switching to `phi-3.5-vision`.
-  - Fixed the Reverse-Vision SVG namespace to `xmlns="http://www.w3.org/2000/svg"`, added inline sanitized `<svg>` rendering in chat, and separated Normal Vision analysis (receipts, item lists, descriptions) from Recreate SVG mode.
+  - Fixed the Reverse-Vision SVG namespace to `xmlns="http://www.w3.org/2000/svg"`, added inline sanitized `<svg>` rendering in chat, and separated Normal Vision analysis from Recreate SVG mode.
 
-### B. LangChain + LangGraph + DeepAgents Chrome MV3 Bundle
+### B. LangChain + LangGraph + DeepAgents Chrome MV3 Bundle & Local Tool Calling
 Chrome extensions cannot load raw npm package names directly. We added a repeatable `esbuild` browser pipeline that compiles `@langchain/core`, `@langchain/langgraph/web`, `deepagents/browser`, `zod` (in MV3 CSP-safe `jitless` mode), and `zod-to-json-schema` into a single browser-ready ES module:
-- **Entry file:** `PULSE-BROWSER/src/deepagent-vendor-entry.js`
-- **Build script:** `PULSE-BROWSER/build-deepagent.mjs`
-- **Output bundle:** `PULSE-BROWSER/PBDeepAgentBundle.js` (also synced to `PULSE-MULTIVERSE/.../OVERMIND-PRIMES/PBDeepAgentBundle.js`)
+- **Entry file:** `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/src/deepagent-vendor-entry.js`
+- **Build script:** `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/build-deepagent.mjs`
+- **Output bundle:** `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/PBDeepAgentBundle.js` (also synced to `OVERMIND-PRIMES/PBDeepAgentBundle.js`)
+- **Unified local-model tool calling:** Removed conflicting `<tool_call>` vs `{"tool_calls":...}` system prompts between `PBHigherAI.js` and `PBHigherAIWorker.js`, compacted tool schemas for 3B to 8B models (like Phi-3.5 Vision), and added a resilient JSON repair parser so minor formatting quirks never leak raw `{"tool_calls":...}` into chat or leave tasks stuck at `pending`.
+- **Interactive Swarm Tasks & Virtual Files Viewer:** Every file created by `write_file` (like `/notes.md`) is persisted to `chrome.storage.local` (`pulseSwarmFiles_v1`) and rendered directly inside the Overmind chat window with one-click **Copy** and **Download** buttons.
 - **Rebuild command (run anytime you upgrade npm packages):**
   ```bash
   npm run build:deepagent
@@ -38,21 +40,23 @@ Chrome extensions cannot load raw npm package names directly. We added a repeata
 - **Shared rolling memory (`pulseSharedAIContext_v1`):** Real conversation turns from Prime Nano, Higher AI, and DeepAgent swarm completions are automatically summarized and stored in `chrome.storage.local` (up to 16 compact entries). Startup auto-greetings are never persisted, `<think>` reasoning is stripped, and raw SVGs are compacted so neither model overflows.
 - **Quota-safe Prime Nano rollover:** Before every Prime Nano turn, `PBFrontPage.js` checks Chrome's native `inputUsage / inputQuota`. If Nano reaches 80% capacity, it cleanly rolls into a fresh session seeded with the compact shared context summary.
 
-### D. PulseCoreMemory & `injectHUD()` Fixes
-- **Circular TDZ inversion fixed:** `PULSE-CORE-GOVERNOR.js` now exports `PulseCoreGMemory` as a lazy Proxy instead of eagerly reading `PulseCoreMemory` during module evaluation.
-- **Sub-organ undefined read/flush errors fixed:** `PULSE-CORE-MEMORY.js` now binds `PulseRealm.PulseCoreMemory` and `PulseBinaryOverlayV40.CoreMemory` before initializing brain, evolution, layers, and manager organs, and all organs resolve `CoreMemory` dynamically.
-- **UTF-8 & large binary persistence fixed:** `encodeToBinary` / `decodeFromBinary` now use `TextEncoder` / `TextDecoder` with lossless `Uint8Array` / `Set` serialization and chunked base64 encoding (handles emojis and 75 KB+ payloads cleanly across IndexedDB, `localStorage`, and `sessionStorage`).
+### D. PulseCoreMemory, `_EVOLUTION` v33, Service Worker Panel, Layout & Fast HUD Fixes
+- **Circular TDZ & `_EVOLUTION` v33 CoreMemory boot warnings fixed:** `PULSE-CORE-GOVERNOR.js`, `PULSE-CORE-MEMORY.js`, and the `_EVOLUTION` v33 organs (`Memory`, `Router`, `Impulse`, `Icons`, `Animations`, `Styles`, `Brain`, `Code`, `AIConsole`) now dynamically resolve `PulseCoreMemory`, guard early-boot `CNS.emitImpulse` and `Evolution.getBootPath` calls, and preserve `https://` URLs in `PULSE-PROTOCOL-PORTS.js` and `PULSE-PROTOCOL-PULSE.js`.
+- **UTF-8 & large binary persistence fixed:** `encodeToBinary` / `decodeFromBinary` now use `TextEncoder` / `TextDecoder` with lossless `Uint8Array` / `Set` serialization and chunked base64 encoding.
+- **Service Worker stats, layout & dynamic iframes fixed:** `GET_CACHE_LIST` in `PBCompanion.js` now excludes WebLLM model caches from the Service Worker panel, accurately reports `Multiverse Size`, `First`, and `Last` entries with zero `Infinity KB`, `PBFrontPage.html` uses `overflow: clip` so focus/overflow never pushes the background or left panel off-screen, and `CheckEarnState()` safely tracks dynamically spawned `PulseEarner2Frame` and `PulseEarner3Frame` iframes.
+- **Fast, Trusted-Types-safe Inner HUD:** `PBContent.js` renders local `PageReady` and `PageLoad` stats immediately on `DOMContentLoaded`, `load`, and `pageshow` (BFCache instant restore), fetching SW stats in parallel instead of waiting 3 to 4 seconds.
+- **Supabase Admin read cap:** `PULSE-SERVER/NETLIFY/PULSE-SERVER-SQL.js` strips oversized base64 blobs on `action: "read"` so responses never exceed Netlify's 6 MB payload limit.
 - **Multiverse bundles rebuilt:** Run `npm run build:multiverse` anytime you edit files inside `PULSE-MULTIVERSE/`.
-- **`injectHUD()` restored on all sites:** `PBContent.js` now builds `#pulsebrowser-dev-overlay` and `#pb-hud-body` with pure DOM calls (`createElement` + `textContent`) so strict Trusted Types sites (Google, YouTube, Gmail) never block it, guards missing service worker responses, and retries cleanly on background tabs.
 
 ---
 
 ## 2. How to Run DeepAgents Swarm Tasks Right Now
 
 ### Option 1: Directly in the Front Page Chat Box
-Switch to the Higher AI chat box on `PBFrontPage.html` and prefix any prompt with `/swarm` or `/agent`:
+Switch to the Higher AI chat box on `PBFrontPage.html` and prefix any prompt with `/swarm` or `/agent`, or type `/files` anytime to open the saved virtual files viewer:
 ```text
 /swarm Create 3 subtasks to design a WebGPU cache monitor, run a parallel crew with nano-planner and nano-coder, and save the plan to /monitor_plan.md
+/files
 ```
 
 ### Option 2: From Code or Chrome DevTools Console (on `PBFrontPage.html`)
@@ -70,8 +74,12 @@ console.log("Virtual Files:", response.files);
 console.log("Tracked Tasks:", response.tasks);
 ```
 
-Inspect or clear saved swarm tasks anytime:
+Inspect or clear saved virtual files (like `/notes.md`) and swarm tasks anytime:
 ```js
+await window.getPulseAgentFiles("list");
+await window.getPulseAgentFiles("get", "/notes.md");
+await window.getPulseAgentFiles("clear");
+
 await window.getPulseSwarmTasks("list");
 await window.getPulseSwarmTasks("clear");
 ```

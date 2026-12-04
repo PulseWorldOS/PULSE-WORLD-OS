@@ -86,7 +86,12 @@ export const PATH = {
     parts.filter(Boolean).join("/").replace(/\/+/g, "/"),
 
   resolve: (...parts) => {
-    let full = parts.filter(Boolean).join("/").replace(/\/+/g, "/");
+    const joined = parts.filter(Boolean).join("/");
+    if (/^https?:\/\//i.test(joined)) {
+      const m = joined.match(/^(https?:\/\/)(.*)$/i);
+      return m[1] + m[2].replace(/\/+/g, "/");
+    }
+    let full = joined.replace(/\/+/g, "/");
     const isAbs = full.startsWith("/");
     const segments = full.split("/");
     const resolved = [];
@@ -223,7 +228,8 @@ export const ProtocolPulsePort = {
 
     try {
       const resolved = PATH.resolve(resolvedPath);
-      if (!PATH.exists(resolved)) {
+      const isHttpUrl = /^https?:\/\//i.test(resolved);
+      if (!isHttpUrl && !PATH.exists(resolved)) {
         PulseRealm.PulseWarn(
           "signal",
           "[PulsePort] Pulse Protocol Route ExpressFile Missing:",
@@ -289,8 +295,12 @@ export const ProtocolPulsePort = {
         return;
       }
 
+      const origin =
+        (typeof globalThis.location !== "undefined" && globalThis.location.origin && globalThis.location.origin !== "null")
+          ? globalThis.location.origin
+          : `https://${PulseRealm.CurrentHost || "www.pulseworld.net"}`;
       const defaultFile =
-        `https://${PulseRealm.CurrentHost}/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js`;
+        `${origin}/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js`;
 
 
       await this.expressFile("emailTemplates", defaultFile);

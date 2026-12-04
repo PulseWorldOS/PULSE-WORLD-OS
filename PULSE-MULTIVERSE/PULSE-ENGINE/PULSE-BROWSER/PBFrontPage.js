@@ -234,32 +234,51 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
     let currentIndex = 0;
 
-    const timerId = setInterval(() => {
-      // Stop the interval once all frames are created
-      if (currentIndex >= PULSE_FRAMES.length) {
-        clearInterval(timerId);
-        return;
-      }
-
+    const createNextFrame = () => {
+      if (currentIndex >= PULSE_FRAMES.length) return false;
       const config = PULSE_FRAMES[currentIndex];
-      const iframe = document.createElement("iframe");
-
-      iframe.id = config.id;
-      iframe.className = config.className;
-      iframe.src = config.src;
-      iframe.setAttribute("allow", SHARED_ALLOW);
-      iframe.setAttribute("sandbox", SHARED_SANDBOX);
-      iframe.referrerPolicy = "no-referrer-when-downgrade";
-
-      container.appendChild(iframe);
+      let iframe = document.getElementById(config.id);
+      if (!iframe) {
+        iframe = document.createElement("iframe");
+        iframe.id = config.id;
+        iframe.className = config.className;
+        iframe.src = config.src;
+        iframe.setAttribute("allow", SHARED_ALLOW);
+        iframe.setAttribute("sandbox", SHARED_SANDBOX);
+        iframe.referrerPolicy = "no-referrer-when-downgrade";
+        iframe.style.pointerEvents = "none";
+        container.appendChild(iframe);
+      }
+      if (config.id === "PulseEarner2Frame") PulseFrameA = iframe;
+      if (config.id === "PulseEarner3Frame") PulseFrameB = iframe;
       currentIndex++;
-    }, intervalMs);
+      return currentIndex < PULSE_FRAMES.length;
+    };
 
-    return timerId; // Returned in case you need to cancel it early
+    // Create first frame right away, stagger the remaining one cleanly
+    if (createNextFrame()) {
+      const timerId = setInterval(() => {
+        if (!createNextFrame()) {
+          clearInterval(timerId);
+        }
+      }, intervalMs);
+      return timerId;
+    }
+    return null;
   }
 
-  // Example: Creates one iframe every 3 seconds
+  // Create dynamic Pulse iframes cleanly and keep global references synced
   spawnPulseFrames("pulse-frame-container", 75);
+
+  // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
+  const lockViewportScroll = () => {
+    if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+    if (document.documentElement.scrollLeft !== 0) document.documentElement.scrollLeft = 0;
+    if (document.body && document.body.scrollLeft !== 0) document.body.scrollLeft = 0;
+  };
+  window.addEventListener("scroll", lockViewportScroll, { passive: true });
+  window.addEventListener("resize", lockViewportScroll, { passive: true });
+  lockViewportScroll();
 
   PulseFrame = document.getElementById("PulseEarnerFrame");
   PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
@@ -2652,6 +2671,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     window.__lastSharedAIContext = msg.entry || null;
     sendResponse({ ok: true });
   }
+  if (msg && msg.type === "PB_HIGHER_AGENT_RESULT") {
+    try {
+      const area = document.getElementById("consoleOvermindCognition");
+      if (area && typeof renderDeepAgentResultCard === "function") {
+        renderDeepAgentResultCard(area, msg);
+      }
+    } catch (_) {}
+    sendResponse({ ok: true });
+  }
 });
 
 // ---- Phase 2: On-Demand AI — persistent GPU status, model switcher & progress bar ----
@@ -3254,6 +3282,163 @@ window.getPulseSwarmTasks = function getPulseSwarmTasks(action = "list") {
   });
 };
 
+window.getPulseAgentFiles = function getPulseAgentFiles(action = "list", path = null) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_SWARM_FILES", action, path }, (res) => {
+      if (chrome.runtime.lastError) {
+        resolve({ ok: false, files: {}, fileKeys: [], error: chrome.runtime.lastError.message });
+        return;
+      }
+      resolve(res || { ok: false, files: {}, fileKeys: [] });
+    });
+  });
+};
+
+const _renderedSwarmResultKeys = new Set();
+
+function renderDeepAgentResultCard(area, res) {
+  if (!area || !res) return;
+  const dedupeKey = `${res.threadId || "default"}:${res.ts || ""}:${(res.text || "").slice(0, 48)}`;
+  if (_renderedSwarmResultKeys.has(dedupeKey)) return;
+  _renderedSwarmResultKeys.add(dedupeKey);
+  if (_renderedSwarmResultKeys.size > 40) {
+    const first = _renderedSwarmResultKeys.values().next().value;
+    _renderedSwarmResultKeys.delete(first);
+  }
+
+  const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
+  if (!target) return;
+
+  const filesObj = res.files && typeof res.files === "object" ? res.files : {};
+  const fileEntries = Object.entries(filesObj);
+  const tasksArr = Array.isArray(res.tasks) ? res.tasks : [];
+
+  const card = document.createElement("div");
+  card.className = "pb-deepagent-card";
+  card.style.cssText =
+    "font-size:0.62rem; line-height:1.45; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; " +
+    "border:1px solid rgba(0,255,200,0.35); border-left:3px solid #00ffc8; border-radius:8px; " +
+    "background:rgba(4,20,38,0.82); word-break:normal; overflow-wrap:break-word;";
+
+  const header = document.createElement("div");
+  header.style.cssText = "font-weight:700; color:#00ffc8; margin-bottom:4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;";
+  const modelBadge = res.modelKey ? ` (${escapeHTML(String(res.modelKey))})` : "";
+  header.innerHTML = `<span>🐝 DeepAgent Swarm${modelBadge}</span><span style="opacity:0.75; font-weight:400;">[${new Date().toLocaleTimeString()}]</span>`;
+  card.appendChild(header);
+
+  const body = document.createElement("div");
+  body.style.cssText = "margin-bottom:6px; color:#f4fbff;";
+  body.innerHTML = renderAIMarkdown(res.text || "✅ Swarm task completed.");
+  card.appendChild(body);
+
+  if (tasksArr.length > 0) {
+    const taskBox = document.createElement("div");
+    taskBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,180,255,0.08); border:1px solid rgba(0,180,255,0.22);";
+    const taskTitle = document.createElement("div");
+    taskTitle.style.cssText = "font-weight:700; color:#7fdfff; margin-bottom:4px;";
+    const doneCount = tasksArr.filter((t) => t && t.status === "completed").length;
+    taskTitle.textContent = `📋 Swarm Tasks (${doneCount}/${tasksArr.length} completed)`;
+    taskBox.appendChild(taskTitle);
+
+    const recentTasks = tasksArr.slice(-8);
+    for (const t of recentTasks) {
+      if (!t) continue;
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; justify-content:space-between; gap:6px; padding:2px 0; border-bottom:1px dashed rgba(255,255,255,0.08);";
+      const icon = t.status === "completed" ? "✅" : t.status === "in_progress" ? "🔄" : t.status === "blocked" ? "⛔" : "⏳";
+      const left = document.createElement("span");
+      left.textContent = `${icon} ${t.title || t.id}`;
+      const right = document.createElement("span");
+      right.style.cssText = "opacity:0.78; white-space:nowrap;";
+      right.textContent = `[${t.assignedModel || "auto"} · ${t.status || "pending"}]`;
+      row.appendChild(left);
+      row.appendChild(right);
+      taskBox.appendChild(row);
+    }
+    card.appendChild(taskBox);
+  }
+
+  if (fileEntries.length > 0) {
+    const filesBox = document.createElement("div");
+    filesBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,255,160,0.07); border:1px solid rgba(0,255,160,0.26);";
+    const filesTitle = document.createElement("div");
+    filesTitle.style.cssText = "font-weight:700; color:#7dffcc; margin-bottom:4px;";
+    filesTitle.textContent = `📄 Virtual Files (${fileEntries.length}) — click to inspect, copy, or download`;
+    filesBox.appendChild(filesTitle);
+
+    for (const [filePath, entry] of fileEntries) {
+      const contentStr =
+        typeof entry === "string"
+          ? entry
+          : Array.isArray(entry?.content)
+            ? entry.content.join("\n")
+            : String(entry?.content ?? "");
+
+      const details = document.createElement("details");
+      details.open = fileEntries.length === 1;
+      details.style.cssText = "margin:4px 0; padding:4px 6px; border-radius:5px; background:rgba(0,0,0,0.35); border:1px solid rgba(125,255,204,0.2);";
+
+      const summary = document.createElement("summary");
+      summary.style.cssText = "cursor:pointer; font-weight:700; color:#aefce0; display:flex; align-items:center; justify-content:space-between; gap:6px;";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = `${filePath} (${contentStr.length} chars)`;
+
+      const btnGroup = document.createElement("span");
+      btnGroup.style.cssText = "display:inline-flex; gap:4px;";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.textContent = "Copy";
+      copyBtn.style.cssText = "font-size:0.56rem; padding:1px 6px; border-radius:4px; border:1px solid #00ffc8; background:rgba(0,255,200,0.14); color:#d8fff5; cursor:pointer;";
+      copyBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        navigator.clipboard?.writeText(contentStr).then(() => {
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy"; }, 1400);
+        }).catch(() => {});
+      });
+
+      const dlBtn = document.createElement("button");
+      dlBtn.type = "button";
+      dlBtn.textContent = "Download";
+      dlBtn.style.cssText = "font-size:0.56rem; padding:1px 6px; border-radius:4px; border:1px solid #38bdf8; background:rgba(56,189,248,0.16); color:#e0f4ff; cursor:pointer;";
+      dlBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        try {
+          const blob = new Blob([contentStr], { type: "text/markdown;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filePath.replace(/^\/+/, "").replace(/[^\w.-]+/g, "_") || "notes.md";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (_) {}
+      });
+
+      btnGroup.appendChild(copyBtn);
+      btnGroup.appendChild(dlBtn);
+      summary.appendChild(nameSpan);
+      summary.appendChild(btnGroup);
+      details.appendChild(summary);
+
+      const pre = document.createElement("pre");
+      pre.style.cssText = "margin:6px 0 2px; padding:6px; max-height:220px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:0.58rem; color:#e6fff7; background:rgba(0,10,20,0.65); border-radius:4px;";
+      pre.textContent = contentStr;
+      details.appendChild(pre);
+
+      filesBox.appendChild(details);
+    }
+    card.appendChild(filesBox);
+  }
+
+  target.appendChild(card);
+  area.scrollTop = area.scrollHeight;
+}
+
 // ============================================================================
 //  DUAL-AI SHARED CONTEXT BRIDGE (Prime Nano <-> Higher AI <-> DeepAgents)
 // ============================================================================
@@ -3781,11 +3966,32 @@ if (CompanionConsoleSend) {
       });
 
     } else {
+      // Direct virtual-file viewer shortcut: `/files`
+      if (/^\/files\b/i.test((originalText || "").trim())) {
+        appendHigherMessage(consoleOvermindCognition, "user", originalText.trim(), { persist: false });
+        const [filesRes, tasksRes] = await Promise.all([
+          window.getPulseAgentFiles("list"),
+          window.getPulseSwarmTasks("list"),
+        ]);
+        const keys = Object.keys(filesRes?.files || {});
+        renderDeepAgentResultCard(consoleOvermindCognition, {
+          threadId: `files_${Date.now()}`,
+          ts: Date.now(),
+          modelKey: "Virtual File Store",
+          text: keys.length > 0
+            ? `Found ${keys.length} saved DeepAgent file(s). Click any file below to read, copy, or download.`
+            : "No DeepAgent virtual files saved yet. Run `/swarm Draft a summary in /notes.md` to create one.",
+          files: filesRes?.files || {},
+          tasks: tasksRes?.tasks || [],
+        });
+        return;
+      }
+
       // Direct DeepAgents Swarm shortcut: `/agent <goal>` or `/swarm <goal>`
       if (/^\/(agent|swarm)\b/i.test((originalText || "").trim())) {
         const swarmPrompt = originalText.trim().replace(/^\/(agent|swarm)\s*/i, "").trim();
         if (!swarmPrompt) {
-          appendHigherMessage(consoleOvermindCognition, "🐝 DeepAgent Swarm", "Usage: `/swarm <your multi-step task>` (example: `/swarm break down a WebGPU cache audit into 3 tasks and save /notes.md`)", { persist: false });
+          appendHigherMessage(consoleOvermindCognition, "🐝 DeepAgent Swarm", "Usage: `/swarm <your multi-step task>` (example: `/swarm break down a WebGPU cache audit into 3 tasks and save /notes.md`) — or type `/files` to inspect saved virtual files.", { persist: false });
           return;
         }
         appendHigherMessage(consoleOvermindCognition, "user", originalText.trim());
@@ -3797,16 +4003,10 @@ if (CompanionConsoleSend) {
         });
         hideHigherThinking();
         if (swarmRes && swarmRes.ok) {
-          const fileList = Object.keys(swarmRes.files || {});
-          const fileSuffix = fileList.length > 0 ? `\n\n**Virtual Files:** ${fileList.map((f) => `\`${f}\``).join(", ")}` : "";
-          const taskSuffix = Array.isArray(swarmRes.tasks) && swarmRes.tasks.length > 0
-            ? `\n**Swarm Tasks Tracked:** ${swarmRes.tasks.length}`
-            : "";
-          appendHigherMessage(
-            consoleOvermindCognition,
-            "🐝 DeepAgent Swarm",
-            (swarmRes.text || "✅ Swarm task completed.") + fileSuffix + taskSuffix
-          );
+          renderDeepAgentResultCard(consoleOvermindCognition, {
+            ...swarmRes,
+            ts: Date.now(),
+          });
         } else {
           appendHigherMessage(
             consoleOvermindCognition,
@@ -4075,6 +4275,14 @@ if (CompanionConsoleSend) {
 
 
 async function initializeExoskeleton(seedContext = "") {
+  if (typeof LanguageModel === "undefined" || typeof LanguageModel.availability !== "function") {
+    return null;
+  }
+  const avail = await LanguageModel.availability();
+  if (avail === "unavailable") {
+    console.info("🧠 Gemini Nano unavailable on this hardware — skipping Nano exoskeleton creation.");
+    return null;
+  }
   const basePrompt =
     "You are AI Overmind Prime, a fast local cybernetic cognitive assistant inside PulseBrowser OS working side-by-side with Higher AI (WebLLM) and the DeepAgent Swarm across the PulseWorld multiverse.";
   const fullSystemPrompt = seedContext && seedContext.trim()
@@ -4085,6 +4293,7 @@ async function initializeExoskeleton(seedContext = "") {
     systemPrompt: fullSystemPrompt,
     expectedOutputs: [{ type: "text", languages: ["en"] }]
   });
+  return aiSession;
 }
 
 // The Absolute Kill Switch Button
@@ -5023,64 +5232,90 @@ let socketsRunOnce = false;
     }
   }
 
+function resolveDynamicPulseFrames() {
+  PulseFrame = PulseFrame || document.getElementById("PulseEarnerFrame");
+  PulseFrame2 = PulseFrame2 || document.getElementById("PulseStreamFrame");
+  PulseFrameA = PulseFrameA || document.getElementById("PulseEarner2Frame");
+  PulseFrameB = PulseFrameB || document.getElementById("PulseEarner3Frame");
+}
+
+function showDynamicEarnerFrames() {
+  resolveDynamicPulseFrames();
+  if (PulseFrame) {
+    PulseFrame.style.opacity = "1";
+    PulseFrame.style.zIndex = "11";
+  }
+  if (PulseFrameA) {
+    if ((earnerminirate2panel?.textContent ?? "") !== "PulseMessenger" || PulseEngineLive) {
+      PulseFrameA.style.opacity = "1";
+    }
+    PulseFrameA.style.zIndex = "11";
+  }
+  if (PulseFrameB) {
+    if ((earnerminirate3panel?.textContent ?? "") !== "PulseBusiness" || PulseEngine2Live) {
+      PulseFrameB.style.opacity = "1";
+    }
+    PulseFrameB.style.zIndex = "11";
+  }
+}
+
+function hideDynamicEarnerFrames() {
+  resolveDynamicPulseFrames();
+  [PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
+    if (!fr) return;
+    fr.style.opacity = "0";
+    fr.style.cursor = "default";
+    fr.style.pointerEvents = "none";
+  });
+}
+
 async function CheckEarnState() {
   const Vis = await chrome.storage.local.get(["EarningInVisible"]);
   EarnHidden = Vis.EarningInVisible ?? false;
   console.log("Earn State:", EarnHidden);
   if (!EarnHidden) {
     securityinnerpanel = document.getElementById("security-inner-panel");
-    securityinnerpanel.style.opacity = "0";
-    securitypanel.style.opacity = "0";
-    securityinnerpanel.style.pointerEvents = "none";
+    if (securityinnerpanel) {
+      securityinnerpanel.style.opacity = "0";
+      securityinnerpanel.style.pointerEvents = "none";
+    }
+    if (securitypanel) securitypanel.style.opacity = "0";
   }
-  PulseFrame = document.getElementById("PulseEarnerFrame");
-  PulseFrame2 = document.getElementById("PulseStreamFrame");
-  PulseFrameA = document.getElementById("PulseEarner2Frame");
-  PulseFrameB = document.getElementById("PulseEarner3Frame");
+  resolveDynamicPulseFrames();
   earnerenginepanel = document.getElementById("earner-mini-engine-panel");
-  PulseFrame.style.pointerEvents = "none";
-  PulseFrameA.style.pointerEvents = "none";
-  PulseFrameB.style.pointerEvents = "none";
+  if (PulseFrame) PulseFrame.style.pointerEvents = "none";
+  if (PulseFrameA) PulseFrameA.style.pointerEvents = "none";
+  if (PulseFrameB) PulseFrameB.style.pointerEvents = "none";
 
   if (MinimizeStream) {
     PulseFrame2 = document.getElementById("PulseStreamFrame");
-    PulseFrame2.style.width = "625px";
-    PulseFrame2.style.height = "325px";
-    PulseFrame2.style.bottom = "";
-    PulseFrame2.style.insetInline = "";
-    PulseFrame2.style.marginInline = "";
-    PulseFrame2.style.top = "20px";
-    PulseFrame2.style.left = "145px";
+    if (PulseFrame2) {
+      PulseFrame2.style.width = "625px";
+      PulseFrame2.style.height = "325px";
+      PulseFrame2.style.bottom = "";
+      PulseFrame2.style.insetInline = "";
+      PulseFrame2.style.marginInline = "";
+      PulseFrame2.style.top = "20px";
+      PulseFrame2.style.left = "145px";
+    }
     StreamDragANDDrop(false);
   }
   
-  if (PulseFrame.style.opacity === "1") {
-    earnerenginepanel.style.opacity = "0.35";
-    setTimeout(() => {
-      PulseFrame.style.opacity = "1";
-      PulseFrame.style.zIndex = "11";
-      if (earnerminirate2panel.textContent !== "PulseMessenger" || PulseEngineLive) PulseFrameA.style.opacity = "1";
-      PulseFrameA.style.zIndex = "11";
-      if (earnerminirate3panel.textContent !== "PulseBusiness" || PulseEngine2Live) PulseFrameB.style.opacity = "1";
-      PulseFrameB.style.zIndex = "11";
-    }, 2000);
+  if (PulseFrame && PulseFrame.style.opacity === "1") {
+    if (earnerenginepanel) earnerenginepanel.style.opacity = "0.35";
+    setTimeout(showDynamicEarnerFrames, 2000);
   } else {
-    earnerenginepanel.style.opacity = "1";
+    if (earnerenginepanel) earnerenginepanel.style.opacity = "1";
   }
 
-  if (earnerenginepanel.style.opacity === "1") {
-    PulseFrame.style.opacity = "0";
-    PulseFrame.style.cursor = "default";
-    PulseFrame.style.pointerEvents = "none";
+  if (earnerenginepanel && earnerenginepanel.style.opacity === "1") {
+    if (PulseFrame) {
+      PulseFrame.style.opacity = "0";
+      PulseFrame.style.cursor = "default";
+      PulseFrame.style.pointerEvents = "none";
+    }
   } else {
-    setTimeout(() => {
-      PulseFrame.style.opacity = "1";
-      PulseFrame.style.zIndex = "11";
-      if (earnerminirate2panel.textContent !== "PulseMessenger" || PulseEngineLive) PulseFrameA.style.opacity = "1";
-      PulseFrameA.style.zIndex = "11";
-      if (earnerminirate3panel.textContent !== "PulseBusiness" || PulseEngine2Live) PulseFrameB.style.opacity = "1";
-      PulseFrameB.style.zIndex = "11";
-    }, 2000);
+    setTimeout(showDynamicEarnerFrames, 2000);
   }
 
   if (EarnHidden) {
@@ -5091,10 +5326,6 @@ async function CheckEarnState() {
     pbPulseEarn.style.height = "70px";
     pbPulseEarn.style.border = "2px solid #000";
     earnerinnerpanel.style.display = "none";
-    // earnerminipanel.style.height = "30px";
-    // earnerminipanel.style.width = "30px";
-    // earnerminipanel.style.top = "225px";
-    // earnerminipanel.style.left = "710px";
     earnerpanel.style.background = "transparent";
     earnerpanel.style.backdropFilter = "none";
     earnerpanel.style.boxShadow = "none";
@@ -5109,25 +5340,16 @@ async function CheckEarnState() {
     }, 1000);
     
   } else {
-    setTimeout(() => {
-      PulseFrame.style.opacity = "1";
-      PulseFrame.style.zIndex = "11";
-      if (earnerminirate2panel.textContent !== "PulseMessenger" || PulseEngineLive) PulseFrameA.style.opacity = "1";
-      PulseFrameA.style.zIndex = "11";
-      if (earnerminirate3panel.textContent !== "PulseBusiness" || PulseEngine2Live) PulseFrameB.style.opacity = "1";
-      PulseFrameB.style.zIndex = "11";
-    }, 2000);
-    earnerenginepanel.style.opacity = "0.35";
+    setTimeout(showDynamicEarnerFrames, 2000);
+    if (earnerenginepanel) earnerenginepanel.style.opacity = "0.35";
     // ——— Turn OFF (restore original) ———
     pbPulseEarn.id = "pbPulseEarn";
-    pbPulseEarn.className = "pbPulseEarn";          // or put back any original class if you had one
-    pbPulseEarn.style.width = "";        // let CSS take over again
+    pbPulseEarn.className = "pbPulseEarn";
+    pbPulseEarn.style.width = "";
     pbPulseEarn.style.height = "";
     pbPulseEarn.style.transform = "";
     pbPulseEarn.style.opacity = "0.25";
-    earnerinnerpanel.style.display = "flex";   // matches your .earner-inner-panel
-    // earnerminipanel.style.top = "";
-    // earnerminipanel.style.left = "";
+    earnerinnerpanel.style.display = "flex";
     earnerpanel.style.background = "";
     earnerpanel.style.backdropFilter = "";
     earnerpanel.style.boxShadow = "";
@@ -5153,30 +5375,24 @@ async function CheckEarnState() {
     CompanionConsoleSend.click();
   };
 
-  PulseFrame = document.getElementById("PulseEarnerFrame");
+  resolveDynamicPulseFrames();
   earnerenginepanel = document.getElementById("earner-mini-engine-panel");
-  earnerenginepanel.onclick = async () => {
-    if (PulseFrame.style.opacity === "1") {
-      earnerenginepanel.style.opacity = "1";
-      PulseFrame.style.opacity = "0";
-      PulseFrame.style.cursor = "default";
-      PulseFrame.style.pointerEvents = "none";
-      PulseFrameA.style.opacity = "0";
-      PulseFrameA.style.cursor = "default";
-      PulseFrameA.style.pointerEvents = "none";
-      PulseFrameB.style.opacity = "0";
-      PulseFrameB.style.cursor = "default";
-      PulseFrameB.style.pointerEvents = "none";
-    } else {
-      earnerenginepanel.style.opacity = "0.35";
-      PulseFrame.style.opacity = "1";
-      PulseFrame.style.zIndex = "11";
-      PulseFrameA.style.opacity = "1";
-      PulseFrameA.style.zIndex = "11";
-      PulseFrameB.style.opacity = "1";
-      PulseFrameB.style.zIndex = "11";
-    }
-  };
+  if (earnerenginepanel) {
+    earnerenginepanel.onclick = async () => {
+      resolveDynamicPulseFrames();
+      if (PulseFrame && PulseFrame.style.opacity === "1") {
+        earnerenginepanel.style.opacity = "1";
+        hideDynamicEarnerFrames();
+      } else {
+        earnerenginepanel.style.opacity = "0.35";
+        [PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
+          if (!fr) return;
+          fr.style.opacity = "1";
+          fr.style.zIndex = "11";
+        });
+      }
+    };
+  }
 
   earnerwalletpanel.onclick = async () => {
     openNamedTab("PulseVault", pulseVaultLink);
@@ -5184,18 +5400,11 @@ async function CheckEarnState() {
   };
 
   pbPulseEarn.onclick = async () => {
+    resolveDynamicPulseFrames();
     if (!EarnHidden) {
       EarnHidden = true;
-      PulseFrame.style.opacity = "0";
-      PulseFrame.style.cursor = "default";
-      PulseFrame.style.pointerEvents = "none";
-      PulseFrameA.style.opacity = "0";
-      PulseFrameA.style.cursor = "default";
-      PulseFrameA.style.pointerEvents = "none";
-      PulseFrameB.style.opacity = "0";
-      PulseFrameB.style.cursor = "default";
-      PulseFrameB.style.pointerEvents = "none";
-      earnerenginepanel.style.opacity = "1";
+      hideDynamicEarnerFrames();
+      if (earnerenginepanel) earnerenginepanel.style.opacity = "1";
       // ——— Turn ON (transparent / earning mode) ———
       pbPulseEarn.id = "pbPulseEarning";
       pbPulseEarn.className = "pbPulseEarning";
@@ -5204,10 +5413,6 @@ async function CheckEarnState() {
       pbPulseEarn.style.border = "2px solid #000";
       earnerinnerpanel.style.display = "none";
       earnerminipanel.style.boxShadow = "0 0 25px rgba(0, 0, 0, 0.45)";
-      // earnerminipanel.style.height = "30px";
-      // earnerminipanel.style.width = "30px";
-      // earnerminipanel.style.top = "225px";
-      // earnerminipanel.style.left = "710px";
       earnerpanel.style.background = "transparent";
       earnerpanel.style.backdropFilter = "none";
       earnerpanel.style.boxShadow = "none";
@@ -5222,31 +5427,26 @@ async function CheckEarnState() {
       }, 1000);
     } else {
       securityinnerpanel = document.getElementById("security-inner-panel");
-      securityinnerpanel.style.opacity = "0";
-      securitypanel.style.opacity = "0";
-      securityinnerpanel.style.pointerEvents = "none";
+      if (securityinnerpanel) {
+        securityinnerpanel.style.opacity = "0";
+        securityinnerpanel.style.pointerEvents = "none";
+      }
+      if (securitypanel) securitypanel.style.opacity = "0";
       EarnHidden = false;
-      PulseFrame.style.opacity = "1";
-      PulseFrame.style.pointerEvents = "auto";
-      PulseFrameA.style.pointerEvents = "auto";      
-      PulseFrameB.style.pointerEvents = "auto";
-      PulseFrame.style.zIndex = "11";
-      if (earnerminirate2panel.textContent !== "PulseMessenger" || PulseEngineLive) PulseFrameA.style.opacity = "1";
-      PulseFrameA.style.zIndex = "11";
-      if (earnerminirate3panel.textContent !== "PulseBusiness" || PulseEngine2Live) PulseFrameB.style.opacity = "1";
-      PulseFrameB.style.zIndex = "11";
-      earnerenginepanel.style.opacity = "0.35";
+      [PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
+        if (fr) fr.style.pointerEvents = "auto";
+      });
+      showDynamicEarnerFrames();
+      if (earnerenginepanel) earnerenginepanel.style.opacity = "0.35";
       // ——— Turn OFF (restore original) ———
       pbPulseEarn.id = "pbPulseEarn";
-      pbPulseEarn.className = "pbPulseEarn";          // or put back any original class if you had one
-      pbPulseEarn.style.width = "";        // let CSS take over again
+      pbPulseEarn.className = "pbPulseEarn";
+      pbPulseEarn.style.width = "";
       pbPulseEarn.style.height = "";
       pbPulseEarn.style.transform = "";
       pbPulseEarn.style.opacity = "0.25";
-      earnerinnerpanel.style.display = "flex";   // matches your .earner-inner-panel
+      earnerinnerpanel.style.display = "flex";
       earnerminipanel.style.boxShadow = "0 0 25px rgba(0, 0, 0, 0.45)";
-      // earnerminipanel.style.top = "";
-      // earnerminipanel.style.left = "";
       earnerpanel.style.background = "";
       earnerpanel.style.backdropFilter = "";
       earnerpanel.style.boxShadow = "";
@@ -5359,12 +5559,14 @@ async function pbRenderCacheList2() {
 
   let best = false;
   let pulsebest = false;
-  let li = document.getElementById("li");
   const store = await chrome.storage.local.get(["pb_fail_cache"]);
   const fails = store.pb_fail_cache || {};
 
-  caches.forEach(cache => {
-    if (!li) li = document.createElement("li");
+  // Render the primary aggregated Service Worker cache entry (avoid overwriting with empty caches)
+  const primaryCaches = caches.slice(0, 1);
+
+  primaryCaches.forEach(cache => {
+    const li = document.createElement("li");
     li.className = "PulseCache";
     li.style.cssText = `
       margin: 14px 20px;
@@ -5377,20 +5579,23 @@ async function pbRenderCacheList2() {
     `;
 
     // ⭐ Cache size color logic
-    const sizeMB = parseFloat(cache.sizeMB || "0");
-    totalBytes = totalBytes + Math.round(sizeMB * 1024 * 1024); // [Phase 3] was .toFixed(0) — string concatenation bug
+    const sizeMB = parseFloat(cache.sizeMB || "0") || 0;
+    totalBytes = totalBytes + Math.round(sizeMB * 1024 * 1024);
     let sizeColor = "lightgreen";
 
     if (sizeMB >= 150) sizeColor = "gold";     // warming
     if (sizeMB >= 300) sizeColor = "orange";   // heavy
     if (sizeMB >= 600) sizeColor = "red";      // critical
 
-    // ⭐ Safe fallback values
+    // ⭐ Safe fallback values (never divide by 0 -> zero Infinity KB!)
     const weightClass = cache.weightClass || "unknown";
     const personality = cache.personality || "Wanderer";
-    const pulseRank = cache.pulseRank;
-    const density = cache.density ?? 0;
-    const KBperEntry = (1024 / cache.density).toFixed(0);
+    const pulseRank = cache.pulseRank || "Quiet Load";
+    const density = Number.isFinite(cache.density) ? cache.density : 0;
+    const KBperEntry = Number.isFinite(cache.kbPerEntry)
+      ? cache.kbPerEntry
+      : (density > 0 ? Math.round(1024 / density) : 0);
+    const displayArtifacts = Number.isFinite(cache.entries) ? cache.entries : (cachecount || 0);
     
     let pausedoffline = ``;
 
@@ -5403,8 +5608,8 @@ async function pbRenderCacheList2() {
     li.innerHTML = `
       <font color="${best ? "#FF8844" : "gold"}"><strong>${cache.name} ${pausedoffline}</strong></font><br>
 
-      Realm Artifacts: <font color="${sizeColor}">${cachecount}</font><br>
-      Multiverse Size: <font color="${sizeColor}">${sizeMB} MB</font><br>
+      Realm Artifacts: <font color="${sizeColor}">${displayArtifacts}</font><br>
+      Multiverse Size: <font color="${sizeColor}">${sizeMB.toFixed(2)} MB</font><br>
 
       Weight: <font color="#0FF">${weightClass}</font><br>
       Personality: <font color="#0FF">${personality}</font><br>
@@ -5416,15 +5621,17 @@ async function pbRenderCacheList2() {
     `;
 
     if (cache.lastEntry) {
-      let entry = cache.lastEntry;
-      if (isPulseWorld(lastFailURL)) lastFailURL = entry;
-      li.style.cursor = "pointer";
-      const u = new URL(entry);
-      li.onclick = async () => {
-        pbPreconnect([entry]);
-        openNamedTab(u.hostname, entry);
-        await PBUniversalBoost.warmOrigin(entry);
-      };
+      try {
+        let entry = cache.lastEntry;
+        if (isPulseWorld(lastFailURL)) lastFailURL = entry;
+        li.style.cursor = "pointer";
+        const u = new URL(entry);
+        li.onclick = async () => {
+          pbPreconnect([entry]);
+          openNamedTab(u.hostname, entry);
+          await PBUniversalBoost.warmOrigin(entry);
+        };
+      } catch (_) {}
     }
     
     const percent = ((totalUsed / localQuota) * 100).toFixed(3);
@@ -5442,22 +5649,19 @@ async function pbRenderCacheList2() {
     if (MyLocalMemoryLayerMB >= 250) percentColor3 = "orange";
     if (MyLocalMemoryLayerMB >= 350) percentColor3 = "red";
     
-    // totalBytes = totalBytes + (errorSizeMB * 1024 * 1024).toFixed(0);
     const failCount = Object.keys(fails).length;
-    if (!li) li = document.getElementById("li");
-    let u = new URL(lastFailURL);
+    let u;
+    try { u = new URL(lastFailURL); } catch (_) { u = new URL("https://www.pulseworld.net"); }
     const RealmURL = getReadableName(u);
     let errorcolor = "lightgreen";
     if (!isPulseWorld(lastFailURL)) errorcolor = "#FF8844";
     PulseFrame = document.getElementById("PulseEarnerFrame");
-    let frameUrl = new URL(PulseFrame.src);
+    let frameUrl;
+    try { frameUrl = new URL(PulseFrame?.src || "https://www.pulseworld.net"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
     const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetRealm = PulseBrowserRealm[realmKey] ??= {};
     
-    
     li.innerHTML = li.innerHTML + 
-      // Realm Fragments: <font color="${errorcolor}"><strong>${errorcount || "0"}/<font color="#0FF">${totalcount}</font></strong></font><br>
-      // Misalignment Size: <font color="${errorcolor}"><strong>${errorSizeMB || "0"} MB</strong></font><br>
       `<br><br>
       Last Realm Drift: <font color="${errorcolor}"><strong>${RealmURL || "-"}</strong></font><br>
       404 Drift Sessions: <font color="#0FF"><strong>${failCount || "0"}</strong></font><br>

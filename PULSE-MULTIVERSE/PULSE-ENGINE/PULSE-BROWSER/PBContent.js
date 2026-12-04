@@ -1681,6 +1681,34 @@ setInterval(async () => {
 
 
 let _pbHudRetryArmed = false;
+let _pbHudLifecycleWired = false;
+let _pbInstantRestoreMs = null;
+let _pbPageHideAt = 0;
+
+function _wireHudLoadEvents() {
+  if (_pbHudLifecycleWired) return;
+  _pbHudLifecycleWired = true;
+  const refreshNow = () => {
+    const b = document.getElementById("pb-hud-body");
+    if (b) updateHUD(b);
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(refreshNow, 10), { once: true });
+  }
+  if (document.readyState !== "complete") {
+    window.addEventListener("load", () => setTimeout(refreshNow, 25), { once: true });
+  }
+  window.addEventListener("pagehide", () => {
+    _pbPageHideAt = performance.now();
+  }, { passive: true });
+  window.addEventListener("pageshow", (ev) => {
+    if (ev && ev.persisted) {
+      const delta = _pbPageHideAt > 0 ? Math.max(1, Math.min(80, Math.round(performance.now() - _pbPageHideAt))) : 8;
+      _pbInstantRestoreMs = delta;
+      refreshNow();
+    }
+  }, { passive: true });
+}
 
 async function injectHUD() {
   if (isInIframe()) return;
@@ -1748,8 +1776,9 @@ async function injectHUD() {
   wrap.appendChild(hudBody);
   document.body.appendChild(wrap);
 
-  const sync = getSyncInterval3();
-  
+  const sync = Math.min(getSyncInterval3(), 600);
+
+  _wireHudLoadEvents();
   let body = document.getElementById("pb-hud-body");
   updateHUD(body);
   PulseBrowserPreview();
@@ -1759,7 +1788,7 @@ async function injectHUD() {
     if (body) updateHUD(body);
     initWebGPUCompute();
   }, sync);
-  
+
   setTimeout(() => {
     body = document.getElementById("pb-hud-body");
     if (body) updateHUD(body);
@@ -1956,258 +1985,257 @@ function fadeHUD(vid) {
   }, 5000);
 }
 
+function _sendRuntimeQuick(payload, timeoutMs = 450) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, timeoutMs);
+    try {
+      chrome.runtime.sendMessage(payload, (res) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (chrome.runtime.lastError) {
+          resolve(null);
+          return;
+        }
+        resolve(res || null);
+      });
+    } catch (_) {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(null);
+      }
+    }
+  });
+}
+
+function _computeFastNavTiming() {
+  if (_pbInstantRestoreMs !== null) {
+    return {
+      domTime: _pbInstantRestoreMs,
+      loadTime: _pbInstantRestoreMs,
+      loading: false,
+      instantCache: true,
+    };
+  }
+  const nav = performance.getEntriesByType("navigation")[0];
+  const start = nav ? (nav.startTime || 0) : 0;
+  let domTime = 0;
+  let loadTime = 0;
+  let loading = document.readyState !== "complete";
+
+  if (nav) {
+    if (nav.domContentLoadedEventEnd > 0) {
+      domTime = Math.max(1, Math.round(nav.domContentLoadedEventEnd - start));
+    } else if (nav.domInteractive > 0) {
+      domTime = Math.max(1, Math.round(nav.domInteractive - start));
+    } else {
+      domTime = Math.max(1, Math.round(performance.now()));
+    }
+
+    if (nav.loadEventEnd > 0) {
+      loadTime = Math.max(1, Math.round(nav.loadEventEnd - start));
+      loading = false;
+    } else if (nav.domComplete > 0 && document.readyState === "complete") {
+      loadTime = Math.max(1, Math.round(nav.domComplete - start));
+      loading = false;
+    } else {
+      loadTime = Math.max(domTime, Math.round(performance.now()));
+    }
+  } else {
+    const t = performance.timing || {};
+    const base = t.navigationStart || 0;
+    domTime = t.domContentLoadedEventEnd > base ? Math.round(t.domContentLoadedEventEnd - base) : Math.max(1, Math.round(performance.now()));
+    loadTime = t.loadEventEnd > base ? Math.round(t.loadEventEnd - base) : Math.max(domTime, Math.round(performance.now()));
+    if (t.loadEventEnd > base) loading = false;
+  }
+
+  return { domTime, loadTime, loading, instantCache: false };
+}
+
+function _renderHUDInto(body) {
+  if (!body) return;
+  const { domTime, loadTime, loading, instantCache } = _computeFastNavTiming();
+
+  // ---------------------------------------------
+  // ⭐ WORKLOAD CALCULATION (KB)
+  // ---------------------------------------------
+  const mutCount = Number(PulseRealm.mutationCount) || 0;
+  const warmAssets = Number(PulseRealm.warmAssetsTriggered) || 0;
+  const imgDecoded = Number(PulseRealm.imagesDecoded) || 0;
+  const warmPaths = Number(PulseRealm.warmPathsTriggered) || 0;
+  const memMB = Number(OurLocalMemoryLayerMB) || 0;
+
+  const workloadKB =
+    (mutCount * 0.002) +
+    (warmAssets * 5) +
+    (imgDecoded * 20) +
+    (warmPaths * 200);
+
+  const workloadMB = workloadKB / 1024;
+  const ops = mutCount + imgDecoded + warmPaths + warmAssets;
+  const opsPerMs = domTime > 0 ? (ops / domTime).toFixed(2) : "-";
+  const PEI = domTime > 0 ? (workloadKB / domTime).toFixed(2) : "-";
+
+  const refreshType = instantCache
+    ? "⚡ INSTANT CACHE"
+    : domTime < 200 ? "🔥 HOT REFRESH"
+    : domTime < 400 ? "🌡️ WARM REFRESH"
+    : domTime < 600 ? "💨 COOL REFRESH"
+    : "🧊 COLD REFRESH";
+
+  const currentEngine = location.hostname.toLowerCase();
+  let engineDescriptor = "-No Local Site Info Yet-";
+
+  if (currentEngine.includes("google") && !currentEngine.includes("mail")) {
+    engineDescriptor = "Simple • Direct • Fast";
+  } else if (currentEngine.includes("pulseworld.net")) {
+    engineDescriptor = "Universal • Open • Neutral";
+  } else if (currentEngine.includes("pulseworld.me")) {
+    engineDescriptor = "Personal • Adaptive • Identity";
+  } else if (currentEngine.includes("pulseworld.biz")) {
+    engineDescriptor = "Commerce • Productive • Enterprise";
+  } else if (currentEngine.includes("pulseworld.money")) {
+    engineDescriptor = "Financial • Secure • Integrity";
+  } else if (currentEngine.includes("binaryos.net")) {
+    engineDescriptor = "Deterministic • Structured • System‑Level";
+  } else if (currentEngine.includes("booleanlogic.net")) {
+    engineDescriptor = "Logical • Precise • Rule‑Driven";
+  } else if (currentEngine.includes("gpuprocessing.net")) {
+    engineDescriptor = "Parallel • Accelerated • High‑Performance";
+  } else if (currentEngine.includes("serviceworker.net")) {
+    engineDescriptor = "Persistent • Background • Multi‑Realm";
+  } else if (currentEngine.includes("orbitalmap.net")) {
+    engineDescriptor = "Spatial • Navigational • World‑Layer";
+  } else if (currentEngine.includes("bing")) {
+    engineDescriptor = "Bright • Visual • Structured";
+  } else if (currentEngine.includes("yahoo")) {
+    engineDescriptor = "Deep • Dense • Historical";
+  } else if (currentEngine.includes("duckduckgo")) {
+    engineDescriptor = "Private • Quiet • Minimal";
+  } else if (currentEngine.includes("baidu")) {
+    engineDescriptor = "Local • Rich • Cultural";
+  } else if (currentEngine.includes("yandex")) {
+    engineDescriptor = "Broad • Versatile • Regional";
+  } else if (currentEngine.includes("ask")) {
+    engineDescriptor = "Friendly • Question‑Focused";
+  } else if (currentEngine.includes("youtube")) {
+    engineDescriptor = "Visual • Social • Infinite";
+  } else if (currentEngine.includes("amazon")) {
+    engineDescriptor = "Massive • Shopping • Universal";
+  } else if (currentEngine.includes("gmail") || (currentEngine.includes("mail") && currentEngine.includes("google"))) {
+    engineDescriptor = "Clean • Organized • Reliable";
+  } else if (currentEngine.includes("outlook") || currentEngine.includes("live")) {
+    engineDescriptor = "Structured • Professional • Connected";
+  } else if (currentEngine.includes("onedrive")) {
+    engineDescriptor = "Cloud • Sync • Seamless";
+  } else if (currentEngine.includes("office") || currentEngine.includes("microsoft")) {
+    engineDescriptor = "Productive • Unified • Modern";
+  } else if (currentEngine.includes("reddit")) {
+    engineDescriptor = "Chaotic • Social • Endless";
+  } else if (currentEngine.includes("facebook")) {
+    engineDescriptor = "Social • Connected • Familiar";
+  } else if (currentEngine.includes("twitter") || currentEngine.includes("x.com")) {
+    engineDescriptor = "Fast • Conversational • Trending";
+  } else if (currentEngine.includes("instagram")) {
+    engineDescriptor = "Visual • Social • Curated";
+  } else if (currentEngine.includes("tiktok")) {
+    engineDescriptor = "Short • Viral • Energetic";
+  } else if (currentEngine.includes("wikipedia")) {
+    engineDescriptor = "Open • Neutral • Informational";
+  } else if (currentEngine.includes("netflix")) {
+    engineDescriptor = "Streaming • Immersive • Endless";
+  } else if (currentEngine.includes("spotify")) {
+    engineDescriptor = "Music • Personalized • Continuous";
+  } else if (currentEngine.includes("ebay")) {
+    engineDescriptor = "Auction • Marketplace • Varied";
+  } else if (currentEngine.includes("linkedin")) {
+    engineDescriptor = "Professional • Networked • Career";
+  }
+
+  // ---------------------------------------------
+  // ⭐ HUD OUTPUT (Trusted Types safe pure DOM)
+  // ---------------------------------------------
+  const frag = document.createDocumentFragment();
+  const addLine = (label, value, valueColor, note, noteColor) => {
+    const lbl = document.createElement("span");
+    lbl.style.color = "#0FF";
+    lbl.textContent = label + " ";
+    frag.appendChild(lbl);
+
+    const val = document.createElement("span");
+    if (valueColor) val.style.color = valueColor;
+    val.textContent = String(value);
+    frag.appendChild(val);
+
+    if (note) {
+      const n = document.createElement("span");
+      if (noteColor) n.style.color = noteColor;
+      n.textContent = " " + note;
+      frag.appendChild(n);
+    }
+    frag.appendChild(document.createElement("br"));
+  };
+  const addDivider = (title) => {
+    const hr = document.createElement("hr");
+    hr.style.cssText = "border:0;border-top:1px solid #0FF;margin:6px 0;";
+    frag.appendChild(hr);
+    const b = document.createElement("b");
+    b.style.color = "white";
+    b.textContent = title;
+    frag.appendChild(b);
+    frag.appendChild(document.createElement("br"));
+  };
+
+  addLine("Current World:", currentEngine, "white");
+  addLine("About:", engineDescriptor, "gold");
+  addLine("Domain:", PulseRealm.lastDomainClass || "-");
+  addLine("Messages:", "No Active Messages", "red");
+  addDivider("Local PulseBrowser Tab Stats");
+  addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
+  addLine("PageLoad:", loading ? `${loadTime}ms…` : `${loadTime}ms`, null, "(Where We Can't!)", "white");
+  addLine("Type:", refreshType);
+  addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
+  addDivider("Global PulseBrowser OS Stats");
+  addLine("Pulse Ops/MS:", opsPerMs);
+  addLine("Pulse Efficiency:", PEI);
+  addLine("Memory Usage:", `${memMB.toFixed(2)} MB`);
+  addLine("Workload:", `${workloadMB.toFixed(2)} MB`);
+  addLine("Mutations:", mutCount);
+  addLine("WarmPaths:", warmPaths);
+  addLine("WarmAssets:", warmAssets);
+  addLine("DecodeWarm:", imgDecoded);
+  addLine("TS:", new Date().toLocaleTimeString(), "white");
+
+  body.replaceChildren(frag);
+}
+
 async function updateHUD(body) {
   if (!body) body = document.getElementById("pb-hud-body");
   if (!body) return;
-  chrome.runtime.sendMessage({ type: "PBREALM_GET" }, (realmRes) => {
-    if (chrome.runtime.lastError) return;
-    chrome.runtime.sendMessage({ type: "PBSETTINGS_GET" }, (settingsRes) => {
-      if (chrome.runtime.lastError) return;
-      PulseRealm = (realmRes && realmRes.state) || {};
-      PulseRealmSettings = (settingsRes && settingsRes.settings) || {};
-      
-      // ---------------------------------------------
-      // ⭐ DOM & LOAD TIMES
-      // ---------------------------------------------
-      let nav = performance.getEntriesByType("navigation")[0];
-      let domTime = nav ? Math.round(nav.domContentLoadedEventEnd) :
-        Math.round((performance.timing?.domContentLoadedEventEnd || 0) - (performance.timing?.navigationStart || 0));
 
-      let loadTime = nav ? Math.round(nav.loadEventEnd) :
-        Math.round((performance.timing?.loadEventEnd || 0) - (performance.timing?.navigationStart || 0));
+  // 1. Render local page timing IMMEDIATELY (0ms wait — never blank or stuck behind SW wakeups)
+  _renderHUDInto(body);
 
-      // ---------------------------------------------
-      // ⭐ WORKLOAD CALCULATION (KB)
-      // ---------------------------------------------
-      const mutCount = Number(PulseRealm.mutationCount) || 0;
-      const warmAssets = Number(PulseRealm.warmAssetsTriggered) || 0;
-      const imgDecoded = Number(PulseRealm.imagesDecoded) || 0;
-      const warmPaths = Number(PulseRealm.warmPathsTriggered) || 0;
-      const memMB = Number(OurLocalMemoryLayerMB) || 0;
-
-      const workloadKB =
-        (mutCount * 0.002) +   // DOM mutations (tiny)
-        (warmAssets * 5) +     // micro-warm events (light)
-        (imgDecoded * 20) +    // decode warm cost (heavy)
-        (warmPaths * 200);     // warm-path cost (very heavy)
-
-      const workloadMB = workloadKB / 1024;
-
-      // ---------------------------------------------
-      // ⭐ OPS/ms (operations per millisecond)
-      // ---------------------------------------------
-      const ops = mutCount + imgDecoded + warmPaths + warmAssets;
-
-      const opsPerMs = domTime > 0 ? (ops / domTime).toFixed(2) : "-";
-
-      // ---------------------------------------------
-      // ⭐ Pulse Efficiency Index (PEI)
-      // ---------------------------------------------
-      const PEI = domTime > 0 ? (workloadKB / domTime).toFixed(2) : "-";
-
-      // ---------------------------------------------
-      // ⭐ Refresh Classification
-      // ---------------------------------------------
-      const refreshType =
-        domTime < 200 ? "🔥 HOT REFRESH" :
-        domTime < 400 ? "🌡️ WARM REFRESH" :
-        domTime < 600 ? "💨 COOL REFRESH" :
-        "🧊 COLD REFRESH";
-
-      const currentEngine = location.hostname.toLowerCase();
-      let engineDescriptor = "-No Local Site Info Yet-";
-
-      // SEARCH ENGINES
-      if (currentEngine.includes("google") && !currentEngine.includes("mail")) {
-        engineDescriptor = "Simple • Direct • Fast";
-      }
-
-      if (currentEngine.includes("pulseworld.net")) {
-        engineDescriptor = "Universal • Open • Neutral";
-      }
-
-      else if (currentEngine.includes("pulseworld.me")) {
-        engineDescriptor = "Personal • Adaptive • Identity";
-      }
-
-      else if (currentEngine.includes("pulseworld.biz")) {
-        engineDescriptor = "Commerce • Productive • Enterprise";
-      }
-
-      else if (currentEngine.includes("pulseworld.money")) {
-        engineDescriptor = "Financial • Secure • Integrity";
-      }
-
-      else if (currentEngine.includes("binaryos.net")) {
-        engineDescriptor = "Deterministic • Structured • System‑Level";
-      }
-
-      else if (currentEngine.includes("booleanlogic.net")) {
-        engineDescriptor = "Logical • Precise • Rule‑Driven";
-      }
-
-      else if (currentEngine.includes("gpuprocessing.net")) {
-        engineDescriptor = "Parallel • Accelerated • High‑Performance";
-      }
-
-      else if (currentEngine.includes("serviceworker.net")) {
-        engineDescriptor = "Persistent • Background • Multi‑Realm";
-      }
-
-      else if (currentEngine.includes("orbitalmap.net")) {
-        engineDescriptor = "Spatial • Navigational • World‑Layer";
-      }
-
-
-      else if (currentEngine.includes("bing")) {
-        engineDescriptor = "Bright • Visual • Structured";
-      }
-
-      else if (currentEngine.includes("yahoo")) {
-        engineDescriptor = "Deep • Dense • Historical";
-      }
-
-      else if (currentEngine.includes("duckduckgo")) {
-        engineDescriptor = "Private • Quiet • Minimal";
-      }
-
-      else if (currentEngine.includes("baidu")) {
-        engineDescriptor = "Local • Rich • Cultural";
-      }
-
-      else if (currentEngine.includes("yandex")) {
-        engineDescriptor = "Broad • Versatile • Regional";
-      }
-
-      else if (currentEngine.includes("ask")) {
-        engineDescriptor = "Friendly • Question‑Focused";
-      }
-
-
-      // EVERYDAY SITES (YouTube, Amazon, Gmail, OneDrive, etc.)
-
-      else if (currentEngine.includes("youtube")) {
-        engineDescriptor = "Visual • Social • Infinite";
-      }
-
-      else if (currentEngine.includes("amazon")) {
-        engineDescriptor = "Massive • Shopping • Universal";
-      }
-
-      else if (currentEngine.includes("gmail") || (currentEngine.includes("mail") && currentEngine.includes("google"))) {
-        engineDescriptor = "Clean • Organized • Reliable";
-      }
-
-      else if (currentEngine.includes("outlook") || currentEngine.includes("live")) {
-        engineDescriptor = "Structured • Professional • Connected";
-      }
-
-      else if (currentEngine.includes("onedrive")) {
-        engineDescriptor = "Cloud • Sync • Seamless";
-      }
-
-      else if (currentEngine.includes("office") || currentEngine.includes("microsoft")) {
-        engineDescriptor = "Productive • Unified • Modern";
-      }
-
-      else if (currentEngine.includes("reddit")) {
-        engineDescriptor = "Chaotic • Social • Endless";
-      }
-
-      else if (currentEngine.includes("facebook")) {
-        engineDescriptor = "Social • Connected • Familiar";
-      }
-
-      else if (currentEngine.includes("twitter") || currentEngine.includes("x.com")) {
-        engineDescriptor = "Fast • Conversational • Trending";
-      }
-
-      else if (currentEngine.includes("instagram")) {
-        engineDescriptor = "Visual • Social • Curated";
-      }
-
-      else if (currentEngine.includes("tiktok")) {
-        engineDescriptor = "Short • Viral • Energetic";
-      }
-
-      else if (currentEngine.includes("wikipedia")) {
-        engineDescriptor = "Open • Neutral • Informational";
-      }
-
-      else if (currentEngine.includes("netflix")) {
-        engineDescriptor = "Streaming • Immersive • Endless";
-      }
-
-      else if (currentEngine.includes("spotify")) {
-        engineDescriptor = "Music • Personalized • Continuous";
-      }
-
-      else if (currentEngine.includes("ebay")) {
-        engineDescriptor = "Auction • Marketplace • Varied";
-      }
-
-      else if (currentEngine.includes("linkedin")) {
-        engineDescriptor = "Professional • Networked • Career";
-      }
-
-
-      // ---------------------------------------------
-      // ⭐ HUD OUTPUT (Trusted Types safe pure DOM)
-      // ---------------------------------------------
-      const frag = document.createDocumentFragment();
-      const addLine = (label, value, valueColor, note, noteColor) => {
-        const lbl = document.createElement("span");
-        lbl.style.color = "#0FF";
-        lbl.textContent = label + " ";
-        frag.appendChild(lbl);
-
-        const val = document.createElement("span");
-        if (valueColor) val.style.color = valueColor;
-        val.textContent = String(value);
-        frag.appendChild(val);
-
-        if (note) {
-          const n = document.createElement("span");
-          if (noteColor) n.style.color = noteColor;
-          n.textContent = " " + note;
-          frag.appendChild(n);
-        }
-        frag.appendChild(document.createElement("br"));
-      };
-      const addDivider = (title) => {
-        const hr = document.createElement("hr");
-        hr.style.cssText = "border:0;border-top:1px solid #0FF;margin:6px 0;";
-        frag.appendChild(hr);
-        const b = document.createElement("b");
-        b.style.color = "white";
-        b.textContent = title;
-        frag.appendChild(b);
-        frag.appendChild(document.createElement("br"));
-      };
-
-      addLine("Current World:", currentEngine, "white");
-      addLine("About:", engineDescriptor, "gold");
-      addLine("Domain:", PulseRealm.lastDomainClass || "-");
-      addLine("Messages:", "No Active Messages", "red");
-      addDivider("Local PulseBrowser Tab Stats");
-      addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
-      addLine("PageLoad:", `${loadTime}ms`, null, "(Where We Can't!)", "white");
-      addLine("Type:", refreshType);
-      addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
-      addDivider("Global PulseBrowser OS Stats");
-      addLine("Pulse Ops/MS:", opsPerMs);
-      addLine("Pulse Efficiency:", PEI);
-      addLine("Memory Usage:", `${memMB.toFixed(2)} MB`);
-      addLine("Workload:", `${workloadMB.toFixed(2)} MB`);
-      addLine("Mutations:", mutCount);
-      addLine("WarmPaths:", warmPaths);
-      addLine("WarmAssets:", warmAssets);
-      addLine("DecodeWarm:", imgDecoded);
-      addLine("TS:", new Date().toLocaleTimeString(), "white");
-
-      body.replaceChildren(frag);
-    });
-  });
+  // 2. Fetch global SW stats & settings in parallel and refresh seamlessly
+  const [realmRes, settingsRes] = await Promise.all([
+    _sendRuntimeQuick({ type: "PBREALM_GET" }, 500),
+    _sendRuntimeQuick({ type: "PBSETTINGS_GET" }, 500),
+  ]);
+  if (realmRes && realmRes.state) {
+    PulseRealm = realmRes.state;
+  }
+  if (settingsRes && settingsRes.settings) {
+    PulseRealmSettings = settingsRes.settings;
+  }
+  const latestBody = document.getElementById("pb-hud-body") || body;
+  _renderHUDInto(latestBody);
 }
 
 // ---------------------------------------------------------------------------

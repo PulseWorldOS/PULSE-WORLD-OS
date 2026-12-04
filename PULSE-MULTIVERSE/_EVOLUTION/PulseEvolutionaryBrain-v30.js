@@ -482,7 +482,7 @@ export function createPulseEvolutionaryBrainV33({
       BrainState.lastAdvantage = advantage;
       const ownerView = refreshOwnerAdvantageView();
 
-      CNS.emitImpulse("PulseEvolutionaryBrain-v33", {
+      CNS?.emitImpulse?.("PulseEvolutionaryBrain-v33", {
         event: "restore",
         ok: !!res.ok,
         health,
@@ -522,7 +522,7 @@ export function createPulseEvolutionaryBrainV33({
       BrainState.lastAdvantage = advantage;
       const ownerView = refreshOwnerAdvantageView();
 
-      CNS.emitImpulse("PulseEvolutionaryBrain-v33", {
+      CNS?.emitImpulse?.("PulseEvolutionaryBrain-v33", {
         event: "restore",
         ok: false,
         health,
@@ -600,7 +600,7 @@ export function createPulseEvolutionaryBrainV33({
       BrainState.lastAdvantage = advantage;
       const ownerView = refreshOwnerAdvantageView();
 
-      CNS.emitImpulse("PulseEvolutionaryBrain-v33", {
+      CNS?.emitImpulse?.("PulseEvolutionaryBrain-v33", {
         event: "freshEvolve",
         ok: !!res.ok,
         health,
@@ -634,7 +634,7 @@ export function createPulseEvolutionaryBrainV33({
       BrainState.lastAdvantage = advantage;
       const ownerView = refreshOwnerAdvantageView();
 
-      CNS.emitImpulse("PulseEvolutionaryBrain-v33", {
+      CNS?.emitImpulse?.("PulseEvolutionaryBrain-v33", {
         event: "freshEvolve",
         ok: false,
         health,

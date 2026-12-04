@@ -149,9 +149,16 @@ function pwBuildToolSystemPrompt(tools, toolChoice) {
 }
 
 function pwConvertMessagesForFallback(messages, tools, toolChoice) {
-  const toolBlock = pwBuildToolSystemPrompt(tools, toolChoice);
+  const alreadyHasToolProtocol = (messages || []).some(
+    (m) =>
+      m &&
+      m.role === "system" &&
+      typeof m.content === "string" &&
+      (m.content.includes('"tool_calls"') || m.content.includes("<tool_call>") || m.content.includes("Available tools:"))
+  );
+  const toolBlock = alreadyHasToolProtocol ? "" : pwBuildToolSystemPrompt(tools, toolChoice);
   const converted = [];
-  let injectedSystem = false;
+  let injectedSystem = alreadyHasToolProtocol;
 
   for (const m of messages) {
     if (!m || !m.role) continue;
@@ -166,18 +173,29 @@ function pwConvertMessagesForFallback(messages, tools, toolChoice) {
     }
 
     if (m.role === "assistant" && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
-      const callsXml = m.tool_calls
-        .map((tc) => {
-          const fn = tc.function || tc;
-          let argsObj = fn.arguments ?? fn.args ?? {};
-          if (typeof argsObj === "string") {
-            try { argsObj = JSON.parse(argsObj); } catch (_) {}
-          }
-          return `<tool_call>\n${JSON.stringify({ name: fn.name, arguments: argsObj })}\n</tool_call>`;
-        })
-        .join("\n");
+      const callsPayload = alreadyHasToolProtocol
+        ? JSON.stringify({
+            tool_calls: m.tool_calls.map((tc, idx) => {
+              const fn = tc.function || tc;
+              let argsObj = fn.arguments ?? fn.args ?? {};
+              if (typeof argsObj === "string") {
+                try { argsObj = JSON.parse(argsObj); } catch (_) {}
+              }
+              return { id: tc.id || `call_${idx}`, name: fn.name, args: argsObj };
+            }),
+          })
+        : m.tool_calls
+            .map((tc) => {
+              const fn = tc.function || tc;
+              let argsObj = fn.arguments ?? fn.args ?? {};
+              if (typeof argsObj === "string") {
+                try { argsObj = JSON.parse(argsObj); } catch (_) {}
+              }
+              return `<tool_call>\n${JSON.stringify({ name: fn.name, arguments: argsObj })}\n</tool_call>`;
+            })
+            .join("\n");
       const prefix = m.content ? `${m.content}\n` : "";
-      converted.push({ role: "assistant", content: `${prefix}${callsXml}` });
+      converted.push({ role: "assistant", content: `${prefix}${callsPayload}` });
       continue;
     }
 
@@ -187,7 +205,9 @@ function pwConvertMessagesForFallback(messages, tools, toolChoice) {
       const body = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
       converted.push({
         role: "user",
-        content: `<tool_response id="${callId}" name="${toolName}">\n${body}\n</tool_response>`,
+        content: alreadyHasToolProtocol
+          ? `[Tool ${toolName} (${callId}) result]: ${body}`
+          : `<tool_response id="${callId}" name="${toolName}">\n${body}\n</tool_response>`,
       });
       continue;
     }
@@ -198,50 +218,187 @@ function pwConvertMessagesForFallback(messages, tools, toolChoice) {
     });
   }
 
-  if (!injectedSystem) {
+  if (!injectedSystem && toolBlock) {
     converted.unshift({ role: "system", content: toolBlock });
   }
 
   return converted;
 }
 
+function pwRepairModelJson(raw) {
+  let s = String(raw ?? "").trim();
+  if (!s) return s;
+  // Escape literal control characters inside quoted JSON strings
+  let out = "";
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) {
+        out += ch;
+        esc = false;
+      } else if (ch === "\\") {
+        out += ch;
+        esc = true;
+      } else if (ch === '"') {
+        out += ch;
+        inStr = false;
+      } else if (ch === "\n") {
+        out += "\\n";
+      } else if (ch === "\r") {
+        out += "\\r";
+      } else if (ch === "\t") {
+        out += "\\t";
+      } else {
+        out += ch;
+      }
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  if (inStr) out += '"';
+  // Remove trailing commas before closing brackets/braces
+  out = out.replace(/,\s*([}\]])/g, "$1");
+  // Balance truncated braces/brackets at the end
+  const stack = [];
+  inStr = false;
+  esc = false;
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === "\\") { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === "{") stack.push("}");
+    else if (ch === "[") stack.push("]");
+    else if (ch === "}" || ch === "]") {
+      if (stack.length > 0 && stack[stack.length - 1] === ch) stack.pop();
+    }
+  }
+  while (stack.length > 0) out += stack.pop();
+  return out;
+}
+
+function pwScanBalancedJsonBlocks(text) {
+  const s = String(text ?? "");
+  const blocks = [];
+  let start = -1;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === "\\") { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}" && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) {
+        blocks.push({ raw: s.slice(start, i + 1), start, end: i + 1 });
+        start = -1;
+      }
+    }
+  }
+  // Handle truncated JSON starting with {"tool_calls" or {"name"
+  if (depth > 0 && start >= 0) {
+    const tail = s.slice(start);
+    if (/"tool_calls"|"name"\s*:/.test(tail)) {
+      blocks.push({ raw: tail, start, end: s.length });
+    }
+  }
+  return blocks;
+}
+
+function pwTryParseToolJsonList(raw, allowedNames) {
+  const attempts = [String(raw ?? "").trim(), pwRepairModelJson(raw)];
+  for (const attempt of attempts) {
+    if (!attempt) continue;
+    try {
+      const obj = JSON.parse(attempt);
+      const list = Array.isArray(obj?.tool_calls)
+        ? obj.tool_calls
+        : Array.isArray(obj)
+          ? obj
+          : obj && typeof obj === "object"
+            ? [obj]
+            : [];
+      const mapped = [];
+      for (const item of list) {
+        const name = item?.name || item?.function?.name;
+        if (!name || (allowedNames.size > 0 && !allowedNames.has(name))) continue;
+        let args = item.arguments ?? item.args ?? item.parameters ?? item.function?.arguments ?? {};
+        if (typeof args === "string") {
+          try { args = JSON.parse(args); } catch (_) {
+            try { args = JSON.parse(pwRepairModelJson(args)); } catch (__) { args = { raw: args }; }
+          }
+        }
+        if (!args || typeof args !== "object" || Array.isArray(args)) args = {};
+        const id = String(item.id || ("call_" + Math.random().toString(36).slice(2, 11)));
+        mapped.push({
+          id,
+          type: "function",
+          function: {
+            name,
+            arguments: JSON.stringify(args),
+          },
+          name,
+          args,
+        });
+      }
+      if (mapped.length > 0) return mapped;
+    } catch (_) {}
+  }
+  return null;
+}
+
 function pwParseToolCallsFromText(spokenText, allowedTools) {
-  const allowedNames = new Set(allowedTools.map((t) => t.function.name));
+  const allowedNames = new Set((allowedTools || []).map((t) => t?.function?.name).filter(Boolean));
   const toolCalls = [];
-  let cleanContent = spokenText;
+  let cleanContent = String(spokenText ?? "");
 
   // 1. Match <tool_call>...</tool_call> tags (Qwen / Hermes / Overmind standard)
   const tagRegex = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi;
   let match;
   while ((match = tagRegex.exec(spokenText)) !== null) {
-    const rawJson = match[1].trim();
-    const parsed = pwTryParseToolJson(rawJson, allowedNames);
-    if (parsed) {
-      toolCalls.push(parsed);
+    const parsedList = pwTryParseToolJsonList(match[1].trim(), allowedNames);
+    if (parsedList && parsedList.length > 0) {
+      toolCalls.push(...parsedList);
       cleanContent = cleanContent.replace(match[0], "");
     }
   }
 
-  // 2. Fallback: Match fenced ```json ... ``` blocks if no <tool_call> tags matched
+  // 2. Fallback: Match fenced ```json ... ``` blocks
   if (toolCalls.length === 0) {
     const fenceRegex = /```(?:json)?\s*([\s\S]*?)\s*```/gi;
     while ((match = fenceRegex.exec(spokenText)) !== null) {
-      const parsed = pwTryParseToolJson(match[1].trim(), allowedNames);
-      if (parsed) {
-        toolCalls.push(parsed);
+      const parsedList = pwTryParseToolJsonList(match[1].trim(), allowedNames);
+      if (parsedList && parsedList.length > 0) {
+        toolCalls.push(...parsedList);
         cleanContent = cleanContent.replace(match[0], "");
       }
     }
   }
 
-  // 3. Fallback: Pure JSON object response {"name": "...", "arguments": {...}}
+  // 3. Fallback: Scan balanced (or truncated) JSON objects containing {"tool_calls":[...]} or {"name":...}
   if (toolCalls.length === 0) {
-    const trimmed = spokenText.trim();
-    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-      const parsed = pwTryParseToolJson(trimmed, allowedNames);
-      if (parsed) {
-        toolCalls.push(parsed);
-        cleanContent = "";
+    const blocks = pwScanBalancedJsonBlocks(spokenText);
+    for (const blk of blocks) {
+      const parsedList = pwTryParseToolJsonList(blk.raw, allowedNames);
+      if (parsedList && parsedList.length > 0) {
+        toolCalls.push(...parsedList);
+        cleanContent = cleanContent.replace(blk.raw, "");
       }
     }
   }
@@ -250,32 +407,6 @@ function pwParseToolCallsFromText(spokenText, allowedTools) {
     toolCalls,
     cleanContent: cleanContent.trim(),
   };
-}
-
-function pwTryParseToolJson(raw, allowedNames) {
-  try {
-    const obj = JSON.parse(raw);
-    const name = obj?.name || obj?.function?.name;
-    if (!name || (allowedNames.size > 0 && !allowedNames.has(name))) return null;
-    let args = obj.arguments ?? obj.args ?? obj.parameters ?? {};
-    if (typeof args === "string") {
-      try { args = JSON.parse(args); } catch (_) { args = { raw: args }; }
-    }
-    const id = "call_" + Math.random().toString(36).slice(2, 11);
-    return {
-      id,
-      type: "function",
-      function: {
-        name,
-        arguments: JSON.stringify(args),
-      },
-      // Convenience fields for LangChain AIMessage mapping
-      name,
-      args,
-    };
-  } catch (_) {
-    return null;
-  }
 }
 
 function pwNormalizeNativeToolCalls(rawCalls) {
@@ -801,8 +932,8 @@ async function runAsk(id, promptText, sharedContext = "") {
 // ============================================================================
 
 async function runChatCompletion(payload) {
-  if (!enabled) {
-    throw new Error("AI is not enabled yet. Enable the model before running agent tool calls.");
+  if (!enabled || userDisabled) {
+    throw new Error("Higher AI is turned Off. Turn Higher AI On or select a model before running WebLLM agent tool calls.");
   }
 
   const chosenKey = payload.modelKey && HIGHER_MODELS[payload.modelKey]

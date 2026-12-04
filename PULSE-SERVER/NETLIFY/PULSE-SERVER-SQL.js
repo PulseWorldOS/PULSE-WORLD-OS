@@ -848,30 +848,68 @@ export async function handler(event) {
 
 
     // ------------------------------------------------------------------------
-    // 6. ADMIN READ (All Identities + Alias & Stripe Metadata)
+    // 6. ADMIN READ (All Identities + Alias & Stripe Metadata — payload-safe under 6MB Lambda cap)
     // ------------------------------------------------------------------------
     if (body.action === "read") {
+      const stripOversizedBlobs = (val, depth = 0) => {
+        if (val == null || depth > 4) return val;
+        if (typeof val === "string") {
+          // Strip huge inline base64 data URLs or multi-KB binary strings so Netlify/Lambda never hits 6MB ResponseSizeTooLarge
+          if (/^data:image\//i.test(val) && val.length > 2048) return "[inline-image-omitted]";
+          if (val.length > 4096) return val.slice(0, 512) + "…[truncated]";
+          return val;
+        }
+        if (Array.isArray(val)) {
+          return val.slice(0, 50).map((item) => stripOversizedBlobs(item, depth + 1));
+        }
+        if (typeof val === "object") {
+          const out = {};
+          for (const [k, v] of Object.entries(val)) {
+            if (/photo|avatar|image|blob|base64|buffer/i.test(k) && typeof v === "string" && v.length > 2048) {
+              out[k] = "[inline-media-omitted]";
+            } else {
+              out[k] = stripOversizedBlobs(v, depth + 1);
+            }
+          }
+          return out;
+        }
+        return val;
+      };
+
       const { data, error } = await getSupabaseAdmin()
         .from("PulseIdentity")
         .select("*")
         .order("lastUpdated", { ascending: false, nullsFirst: false })
         .order("created", { ascending: false })
-        .limit(1000);
+        .limit(500);
 
       if (error) {
         console.error("❌ [PULSE-SQL] Admin read error:", error);
         return jsonResponse(500, { ok: false, error: error.message });
       }
 
-      const users = (data || []).map((row) => ({
-        ...row,
-        ...(row.attrs || {}),
-        ...serializeIdentityRecord(row)
-      }));
+      const MAX_ADMIN_BYTES = 4_500_000;
+      const users = [];
+      let runningBytes = 0;
+      for (const row of data || []) {
+        const cleanAttrs = stripOversizedBlobs(row.attrs || {});
+        const cleanRow = stripOversizedBlobs({ ...row, attrs: cleanAttrs });
+        const serialized = stripOversizedBlobs(serializeIdentityRecord(row));
+        const merged = {
+          ...cleanRow,
+          ...cleanAttrs,
+          ...serialized
+        };
+        const size = Buffer.byteLength(JSON.stringify(merged), "utf8");
+        if (runningBytes + size > MAX_ADMIN_BYTES) break;
+        runningBytes += size;
+        users.push(merged);
+      }
 
       return jsonResponse(200, {
         ok: true,
         users,
+        totalRows: (data || []).length,
         domains: getAllowedEmailDomains()
       });
     }

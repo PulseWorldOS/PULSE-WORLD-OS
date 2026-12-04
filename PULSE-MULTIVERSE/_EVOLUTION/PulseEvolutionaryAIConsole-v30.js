@@ -196,9 +196,10 @@ export function createPulseEvolutionaryAIConsoleV33({
   }
 
   function mirrorToCoreMemory() {
-    if (!CoreMemory.setRouteSnapshot) return;
+    const memCore = CoreMemory || globalThis.PulseRealm?.PulseCoreMemory || globalThis.PulseRealm?.PulseCoreGMemory;
+    if (!memCore || typeof memCore.setRouteSnapshot !== "function") return;
     try {
-      CoreMemory.setRouteSnapshot("evoConsoleV33", {
+      memCore.setRouteSnapshot("evoConsoleV33", {
         schemaVersion: "v2",
         version: EvoState.version,
         routeId: "evoConsoleV33",

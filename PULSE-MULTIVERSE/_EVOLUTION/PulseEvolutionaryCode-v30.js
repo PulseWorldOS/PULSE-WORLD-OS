@@ -385,7 +385,7 @@ export function createPulseEvolutionaryCodeV33({
       applyModelToDOM(model);
       const saveRes = await saveToMemory(model);
 
-      CNS.emitImpulse("PulseEvolutionaryCode-v33", {
+      CNS?.emitImpulse?.("PulseEvolutionaryCode-v33", {
         event: "evolve",
         type,
         modeKind,
@@ -428,7 +428,7 @@ export function createPulseEvolutionaryCodeV33({
     if (restored) {
       const modeKind = restored.binary ? "dualband" : "symbolic";
 
-      CNS.emitImpulse("PulseEvolutionaryCode-v33", {
+      CNS?.emitImpulse?.("PulseEvolutionaryCode-v33", {
         event: "restore",
         modeKind,
         advantage: restored.advantage || null,

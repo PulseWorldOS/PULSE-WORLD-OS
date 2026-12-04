@@ -34,6 +34,7 @@ import {
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
 const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
+const SWARM_FILES_STORAGE_KEY = "pulseSwarmFiles_v1";
 const checkpointer = new MemorySaver();
 
 let worker = null;
@@ -304,6 +305,103 @@ async function saveSwarmTasks(tasks) {
 }
 
 // ============================================================================
+//  PERSISTENT SWARM VIRTUAL FILES STORE (In-Memory + chrome.storage.local)
+// ============================================================================
+let swarmFilesCache = null;
+
+function extractVirtualFileText(entry) {
+  if (typeof entry === "string") return entry;
+  if (entry && Array.isArray(entry.content)) return entry.content.join("\n");
+  if (entry && typeof entry.content === "string") return entry.content;
+  if (entry && typeof entry.text === "string") return entry.text;
+  try {
+    return JSON.stringify(entry ?? "", null, 2);
+  } catch (_) {
+    return String(entry ?? "");
+  }
+}
+
+function normalizeVirtualFilesMap(rawFiles = {}, threadId = "default-thread") {
+  const out = {};
+  const now = Date.now();
+  for (const [path, val] of Object.entries(rawFiles || {})) {
+    if (!path) continue;
+    const text = extractVirtualFileText(val);
+    out[path] = {
+      path,
+      content: text,
+      lines: text ? text.split("\n").length : 0,
+      bytes: text.length,
+      threadId: (val && val.threadId) || threadId,
+      created_at: (val && val.created_at) || new Date(now).toISOString(),
+      modified_at: (val && val.modified_at) || new Date(now).toISOString(),
+      updatedAt: (val && val.updatedAt) || now,
+    };
+  }
+  return out;
+}
+
+async function loadSwarmFiles() {
+  if (swarmFilesCache && typeof swarmFilesCache === "object") return swarmFilesCache;
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const data = await chrome.storage.local.get([SWARM_FILES_STORAGE_KEY]);
+      if (data && data[SWARM_FILES_STORAGE_KEY] && typeof data[SWARM_FILES_STORAGE_KEY] === "object") {
+        swarmFilesCache = data[SWARM_FILES_STORAGE_KEY];
+        return swarmFilesCache;
+      }
+    }
+  } catch (_) {}
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(SWARM_FILES_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        swarmFilesCache = parsed;
+        return swarmFilesCache;
+      }
+    }
+  } catch (_) {}
+  swarmFilesCache = {};
+  return swarmFilesCache;
+}
+
+async function saveSwarmFiles(filesObj) {
+  const clean = filesObj && typeof filesObj === "object" && !Array.isArray(filesObj) ? filesObj : {};
+  const keys = Object.keys(clean);
+  if (keys.length > 50) {
+    keys
+      .sort((a, b) => (clean[a]?.updatedAt || 0) - (clean[b]?.updatedAt || 0))
+      .slice(0, keys.length - 50)
+      .forEach((k) => delete clean[k]);
+  }
+  swarmFilesCache = clean;
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      await chrome.storage.local.set({ [SWARM_FILES_STORAGE_KEY]: swarmFilesCache });
+    }
+  } catch (_) {}
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(SWARM_FILES_STORAGE_KEY, JSON.stringify(swarmFilesCache));
+    }
+  } catch (_) {}
+  return swarmFilesCache;
+}
+
+async function mergeSwarmFiles(rawNewFiles, threadId = "default-thread") {
+  const existing = { ...(await loadSwarmFiles()) };
+  const normalized = normalizeVirtualFilesMap(rawNewFiles, threadId);
+  for (const [p, meta] of Object.entries(normalized)) {
+    existing[p] = meta;
+  }
+  if (Object.keys(normalized).length > 0) {
+    await saveSwarmFiles(existing);
+  }
+  return { normalized, allFiles: existing };
+}
+
+// ============================================================================
 //  WORKER LIFECYCLE & UNIFIED RPC
 // ============================================================================
 function broadcastRuntime(payload) {
@@ -454,10 +552,24 @@ async function invokeModelUnified({ modelKey = null, messages = [], tools = [], 
     const nanoRes = await callNanoProfile(modelKey, messages, { temperature });
     if (nanoRes.ok) return nanoRes;
 
-    // Fallback to active WebLLM worker if Gemini Nano isn't supported on this Chrome build
-    const fallbackKey = lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey]
-      ? lastProgressModelKey
-      : HIGHER_DEFAULT_KEY;
+    // Never spawn/download WebLLM when user turned Higher AI Off
+    if (hostState.userDisabled || !hostState.enabled) {
+      return {
+        ok: false,
+        error: `${nanoRes.error}; Higher AI is turned Off (turn Higher AI On to use a WebLLM fallback)`,
+      };
+    }
+
+    // Fallback ONLY to the user's already-picked/loaded WebLLM model (never force a random default over their choice!)
+    const fallbackKey =
+      (hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? hostState.modelKey : null) ||
+      (lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey] ? lastProgressModelKey : null);
+    if (!fallbackKey) {
+      return {
+        ok: false,
+        error: `${nanoRes.error}; no active Higher AI model selected`,
+      };
+    }
     const workerRes = await callWorkerRpc("chat", {
       modelKey: fallbackKey,
       messages,
@@ -474,23 +586,31 @@ async function invokeModelUnified({ modelKey = null, messages = [], tools = [], 
     };
   }
 
-  // Primary path: WebLLM worker
-  const payload = {
-    modelKey: modelKey && HIGHER_MODELS[modelKey] ? modelKey : null,
-    messages,
-    tools,
-    tool_choice,
-    temperature,
-    stop,
-  };
-  if (typeof max_tokens === "number") payload.max_tokens = max_tokens;
+  // Primary path: WebLLM worker — strictly honor userDisabled!
+  if (!hostState.userDisabled && hostState.enabled) {
+    const resolvedKey =
+      (modelKey && HIGHER_MODELS[modelKey] ? modelKey : null) ||
+      (hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? hostState.modelKey : null) ||
+      (lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey] ? lastProgressModelKey : null);
+    if (resolvedKey) {
+      const payload = {
+        modelKey: resolvedKey,
+        messages,
+        tools,
+        tool_choice,
+        temperature,
+        stop,
+      };
+      if (typeof max_tokens === "number") payload.max_tokens = max_tokens;
 
-  const workerRes = await callWorkerRpc("chat", payload);
-  if (workerRes && workerRes.ok !== false) {
-    return workerRes;
+      const workerRes = await callWorkerRpc("chat", payload);
+      if (workerRes && workerRes.ok !== false) {
+        return workerRes;
+      }
+    }
   }
 
-  // Automatic Gemini Nano fallback if WebLLM is not enabled/loaded yet
+  // Automatic Gemini Nano fallback if WebLLM is turned Off or not loaded yet
   const nanoFallback = await callNanoProfile("nano-planner", messages, { temperature });
   if (nanoFallback.ok) {
     return nanoFallback;
@@ -498,7 +618,9 @@ async function invokeModelUnified({ modelKey = null, messages = [], tools = [], 
 
   return {
     ok: false,
-    error: workerRes?.error || nanoFallback.error || "No local AI engine available (enable Higher AI or Chrome Gemini Nano)",
+    error: hostState.userDisabled
+      ? `Higher AI is turned Off and Chrome Gemini Nano is unavailable (${nanoFallback.error || "hardware unsupported"})`
+      : (nanoFallback.error || "No local AI engine available (enable Higher AI or Chrome Gemini Nano)"),
   };
 }
 
@@ -559,23 +681,40 @@ export class PBHigherChatModel extends BaseChatModel {
     return m.content;
   }
 
+  _compactToolParams(params) {
+    if (!params || typeof params !== "object") return {};
+    const props = params.properties && typeof params.properties === "object" ? params.properties : {};
+    const compactProps = {};
+    for (const [k, v] of Object.entries(props)) {
+      if (!v || typeof v !== "object") continue;
+      compactProps[k] = v.enum
+        ? { type: v.type || "string", enum: v.enum }
+        : { type: v.type || "string" };
+    }
+    const out = { properties: compactProps };
+    if (Array.isArray(params.required) && params.required.length > 0) {
+      out.required = params.required;
+    }
+    return out;
+  }
+
   _serializeMessages(messages, activeTools = []) {
     const serialized = [];
 
     if (activeTools.length > 0) {
       const toolSpecs = activeTools.map((t) => ({
         name: t.function?.name,
-        description: t.function?.description,
-        parameters: t.function?.parameters,
+        description: String(t.function?.description || "").slice(0, 140),
+        params: this._compactToolParams(t.function?.parameters),
       }));
 
       serialized.push({
         role: "system",
         content: [
           "You have access to tools.",
-          'When calling one or more tools, output ONLY valid JSON in this exact shape: {"tool_calls":[{"name":"tool_name","args":{...}}]}',
-          "Do not wrap JSON in markdown fences or add extra text when calling a tool.",
-          "Once all required tool calls are complete, respond with plain text.",
+          'To call a tool, respond ONLY with valid single-line JSON: {"tool_calls":[{"name":"tool_name","args":{...}}]}',
+          "Escape newlines inside JSON strings as \\n. Do not add markdown fences or extra text around a tool call.",
+          "When all tool calls are finished, reply with a concise plain-text final answer (NEVER raw JSON).",
           `Available tools:\n${JSON.stringify(toolSpecs)}`,
         ].join("\n"),
       });
@@ -637,7 +776,7 @@ export class PBHigherChatModel extends BaseChatModel {
         .map((tc, idx) => ({
           id: String(tc.id || `call_${Date.now()}_${idx}`),
           name: String(tc.name || tc.function?.name),
-          args: safeParseArgs(tc.args ?? tc.function?.arguments),
+          args: safeParseArgs(tc.args ?? tc.arguments ?? tc.parameters ?? tc.function?.arguments),
           type: "tool_call",
         }));
 
@@ -844,7 +983,14 @@ export const DEFAULT_SWARM_TOOLS = [
 export function buildHigherAgent({
   modelKey = null,
   tools = [],
-  systemPrompt = "You are PBHigherAI, the PulseWorld DeepAgent Swarm Director. Plan multi-step tasks with manage_swarm_tasks, delegate specialist subtasks with dispatch_model_task or run_parallel_model_crew, write clear artifacts to virtual files like /notes.md, and deliver a concise final answer.",
+  systemPrompt = [
+    "You are PBHigherAI, the PulseWorld DeepAgent Swarm Director.",
+    "Rules:",
+    "1. For multi-step goals, track tasks using manage_swarm_tasks (create them, and mark finished tasks complete with action:'complete' + taskId).",
+    "2. If the user asks to draft or save a file (such as /notes.md), call write_file with file_path and full markdown content.",
+    "3. You may delegate specialist subtasks using dispatch_model_task or run_parallel_model_crew when helpful.",
+    "4. Once tasks and files are saved, respond with a concise plain-text summary (never output raw tool_calls JSON as your final answer).",
+  ].join("\n"),
   sharedContext = "",
 } = {}) {
   const model = new PBHigherChatModel({
@@ -885,8 +1031,14 @@ export async function runHigherAgentTask({
   systemPrompt,
   sharedContext = "",
 }) {
-  // Only switch WebLLM worker if an explicit WebLLM model key was requested AND Higher AI is not userDisabled
-  if (!hostState.userDisabled && modelKey && HIGHER_MODELS[modelKey] && modelKey !== lastProgressModelKey) {
+  // Only switch WebLLM worker if an explicit WebLLM model key was requested AND Higher AI is enabled (not userDisabled)
+  if (
+    !hostState.userDisabled &&
+    hostState.enabled &&
+    modelKey &&
+    HIGHER_MODELS[modelKey] &&
+    modelKey !== lastProgressModelKey
+  ) {
     const switchRes = await callWorkerRpc("switch", { modelKey });
     if (switchRes && switchRes.ok === false) {
       throw new Error(switchRes.error || `Failed to switch to model '${modelKey}'`);
@@ -894,7 +1046,7 @@ export async function runHigherAgentTask({
   }
 
   const agent = buildHigherAgent({ modelKey, tools, systemPrompt, sharedContext });
-  const config = { configurable: { thread_id: threadId } };
+  const config = { configurable: { thread_id: threadId }, recursionLimit: 18 };
 
   const result = await agent.invoke(
     { messages: [{ role: "user", content: prompt }] },
@@ -903,20 +1055,52 @@ export async function runHigherAgentTask({
   const state = await agent.getState(config);
   const serializedMessages = serializeAgentMessages(result?.messages || []);
   const finalAssistant = [...serializedMessages].reverse().find((m) => m.role === "ai" || m.role === "assistant");
-  const finalText = finalAssistant?.content || "";
+  let finalText = (finalAssistant?.content || "").trim();
   const tasks = await loadSwarmTasks();
-  const files = {
+  const rawFiles = {
     ...(state?.values?.files || {}),
     ...(result?.files || {}),
   };
+  const { normalized: normalizedFiles } = await mergeSwarmFiles(rawFiles, threadId);
+  const fileKeys = Object.keys(normalizedFiles);
+
+  // Never leak raw {"tool_calls":...} or <tool_call> JSON as the final human-facing text
+  const looksLikeLeakedToolJson =
+    !finalText ||
+    /^\s*\{[\s\S]*"tool_calls"\s*:/.test(finalText) ||
+    /^\s*<tool_call>/i.test(finalText);
+  if (looksLikeLeakedToolJson) {
+    const summaryParts = [];
+    if (fileKeys.length > 0) {
+      summaryParts.push(`Saved virtual file(s): ${fileKeys.join(", ")}.`);
+      const firstFile = normalizedFiles[fileKeys[0]];
+      if (firstFile?.content) {
+        summaryParts.push(firstFile.content.slice(0, 600));
+      }
+    }
+    if (tasks.length > 0) {
+      const completedCount = tasks.filter((t) => t.status === "completed").length;
+      summaryParts.push(`Swarm tasks tracked: ${tasks.length} (${completedCount} completed).`);
+    }
+    if (summaryParts.length === 0) {
+      const lastToolMsg = [...serializedMessages].reverse().find((m) => m.role === "tool" && m.content);
+      summaryParts.push(
+        lastToolMsg
+          ? `Swarm finished tool execution: ${String(lastToolMsg.content).slice(0, 320)}`
+          : "Swarm run completed."
+      );
+    }
+    finalText = summaryParts.join("\n\n");
+  }
 
   const responsePayload = {
     ok: true,
     threadId,
-    modelKey: modelKey || lastProgressModelKey || "auto",
+    modelKey: modelKey || hostState.modelKey || lastProgressModelKey || "auto",
     text: finalText,
     messages: serializedMessages,
-    files,
+    files: normalizedFiles,
+    rawFiles,
     tasks,
   };
 
@@ -926,7 +1110,9 @@ export async function runHigherAgentTask({
     prompt,
     text: finalText,
     modelKey: responsePayload.modelKey,
-    fileKeys: Object.keys(files),
+    files: normalizedFiles,
+    fileKeys,
+    tasks,
     taskCount: tasks.length,
     ts: Date.now(),
   });
@@ -959,6 +1145,8 @@ if (typeof globalThis !== "undefined") {
     runHigherAgentTask,
     checkChromeNanoAvailable,
     loadSwarmTasks,
+    loadSwarmFiles,
+    extractToolCallsFromText,
     callWorkerRpc,
     getHostState: () => ({ ...hostState }),
   };
@@ -1217,6 +1405,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return;
       }
 
+      if (msg.op === "swarm_files") {
+        const files = await loadSwarmFiles();
+        if (msg.action === "clear") {
+          await saveSwarmFiles({});
+          sendResponse({ ok: true, files: {} });
+          return;
+        }
+        if (msg.action === "get" && msg.path) {
+          sendResponse({ ok: true, file: files[msg.path] || null, files });
+          return;
+        }
+        sendResponse({ ok: true, files, fileKeys: Object.keys(files) });
+        return;
+      }
+
       sendResponse({ ok: false, error: "Unknown offscreen AI op: " + msg.op });
     } catch (err) {
       sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
@@ -1273,36 +1476,153 @@ function extractThinkAndText(rawText, existingThink = "") {
   return { think, cleanedText };
 }
 
-function extractToolCallsFromText(text) {
+function repairModelJson(raw) {
+  let s = String(raw ?? "").trim();
+  if (!s) return s;
+  let out = "";
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) {
+        out += ch;
+        esc = false;
+      } else if (ch === "\\") {
+        out += ch;
+        esc = true;
+      } else if (ch === '"') {
+        out += ch;
+        inStr = false;
+      } else if (ch === "\n") {
+        out += "\\n";
+      } else if (ch === "\r") {
+        out += "\\r";
+      } else if (ch === "\t") {
+        out += "\\t";
+      } else {
+        out += ch;
+      }
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  if (inStr) out += '"';
+  out = out.replace(/,\s*([}\]])/g, "$1");
+  const stack = [];
+  inStr = false;
+  esc = false;
+  for (let i = 0; i < out.length; i++) {
+    const ch = out[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === "\\") { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === "{") stack.push("}");
+    else if (ch === "[") stack.push("]");
+    else if (ch === "}" || ch === "]") {
+      if (stack.length > 0 && stack[stack.length - 1] === ch) stack.pop();
+    }
+  }
+  while (stack.length > 0) out += stack.pop();
+  return out;
+}
+
+function scanBalancedJsonCandidates(text) {
+  const s = String(text ?? "");
+  const out = [];
+  let start = -1;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === "\\") { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}" && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) {
+        out.push(s.slice(start, i + 1));
+        start = -1;
+      }
+    }
+  }
+  if (depth > 0 && start >= 0) {
+    const tail = s.slice(start);
+    if (/"tool_calls"|"name"\s*:/.test(tail)) {
+      out.push(tail);
+    }
+  }
+  return out;
+}
+
+export function extractToolCallsFromText(text) {
   const trimmed = String(text ?? "").trim();
   if (!trimmed) return null;
 
   const candidates = [];
+  const xmlMatches = [...trimmed.matchAll(/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/gi)];
+  for (const m of xmlMatches) {
+    if (m[1] && m[1].trim()) candidates.push(m[1].trim());
+  }
+  const fenceMatches = [...trimmed.matchAll(/```(?:json)?\s*([\s\S]*?)\s*```/gi)];
+  for (const m of fenceMatches) {
+    if (m[1] && m[1].trim()) candidates.push(m[1].trim());
+  }
+  candidates.push(...scanBalancedJsonCandidates(trimmed));
   const unfenced = trimmed
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  candidates.push(unfenced);
+  if (unfenced) candidates.push(unfenced);
 
-  const jsonBlockMatch = trimmed.match(/\{[\s\S]*"tool_calls"[\s\S]*\}/);
-  if (jsonBlockMatch && jsonBlockMatch[0] !== unfenced) {
-    candidates.push(jsonBlockMatch[0].trim());
-  }
+  const collected = [];
+  const seen = new Set();
 
-  for (const candidate of candidates) {
-    try {
-      const parsed = JSON.parse(candidate);
-      if (Array.isArray(parsed?.tool_calls) && parsed.tool_calls.length > 0) {
-        return parsed.tool_calls
-          .filter((tc) => tc && (tc.name || tc.function?.name))
-          .map((tc, idx) => ({
-            id: String(tc.id || `call_${Date.now()}_${idx}`),
-            name: String(tc.name || tc.function?.name),
-            args: safeParseArgs(tc.args ?? tc.function?.arguments),
+  for (const rawCandidate of candidates) {
+    const attempts = [rawCandidate, repairModelJson(rawCandidate)];
+    for (const attempt of attempts) {
+      if (!attempt) continue;
+      try {
+        const parsed = JSON.parse(attempt);
+        const list = Array.isArray(parsed?.tool_calls)
+          ? parsed.tool_calls
+          : Array.isArray(parsed)
+            ? parsed
+            : parsed && typeof parsed === "object" && (parsed.name || parsed.function?.name)
+              ? [parsed]
+              : [];
+        if (list.length === 0) continue;
+        for (let idx = 0; idx < list.length; idx++) {
+          const tc = list[idx];
+          const name = tc && (tc.name || tc.function?.name);
+          if (!name || typeof name !== "string") continue;
+          const args = safeParseArgs(tc.args ?? tc.arguments ?? tc.parameters ?? tc.function?.arguments);
+          const dedupeKey = `${name}:${JSON.stringify(args)}`;
+          if (seen.has(dedupeKey)) continue;
+          seen.add(dedupeKey);
+          collected.push({
+            id: String(tc.id || `call_${Date.now()}_${collected.length}`),
+            name: String(name),
+            args,
             type: "tool_call",
-          }));
-      }
-    } catch (_) {}
+          });
+        }
+        if (collected.length > 0) return collected;
+      } catch (_) {}
+    }
   }
 
   return null;

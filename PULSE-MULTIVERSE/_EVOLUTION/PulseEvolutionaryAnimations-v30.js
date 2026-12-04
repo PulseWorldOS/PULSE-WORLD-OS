@@ -268,10 +268,10 @@ function buildExperienceBlocks({ route, upcomingRoutes, band, integrity, genomeM
         id: "animations.genome",
         kind: "genomeMeta",
         route,
-        baseGenomeVersion: genomeMeta.baseGenomeVersion,
-        evoPackCount: genomeMeta.evoPackCount,
-        localPackCount: genomeMeta.localPackCount,
-        iqVersion: genomeMeta.iqVersion || "v70"
+        baseGenomeVersion: genomeMeta?.baseGenomeVersion || "v33",
+        evoPackCount: genomeMeta?.evoPackCount || 0,
+        localPackCount: genomeMeta?.localPackCount || 0,
+        iqVersion: genomeMeta?.iqVersion || "v70"
       }
     ]
   };
@@ -538,12 +538,15 @@ export function createPulseEvolutionaryAnimationsV33({
 
     // Memory integration (optional, advisory-style)
     try {
-      MemoryOrgan.core.setRouteSnapshot("animations", envelope);
-      safeLog("MEMORY_WRITE_OK", {
-        route,
-        id: envelope.id,
-        integrityStatus: envelope.integrity.status
-      });
+      const memCore = MemoryOrgan?.core || globalThis.PulseRealm?.PulseCoreMemory || globalThis.PulseRealm?.PulseCoreGMemory;
+      if (memCore && typeof memCore.setRouteSnapshot === "function") {
+        memCore.setRouteSnapshot("animations", envelope);
+        safeLog("MEMORY_WRITE_OK", {
+          route,
+          id: envelope.id,
+          integrityStatus: envelope.integrity.status
+        });
+      }
     } catch (err) {
       warn("[PulseEvolutionaryAnimations-v33] MEMORY_WRITE_ERROR", String(err));
       safeLog("MEMORY_WRITE_ERROR", { error: String(err) });
@@ -551,36 +554,38 @@ export function createPulseEvolutionaryAnimationsV33({
 
     // CNS impulse (optional, v33)
     try {
-      CNS.emitImpulse("PulseEvolutionaryAnimations-v33", {
-        schemaVersion: ANIMATIONS_SCHEMA_VERSION,
-        source: AnimationsRole.identity,
-        route,
-        upcomingRoutes,
+      if (CNS && typeof CNS.emitImpulse === "function") {
+        CNS.emitImpulse("PulseEvolutionaryAnimations-v33", {
+          schemaVersion: ANIMATIONS_SCHEMA_VERSION,
+          source: AnimationsRole.identity,
+          route,
+          upcomingRoutes,
 
-        // v33 band metrics
-        advantageV2: envelope.band.advantageV2,
-        bandBalance: envelope.band.bandBalance,
-        complexityHint: envelope.band.complexityHint,
+          // v33 band metrics
+          advantageV2: envelope.band.advantageV2,
+          bandBalance: envelope.band.bandBalance,
+          complexityHint: envelope.band.complexityHint,
 
-        // legacy fields preserved
-        advantage: envelope.band.advantage,
-        sizeTier: envelope.band.sizeTier,
+          // legacy fields preserved
+          advantage: envelope.band.advantage,
+          sizeTier: envelope.band.sizeTier,
 
-        // integrity v33
-        integrityStatus: envelope.integrity.status,
-        integrityVersion: envelope.integrity.integrityVersion,
-        degraded: envelope.integrity.degraded,
+          // integrity v33
+          integrityStatus: envelope.integrity.status,
+          integrityVersion: envelope.integrity.integrityVersion,
+          degraded: envelope.integrity.degraded,
 
-        // signature + timestamp
-        signature: envelope.signature,
-        timestamp: envelope.timestamp
-      });
+          // signature + timestamp
+          signature: envelope.signature,
+          timestamp: envelope.timestamp
+        });
 
-      safeLog("CNS_IMPULSE_OK", {
-        route,
-        sizeTier: envelope.band.sizeTier,
-        integrityStatus: envelope.integrity.status
-      });
+        safeLog("CNS_IMPULSE_OK", {
+          route,
+          sizeTier: envelope.band.sizeTier,
+          integrityStatus: envelope.integrity.status
+        });
+      }
     } catch (err) {
       warn("[PulseEvolutionaryAnimations-v33] CNS_IMPULSE_ERROR", String(err));
       safeLog("CNS_IMPULSE_ERROR", { error: String(err) });

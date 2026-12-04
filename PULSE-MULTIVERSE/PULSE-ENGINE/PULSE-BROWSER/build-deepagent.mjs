@@ -16,7 +16,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, "..");
+const repoRoot = fs.existsSync(path.resolve(__dirname, "../../../package.json"))
+  ? path.resolve(__dirname, "../../..")
+  : path.resolve(__dirname, "..");
 const entryPoint = path.resolve(__dirname, "src/deepagent-vendor-entry.js");
 const outFile = path.resolve(__dirname, "PBDeepAgentBundle.js");
 const multiverseMirror = path.resolve(

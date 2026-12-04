@@ -1326,7 +1326,7 @@ function IsPartner(origin) {
 }
 
 function isFavicon(origin) {
-  return origin.includes("favicon");
+  return /favicon|\.ico(\?|#|$)/i.test(String(origin || ""));
 }
 
 function isChrome(origin) {
@@ -2973,10 +2973,19 @@ async function runProtectedCompute(computeTaskFunction) {
 }
 
 async function initializeExoskeleton() {
+  if (typeof LanguageModel === "undefined" || typeof LanguageModel.availability !== "function") {
+    return false;
+  }
+  const avail = await LanguageModel.availability();
+  if (avail === "unavailable") {
+    console.info("Pulse Pal (Gemini Nano) unavailable on this hardware — skipping exoskeleton create.");
+    return false;
+  }
   aiSession = await LanguageModel.create({
     systemPrompt: "You are a local, cybernetic cognitive assistant with access to the PulseWorld multiverse and Chrome's browser",
     expectedOutputs: [{ type: "text", languages: ["en"] }]
   });
+  return true;
 }
 
 
@@ -3042,60 +3051,65 @@ let gpuContext = null;
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
+  try {
+    // 1. Detect Windows once at startup
+    const isWindows =
+      navigator.userAgentData?.platform === "Windows" ||
+      /Windows/i.test(navigator.userAgent);
 
-  // 1. Detect Windows once at startup
-  const isWindows =
-    navigator.userAgentData?.platform === "Windows" ||
-    /Windows/i.test(navigator.userAgent);
+    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+    const adapter = await navigator.gpu.requestAdapter(adapterOptions);
+    if (!adapter) return null;
 
-  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
-  const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
-  const adapter = await navigator.gpu.requestAdapter(adapterOptions);
-  if (!adapter) return null;
+    // Safe non-destructive GPU capacity check (never runs an 8 GB VRAM stress probe)
+    const GPUCapacity = await detectGPUCapacity(false);
 
-  // Safe non-destructive GPU capacity check (never runs an 8 GB VRAM stress probe)
-  const GPUCapacity = await detectGPUCapacity(false);
+    const device = await adapter.requestDevice();
+    if (!device) return null;
+    if (device) pulseGPUInspector(adapter, device);
 
-  const device = await adapter.requestDevice();
-  if (device) pulseGPUInspector(adapter, device);
+    // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
+    const shaderCode = `
+      struct Item256 {
+        low: vec4<u32>,
+        high: vec4<u32>,
+      };
 
-  // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
-  const shaderCode = `
-    struct Item256 {
-      low: vec4<u32>,
-      high: vec4<u32>,
-    };
+      @group(0) @binding(0) var<storage, read_write> data: array<Item256>;
 
-    @group(0) @binding(0) var<storage, read_write> data: array<Item256>;
+      @compute @workgroup_size(64)
+      fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        let i = id.x;
+        if (i >= arrayLength(&data)) { return; }
 
-    @compute @workgroup_size(64)
-    fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-      let i = id.x;
-      if (i >= arrayLength(&data)) { return; }
+        // REPLACE THIS WITH YOUR ACTUAL 256-BIT MATH (e.g., XOR, bit-shifts, hashing)
+        data[i].low = data[i].low ^ vec4<u32>(0xDEADBEEFu);
+        data[i].high = data[i].high + vec4<u32>(1u);
+      }
+    `;
 
-      // REPLACE THIS WITH YOUR ACTUAL 256-BIT MATH (e.g., XOR, bit-shifts, hashing)
-      data[i].low = data[i].low ^ vec4<u32>(0xDEADBEEFu);
-      data[i].high = data[i].high + vec4<u32>(1u);
+    const module = device.createShaderModule({ code: shaderCode });
+    const pipeline = device.createComputePipeline({
+      layout: "auto",
+      compute: { module, entryPoint: "main" },
+    });
+    // Sync global capability variables & update the UI line immediately
+    if (GPUCapacity && GPUCapacity.supported) {
+      gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+      if (GPUCapacity.description) {
+        gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
+      }
     }
-  `;
 
-  const module = device.createShaderModule({ code: shaderCode });
-  const pipeline = device.createComputePipeline({
-    layout: "auto",
-    compute: { module, entryPoint: "main" },
-  });
-  // Sync global capability variables & update the UI line immediately
-  if (GPUCapacity && GPUCapacity.supported) {
-    gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
-    if (GPUCapacity.description) {
-      gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
-    }
+    PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
+    gpuContext = { device, pipeline, capacity: GPUCapacity };
+    PB_LOG2.info("Pulse GPU Compute Context: ", gpuContext);
+    return gpuContext;
+  } catch (err) {
+    console.info("[PBCompanion] WebGPU compute unavailable on this device hardware:", err?.message || err);
+    return null;
   }
-
-  PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
-  gpuContext = { device, pipeline, capacity: GPUCapacity };
-  PB_LOG2.info("Pulse GPU Compute Context: ", gpuContext);
-  return gpuContext;
 }
 
 // 2. Call this instead of your Wasm function for large batches
@@ -3502,17 +3516,21 @@ async function runLocalAI() {
   RunningAI = true;
 
   const status = await LanguageModel.availability();
-  
-  // if (status === 'unavailable') {
-  //   console.warn("Pulse Pal (Gemini Nano) cannot run on this device hardware.");
-  //   return;
-  // }
 
-  
+  if (status === 'unavailable') {
+    console.info("Pulse Pal (Gemini Nano) cannot run on this device hardware (status: unavailable).");
+    RunningAI = false;
+    return;
+  }
+
   try {
     if (!aiSession) {
       // 1. Initialize the session using the modern nested outputs architecture
-      await initializeExoskeleton();
+      const ok = await initializeExoskeleton();
+      if (!ok || !aiSession) {
+        RunningAI = false;
+        return;
+      }
       ActiveWebSockets = await testLocalWebSockets();
       ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
     }
@@ -4045,6 +4063,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    case "PB_SWARM_FILES": {
+      (async () => {
+        const offRes = await sendToOffscreenAI("swarm_files", {
+          action: msg.action || "list",
+          path: msg.path || null,
+        });
+        sendResponse(offRes || { ok: false, error: "Offscreen AI host unavailable" });
+      })();
+      return true;
+    }
+
     case "PB_COMPANION_RESUME":
       ServiceWorkerOnline = true;
       safeStorageSet({ ServiceWorkerOnline });
@@ -4393,267 +4422,146 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const ts = Date.now();  // ⭐ Diagnostic timestamp
 
         try {
-          const cacheNames = await caches.keys();
+          const allCacheNames = await caches.keys();
+          // Exclude WebLLM / ML model caches (counted separately under Higher AI Brain)
+          const swCacheNames = allCacheNames.filter(
+            (n) => !/^(webllm|mlc|transformers|huggingface)/i.test(String(n || ""))
+          );
+          const orderedNames = [
+            ...swCacheNames.filter((n) => n === CACHE_NAME),
+            ...swCacheNames.filter((n) => n !== CACHE_NAME),
+          ];
+
           let cacheDetails = [];
-          // let PulseCacheDetails = [];
           let pulsemomentscount = 0;
           let pulseofflinecount = 0;
-          // let ErrorCacheDetails = [];
           let count = 0;
-          // let pulsecount = 0;
-          // let errorcount = 0;
           let totalcount = 0;
-          let sizeMB = 0;
-          // let sizePulseMB = 0;
-          // let errorSizeMB = 0;
+          let totalBytes = 0;
+          let opaqueCount = 0;
+          const allRealRequests = [];
 
-          for (const name of cacheNames) {
+          for (const name of orderedNames) {
             try {
               const cache = await caches.open(name);
               const requests = await cache.keys();
-              const realRequests = requests.filter(req =>
-                 (!isFavicon(req.url))
-              );
-              const PulseOffline = realRequests.filter(req =>
-                (isOffline(req.url))
-              );
-              const PulseMoments = realRequests.filter(req =>
-                (isAMoment(req.url))
-              );
-              // const PulseOffline = [
-              //   ...new Set(
-              //     realRequests
-              //       .filter(req => (isOffline(req.url)))
-              //       .map(req => [req.url, req])
-              //   ).values()
-              // ];
-              // const PulseMoments = Array.from(
-              //   new Map(
-              //     realRequests
-              //       .filter(req => (isAMoment(req.url)))
-              //       .map(req => [req.url, req])
-              //   ).values()
-              // );
+              const realRequests = requests.filter((req) => req && req.url && !isFavicon(req.url));
+              const PulseOffline = realRequests.filter((req) => isOffline(req.url));
+              const PulseMoments = realRequests.filter((req) => isAMoment(req.url));
 
-              // const ErrorRequests = requests.filter(req =>
-              //   !realRequests.includes(req) && !PulseRequests.includes(req)
-              // );
-              count = count + realRequests.length;
-              // pulsecount = PulseRequests.length;
-              pulsemomentscount = pulsemomentscount + PulseMoments.length;
-              pulseofflinecount = pulsemomentscount + PulseOffline.length;
-              // errorcount = ErrorRequests.length;
-              totalcount = totalcount + requests.length;
-              const currentCache = CACHE_NAME;
-              // const currentPulseCache = PULSE_FAUX_CACHE_NAME;
-              // const currentErrorCache = ERROR_FAUX_CACHE_NAME;
+              count += realRequests.length;
+              pulsemomentscount += PulseMoments.length;
+              pulseofflinecount += PulseOffline.length;
+              totalcount += requests.length;
+              for (const r of realRequests) {
+                allRealRequests.push(r);
+              }
 
-              // ⭐ Compute total cache size
-              let totalBytes = 0;
               for (const req of requests) {
                 try {
                   const res = await cache.match(req);
-                  if (res) {
-                    const buf = await res.arrayBuffer();
+                  if (!res) continue;
+                  const cl = Number(res.headers?.get("content-length") || 0);
+                  if (cl > 0) {
+                    totalBytes += cl;
+                  } else if (res.type === "opaque" || res.type === "opaqueredirect") {
+                    opaqueCount++;
+                  } else {
+                    const buf = await res.clone().arrayBuffer();
                     totalBytes += buf.byteLength;
                   }
                 } catch (e) {
-                  console.warn("Cache size read failed:", e);
+                  // Ignore single-entry read errors without failing the whole cache stats panel
                 }
               }
-
-              // // ⭐ Compute total cache size
-              // let totalPulseBytes = 0;
-              // for (const req of PulseRequests) {
-              //   try {
-              //     const res = await cache.match(req);
-              //     if (res) {
-              //       const buf = await res.arrayBuffer();
-              //       totalPulseBytes += buf.byteLength;
-              //     }
-              //   } catch (e) {
-              //     console.warn("PulseRequests Cache size read failed:", e);
-              //   }
-              // }
-
-              // // ⭐ Compute total cache size
-              // let totalErrorBytes = 0;
-              // for (const req of ErrorRequests) {
-              //   try {
-              //     const res = await cache.match(req);
-              //     if (res) {
-              //       const buf = await res.arrayBuffer();
-              //       totalErrorBytes += buf.byteLength;
-              //     }
-              //   } catch (e) {
-              //     console.warn("ErrorRequests Cache size read failed:", e);
-              //   }
-              // }
-
-              sizeMB = parseFloat((totalBytes / (1024 * 1024)).toFixed(2));
-              // sizePulseMB = parseFloat((totalPulseBytes / (1024 * 1024)).toFixed(2));
-              // errorSizeMB = parseFloat((totalErrorBytes / (1024 * 1024)).toFixed(2));
-              const density = totalcount / (sizeMB || 1);
-              // const densitypulse = pulsecount / (sizePulseMB || 1);
-              // ⭐ Diversity (unique hosts)
-              const diversity = new Set(realRequests.map(r => {
-                try { return new URL(r.url).hostname; }
-                catch { return "unknown"; }
-              })).size;
-
-              // const pulsediversity = new Set(PulseRequests.map(r => {
-              //   try { return new URL(r.url); }
-              //   catch { return "unknown"; }
-              // })).size;
-
-              // ⭐ Weight class (unchanged)
-              let weightClass = "Very Small";
-              if (count > 100) weightClass = "Light";
-              if (count > 500) weightClass = "Medium";
-              if (count > 1000) weightClass = "Heavy";
-              if (count > 2000) weightClass = "Massive";
-
-              // // ⭐ Weight class (unchanged)
-              // let weightPulseClass = "Very Small";
-              // if (pulsecount > 100) weightPulseClass = "Light";
-              // if (pulsecount > 500) weightPulseClass = "Medium";
-              // if (pulsecount > 1000) weightPulseClass = "Heavy";
-              // if (pulsecount > 2000) weightPulseClass = "Massive";
-
-              // ⭐ Raw PulseScore
-              const rawPulse =
-                (density * 2) +
-                (diversity * 3) +
-                (count / 50) -
-                (sizeMB / 10);
-
-              // // ⭐ Raw PulseScore
-              // const rawrealPulse =
-              //   (densitypulse * 2) +
-              //   (pulsediversity * 8) +
-              //   (pulsecount / 40) -
-              //   (sizePulseMB / 10);
-
-              // ⭐ Final PulseScore (0–100)
-              const pulseScore = Math.max(0, Math.min(100, Math.floor(rawPulse)));
-              let pulseTier = "Quiet Load";
-              if (pulseScore >= 20) pulseTier = "Light Sway";
-              if (pulseScore >= 40) pulseTier = "Moderate Push";
-              if (pulseScore >= 60) pulseTier = "High Speed";
-              if (pulseScore >= 80) pulseTier = "Blazing Fast";
-
-              // // ⭐ Final PulseScore (0–100)
-              // const realpulseScore = Math.max(0, Math.min(100, Math.floor(rawrealPulse)));
-              // let realpulseTier = "Quiet Load";
-              // if (realpulseScore >= 20) realpulseTier = "Light Sway";
-              // if (realpulseScore >= 40) realpulseTier = "Moderate Push";
-              // if (realpulseScore >= 60) realpulseTier = "High Speed";
-              // if (realpulseScore >= 80) realpulseTier = "Blazing Fast";
-              
-              // // ⭐ Personality (style)
-              // let personality = "Silent Ghost";
-              // if (density > 50) personality = "Astral Explorer";
-              // else if (density > 20) personality = "Active Voyager";
-              // else if (density > 10) personality = "Balanced Traveler";
-              // else if (density > 5) personality = "Calm Wanderer";
-
-              // ⭐ Personality (style)
-              let personality = "Astral Viewer";
-              if (density > 50) personality = "Multiversal Traveler";
-              else if (density > 20) personality = "Realm Lord";
-              else if (density > 10) personality = "Time Traveler";
-              else if (density > 5) personality = "Astral Projection";
-
-              const pulseRank = `${pulseTier}`;
-              // const realpulseRank = `${realpulseTier}`;
-
-              // PulseCacheDetails.push({
-              //   name: PULSE_FAUX_CACHE_NAME,
-              //   entries: pulsecount,
-              //   sizeBytes: totalPulseBytes,
-              //   sizePulseMB,
-              //   weightPulseClass,
-              //   pulsepersonality,
-              //   densitypulse,
-              //   realpulseScore,
-              //   realpulseTier,
-              //   realpulseRank,
-              //   currentPulseCache,
-              //   firstEntry: PulseRequests[0]?.url || null,
-              //   lastEntry: PulseRequests[pulsecount - 1]?.url || null
-              // });
-
-              cacheDetails.push({
-                name: CACHE_NAME,
-                entries: count,
-                sizeBytes: totalBytes,
-                sizeMB,
-                weightClass,
-                personality,
-                density,
-                pulseScore,
-                pulseTier,
-                pulseRank,
-                currentCache,
-                firstEntry: realRequests[0]?.url || null,
-                lastEntry: realRequests[count - 1]?.url || null
-              });
-
-              // ErrorCacheDetails.push({
-              //   name: ERROR_FAUX_CACHE_NAME,
-              //   entries: errorcount,
-              //   sizeBytes: totalErrorBytes,
-              //   errorSizeMB,
-              //   currentErrorCache,
-              //   firstEntry: ErrorRequests[0]?.url || null,
-              //   lastEntry: ErrorRequests[errorcount - 1]?.url || null
-              // });
-
             } catch (innerErr) {
-              // PulseCacheDetails.push({
-              //   name: PULSE_FAUX_CACHE_NAME,
-              //   entries: null,
-              //   sizeBytes: 0,
-              //   sizePulseMB: "0.00",
-              //   weightPulseClass: "unknown",
-              //   error: innerErr.toString()
-              // });
-
-              cacheDetails.push({
-                name: CACHE_NAME,
-                entries: null,
-                sizeBytes: 0,
-                sizeMB: "0.00",
-                weightClass: "unknown",
-                error: innerErr.toString()
-              });
-
-              // ErrorCacheDetails.push({
-              //   name: ERROR_FAUX_CACHE_NAME,
-              //   entries: null,
-              //   sizeBytes: 0,
-              //   errorSizeMB: "0.00",
-              //   error: innerErr.toString()
-              // });
+              console.warn("Cache inspect error:", name, innerErr);
             }
           }
+
+          // Chrome hides opaque (no-cors) response byte lengths from JS arrayBuffer().
+          // Estimate opaque bytes cleanly when entries exist so Multiverse Size never falsely shows 0 MB.
+          if (opaqueCount > 0) {
+            let estimatedOpaqueBytes = opaqueCount * 24 * 1024;
+            try {
+              if (navigator.storage && typeof navigator.storage.estimate === "function") {
+                const est = await navigator.storage.estimate();
+                const swUsageCaches = est?.usageDetails?.caches || 0;
+                if (swUsageCaches > totalBytes && swCacheNames.length === allCacheNames.length) {
+                  estimatedOpaqueBytes = swUsageCaches - totalBytes;
+                }
+              }
+            } catch (_) {}
+            totalBytes += estimatedOpaqueBytes;
+          }
+
+          const rawMB = totalBytes / (1024 * 1024);
+          const sizeMB = totalBytes > 0 ? parseFloat(Math.max(0.01, rawMB).toFixed(2)) : 0;
+          const density = rawMB > 0 ? totalcount / rawMB : 0;
+          const kbPerEntry = totalcount > 0 && totalBytes > 0
+            ? Math.max(1, Math.round((totalBytes / 1024) / totalcount))
+            : 0;
+
+          const diversity = new Set(allRealRequests.map((r) => {
+            try { return new URL(r.url).hostname; }
+            catch { return "unknown"; }
+          })).size;
+
+          let weightClass = "Very Small";
+          if (count > 100) weightClass = "Light";
+          if (count > 500) weightClass = "Medium";
+          if (count > 1000) weightClass = "Heavy";
+          if (count > 2000) weightClass = "Massive";
+
+          const rawPulse =
+            (density * 2) +
+            (diversity * 3) +
+            (count / 50) -
+            (sizeMB / 10);
+
+          const pulseScore = Math.max(0, Math.min(100, Math.floor(rawPulse)));
+          let pulseTier = "Quiet Load";
+          if (pulseScore >= 20) pulseTier = "Light Sway";
+          if (pulseScore >= 40) pulseTier = "Moderate Push";
+          if (pulseScore >= 60) pulseTier = "High Speed";
+          if (pulseScore >= 80) pulseTier = "Blazing Fast";
+
+          let personality = "Astral Viewer";
+          if (density > 50) personality = "Multiversal Traveler";
+          else if (density > 20) personality = "Realm Lord";
+          else if (density > 10) personality = "Time Traveler";
+          else if (density > 5) personality = "Astral Projection";
+
+          const pulseRank = `${pulseTier}`;
+
+          cacheDetails.push({
+            name: CACHE_NAME,
+            entries: count,
+            totalEntries: totalcount,
+            sizeBytes: totalBytes,
+            sizeMB,
+            kbPerEntry,
+            weightClass,
+            personality,
+            density,
+            pulseScore,
+            pulseTier,
+            pulseRank,
+            currentCache: CACHE_NAME,
+            firstEntry: allRealRequests[0]?.url || null,
+            lastEntry: allRealRequests.length > 0 ? allRealRequests[allRealRequests.length - 1]?.url || null : null
+          });
 
           const payload = {
             ok: true,
             ts,
-            totalCaches: cacheNames.length,
+            totalCaches: orderedNames.length,
             caches: cacheDetails,
-            // pulsecaches: PulseCacheDetails,
-            // errorcaches: ErrorCacheDetails,
             cachecount: count,
-            // pulsecount,
             pulsemomentscount,
             pulseofflinecount,
-            // errorcount,
             totalcount,
             sizeCacheMB: sizeMB,
-            // sizePulseMB,
-            // errorSizeMB
           };
 
           PB_LOG2.info("GET_CACHE_LIST", payload);

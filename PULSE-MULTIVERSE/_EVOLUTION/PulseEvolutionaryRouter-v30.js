@@ -664,22 +664,25 @@ export function createPulseEvolutionaryRouterV33({
 
     // CNS impulse via ImpulseOrgan (router → CNS)
     try {
-      ImpulseOrgan.emit({
-        source: "PulseEvolutionaryRouter-v33",
-        payload: {
-          fromRoute,
-          toRoute,
-          direction: envelope.direction,
-          integrityStatus: envelope.integrity.status,
-          degraded: envelope.integrity.degraded,
-          advantageSuper: envelope.advantageSuper,
-          bandMetrics: envelope.bandMetrics,
-          genome: envelope.genome
-        },
-        context,
-        tier,
-        channel
-      });
+      const activeImpulse = ImpulseOrgan || PulseEvolutionaryRouterV33?.ImpulseOrgan || null;
+      if (activeImpulse && typeof activeImpulse.emit === "function") {
+        activeImpulse.emit({
+          source: "PulseEvolutionaryRouter-v33",
+          payload: {
+            fromRoute,
+            toRoute,
+            direction: envelope.direction,
+            integrityStatus: envelope.integrity.status,
+            degraded: envelope.integrity.degraded,
+            advantageSuper: envelope.advantageSuper,
+            bandMetrics: envelope.bandMetrics,
+            genome: envelope.genome
+          },
+          context,
+          tier,
+          channel
+        });
+      }
     } catch (err) {
       warn("[Router-v33] IMPULSE_EMIT_ERROR", String(err));
       safeLog("IMPULSE_EMIT_ERROR", { error: String(err) });
@@ -687,20 +690,23 @@ export function createPulseEvolutionaryRouterV33({
 
     // Persist router state via MemoryOrgan core
     try {
-      MemoryOrgan.core.setRouteSnapshot("router", {
-        schemaVersion: ROUTER_SCHEMA_VERSION_V33,
-        identity: RouterRole.identity,
-        version: RouterRole.version,
-        currentRoute: toRoute,
-        previousRoute: fromRoute,
-        lastTransition: envelope,
-        routeHistory: RouterStateV33.routeHistory.slice(-128),
-        band: envelope.bandMetrics,
-        integrity: envelope.integrity,
-        advantageSuper: envelope.advantageSuper,
-        cnsLoad: envelope.cnsLoad
-      });
-      safeLog("MEMORY_WRITE_OK", { toRoute });
+      const memCore = MemoryOrgan?.core || PulseRealm.PulseCoreMemory || PulseRealm.PulseCoreGMemory;
+      if (memCore && typeof memCore.setRouteSnapshot === "function") {
+        memCore.setRouteSnapshot("router", {
+          schemaVersion: ROUTER_SCHEMA_VERSION_V33,
+          identity: RouterRole.identity,
+          version: RouterRole.version,
+          currentRoute: toRoute,
+          previousRoute: fromRoute,
+          lastTransition: envelope,
+          routeHistory: RouterStateV33.routeHistory.slice(-128),
+          band: envelope.bandMetrics,
+          integrity: envelope.integrity,
+          advantageSuper: envelope.advantageSuper,
+          cnsLoad: envelope.cnsLoad
+        });
+        safeLog("MEMORY_WRITE_OK", { toRoute });
+      }
     } catch (err) {
       warn("[Router-v33] MEMORY_WRITE_ERROR", String(err));
       safeLog("MEMORY_WRITE_ERROR", { error: String(err) });
@@ -786,41 +792,47 @@ export function createPulseEvolutionaryRouterV33({
 
       // Warm CNS impulse
       try {
-        ImpulseOrgan.emit({
-          source: "PulseEvolutionaryRouter-v33",
-          payload: {
-            fromRoute,
-            toRoute: warmRoute,
-            direction: envelope.direction,
-            integrityStatus: envelope.integrity.status,
-            degraded: envelope.integrity.degraded,
-            advantageSuper: envelope.advantageSuper,
-            bandMetrics: envelope.bandMetrics,
-            genome: envelope.genome
-          },
-          context: {},
-          tier: TransitionTiersV33.normal,
-          channel: TransitionChannelsV33.system
-        });
+        const activeImpulse = ImpulseOrgan || PulseEvolutionaryRouterV33?.ImpulseOrgan || null;
+        if (activeImpulse && typeof activeImpulse.emit === "function") {
+          activeImpulse.emit({
+            source: "PulseEvolutionaryRouter-v33",
+            payload: {
+              fromRoute,
+              toRoute: warmRoute,
+              direction: envelope.direction,
+              integrityStatus: envelope.integrity.status,
+              degraded: envelope.integrity.degraded,
+              advantageSuper: envelope.advantageSuper,
+              bandMetrics: envelope.bandMetrics,
+              genome: envelope.genome
+            },
+            context: {},
+            tier: TransitionTiersV33.normal,
+            channel: TransitionChannelsV33.system
+          });
+        }
       } catch (err) {
         warn("[Router-v33] PREWARM_IMPULSE_ERROR", String(err));
       }
 
       // Warm MemoryOrgan snapshot
       try {
-        MemoryOrgan.core.setRouteSnapshot("router", {
-          schemaVersion: ROUTER_SCHEMA_VERSION_V33,
-          identity: RouterRole.identity,
-          version: RouterRole.version,
-          currentRoute: warmRoute,
-          previousRoute: fromRoute,
-          lastTransition: envelope,
-          routeHistory: RouterStateV33.routeHistory.slice(-128),
-          band: envelope.bandMetrics,
-          integrity: envelope.integrity,
-          advantageSuper: envelope.advantageSuper,
-          cnsLoad: envelope.cnsLoad
-        });
+        const memCore = MemoryOrgan?.core || PulseRealm.PulseCoreMemory || PulseRealm.PulseCoreGMemory;
+        if (memCore && typeof memCore.setRouteSnapshot === "function") {
+          memCore.setRouteSnapshot("router", {
+            schemaVersion: ROUTER_SCHEMA_VERSION_V33,
+            identity: RouterRole.identity,
+            version: RouterRole.version,
+            currentRoute: warmRoute,
+            previousRoute: fromRoute,
+            lastTransition: envelope,
+            routeHistory: RouterStateV33.routeHistory.slice(-128),
+            band: envelope.bandMetrics,
+            integrity: envelope.integrity,
+            advantageSuper: envelope.advantageSuper,
+            cnsLoad: envelope.cnsLoad
+          });
+        }
       } catch (err) {
         warn("[Router-v33] PREWARM_MEMORY_ERROR", String(err));
       }

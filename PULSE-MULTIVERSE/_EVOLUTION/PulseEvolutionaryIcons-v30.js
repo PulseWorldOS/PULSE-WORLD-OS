@@ -243,7 +243,10 @@ export function createPulseEvolutionaryIconsV33({
     };
 
     try {
-      MemoryOrgan.core.setRouteSnapshot("icons", envelope);
+      const memCore = MemoryOrgan?.core || globalThis.PulseRealm?.PulseCoreMemory || globalThis.PulseRealm?.PulseCoreGMemory;
+      if (memCore && typeof memCore.setRouteSnapshot === "function") {
+        memCore.setRouteSnapshot("icons", envelope);
+      }
     } catch (err) {
       try {
         warn("[PulseEvolutionaryIcons-v33] MEMORY_WRITE_ERROR", String(err));
@@ -251,13 +254,15 @@ export function createPulseEvolutionaryIconsV33({
     }
 
     try {
-      CNS.emitImpulse("PulseEvolutionaryIcons-v33", {
-        schemaVersion: ICONS_SCHEMA_VERSION,
-        source: "icons",
-        advantages,
-        counts: envelope.counts,
-        timestamp: envelope.timestamp
-      });
+      if (CNS && typeof CNS.emitImpulse === "function") {
+        CNS.emitImpulse("PulseEvolutionaryIcons-v33", {
+          schemaVersion: ICONS_SCHEMA_VERSION,
+          source: "icons",
+          advantages,
+          counts: envelope.counts,
+          timestamp: envelope.timestamp
+        });
+      }
     } catch (err) {
       try {
         warn("[PulseEvolutionaryIcons-v33] CNS_IMPULSE_ERROR", String(err));

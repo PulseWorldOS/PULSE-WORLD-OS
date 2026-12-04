@@ -214,42 +214,44 @@ function computeIntegrityV33({ checksum, lineageHash, band }) {
 // ============================================================================
 
 function computeStyleAnimationMetricsV33({ model, IQMap }) {
-  const route = model.lineage.route || model.route || "unknown";
+  const safeModel = model && typeof model === "object" ? model : {};
+  const safeIQ = IQMap && typeof IQMap === "object" ? IQMap : {};
+  const route = safeModel.lineage?.route || safeModel.route || "unknown";
 
-  const uiGenomeMeta = IQMap.uiGenomeMeta || {};
+  const uiGenomeMeta = safeIQ.uiGenomeMeta || {};
   const styleGenomeVersion =
     uiGenomeMeta.styleGenomeVersion ||
-    model.meta.styleGenomeVersion ||
+    safeModel.meta?.styleGenomeVersion ||
     "unknown";
 
   const animationGenomeVersion =
     uiGenomeMeta.animationGenomeVersion ||
-    model.meta.animationGenomeVersion ||
+    safeModel.meta?.animationGenomeVersion ||
     "unknown";
 
   const iqVersion =
-    IQMap.version || model.meta.iqVersion || "v70";
+    safeIQ.version || safeModel.meta?.iqVersion || "v70";
 
-  const routeSkills = IQMap.getRouteUISkills(route) || {
+  const routeSkills = (typeof safeIQ.getRouteUISkills === "function" && safeIQ.getRouteUISkills(route)) || {
     animations: [],
     styles: [],
     icons: [],
     hooks: []
   };
 
-  const upcomingPlan = IQMap.planUpcomingSkills([route]) || {
+  const upcomingPlan = (typeof safeIQ.planUpcomingSkills === "function" && safeIQ.planUpcomingSkills([route])) || {
     flatSkills: [],
     skillsByRoute: {}
   };
 
-  const styleCount = routeSkills.styles.length || 0;
-  const animationCount = routeSkills.animations.length || 0;
+  const styleCount = (routeSkills.styles || []).length || 0;
+  const animationCount = (routeSkills.animations || []).length || 0;
 
-  const upcomingStyleCount = upcomingPlan.flatSkills.filter(
+  const upcomingStyleCount = (upcomingPlan.flatSkills || []).filter(
     (s) => s.kind === "styles"
   ).length;
 
-  const upcomingAnimationCount = upcomingPlan.flatSkills.filter(
+  const upcomingAnimationCount = (upcomingPlan.flatSkills || []).filter(
     (s) => s.kind === "animations"
   ).length;
 
@@ -268,19 +270,20 @@ function computeStyleAnimationMetricsV33({ model, IQMap }) {
 }
 
 function buildStyleAnimationExperienceBlockV33(styleAnim) {
+  const safe = styleAnim && typeof styleAnim === "object" ? styleAnim : {};
   return {
     id: "memory.styleAnimation",
     kind: "styleAnimationMeta",
-    route: styleAnim.route,
-    iqVersion: styleAnim.iqVersion || "v70",
-    styleGenomeVersion: styleAnim.styleGenomeVersion,
-    animationGenomeVersion: styleAnim.animationGenomeVersion,
-    styleCount: styleAnim.styleCount,
-    animationCount: styleAnim.animationCount,
-    upcomingStyleCount: styleAnim.upcomingStyleCount,
-    upcomingAnimationCount: styleAnim.upcomingAnimationCount,
-    routeSkills: styleAnim.routeSkills,
-    upcomingPlan: styleAnim.upcomingPlan
+    route: safe.route || "unknown",
+    iqVersion: safe.iqVersion || "v70",
+    styleGenomeVersion: safe.styleGenomeVersion || "unknown",
+    animationGenomeVersion: safe.animationGenomeVersion || "unknown",
+    styleCount: safe.styleCount || 0,
+    animationCount: safe.animationCount || 0,
+    upcomingStyleCount: safe.upcomingStyleCount || 0,
+    upcomingAnimationCount: safe.upcomingAnimationCount || 0,
+    routeSkills: safe.routeSkills || {},
+    upcomingPlan: safe.upcomingPlan || {}
   };
 }
 
@@ -393,14 +396,16 @@ export const MemoryRoleV33 = Object.freeze({
 // ============================================================================
 
 function buildExperienceBlocksV33({ model, band, integrity }) {
-  const lineage = model.lineage || {};
-  const route = lineage.route || model.route || "unknown";
+  const safeModel = model && typeof model === "object" ? model : {};
+  const meta = safeModel.meta || {};
+  const lineage = safeModel.lineage || {};
+  const route = lineage.route || safeModel.route || "unknown";
 
-  const iqVersion = model.meta.iqVersion || "v70";
-  const uiGenomeVersion = model.meta.uiGenomeVersion || null;
-  const comfortPattern = model.meta.comfortPattern || null;
-  const compilerVersion = model.meta.compilerVersion || null;
-  const organismVersion = model.meta.organismVersion || null;
+  const iqVersion = meta.iqVersion || "v70";
+  const uiGenomeVersion = meta.uiGenomeVersion || null;
+  const comfortPattern = meta.comfortPattern || null;
+  const compilerVersion = meta.compilerVersion || null;
+  const organismVersion = meta.organismVersion || null;
 
   return {
     schemaVersion: MEMORY_SCHEMA_VERSION_V33,
@@ -458,27 +463,32 @@ function buildExperienceBlocksV33({ model, band, integrity }) {
 // ============================================================================
 
 function buildEvolutionAdvisoryV33({ envelope, styleAnim }) {
+  const safeEnv = envelope && typeof envelope === "object" ? envelope : {};
+  const safeStyle = styleAnim && typeof styleAnim === "object" ? styleAnim : {};
+  const envMeta = safeEnv.meta || {};
+  const envIntegrity = safeEnv.integrity || {};
+  const envBand = safeEnv.band || {};
   const advisory = {
-    route: styleAnim.route,
-    iqVersion: styleAnim.iqVersion || "v70",
-    styleGenomeVersionSaved: envelope.meta.styleGenomeVersion || null,
-    animationGenomeVersionSaved: envelope.meta.animationGenomeVersion || null,
-    styleGenomeVersionCurrent: styleAnim.styleGenomeVersion,
-    animationGenomeVersionCurrent: styleAnim.animationGenomeVersion,
+    route: safeStyle.route || safeEnv.routeId || "unknown",
+    iqVersion: safeStyle.iqVersion || "v70",
+    styleGenomeVersionSaved: envMeta.styleGenomeVersion || null,
+    animationGenomeVersionSaved: envMeta.animationGenomeVersion || null,
+    styleGenomeVersionCurrent: safeStyle.styleGenomeVersion || "unknown",
+    animationGenomeVersionCurrent: safeStyle.animationGenomeVersion || "unknown",
 
     shouldRebuildStyles: false,
     shouldRebuildAnimations: false,
     shouldRefreshIQMap: false,
     shouldFlushMemory: false,
-    integrityStatus: envelope.integrity.status || "unknown",
-    degraded: !!envelope.integrity.degraded,
+    integrityStatus: envIntegrity.status || "unknown",
+    degraded: !!envIntegrity.degraded,
 
-    bandKind: envelope.band.bandKind || "dualband",
-    latencyHint: envelope.band.latencyHint ?? 1,
-    compressionRatio: envelope.band.compressionRatio ?? 0,
-    advantageV2: envelope.band.advantageV2 ?? 0.5,
-    bandBalance: envelope.band.bandBalance ?? 0.5,
-    complexityHint: envelope.band.complexityHint ?? 0.5,
+    bandKind: envBand.bandKind || "dualband",
+    latencyHint: envBand.latencyHint ?? 1,
+    compressionRatio: envBand.compressionRatio ?? 0,
+    advantageV2: envBand.advantageV2 ?? 0.5,
+    bandBalance: envBand.bandBalance ?? 0.5,
+    complexityHint: envBand.complexityHint ?? 0.5,
 
     reasons: []
   };
@@ -499,13 +509,13 @@ function buildEvolutionAdvisoryV33({ envelope, styleAnim }) {
     advisory.reasons.push("animationGenomeMismatch");
   }
 
-  const savedIqVersion = envelope.model.meta.iqVersion || "v70";
-  if (savedIqVersion && styleAnim.iqVersion && savedIqVersion !== styleAnim.iqVersion) {
+  const savedIqVersion = safeEnv.model?.meta?.iqVersion || envMeta.iqVersion || "v70";
+  if (savedIqVersion && safeStyle.iqVersion && savedIqVersion !== safeStyle.iqVersion) {
     advisory.shouldRefreshIQMap = true;
     advisory.reasons.push("iqVersionMismatch");
   }
 
-  if (envelope.integrity.degraded) {
+  if (envIntegrity.degraded) {
     advisory.shouldFlushMemory = true;
     advisory.reasons.push("integrityDegraded");
   }
@@ -549,11 +559,23 @@ export function createPulseEvolutionaryMemoryV33({
   warn = console.warn
 } = {}) {
 
-  let Core;
-  try { Core = PulseRealm.PulseCoreMemory; } catch(e) {}
+  // Lightweight in-memory fallback used only if an organ reads/writes before PulseCoreMemory finishes booting
+  const fallbackStore = Object.create(null);
+  const fallbackCore = {
+    getRouteSnapshot: (r) => fallbackStore[r] ?? null,
+    setRouteSnapshot: (r, val) => { fallbackStore[r] = val; },
+    bulkFlush: () => {},
+  };
 
-  if (!Core) {
-    warn("💾 PULSE CORE MEMORY v33 - [PulseEvolutionaryMemory] CoreMemory bridge missing");
+  // Resolve live CoreMemory dynamically on every call so boot-order timing never leaves Core === undefined
+  function resolveCore() {
+    try {
+      const live = PulseRealm.PulseCoreMemory || PulseRealm.PulseCoreGMemory;
+      if (live && typeof live.getRouteSnapshot === "function" && typeof live.setRouteSnapshot === "function") {
+        return live;
+      }
+    } catch (_) {}
+    return fallbackCore;
   }
 
   const MemoryStateV33 = {
@@ -590,7 +612,7 @@ export function createPulseEvolutionaryMemoryV33({
   // CNS IMPULSE EMITTER (ADVISORY ONLY)
 // ------------------------------------------------------------------------
   function emitMemoryImpulseV33({ advisory, integrity, route }) {
-    if (!CNS.emitImpulse) return;
+    if (!CNS || typeof CNS.emitImpulse !== "function") return;
 
     try {
       CNS.emitImpulse("PulseEvolutionaryMemory-v33", {
@@ -672,7 +694,8 @@ export function createPulseEvolutionaryMemoryV33({
         timestamp: "NO_TIMESTAMP_v33"
       };
 
-      if (!Core.setRouteSnapshot) {
+      const liveCore = resolveCore();
+      if (!liveCore || typeof liveCore.setRouteSnapshot !== "function") {
         const msg = "CoreMemoryMissing";
         MemoryStateV33.lastError = msg;
         warn("💾 PULSE CORE MEMORY v33 - [PulseEvolutionaryMemory] CoreMemory.setRouteSnapshot missing");
@@ -680,7 +703,7 @@ export function createPulseEvolutionaryMemoryV33({
         return { ok: false, error: msg };
       }
 
-      Core.setRouteSnapshot(routeId, envelope);
+      liveCore.setRouteSnapshot(routeId, envelope);
 
       MemoryStateV33.lastSaved = envelope;
       MemoryStateV33.lastExperience = experience;
@@ -721,16 +744,17 @@ export function createPulseEvolutionaryMemoryV33({
     nextSeq();
 
     try {
-      if (!Core.getRouteSnapshot) {
+      const liveCore = resolveCore();
+      if (!liveCore || typeof liveCore.getRouteSnapshot !== "function") {
         const msg = "CoreMemoryMissing";
         MemoryStateV33.lastError = msg;
         warn("💾 PULSE CORE MEMORY v33 - [PulseEvolutionaryMemory] CoreMemory.getRouteSnapshot missing");
         return null;
       }
 
-      const envelope = Core.getRouteSnapshot(routeId);
+      const envelope = liveCore.getRouteSnapshot(routeId);
 
-      if (!envelope || typeof envelope !== "object") {
+      if (!envelope || typeof envelope !== "object" || !envelope.model) {
         safeLog("LOAD_EMPTY");
         return null;
       }
@@ -790,7 +814,8 @@ export function createPulseEvolutionaryMemoryV33({
     nextSeq();
 
     try {
-      if (!Core.getRouteSnapshot) {
+      const liveCore = resolveCore();
+      if (!liveCore || typeof liveCore.getRouteSnapshot !== "function") {
         const msg = "CoreMemoryMissing";
         MemoryStateV33.lastError = msg;
         warn("💾 MEMORY READ ERROR: CoreMemoryMissing");
@@ -803,7 +828,7 @@ export function createPulseEvolutionaryMemoryV33({
         };
       }
 
-      const snapshot = Core.getRouteSnapshot(route);
+      const snapshot = liveCore.getRouteSnapshot(route);
 
       // ⭐ CASE 1: COLLECTION (array)
       if (Array.isArray(snapshot)) {
@@ -884,7 +909,8 @@ export function createPulseEvolutionaryMemoryV33({
     }
 
     try {
-      if (!Core.setRouteSnapshot) {
+      const liveCore = resolveCore();
+      if (!liveCore || typeof liveCore.setRouteSnapshot !== "function") {
         const msg = "CoreMemoryMissing";
         MemoryStateV33.lastError = msg;
         warn("💾 PULSE CORE MEMORY v33 - [PulseEvolutionaryMemory] CoreMemory.setRouteSnapshot missing");
@@ -892,7 +918,7 @@ export function createPulseEvolutionaryMemoryV33({
       }
 
       // Simple KV write
-      Core.setRouteSnapshot(route, value);
+      liveCore.setRouteSnapshot(route, value);
 
       MemoryStateV33.lastSaved = { route, value };
 
@@ -917,14 +943,15 @@ export function createPulseEvolutionaryMemoryV33({
   function flush() {
     nextSeq();
     try {
-      if (!Core.bulkFlush) {
+      const liveCore = resolveCore();
+      if (!liveCore || typeof liveCore.bulkFlush !== "function") {
         const msg = "CoreMemoryMissing";
         MemoryStateV33.lastError = msg;
         warn("💾 PULSE CORE MEMORY v33 - [PulseEvolutionaryMemory] CoreMemory.bulkFlush missing");
         return { ok: false, error: msg };
       }
 
-      Core.bulkFlush();
+      liveCore.bulkFlush();
       safeLog("FLUSH_OK");
       return { ok: true };
     } catch (err) {
@@ -1021,7 +1048,7 @@ export function createPulseEvolutionaryMemoryV33({
     getEvolutionAdvisory,
     getTier,
     getChannel,
-    core: Core,
+    get core() { return resolveCore(); },
     lineage: {
       createdAt: Date.now(),
       updatedAt: Date.now(),

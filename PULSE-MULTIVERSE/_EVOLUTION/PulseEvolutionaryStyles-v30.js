@@ -510,7 +510,7 @@ export function createPulseEvolutionaryStylesV33({
 
 
   function emitCNSImpulse({ route, upcomingRoutes, envelope }) {
-    if (!CNS.emitImpulse) return;
+    if (!CNS || typeof CNS.emitImpulse !== "function") return;
     try {
       CNS.emitImpulse("PulseEvolutionaryStyles-v33", {
         schemaVersion: STYLES_SCHEMA_VERSION,
@@ -644,26 +644,29 @@ export function createPulseEvolutionaryStylesV33({
     StyleState.lastUpcomingRoutes = upcomingRoutes.slice();
 
     try {
-      MemoryOrgan.core.setRouteSnapshot("styles", {
-        schemaVersion: STYLES_SCHEMA_VERSION,
-        identity: StylesRole.identity,
-        version: StylesRole.version,
-        route,
-        upcomingRoutes,
-        cssSize: envelope.band.cssSize,
-        upcomingCssSize: envelope.band.upcomingSize,
-        band: envelope.band,
-        integrity: envelope.integrity,
-        consoleMeta: envelope.consoleMeta,
-        experience: envelope.experience,
-        signature: envelope.signature,
-        timestamp: envelope.timestamp
-      });
-      safeLog("MEMORY_WRITE_OK", {
-        route,
-        cssSize: envelope.band.cssSize,
-        integrityStatus: envelope.integrity.status
-      });
+      const memCore = MemoryOrgan?.core || globalThis.PulseRealm?.PulseCoreMemory || globalThis.PulseRealm?.PulseCoreGMemory;
+      if (memCore && typeof memCore.setRouteSnapshot === "function") {
+        memCore.setRouteSnapshot("styles", {
+          schemaVersion: STYLES_SCHEMA_VERSION,
+          identity: StylesRole.identity,
+          version: StylesRole.version,
+          route,
+          upcomingRoutes,
+          cssSize: envelope.band.cssSize,
+          upcomingCssSize: envelope.band.upcomingSize,
+          band: envelope.band,
+          integrity: envelope.integrity,
+          consoleMeta: envelope.consoleMeta,
+          experience: envelope.experience,
+          signature: envelope.signature,
+          timestamp: envelope.timestamp
+        });
+        safeLog("MEMORY_WRITE_OK", {
+          route,
+          cssSize: envelope.band.cssSize,
+          integrityStatus: envelope.integrity.status
+        });
+      }
     } catch (err) {
       warn("[PulseEvolutionaryStyles-v33] MEMORY_WRITE_ERROR", String(err));
       safeLog("MEMORY_WRITE_ERROR", { error: String(err) });
