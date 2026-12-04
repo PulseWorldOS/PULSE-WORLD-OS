@@ -5657,8 +5657,8 @@ async function pbRenderStorageStats2(history) {
   } else {
     higherAIDisplay = higherAIGB + " GB";
   }
-  const FullGPUBuffer = 0;
-  const NanoModelGB = 3.17;
+  let FullGPUBuffer = 0;
+  let NanoModelGB = 3.17;
   if (higherAIBytes > 0) {
     GpuBuffer = higherAIGpuGB;
   }
