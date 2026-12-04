@@ -1858,7 +1858,7 @@ let MyPulseIdentity = null;
 let MyPulseBusiness = null;
 let identityLogin = document.getElementById("identityLogin");
 const HigherAuthority = document.getElementById("HigherAuthority");
-const pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
+let pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
 let CompanionConsoleSend = document.getElementById("consoleOvermindCompanionSend");
 let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
 const PBBunker = document.getElementById("PBBunker");
@@ -10250,6 +10250,7 @@ async function CheckEarnDetailsState() {
   const Aly = await PulsesafeStorageGet(["HigherAuthorityShown"]);
   const identityName = document.getElementById("identityName");
   HigherAuthorityShown = false;
+  pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
   
   if (!MyPulseIdentity) {
     const PulseTech = await PulsesafeStorageGet(["MyPulseIdentity"]);
