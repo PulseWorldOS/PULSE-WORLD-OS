@@ -697,6 +697,7 @@
         meta: AI_EXPERIENCE_META,
         gpuWorker: GpuWorker,
         harmonicsWorker: HarmonicsWorker,
+        wifiWorker: WIFIWorker,
         db: PulseDBInstance
       });
     }
@@ -722,6 +723,7 @@
         meta: AI_EXPERIENCE_META,
         gpuWorker: GpuWorker,
         harmonicsWorker: HarmonicsWorker,
+        wifiWorker: WIFIWorker,
         db: PulseDBInstance,
         getEvolutionLineage: () => Evolution.getPageLineage()
       });
@@ -767,6 +769,7 @@
         tickOnce: runMotionTickOnce,
         gpuWorker: GpuWorker,
         harmonicsWorker: HarmonicsWorker,
+        wifiWorker: WIFIWorker,
         db: PulseDBInstance,
         earnEngine: EarnEngineWorker
       },
