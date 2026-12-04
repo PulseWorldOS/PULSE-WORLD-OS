@@ -4718,7 +4718,7 @@ async function CheckHostMessages(options) {
       },
       body: JSON.stringify({
         action: "extsync",
-        identity: { ...storedIdentity, id: identityId },
+        identity: storedIdentity,
         host: "PulseWorld OS",
         online: navigator.onLine,
         inactive: false
