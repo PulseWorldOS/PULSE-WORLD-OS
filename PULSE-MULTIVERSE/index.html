@@ -10767,6 +10767,332 @@ if (CompanionConsoleInput) {
   });
 }
 
+// ============================================================================
+//  HIGHER AI CONSOLE — safe rich-text output (Phase 1)
+//  Everything the model writes is HTML-escaped FIRST, then turned into a small
+//  safe set of elements. HTML/JS in a reply is shown as text/code, never run.
+// ============================================================================
+function escapeHTML(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+// Finds the REAL closing </think> (case-insensitive), scanning from the END so any
+// quoted or inline "</think>" inside reasoning is never mistaken for the real end of thinking.
+function pwFindThinkClose(text, from) {
+  const lower = text.toLowerCase();
+  let fallback = -1;
+  let i = lower.length;
+  while ((i = lower.lastIndexOf("</think>", i - 1)) !== -1 && i >= from) {
+    const afterStr = text.slice(i + 8, i + 24);
+    const afterChar = afterStr.charAt(0);
+    const lineStart = text.lastIndexOf("\n", i - 1) + 1;
+    const beforeSameLine = text.slice(Math.max(from, lineStart, i - 24), i);
+    const quoted =
+      afterChar === "`" || afterChar === "'" || afterChar === "\"" ||
+      /[`'"]$/.test(beforeSameLine) ||
+      /<think>/i.test(beforeSameLine) ||
+      /\.\.\.$/.test(beforeSameLine) ||
+      /^[ \t]*(?:block|tag|token|section|before|after|marker)/i.test(afterStr);
+    if (quoted) continue;
+    if (afterChar === "" || afterChar === "\n" || afterChar === "\r") return i;
+    if (fallback === -1) fallback = i;
+  }
+  return fallback;
+}
+
+// { hasThink, closed, think, answer } — handles "<think>…</think>answer" and template-prefixed "…</think>answer"
+function pwSplitThink(raw) {
+  const text = String(raw ?? "");
+  const startMatch = text.match(/^\s*<think>/i);
+  const bodyStart = startMatch ? startMatch[0].length : 0;
+  const closeIdx = pwFindThinkClose(text, bodyStart);
+  if (!startMatch && closeIdx === -1) return { hasThink: false, closed: false, think: "", answer: text };
+  if (closeIdx === -1) return { hasThink: true, closed: false, think: text.slice(bodyStart), answer: "" };
+  const answer = text.slice(closeIdx + 8).replace(/^\s*<think>\s*<\/think>\s*/i, "");
+  return { hasThink: true, closed: true, think: text.slice(bodyStart, closeIdx), answer };
+}
+
+function renderAIMarkdown(raw, opts = {}) {
+  let text = String(raw ?? "");
+  const stash = [];
+  const keep = (html) => "\u0000" + (stash.push(html) - 1) + "\u0000";
+  const openAttr = (opts && opts.thinkOpen) ? " open" : "";
+
+  // 1. thinking (also an unfinished one) -> ONE collapsible block, the spoken answer always renders below it
+  const thinkParts = pwSplitThink(text);
+  if (thinkParts.hasThink) {
+    const summaryLabel = thinkParts.closed ? "🧠 Thought Process (click to view full thinking)" : "🧠 thinking… (click to view live thoughts)";
+    const thinkHtml = keep(
+      `<details class="pw-think-details"${openAttr} style="margin:3px 0 6px;opacity:.92">` +
+      `<summary class="pw-think-summary" style="cursor:pointer;user-select:none;color:#7fdfff;font-weight:bold">${summaryLabel}</summary>` +
+      `<div class="pw-think-body" style="margin-top:4px;padding:4px 6px;border-left:2px solid rgba(0,255,255,0.35);background:rgba(5,14,28,0.55);border-radius:4px;color:#d8f3ff;white-space:pre-wrap;word-break:normal;overflow-wrap:break-word">${escapeHTML(thinkParts.think.trim()).replace(/\n/g, "<br>")}</div>` +
+      `</details>`
+    );
+    text = thinkHtml + "\n" + thinkParts.answer.trimStart();
+  }
+
+  // 1b. Sanitized inline <svg>...</svg> (for Reverse-Vision SVG avatars)
+  text = text.replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, (rawSvg) => {
+    let safeSvg = rawSvg
+      .replace(/xmlns=(["'])http:\/\/w3\.org\1/i, 'xmlns="http://www.w3.org/2000/svg"')
+      .replace(/<script[\s\S]*?<\/script>/gi, "")
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/javascript:/gi, "");
+    if (!/\bxmlns\s*=/i.test(safeSvg)) {
+      safeSvg = safeSvg.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    return keep(
+      `<div class="pw-svg-preview" style="margin:6px auto;padding:6px;background:rgba(5,12,24,0.85);border:1px solid rgba(0,255,200,0.45);border-radius:10px;max-width:220px;text-align:center;">` +
+      safeSvg +
+      `</div>`
+    );
+  });
+
+  // 2. fenced code blocks -> <pre> with a copy button
+  text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n?([\s\S]*?)(?:```|$)/g, (_, lang, code) =>
+    keep(`<div class="pw-code" style="margin:4px 0;border:1px solid #234;border-radius:6px;background:#050a12">` +
+      `<div style="display:flex;justify-content:space-between;padding:2px 6px;background:#0b1626;color:#7fdfff">` +
+      `<span>${escapeHTML(lang || "code")}</span><button data-pw-copy="1" style="cursor:pointer;background:none;border:0;color:#0FF;font-size:inherit">copy</button></div>` +
+      `<pre style="margin:0;padding:6px;overflow:auto;white-space:pre-wrap;word-break:break-word"><code>${escapeHTML(code.replace(/\n$/, ""))}</code></pre></div>`));
+
+  // 3. inline code
+  text = text.replace(/`([^`\n]+)`/g, (_, c) =>
+    keep(`<code style="background:#0b1626;padding:0 3px;border-radius:3px">${escapeHTML(c)}</code>`));
+
+  // 4. escape everything that is left
+  text = escapeHTML(text);
+
+  // 5. images / links (http(s) and inline data:image only — never javascript:)
+  text = text.replace(/!\[([^\]]*)\]\((https?:\/\/[^\s)]+|data:image\/(?:png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+\/=]+)\)/g,
+    (_, alt, url) => `<img src="${url}" alt="${alt}" style="max-width:${url.startsWith("data:") ? "160px;max-height:160px;object-fit:contain;border:1px solid #00c8ff;margin:4px auto" : "100%;margin:4px 0"};border-radius:8px;display:block">`);
+  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#0FF">$1</a>');
+
+  // 6. light markdown: headings, bold, newlines
+  text = text.replace(/^#{1,3}[ \t]+(.+)$/gm, "<b>$1</b>");
+  text = text.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+  text = text.replace(/\n/g, "<br>");
+
+  // 7. put the protected blocks back
+  return text.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+}
+
+
+function applyStreamContentToBox(boxEl, label, rawText, scrollEl) {
+  if (!boxEl) return;
+  const wasNearBottom = !scrollEl || (scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight) < 90;
+  const prevDetails = boxEl.querySelector(".pw-think-details");
+  if (prevDetails) {
+    higherThinkingDetailsOpen = prevDetails.open;
+  }
+
+  const thinkParts = pwSplitThink(rawText);
+  if (thinkParts.hasThink) {
+    const thinkInner = thinkParts.think || "";
+    const isClosed = thinkParts.closed;
+    const summaryLabel = isClosed ? "🧠 Thought Process (click to view full thinking)" : "🧠 thinking… (click to view live thoughts)";
+    const afterThinkText = thinkParts.answer.trim();
+
+    let headerEl = boxEl.querySelector(".pw-stream-header");
+    let detailsEl = boxEl.querySelector(".pw-think-details");
+    let summaryEl = boxEl.querySelector(".pw-think-summary");
+    let bodyEl = boxEl.querySelector(".pw-think-body");
+    let answerEl = boxEl.querySelector(".pw-stream-answer");
+
+    // Create the live <details> node ONCE and update its body in-place so clicking the arrow never resets
+    if (!detailsEl || !headerEl || !summaryEl || !bodyEl || !answerEl) {
+      boxEl.innerHTML = "";
+      headerEl = document.createElement("div");
+      headerEl.className = "pw-stream-header";
+      headerEl.style.cssText = "color:#0FF;font-size:0.56rem;margin-bottom:2px;";
+
+      detailsEl = document.createElement("details");
+      detailsEl.className = "pw-think-details";
+      detailsEl.style.cssText = "margin:3px 0 6px;opacity:.92;";
+      if (higherThinkingDetailsOpen) detailsEl.open = true;
+      detailsEl.addEventListener("toggle", () => {
+        higherThinkingDetailsOpen = detailsEl.open;
+      });
+
+      summaryEl = document.createElement("summary");
+      summaryEl.className = "pw-think-summary";
+      summaryEl.style.cssText = "cursor:pointer;user-select:none;color:#7fdfff;font-weight:bold;";
+
+      bodyEl = document.createElement("div");
+      bodyEl.className = "pw-think-body";
+      bodyEl.style.cssText = "margin-top:4px;padding:4px 6px;border-left:2px solid rgba(0,255,255,0.35);background:rgba(5,14,28,0.55);border-radius:4px;color:#d8f3ff;white-space:pre-wrap;word-break:normal;overflow-wrap:break-word;";
+
+      detailsEl.appendChild(summaryEl);
+      detailsEl.appendChild(bodyEl);
+
+      answerEl = document.createElement("div");
+      answerEl.className = "pw-stream-answer";
+
+      boxEl.appendChild(headerEl);
+      boxEl.appendChild(detailsEl);
+      boxEl.appendChild(answerEl);
+    }
+
+    const headerText = `${label} (streaming…)`;
+    if (headerEl.textContent !== headerText) headerEl.textContent = headerText;
+    if (summaryEl.textContent !== summaryLabel) summaryEl.textContent = summaryLabel;
+    bodyEl.innerHTML = escapeHTML(thinkInner.trim()).replace(/\n/g, "<br>");
+    answerEl.innerHTML = afterThinkText ? renderAIMarkdown(afterThinkText) : "";
+  } else {
+    boxEl.innerHTML = `<div class="pw-stream-header" style="color:#0FF;font-size:0.56rem;margin-bottom:2px;">${escapeHTML(label)} (streaming…)</div>` + renderAIMarkdown(rawText, { thinkOpen: higherThinkingDetailsOpen });
+  }
+
+  if (scrollEl && wasNearBottom) {
+    scrollEl.scrollTop = scrollEl.scrollHeight;
+  }
+}
+
+function updateHigherStream(msg) {
+  const { area } = ensureHigherConsoleContainers();
+  let el = document.getElementById("higherThinking");
+  const compEl = document.getElementById("companionThinking");
+  const label = msg.modelLabel ? `🧠 ${msg.modelLabel}` : "🧠 AI Overmind";
+  let plain = "";
+  const hasStreamText = Boolean(msg.text && msg.text.trim());
+  if (!hasStreamText) {
+    if (msg.phase === "loading") {
+      plain = `⏳ Loading ${msg.modelLabel || "model"} into GPU — your answer will start automatically once loaded…`;
+    } else if (msg.phase === "prefill") {
+      // Reset the thinking timer when model finishes loading and actual prompt inference begins
+      higherThinkingStartedAt = Date.now();
+      plain = `🧠 ${msg.modelLabel || "AI"} reading prompt…`;
+    }
+  }
+  if (el) {
+    if (hasStreamText) {
+      applyStreamContentToBox(el, label, msg.text, area);
+    } else if (plain) {
+      el.textContent = plain;
+      if (area) area.scrollTop = area.scrollHeight;
+    }
+  }
+  if (compEl) {
+    if (hasStreamText) {
+      applyStreamContentToBox(compEl, label, msg.text, CompanionDetailsMessage);
+    } else if (plain) {
+      compEl.textContent = plain;
+      if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+    }
+  }
+}
+
+function startHigherThinkingWatch() {
+  if (higherThinkingWatchTimer) return;
+  higherThinkingWatchTimer = setInterval(async () => {
+    const thinkingEl = document.getElementById("higherThinking");
+    if (!thinkingEl) {
+      stopHigherThinkingWatch();
+      return;
+    }
+
+    // 1. Check durable reply mailbox in case PB_HIGHER_REPLY push arrived while hidden/reloading
+    try {
+      const store = await chrome.storage.local.get(["higherLastReply", "higherLastDeliveredReplyId"]);
+      const last = store.higherLastReply;
+      if (last && last.id != null && last.id !== store.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
+        if (!last.ts || last.ts >= higherThinkingStartedAt - 5000) {
+          showHigherReply({
+            id: last.id,
+            text: last.text,
+            prompt: last.prompt || null,
+          });
+          return;
+        }
+      }
+    } catch (_) {}
+
+    // 2. Check live backend status and reflect loading progress or failures
+    const status = await checkHigherAIStatus(false);
+    if (!status) return;
+    if (status.error && !status.loading && !status.generating) {
+      showHigherReply({
+        id: "err-" + Date.now(),
+        text: "❌ " + status.error,
+        prompt: "__error__",
+      });
+      return;
+    }
+    const elapsedSec = Math.max(1, Math.round((Date.now() - higherThinkingStartedAt) / 1000));
+    // Only overwrite plain thinking line if not already rendering streamed tokens
+    if (!thinkingEl.querySelector("div")) {
+      if (status.loading) {
+        const pct = Math.round((status.lastProgress?.progress || 0) * 100);
+        const detail = status.lastProgress?.text || `Loading ${status.modelLabel || "model"}`;
+        thinkingEl.textContent = `⏳ ${detail}${pct > 0 && pct < 100 ? ` (${pct}%)` : ""} — answer will start once model finishes loading…`;
+      } else if (status.phase === "prefill") {
+        thinkingEl.textContent = `🧠 ${status.modelLabel || "AI"} is reading your prompt… (${elapsedSec}s)`;
+      } else if (status.generating) {
+        thinkingEl.textContent = `🧠 ${status.modelLabel || "AI"} is generating… (${elapsedSec}s)`;
+      } else if (!status.ready) {
+        thinkingEl.textContent = `⏳ Preparing ${status.modelLabel || "AI"}…`;
+      } else {
+        thinkingEl.textContent = `🧠 AI Overmind is thinking… (${elapsedSec}s)`;
+      }
+    }
+  }, 1200);
+}
+
+function hideHigherThinking() {
+  stopHigherThinkingWatch();
+  const el = document.getElementById("higherThinking");
+  if (el) el.remove();
+  const compEl = document.getElementById("companionThinking");
+  if (compEl) compEl.remove();
+}
+
+// One reply, shown once (replies arrive via push, storage mailbox, or PB_GATHER_ORDERS poll)
+const shownHigherReplyIds = new Set();
+function showHigherReply({ id, text, prompt }) {
+  if (id != null) {
+    if (shownHigherReplyIds.has(id)) return;
+  }
+  const hasThinking = Boolean(document.getElementById("higherThinking") || document.getElementById("companionThinking"));
+  const isStartupGreeting = !prompt;
+  // The automatic start-up greeting (no prompt) only shows on an empty history
+  if (isStartupGreeting && !hasThinking && PulseCogMemoryAIBuffer.length > 0) return;
+
+  if (id != null) {
+    shownHigherReplyIds.add(id);
+    if (!isStartupGreeting) {
+      PulsesafeStorageSet({ higherLastDeliveredReplyId: id });
+    }
+  }
+  const liveDetails = document.querySelector("#higherThinking .pw-think-details, #companionThinking .pw-think-details");
+  const keepThinkOpen = Boolean(higherThinkingDetailsOpen || (liveDetails && liveDetails.open));
+  hideHigherThinking();
+  higherThinkingDetailsOpen = false;
+  const safeText = (text && String(text).trim())
+    ? String(text)
+    : "⚠️ AI finished without output tokens — please try sending again.";
+  const area = document.getElementById("consoleOvermindCognition");
+  // Never save the auto first greeting — only persist once user actually starts chatting!
+  appendHigherMessage(area, "🧠 AI Overmind 🧠", safeText, { thinkOpen: keepThinkOpen, persist: !isStartupGreeting });
+  if (presentFallbackPending) {
+    presentFallbackPending = false;
+    CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+    if (CompanionDetailsMessage) {
+      appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", renderAIMarkdown(safeText, { thinkOpen: keepThinkOpen }), { persist: !isStartupGreeting });
+      if (presentFallbackOrderText.includes("overmind orders")) {
+        OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + safeText;
+      }
+    }
+    presentFallbackOrderText = "";
+  }
+  // Only sync to PBAI_SESSION for real conversation turns (not boot greetings)
+  if (!isStartupGreeting) {
+    chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, () => { void chrome.runtime.lastError; });
+  }
+}
+
+
 function ensureHigherConsoleContainers() {
   const area = document.getElementById("consoleOvermindCognition");
   if (!area) return { area: null, statusPanel: null, history: null };
