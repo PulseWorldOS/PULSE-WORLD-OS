@@ -209,7 +209,7 @@ async function checkPersistentStorage(skip) {
   const quotaGB = (quota / (1024 * 1024 * 1024)).toFixed(2);
   const percent = ((used / quota) * 100).toFixed(2);
 
-  console.log("PulseWorld Cache Storage:");
+  console.log(`PulseWorld Cache Storage [${PulseRealm.CurrentHost}]:`);
   console.log("Used:", usedMB, "MB");
   console.log("Quota:", quotaGB, "GB");
   console.log("Percent Used:", percent + "%");
