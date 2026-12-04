@@ -3759,10 +3759,9 @@ async function loadInternalPage(name) {
       }
       if (TabDomProjection && !TabDomProjectionBoolean && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge"))) {
         removeAllButtons();
-
+        
         ButtonsNeedRestored = true;
         html = TabDomProjection;
-        TabDomProjectionBoolean = true;
         setInterval(() => {
           // 2. Read it back and assign it to viz (note the capital HTML)
           const savedHtml = localStorage.getItem("TabDomProjection");
@@ -3770,7 +3769,6 @@ async function loadInternalPage(name) {
             ButtonsNeedRestored = true;
             TabDomProjection = savedHtml;
             html = TabDomProjection
-            TabDomProjectionBoolean = true;
             if (viewport.innerHTML !== html) viewport.innerHTML = html;
           }
         }, 16000);
@@ -3807,7 +3805,7 @@ async function loadInternalPage(name) {
     // Remove ALL previously injected internal scripts
     document.querySelectorAll("script[data-internal]").forEach(s => s.remove());
 
-     // Append scripts
+    // Append scripts
     try {
       // Build new scripts
       const frag = document.createDocumentFragment();
@@ -3830,10 +3828,25 @@ async function loadInternalPage(name) {
 
         frag.appendChild(newScript);
       });
+
+      // Inject fetched PBFrontPage.js when TabDomProjection is true
+      if (TabDomProjection && !TabDomProjectionBoolean && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge"))) {
+        const res = await fetch("https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.js");
+        if (res.ok) {
+          const scriptText = await res.text();
+          const extScript = document.createElement("script");
+          extScript.setAttribute("data-internal", "true");
+          extScript.setAttribute("data-page", corrected);
+          extScript.textContent = scriptText;
+          frag.appendChild(extScript);
+        }
+        TabDomProjectionBoolean = true;
+      }
+
       timerX = 0;
       document.body.appendChild(frag);
     } catch (err) {
-
+      console.error("Script injection failed:", err);
     }
 
     updateBackButtonVisibility();
