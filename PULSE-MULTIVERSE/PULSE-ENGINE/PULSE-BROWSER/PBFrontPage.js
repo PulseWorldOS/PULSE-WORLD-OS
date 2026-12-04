@@ -8,6 +8,8 @@ let lastEarnBatch = null;
 let PulseSnapIndex = 0;
 let MinimizeStream = false;
 let aiswSwize = 0;
+let aisw2Swize = 0;
+let aisw3Swize = 0;
 let MinimizeOverride = false;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
@@ -1910,6 +1912,8 @@ async function runLocalAI() {
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     swSize = await getSWSize();
     aiswSwize = await getSWAISize();
+    aisw2Swize = await getSWAI2Size();
+    aisw3Swize = await getSWAI3Size();
     aiSize = await getAISize();
     higherAISize = await getHigherAISize();
     loadOrders();
@@ -3886,6 +3890,8 @@ if (CompanionConsoleSend) {
       }, 300);
       swSize = await getSWSize();
       aiswSwize = await getSWAISize();
+      aisw2Swize = await getSWAI2Size();
+      aisw3Swize = await getSWAI3Size();
       aiSize = await getAISize();
       higherAISize = await getHigherAISize();
       loadOrders();
@@ -5776,6 +5782,26 @@ async function getSWAISize() {
     return 0;
   }
 }
+async function getSWAI2Size() {
+  try {
+    const url = chrome.runtime.getURL("PBHigherAIWorker.js");
+    const res = await fetch(url);
+    const text = await res.text();
+    return new Blob([text]).size; // returns size in bytes
+  } catch (e) {
+    return 0;
+  }
+}
+async function getSWAI3Size() {
+  try {
+    const url = chrome.runtime.getURL("PBHigherModels.js");
+    const res = await fetch(url);
+    const text = await res.text();
+    return new Blob([text]).size; // returns size in bytes
+  } catch (e) {
+    return 0;
+  }
+}
 
 async function getHigherAISize() {
   try {
@@ -5808,6 +5834,8 @@ async function pbRenderStorageStats2(history) {
   const localQuota = estimate.quota || 1;
   swSize = await getSWSize();
   aiswSwize = await getSWAISize();
+  aisw2Swize = await getSWAI2Size();
+  aisw3Swize = await getSWAI3Size();
   aiSize = await getAISize();
   higherAISize = await getHigherAISize();
   // ⭐ SYNC STORAGE (chrome.storage.sync)
