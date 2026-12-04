@@ -4714,13 +4714,13 @@ async function CheckHostMessages(options) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-pulse-mode": "sync"
+        "x-pulse-mode": "extsync"
       },
       body: JSON.stringify({
         action: "extsync",
         identity: storedIdentity,
         host: "PulseWorld OS",
-        online: navigator.onLine,
+        online: onLine,
         inactive: false
       })
     });
@@ -11239,7 +11239,6 @@ if (CompanionConsoleSend) {
 
 document.addEventListener("DOMContentLoaded", async () => {
   PBIntervalSlow = setInterval(async () => {
-    CheckHostMessages();
     timeClock.textContent = pulseClock();
     timeClock.style.color = "#0FF";
     speedPulse.textContent = PulseRealm.PulseSpeed;
@@ -11249,7 +11248,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     capability.textContent = PulseRealm.PulseCapability;
     pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     savePageToCookie();
-    PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);
+    PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);    
+    CheckHostMessages();
   }, 7000);
 
      // ============================================================
@@ -11389,7 +11389,6 @@ document.addEventListener("visibilitychange", () => {
     clearInterval(SupabaseProtocol);
   } else {
     StarlinkGhostProtocol = setInterval(() => {
-      CheckHostMessages();
       timeClock.textContent = pulseClock();
       timeClock.style.color = "#0FF";
       speedPulse.textContent = PulseRealm.PulseSpeed;
@@ -11402,7 +11401,8 @@ document.addEventListener("visibilitychange", () => {
       loadPulseIdentityContinual();
       pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
       updateBackButtonVisibility();      
-      checkPersistentStorage();
+      checkPersistentStorage();      
+      CheckHostMessages();
     }, 7000);
     SupabaseProtocol = setInterval(() => {
       console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
