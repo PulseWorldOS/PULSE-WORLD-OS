@@ -606,8 +606,8 @@
 
       if (WIFIWorker && typeof WIFIWorker.tick === "function") {
         const wifiTick = WIFIWorker.tick();
-        if (MotionReporter && typeof MotionReporter.recordwifiTick === "function") {
-          await MotionReporter.recordwifiTick(wifiTick);
+        if (MotionReporter && typeof MotionReporter.recordWifiTick === "function") {
+          await MotionReporter.recordWifiTick(wifiTick);
         }
 
         const color = pixelToggle
