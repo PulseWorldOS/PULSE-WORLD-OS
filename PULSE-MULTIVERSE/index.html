@@ -11855,7 +11855,7 @@ function showHigherProgress(info) {
       const b = document.getElementById("higherProgressBar");
       if (b) b.remove();
       appendHigherMessage(area, "🌐 Overmind", `✅ ${info.modelLabel || "AI"} Loaded and Ready! Ask me Anything!`, { persist: false });
-      pbRenderCacheList2().catch(() => {});
+      checkPersistentStorage().catch(() => {});
     }, 600);
   }
 
