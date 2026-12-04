@@ -259,7 +259,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
 
   // Example: Creates one iframe every 3 seconds
-  spawnPulseFrames("pulse-frame-container", 100);
+  spawnPulseFrames("pulse-frame-container", 75);
 
   PulseFrame = document.getElementById("PulseEarnerFrame");
   PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
@@ -5265,9 +5265,9 @@ async function CheckEarnState() {
   };
 }
 
-setTimeout(CheckEarnDetailsState, 150);
-setTimeout(CheckEarnState, 150);
-setTimeout(CheckforMessagesState, 150);
+setTimeout(CheckEarnState, 250);
+setTimeout(CheckEarnDetailsState, 250);
+setTimeout(CheckforMessagesState, 250);
 
 
 function PulseBrowserPreview(text) {
