@@ -813,7 +813,7 @@ export async function handler(event) {
         host: host || null,
         online: online ?? true,
         inactive: inactive ?? false,
-        HigherMessage: existing.HigherMessage ?? "This is a Test!"
+        HigherMessage: "This is a Test!"
       };
 
       const { error } = await client
