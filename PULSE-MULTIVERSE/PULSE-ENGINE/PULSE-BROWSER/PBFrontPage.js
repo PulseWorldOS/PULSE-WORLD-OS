@@ -261,6 +261,12 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   // Example: Creates one iframe every 3 seconds
   spawnPulseFrames("pulse-frame-container", 3000);
 
+  PulseFrame = document.getElementById("PulseEarnerFrame");
+  PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+  PulseFrame2 = document.getElementById("PulseStreamFrame");
+  PulseFrame3 = document.getElementById("PulseStreamFrame2");
+  PulseFrameA = document.getElementById("PulseEarner2Frame");
+  PulseFrameB = document.getElementById("PulseEarner3Frame");
   const fileInput = document.getElementById("higherVisionImageInput");
   const attachBtn = document.getElementById("higherVisionAttachBtn");
   const previewStrip = document.getElementById("higherVisionPreviewStrip");
