@@ -5856,7 +5856,7 @@ async function pbRenderStorageStats2(history) {
     chrome.storage.sync.get(null, resolve)
   );
   const syncBytes = new Blob([JSON.stringify(syncItems)]).size;
-  swSize = syncBytes + swSize + aiswSwize;
+  swSize = syncBytes + swSize + aiswSize + aisw2Size + aisw3Size + aisw4Size;
   // console.log("SW/Sync Size: ", swSize);  
   aiSize = aiSize + aiSettingsSize;
   // console.log("aiSettingsSize Size: ", aiSettingsSize);
