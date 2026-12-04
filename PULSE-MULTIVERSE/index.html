@@ -3757,7 +3757,7 @@ async function loadInternalPage(name) {
         restoreAllButtons();
         ButtonsNeedRestored = false;
       }
-      if (TabDomProjection && !TabDomProjectionBoolean && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge"))) {
+      if (TabDomProjection && !TabDomProjectionBoolean && (PulseRealm.CurrentHost.includes("pulseworld.net") && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge")))) {
         removeAllButtons();
         
         ButtonsNeedRestored = true;
