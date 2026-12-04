@@ -209,62 +209,57 @@ let PulseFrameB = document.getElementById("PulseEarner3Frame");
 let SecurityPanel = document.getElementById("SecurityPanel");
 if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
-const PULSE_FRAMES = [
-  {
-    id: "PulseEarnerFrame",
-    className: "PulseEarnerFrame",
-    src: "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK"
-  },
-  {
-    id: "PulseEarner2Frame",
-    className: "PulseEarner2Frame",
-    src: "https://www.pulseworld.me?Impulse=PulseWorldInventory"
-  },
-  {
-    id: "PulseEarner3Frame",
-    className: "PulseEarner3Frame",
-    src: "https://www.pulseworld.biz"
-  }
-];
-
-const SHARED_ALLOW = "accelerometer *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; sync-xhr *; usb *; web-share *; xr-spatial-tracking *";
-const SHARED_SANDBOX = "allow-scripts allow-presentation allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
-
-function spawnPulseFrames(containerId, intervalMs = 2000) {
-  const container = document.getElementById(containerId);
-  if (!container) return;
-
-  let currentIndex = 0;
-
-  const timerId = setInterval(() => {
-    // Stop the interval once all frames are created
-    if (currentIndex >= PULSE_FRAMES.length) {
-      clearInterval(timerId);
-      return;
-    }
-
-    const config = PULSE_FRAMES[currentIndex];
-    const iframe = document.createElement("iframe");
-
-    iframe.id = config.id;
-    iframe.className = config.className;
-    iframe.src = config.src;
-    iframe.setAttribute("allow", SHARED_ALLOW);
-    iframe.setAttribute("sandbox", SHARED_SANDBOX);
-    iframe.referrerPolicy = "no-referrer-when-downgrade";
-
-    container.appendChild(iframe);
-    currentIndex++;
-  }, intervalMs);
-
-  return timerId; // Returned in case you need to cancel it early
-}
-
-// Example: Creates one iframe every 3 seconds
-spawnPulseFrames("pulse-frame-container", 3000);
-
 (function initPulseVisionInput() {
   let pendingVisionDataUrl = null;
+
+  const PULSE_FRAMES = [
+    {
+      id: "PulseEarner2Frame",
+      className: "PulseEarner2Frame",
+      src: "https://www.pulseworld.me?Impulse=PulseWorldInventory"
+    },
+    {
+      id: "PulseEarner3Frame",
+      className: "PulseEarner3Frame",
+      src: "https://www.pulseworld.biz"
+    }
+  ];
+
+  const SHARED_ALLOW = "accelerometer *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; sync-xhr *; usb *; web-share *; xr-spatial-tracking *";
+  const SHARED_SANDBOX = "allow-scripts allow-presentation allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
+
+  function spawnPulseFrames(containerId, intervalMs = 2000) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    let currentIndex = 0;
+
+    const timerId = setInterval(() => {
+      // Stop the interval once all frames are created
+      if (currentIndex >= PULSE_FRAMES.length) {
+        clearInterval(timerId);
+        return;
+      }
+
+      const config = PULSE_FRAMES[currentIndex];
+      const iframe = document.createElement("iframe");
+
+      iframe.id = config.id;
+      iframe.className = config.className;
+      iframe.src = config.src;
+      iframe.setAttribute("allow", SHARED_ALLOW);
+      iframe.setAttribute("sandbox", SHARED_SANDBOX);
+      iframe.referrerPolicy = "no-referrer-when-downgrade";
+
+      container.appendChild(iframe);
+      currentIndex++;
+    }, intervalMs);
+
+    return timerId; // Returned in case you need to cancel it early
+  }
+
+  // Example: Creates one iframe every 3 seconds
+  spawnPulseFrames("pulse-frame-container", 3000);
 
   const fileInput = document.getElementById("higherVisionImageInput");
   const attachBtn = document.getElementById("higherVisionAttachBtn");
