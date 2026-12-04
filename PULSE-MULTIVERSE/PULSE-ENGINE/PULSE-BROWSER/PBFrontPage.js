@@ -5265,8 +5265,8 @@ async function CheckEarnState() {
   };
 }
 
-setTimeout(CheckEarnState, 250);
 setTimeout(CheckEarnDetailsState, 250);
+setTimeout(CheckEarnState, 250);
 setTimeout(CheckforMessagesState, 250);
 
 
