@@ -5265,9 +5265,9 @@ async function CheckEarnState() {
   };
 }
 
-setTimeout(CheckEarnDetailsState, 50);
-setTimeout(CheckEarnState, 50);
-setTimeout(CheckforMessagesState, 50);
+setTimeout(CheckEarnDetailsState, 150);
+setTimeout(CheckEarnState, 150);
+setTimeout(CheckforMessagesState, 150);
 
 
 function PulseBrowserPreview(text) {
