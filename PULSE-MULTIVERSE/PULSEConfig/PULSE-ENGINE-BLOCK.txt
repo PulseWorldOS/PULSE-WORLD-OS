@@ -604,6 +604,19 @@
         pushPixel(color);
       }
 
+      if (WIFIWorker && typeof WIFIWorker.tick === "function") {
+        const wifiTick = WIFIWorker.tick();
+        if (MotionReporter && typeof MotionReporter.recordwifiTick === "function") {
+          await MotionReporter.recordwifiTick(wifiTick);
+        }
+
+        const color = pixelToggle
+          ? { r: 0, g: 155, b: 160, a: 255 }
+          : { r: 0, g: 20, b: 155, a: 255 };
+        pixelToggle = !pixelToggle;
+        pushPixel(color);
+      }
+
       if (HarmonicsWorker && typeof HarmonicsWorker.tick === "function") {
         const harmonicsTick = HarmonicsWorker.tick();
         if (MotionReporter && typeof MotionReporter.recordHarmonicsTick === "function") {
