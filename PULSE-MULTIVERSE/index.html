@@ -4090,13 +4090,12 @@ window.addEventListener("message", (event) => {
   }
 
   if (event.data?.type === "FILL_PULSE_REALM") {
-    if (
-      event.data.realm &&
-      typeof event.data.realm === "object" &&
-      event.data.realm !== event.data.realm.window
-    ) {
+    // 1. Ensure PulseRealm exists and merge any initial keys sent by the extension
+    globalThis.PulseRealm ??= {};
+    if (event.data.realm && typeof event.data.realm === "object") {
       Object.assign(globalThis.PulseRealm, event.data.realm);
     }
+
 
     // 2. Populate or update your website's PulseRealm values here
     globalThis.PulseRealm.originUrl = window.location.href;
