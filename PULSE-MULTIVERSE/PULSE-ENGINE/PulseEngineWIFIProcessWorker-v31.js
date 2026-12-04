@@ -2,7 +2,7 @@
 // PulseWifiProcessWorker-v1.js
 // PURE PACKETS — PHONE-SAFE — WIFI PACING ENGINE
 // ============================================================================
-import { detectWifiProfile } from "../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-STRANDED-DNA.js";
+import { strandedDNAWifiJob_v40 } from "../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-STRANDED-DNA.js";
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
 // ============================================================================
@@ -98,32 +98,32 @@ function classifyWifiTier(score) {
   return "low";
 }
 
-// export function detectWifiProfile() {
-//   const wifiScore        = detectWifiScore();
-//   const concurrencyScore = detectConcurrencyScore();
-//   const stabilityScore   = detectStabilityScore();
+export function detectWifiProfile() {
+  const wifiScore        = detectWifiScore();
+  const concurrencyScore = detectConcurrencyScore();
+  const stabilityScore   = detectStabilityScore();
 
-//   const capabilityScore =
-//     wifiScore * 0.6 +
-//     concurrencyScore * 0.2 +
-//     stabilityScore * 0.2;
+  const capabilityScore =
+    wifiScore * 0.6 +
+    concurrencyScore * 0.2 +
+    stabilityScore * 0.2;
 
-//   const capabilityTier = classifyWifiTier(capabilityScore);
+  const capabilityTier = classifyWifiTier(capabilityScore);
 
-//   const profile = {
-//     wifiScore,
-//     concurrencyScore,
-//     stabilityScore,
-//     capabilityScore,
-//     capabilityTier
-//   };
+  const profile = {
+    wifiScore,
+    concurrencyScore,
+    stabilityScore,
+    capabilityScore,
+    capabilityTier
+  };
 
-//   try {
-//     PulseRealm.PULSE_WIFI_PROFILE = profile;
-//   } catch {}
+  try {
+    PulseRealm.PULSE_WIFI_PROFILE = profile;
+  } catch {}
 
-//   return profile;
-// }
+  return profile;
+}
 
 // ============================================================================
 // ENGINE BLOCK — PACKETS ONLY

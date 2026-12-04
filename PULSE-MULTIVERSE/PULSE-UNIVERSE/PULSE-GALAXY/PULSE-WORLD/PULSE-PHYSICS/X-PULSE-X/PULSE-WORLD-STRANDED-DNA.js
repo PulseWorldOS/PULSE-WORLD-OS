@@ -528,7 +528,7 @@ export function strandedDNAWifiJob_v40(world, job) {
   return hint;
 }
 
-
+PulseRealm.PULSE_STRANDED_DNA_HOOK = strandedDNAWifiJob_v40;
 // ============================================================
 //  ENTITY NORMALIZATION
 // ============================================================
