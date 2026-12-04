@@ -4691,9 +4691,8 @@ async function CheckHostMessages(options) {
   try {
     
     const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
-    const identityId = storedIdentity.id || storedIdentity.userID || storedIdentity.userId;
 
-    if (!identityId) {
+    if (!storedIdentity.id) {
       console.warn("CheckHostMessages skipped: No identity ID found in PulseIdentityStore", storedIdentity);
       return null;
     }
