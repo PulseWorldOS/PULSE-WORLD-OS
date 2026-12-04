@@ -4090,9 +4090,20 @@ window.addEventListener("message", (event) => {
   }
 
   if (event.data?.type === "FILL_PULSE_REALM") {
-    // 1. Ensure PulseRealm exists and merge any initial keys sent by the extension
-    globalThis.PulseRealm ??= {};
-    if (event.data.realm && typeof event.data.realm === "object") {
+    // 1. Ensure PulseRealm is a plain object and NOT a Window reference
+    if (
+      !globalThis.PulseRealm ||
+      typeof globalThis.PulseRealm !== "object" ||
+      globalThis.PulseRealm === globalThis.PulseRealm.window
+    ) {
+      globalThis.PulseRealm = {};
+    }
+
+    if (
+      event.data.realm &&
+      typeof event.data.realm === "object" &&
+      event.data.realm !== event.data.realm.window
+    ) {
       Object.assign(globalThis.PulseRealm, event.data.realm);
     }
 
