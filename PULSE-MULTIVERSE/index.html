@@ -631,7 +631,7 @@ checkPersistentStorage(true);
     </div>
 
     <div id="evoconsole" class="pw-console" role="region" aria-label="PulseWorld Evolutionary Console">
-      <a class="cloverlink" id="cloverlink" href="https://www.clover.com/global-developer/AS1TAZQ3F1K2M" target="_blank" rel="noopener noreferrer"><img class="cloverimg" id="cloverimg" src="https://www.pulseworld.net/_EXPRESSIONS/clover-app-market-button.svg" alt="Install From Clover App Market"/></a>
+      <a class="cloverlink" id="cloverlink" href="https://www.clover.com/global-developer/AS1TAZQ3F1K2M" target="_blank" rel="noopener noreferrer"><img class="cloverimg" id="cloverimg" src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/clover-app-market-button.svg" alt="Install From Clover App Market"/></a>
 
       <div class="pw-console-header">
         <span class="pw-console-title" role="heading" aria-level="2">
@@ -1911,7 +1911,7 @@ let bankConsoleInput = document.getElementById("bankConsoleInput");
 let canvas = document.createElement("canvas");
 let bankConsoleSend = document.querySelector(".bankConsoleSend");
 let bankLogArea = document.getElementById("bankLogArea");
-let CompanionDeprivation = false;
+let CompanionDeprivation2 = false;
 let cacheFile = document.getElementById("cacheFile");
 // Current Present Realm
 // Universal Future Realm
@@ -3762,6 +3762,7 @@ async function loadInternalPage(name) {
         
         ButtonsNeedRestored = true;
         html = TabDomProjection;
+        TabDomProjectionBoolean = true;
         setInterval(() => {
           // 2. Read it back and assign it to viz (note the capital HTML)
           const savedHtml = localStorage.getItem("TabDomProjection");
@@ -3769,6 +3770,7 @@ async function loadInternalPage(name) {
             ButtonsNeedRestored = true;
             TabDomProjection = savedHtml;
             html = TabDomProjection
+            TabDomProjectionBoolean = true;
             if (viewport.innerHTML !== html) viewport.innerHTML = html;
           }
         }, 16000);
@@ -3828,20 +3830,6 @@ async function loadInternalPage(name) {
 
         frag.appendChild(newScript);
       });
-
-      // Inject fetched PBFrontPage.js when TabDomProjection is true
-      if (!isInIframe() && !TabDomProjectionBoolean && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge"))) {
-        const res = await fetch("https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.js");
-        if (res.ok) {
-          const scriptText = await res.text();
-          const extScript = document.createElement("script");
-          extScript.setAttribute("data-internal", "true");
-          extScript.setAttribute("data-page", corrected);
-          extScript.textContent = scriptText;
-          frag.appendChild(extScript);
-        }
-        TabDomProjectionBoolean = true;
-      }
 
       timerX = 0;
       document.body.appendChild(frag);
@@ -10855,7 +10843,7 @@ async function runProtectedCompute(computeTaskFunction) {
   try {
     // 1. Lock the system right on that invisible line before the execution
     if (chrome && chrome.power) {
-      CompanionDeprivation = true;
+      CompanionDeprivation2 = true;
       chrome.power.requestKeepAwake("system");
     }
 
@@ -10869,7 +10857,7 @@ async function runProtectedCompute(computeTaskFunction) {
   } finally {
     // 3. ALWAYS release the lock inside a 'finally' block!
     // This guarantees that even if your code errors out, the user's computer won't stay awake forever.
-    // if ((chrome && chrome.power) && !CompanionDeprivation) {
+    // if ((chrome && chrome.power) && !CompanionDeprivation2) {
     //   chrome.power.releaseKeepAwake();
     //   console.log("[POWER GOVERNOR] System lock released cleanly.");
     // }
