@@ -7536,7 +7536,7 @@ setInterval(async () => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   let removedSnapshotIndex = null;
-  
+  FillRealms();
   // Find and remove the entry
   for (const identity in pulseTabs) {
     const entry = pulseTabs[identity];
@@ -10281,41 +10281,41 @@ function CheckBackTab() {
   function FillRealms() {
     PulseFrame = document.getElementById("PulseEarnerFrame");
     let frameUrl;
-      try {
-        frameUrl = new URL(PulseFrame.src);
-      } catch (e) {
-        console.warn("Invalid PulseFrame src:", PulseFrame.src);
-        return;
-      }
+    try {
+      frameUrl = new URL(PulseFrame.src);
+    } catch (e) {
+      console.warn("Invalid PulseFrame src:", PulseFrame.src);
+      return;
+    }
 
-      const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+    const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
-      PulseBrowserRealm ??= {};
-      const targetRealm = PulseBrowserRealm[realmKey] ??= {};
-      PulseFrame = document.getElementById("PulseEarnerFrame");
+    PulseBrowserRealm ??= {};
+    const targetRealm = PulseBrowserRealm[realmKey] ??= {};
+    PulseFrame = document.getElementById("PulseEarnerFrame");
 
-      PulseFrame.contentWindow.postMessage(
-        {
-          type: "FILL_PULSE_REALM",
-          realm: targetRealm
-        },
-        frameUrl.origin
-      );
+    PulseFrame.contentWindow.postMessage(
+      {
+        type: "FILL_PULSE_REALM",
+        realm: targetRealm
+      },
+      frameUrl.origin
+    );
 
-      // Clone DOM safely
-      const clone = document.documentElement.cloneNode(true);
-      ["audio", "iframe"].forEach(tag =>
-        clone.querySelectorAll(tag).forEach(el => el.remove())
-      );
-      
-      // 4. Send the safely cloned domain slice back to the exact extension that asked
-      PulseFrame.contentWindow.postMessage(
-        {
-          type: "PULSE_PROJECTION_DISPLAY",
-          realm: clone.innerHTML
-        },
-        frameUrl.origin
-      );
+    // Clone DOM safely
+    const clone = document.documentElement.cloneNode(true);
+    ["audio", "iframe"].forEach(tag =>
+      clone.querySelectorAll(tag).forEach(el => el.remove())
+    );
+    
+    // 4. Send the safely cloned domain slice back to the exact extension that asked
+    PulseFrame.contentWindow.postMessage(
+      {
+        type: "PULSE_PROJECTION_DISPLAY",
+        realm: clone.innerHTML
+      },
+      frameUrl.origin
+    );
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
