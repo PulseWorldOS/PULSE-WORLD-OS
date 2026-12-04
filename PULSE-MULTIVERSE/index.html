@@ -690,6 +690,7 @@ checkPersistentStorage(true);
 //     location.href = `?Impulse=${realm}`;
 //   }
 // })();
+const onLine = navigator.onLine;
 let ButtonsNeedRestored = false;
 let gpuEnabled = "GPU Driver Error";
 let PulsePalMemoryAIBuffer = [];
@@ -4681,7 +4682,7 @@ PulseRealm.sendPulseSMS = async function(payload = {}) {
 };
 
 async function CheckHostMessages() {
-  if (online) {
+  if (onLine) {
     const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
     const storedPhotos = PulseIdentityStore.readJSON("PulsePhotos") || {};
     const storedProximity = JSON.parse(localStorage.getItem("PulseProximityCoords") || "{}");
