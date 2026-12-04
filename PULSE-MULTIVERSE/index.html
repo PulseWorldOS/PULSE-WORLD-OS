@@ -4684,18 +4684,19 @@ PulseRealm.sendPulseSMS = async function(payload = {}) {
 
 PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
 
-async function CheckHostMessages(options) {
+async function CheckHostMessages(options = {}) {
   const force = Boolean(options?.force);
   if (!force && PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__) return null;
 
   try {
-    
     const storedIdentity = PulseIdentityStore.readJSON("PulseIdentity") || {};
 
     if (!storedIdentity.id) {
       console.warn("CheckHostMessages skipped: No identity ID found in PulseIdentityStore", storedIdentity);
       return null;
     }
+
+    if (!force && String(PulseRealm.CurrentHost || "").includes("netlify")) return null;
 
     const response = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
@@ -4706,34 +4707,46 @@ async function CheckHostMessages(options) {
       body: JSON.stringify({
         action: "extsync",
         identity: storedIdentity,
-        host: "PulseWorld OS",
-        online: onLine,
+        host: PulseRealm.CurrentHost || location.hostname || "PulseWorld OS",
+        online: typeof navigator !== "undefined" ? navigator.onLine : true,
         inactive: false
       })
     });
 
-    if (!response.ok) {
-      console.error("Error Attempting To Sync Messages:", response.status);
-      return null;
+    const data = await response.json().catch(() => ({ ok: response.ok }));
+
+    if (!response.ok && response.status !== 409 && !force) {
+      PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = true;
+      console.error("Error Attempting To Sync Messages:", response.status, data.error || "");
+      return { status: response.status, ...data };
+    } else if (response.ok) {
+      PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
     }
 
-    const data = await response.json();
-
-    if (data.synced) {
-      HostHigherMessage = data.synced;
+    if (data.ok === false) {
+      console.error("Error Attempting To Sync Messages:", data.error || data);
+      return { status: response.status, ...data };
     }
 
-    if (HostHigherMessage && HostHigherMessage !== "") {
+    // Only extract a string message (ignore boolean `true` when no message is queued)
+    const incomingMessage = typeof data.message === "string"
+      ? data.message
+      : (typeof data.synced === "string" ? data.synced : null);
+
+    if (incomingMessage && incomingMessage.trim() !== "") {
+      HostHigherMessage = incomingMessage;
       appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
       HostHigherMessage = null;
     }
 
-    return data;
+    return { status: response.status, ...data };
   } catch (err) {
+    if (!force) PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = true;
     console.error("Bigger Error Attempting To Sync Messages:", err);
-    return null;
+    return { ok: false, error: err?.message || "Message sync failed" };
   }
 }
+PulseRealm.CheckHostMessages = CheckHostMessages;
 
 
 async function pulseSupabaseSync(options = {}) {

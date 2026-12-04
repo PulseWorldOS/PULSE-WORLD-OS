@@ -779,12 +779,12 @@ export async function handler(event) {
       });
     }
 
-    // ------------------------------------------------------------------------
+        // ------------------------------------------------------------------------
     // 5. EXTENSION TETHER SYNC (Reads & clears queued HigherMessage)
     // ------------------------------------------------------------------------
     if (body.action === "extsync") {
       const { identity, host, online, inactive } = body;
-      
+
       if (!identity?.id) {
         return jsonResponse(400, { ok: false, error: "Missing identity ID" });
       }
@@ -792,10 +792,14 @@ export async function handler(event) {
       const client = getSupabaseAdmin();
       const now = await getServerNow(client);
 
+      const rawId = String(identity.id).trim();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId);
+
+      // Query userID if it's a UUID, otherwise query localId (e.g., "world-3hntaxzprrs")
       const { data: existing, error: lookupError } = await client
         .from("PulseIdentity")
-        .select("userID, HigherMessage")
-        .eq("userID", identity?.id)
+        .select("userID, localId, HigherMessage")
+        .eq(isUuid ? "userID" : "localId", rawId)
         .maybeSingle();
 
       if (lookupError) {
@@ -807,7 +811,7 @@ export async function handler(event) {
         return jsonResponse(200, {
           ok: true,
           synced: false,
-          identity: identity?.id,
+          identity: rawId,
           reason: "No identity linked to this identity yet"
         });
       }
@@ -835,10 +839,12 @@ export async function handler(event) {
 
       return jsonResponse(200, {
         ok: true,
+        userID: existing.userID,
         synced: pendingMessage || true,
         message: pendingMessage
       });
     }
+
 
 
     // ------------------------------------------------------------------------
