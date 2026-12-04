@@ -784,11 +784,8 @@ export async function handler(event) {
     // ------------------------------------------------------------------------
     if (body.action === "extsync") {
       const { identity, host, online, inactive } = body;
-      const userId = typeof identity === "object" && identity !== null
-        ? (identity.id || identity.userID || identity.userId)
-        : identity;
-
-      if (!userId) {
+      
+      if (!identity?.id) {
         return jsonResponse(400, { ok: false, error: "Missing identity ID" });
       }
 
@@ -798,7 +795,7 @@ export async function handler(event) {
       const { data: existing, error: lookupError } = await client
         .from("PulseIdentity")
         .select("userID, HigherMessage")
-        .eq("userID", userId)
+        .eq("userID", identity?.id)
         .maybeSingle();
 
       if (lookupError) {
@@ -810,7 +807,7 @@ export async function handler(event) {
         return jsonResponse(200, {
           ok: true,
           synced: false,
-          identity: userId,
+          identity: identity?.id,
           reason: "No identity linked to this identity yet"
         });
       }
