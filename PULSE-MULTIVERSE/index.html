@@ -3831,15 +3831,15 @@ async function loadInternalPage(name) {
 
       // Inject fetched PBFrontPage.js when TabDomProjection is true
       if (TabDomProjection && !TabDomProjectionBoolean && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge"))) {
-        const res = await fetch("https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.js");
-        if (res.ok) {
-          const scriptText = await res.text();
-          const extScript = document.createElement("script");
-          extScript.setAttribute("data-internal", "true");
-          extScript.setAttribute("data-page", corrected);
-          extScript.textContent = scriptText;
-          frag.appendChild(extScript);
-        }
+        // const res = await fetch("https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.js");
+        // if (res.ok) {
+        //   const scriptText = await res.text();
+        //   const extScript = document.createElement("script");
+        //   extScript.setAttribute("data-internal", "true");
+        //   extScript.setAttribute("data-page", corrected);
+        //   extScript.textContent = scriptText;
+        //   frag.appendChild(extScript);
+        // }
         TabDomProjectionBoolean = true;
       }
 
