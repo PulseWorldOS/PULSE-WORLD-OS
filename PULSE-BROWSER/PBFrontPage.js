@@ -5662,7 +5662,7 @@ async function pbRenderStorageStats2(history) {
   if (higherAIBytes > 0) {
     GpuBuffer = higherAIGpuGB;
   }
-  FullGPUBuffer = NanoModelGB + GpuBuffer;
+  FullGPUBuffer = Number(NanoModelGB) + Number(GpuBuffer);
 
   higherGPUAIDisplay = `<span style="color:${ColorA}">~${FullGPUBuffer}<strong><font color="#0FF"> /</font></strong>${GpuSize} GB GPU</span>`;
 
