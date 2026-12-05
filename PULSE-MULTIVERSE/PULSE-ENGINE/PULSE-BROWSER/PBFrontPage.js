@@ -6278,7 +6278,7 @@ async function pbRenderCacheList2() {
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
     const TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
     const TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
-    const TotalMemoryMB = Number(targetRealm.OurLocalMemoryLayerMB) + Number(targetIDRealm.OurLocalMemoryLayerMB) + Number(targetBIZRealm.OurLocalMemoryLayerMB);
+    const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
 
     li.innerHTML = li.innerHTML + 
       `<br><br>
