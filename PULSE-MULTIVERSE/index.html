@@ -1486,7 +1486,7 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
       assumedValue += jobReward;
       valueDiv = document.getElementById("assumedValue");
       // valueDiv.textContent = currencyLittle(assumedValue);
-      sendToSW('PULSE_HEARTBEAT_REQUEST');
+      sendToSW('PULSE_HEARTBEAT_REQUEST', PulseRealm.FauxHeartbeat);
       PB_LOG3.info("PulseWorld: Sending Pulse Heartbeat Request!");
       OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
       sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
@@ -10632,7 +10632,7 @@ if (!PulseRealm.__PULSE_RAF_ACTIVE__) {
   );
 
   (function rafLoop() {
-    requestAnimationFrame(rafLoop); // THE FOREVER HEARTBEAT — DO NOT TOUCH
+    PulseRealm.FauxHeartbeat = requestAnimationFrame(rafLoop); // THE FOREVER HEARTBEAT — DO NOT TOUCH
   })();
 }
 
@@ -11314,7 +11314,7 @@ if (channel2) {
       if (kind === "command_prompt") {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
-        sendToSW('PULSE_HEARTBEAT_REQUEST');
+        sendToSW('PULSE_HEARTBEAT_REQUEST', PulseRealm.FauxHeartbeat);
         OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
         sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
         OvermindCrossTabSync(OvermindTheirOrders);
