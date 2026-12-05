@@ -5363,6 +5363,7 @@ let socketsRunOnce = false;
         savedPanelRect = {
           position: earnerhelperpanel.style.position,
           top: earnerhelperpanel.style.top,
+          margin: earnerhelperpanel.style.margin,
           left: earnerhelperpanel.style.left,
           right: earnerhelperpanel.style.right,
           bottom: earnerhelperpanel.style.bottom,
@@ -5378,6 +5379,7 @@ let socketsRunOnce = false;
         Object.assign(earnerhelperpanel.style, {
           position: "fixed",
           top: "0px",
+          margin: "14px 14px",
           left: "0px",
           right: "0px",
           bottom: "0px",
