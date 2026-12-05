@@ -2723,8 +2723,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     HelperHudBoolean = true;
   } else if (info.menuItemId === 'attemptOfflineSnapshot') {
     TakeOfflineSnapshot = true;
+    console.log("TakeOfflineSnapshot",TakeOfflineSnapshot);
   } else if (info.menuItemId === 'streamModular') {
     StreamModular = true;
+    console.log("StreamModular",StreamModular);
   } else if (info.menuItemId === 'minStreaming') {
     MinimizeStream = true;
   } else if (info.menuItemId === 'movingAI') {
