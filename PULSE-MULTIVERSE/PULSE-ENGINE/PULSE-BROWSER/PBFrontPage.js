@@ -6268,6 +6268,10 @@ async function pbRenderCacheList2() {
     try { frameUrl = new URL(PulseFrame?.src || "https://www.pulseworld.net"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
     const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetRealm = PulseBrowserRealm[realmKey] ??= {};
+    const targetIDRealm = PulseIdentityRealm[realmKey] ??= {};
+    const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
+    const TotalCacheUsedMB = targetRealm.PulseCacheUsedMB + targetIDRealm.PulseCacheUsedMB + targetBIZRealm.PulseCacheUsedMB;
+    const TotalCacheQuotaGB = targetRealm.PulseCacheQuotaGB + targetIDRealm.PulseCacheQuotaGB + targetBIZRealm.PulseCacheQuotaGB;
     
     li.innerHTML = li.innerHTML + 
       `<br><br>
@@ -6283,12 +6287,12 @@ async function pbRenderCacheList2() {
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
             <strong>Local Storage:</strong><br>
-            • <span style="color:#0FF">${targetRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
+            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} MB</span><br>
           </div>
 
           <div style="flex:1;">
             <strong>System Quota:</strong><br>
-            • <span style="color:#0FF">${targetRealm.PulseCacheQuotaGB ?? "Pulling.."} GB</span><br>
+            • <span style="color:#0FF">${TotalCacheQuotaGB ?? "Pulling.."} GB</span><br>
           </div>
         </div>
       </div>
