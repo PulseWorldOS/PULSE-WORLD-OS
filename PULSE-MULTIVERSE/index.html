@@ -1934,7 +1934,7 @@ const isSettings = current.includes("pulseworld.me");
 function loadAudioDisabled() {
   try {
     const audio = localStorage.getItem("pwAudioDisabled");
-    if (PulseRealm.CurrentHost.includes("pulseworld.me")) {return true;}
+    // if (PulseRealm.CurrentHost.includes("pulseworld.me")) {return true;}
 
     // ALWAYS return a real boolean
     if (audio === null) return false;   // nothing stored yet
@@ -1950,7 +1950,7 @@ function loadAudioDisabled() {
 function loadVideoDisabled() {
   try {
     const audio = localStorage.getItem("pwVideoDisabled");
-    if (PulseRealm.CurrentHost.includes("pulseworld.me")) {return "none";}
+    // if (PulseRealm.CurrentHost.includes("pulseworld.me")) {return "none";}
     
     // fallback: if somehow corrupted, default to false
     return audio;
@@ -2050,8 +2050,18 @@ function loadPulseHistory() {
     };
   }
 }
-PulseRealm.SoundDisabled = loadAudioDisabled();
-PulseRealm.VideoDisabled = loadVideoDisabled();
+if (isInIframe()) {
+  if (PulseRealm.CurrentHost.includes("pulseworld.net")) {
+    PulseRealm.SoundDisabled = loadAudioDisabled();
+    PulseRealm.VideoDisabled = loadVideoDisabled();
+  } else {
+    PulseRealm.SoundDisabled = true;
+    PulseRealm.VideoDisabled = true;
+  }
+} else {
+  PulseRealm.SoundDisabled = loadAudioDisabled();
+  PulseRealm.VideoDisabled = loadVideoDisabled();
+}
 PulseRealm.ServiceWorkerOffline = loadServiceWorker();
 PulseRealm.PulseHistory = loadPulseHistory();
 PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);
