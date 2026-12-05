@@ -2631,11 +2631,11 @@ let presentFallbackOrderText = "";
 function getDeepAgentToolbarHTML() {
   return `
     <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
-      <span style="font-size:0.52rem;color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
-      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:0.53rem;">▶ Demo (/notes.md)</button>
-      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📄 Files</button>
-      <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📊 AI Report</button>
-      <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:0.53rem;">⚡ /swarm</button>
+      <span style="font-size:${BubbleSize};color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
+      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo (/notes.md)</button>
+      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📄 Files</button>
+      <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📊 AI Report</button>
+      <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">⚡ /swarm</button>
     </div>
   `;
 }
@@ -2725,7 +2725,7 @@ function ensureHigherConsoleContainers() {
   if (!statusPanel) {
     statusPanel = document.createElement("div");
     statusPanel.id = "higherStatusPanel";
-    statusPanel.style.cssText = "position:sticky; top:0; z-index:2; background:rgba(5,12,24,0.96); border:1px solid rgba(0,255,255,0.28); border-radius:8px; padding:5px 7px; margin:2px 0 6px; font-size:0.58rem; line-height:1.35; text-align:left; word-break:normal; overflow-wrap:break-word; color:#bfefff; backdrop-filter:blur(6px); box-sizing:border-box;";
+    statusPanel.style.cssText = `position:sticky; top:0; z-index:2; background:rgba(5,12,24,0.96); border:1px solid rgba(0,255,255,0.28); border-radius:8px; padding:5px 7px; margin:2px 0 6px; font-size:${BubbleSize}; line-height:1.35; text-align:left; word-break:normal; overflow-wrap:break-word; color:#bfefff; backdrop-filter:blur(6px); box-sizing:border-box;`;
     // Render immediate DeepAgents Toolbar placeholder before first status RPC arrives so Demo/Files/AI Report are ALWAYS visible
     statusPanel.innerHTML = `
       <div id="higherStateLine" style="margin-bottom:3px;color:#9be7ff;">⏳ Loading Higher AI status…</div>
@@ -2858,7 +2858,7 @@ function applyStreamContentToBox(boxEl, label, rawText, scrollEl) {
       boxEl.innerHTML = "";
       headerEl = document.createElement("div");
       headerEl.className = "pw-stream-header";
-      headerEl.style.cssText = "color:#0FF;font-size:0.56rem;margin-bottom:2px;";
+      headerEl.style.cssText = `color:#0FF;font-size:${BubbleSize};margin-bottom:2px;`;
 
       detailsEl = document.createElement("details");
       detailsEl.className = "pw-think-details";
@@ -2893,7 +2893,7 @@ function applyStreamContentToBox(boxEl, label, rawText, scrollEl) {
     bodyEl.innerHTML = escapeHTML(thinkInner.trim()).replace(/\n/g, "<br>");
     answerEl.innerHTML = afterThinkText ? renderAIMarkdown(afterThinkText) : "";
   } else {
-    boxEl.innerHTML = `<div class="pw-stream-header" style="color:#0FF;font-size:0.56rem;margin-bottom:2px;">${escapeHTML(label)} (streaming…)</div>` + renderAIMarkdown(rawText, { thinkOpen: higherThinkingDetailsOpen });
+    boxEl.innerHTML = `<div class="pw-stream-header" style="color:#0FF;font-size:${BubbleSize};margin-bottom:2px;">${escapeHTML(label)} (streaming…)</div>` + renderAIMarkdown(rawText, { thinkOpen: higherThinkingDetailsOpen });
   }
 
   if (scrollEl && wasNearBottom) {
@@ -3338,15 +3338,15 @@ function renderHigherStatusPanel(status, checkingText) {
         nextBiggerEntry.label
       )} (${
         nextBiggerEntry.vramMinMB
-      }MB)" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#122b45;border:1px solid #00c8ff;color:#0FF;border-radius:4px;padding:2px 6px;font-size:0.55rem;">⬆️ ${escapeHTML(
+      }MB)" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#122b45;border:1px solid #00c8ff;color:#0FF;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">⬆️ ${escapeHTML(
         nextBiggerEntry.label.split(" (")[0]
       )}</button>`
     : "";
 
   const toggleBtnLabel = status.enabled ? "Off" : "Enable";
   const toggleBtnStyle = status.enabled
-    ? "cursor:pointer;white-space:nowrap;flex-shrink:0;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:2px 6px;font-size:0.55rem;"
-    : "cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:0.55rem;";
+    ? `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`
+    : `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`;
 
   const existingBar = document.getElementById("higherProgressBar");
 
@@ -3354,22 +3354,22 @@ function renderHigherStatusPanel(status, checkingText) {
     <div id="higherGpuLine" style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gpuText}</div>
     <div id="higherStateLine" style="margin-bottom:4px;color:${stateColor};word-break:normal;overflow-wrap:break-word;">${stateText}</div>
     <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
-      <select id="higherModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:0.55rem;overflow:hidden;text-overflow:ellipsis;">
+      <select id="higherModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:${BubbleSize};overflow:hidden;text-overflow:ellipsis;">
         ${optionsHtml}
       </select>
-      <button id="higherLoadModelBtn" type="button" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:4px;padding:2px 6px;font-size:0.55rem;">Load</button>
+      <button id="higherLoadModelBtn" type="button" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">Load</button>
       ${biggerBtnHtml}
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
     ${getDeepAgentToolbarHTML()}
     <div id="higherModelRoleTip" style="display:${
       initialTip ? "block" : "none"
-    };margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
+    };margin-top:3px;font-size:${BubbleSize};line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
     initialTip
   )}</div>
     <div id="higherRamWarning" style="display:${
       initialWarn ? "block" : "none"
-    };margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:${
+    };margin-top:3px;font-size:${BubbleSize};line-height:1.3;word-break:normal;overflow-wrap:break-word;color:${
       activeEntry &&
       (activeEntry.extremeRam || (activeEntry.vramMinMB || 0) >= 20000)
         ? "#ff6b81"
@@ -3519,7 +3519,7 @@ function showHigherProgress(info) {
   if (!bar && info.stage === "loading") {
     bar = document.createElement("div");
     bar.id = "higherProgressBar";
-    bar.style.cssText = "padding:4px 0 1px; font-size:0.56rem; color:#7fdfff;";
+    bar.style.cssText = `padding:4px 0 1px; font-size:${BubbleSize}; color:#7fdfff;`;
     bar.innerHTML = `
       <div style="margin-bottom:2px">🧠 <span id="higherProgressLabel">Loading…</span></div>
       <div style="background:#1a2a3a; border-radius:4px; overflow:hidden; height:7px; width:100%;">
@@ -3744,7 +3744,7 @@ function renderDeepAgentResultCard(area, res) {
     pBar.style.cssText = "margin-bottom:5px; display:flex; flex-wrap:wrap; gap:4px;";
     for (const p of participants) {
       const pill = document.createElement("span");
-      pill.style.cssText = "font-size:0.54rem; padding:1px 6px; border-radius:999px; background:rgba(167,139,250,0.18); border:1px solid rgba(167,139,250,0.45); color:#e7ddff;";
+      pill.style.cssText = `${BubbleSize}; padding:1px 6px; border-radius:999px; background:rgba(167,139,250,0.18); border:1px solid rgba(167,139,250,0.45); color:#e7ddff;`;
       pill.textContent = `🤖 ${p}`;
       pBar.appendChild(pill);
     }
@@ -3773,7 +3773,7 @@ function renderDeepAgentResultCard(area, res) {
     for (const step of auditArr) {
       if (!step) continue;
       const row = document.createElement("div");
-      row.style.cssText = "padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.09); font-size:0.57rem;";
+      row.style.cssText = `padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.09); font-size:${BubbleSize};`;
       const icon = step.ok === false ? "⚠️" : "✅";
       const top = document.createElement("div");
       top.style.cssText = "display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;";
@@ -3795,7 +3795,7 @@ function renderDeepAgentResultCard(area, res) {
       }
       if (step.outputPreview) {
         const prev = document.createElement("div");
-        prev.style.cssText = "color:#9ce8d2; opacity:0.9; font-family:ui-monospace,monospace; font-size:0.54rem; margin-top:2px; white-space:pre-wrap; max-height:70px; overflow:auto; background:rgba(0,0,0,0.28); padding:3px 5px; border-radius:4px;";
+        prev.style.cssText = `color:#9ce8d2; opacity:0.9; font-family:ui-monospace,monospace; font-size:${BubbleSize}; margin-top:2px; white-space:pre-wrap; max-height:70px; overflow:auto; background:rgba(0,0,0,0.28); padding:3px 5px; border-radius:4px;`;
         prev.textContent = step.outputPreview;
         row.appendChild(prev);
       }
@@ -3819,10 +3819,10 @@ function renderDeepAgentResultCard(area, res) {
     const clearTasksBtn = document.createElement("button");
     clearTasksBtn.type = "button";
     clearTasksBtn.textContent = "Clear Tasks";
-    clearTasksBtn.style.cssText = "font-size:0.53rem; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,107,129,0.55); background:rgba(255,107,129,0.14); color:#ffb3be; cursor:pointer;";
+    clearTasksBtn.style.cssText = `font-size:${BubbleSize}; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,107,129,0.55); background:rgba(255,107,129,0.14); color:#ffb3be; cursor:pointer;`;
     clearTasksBtn.addEventListener("click", async () => {
       await window.getPulseSwarmTasks("clear");
-      taskBox.innerHTML = `<div style="color:#9be7ff;font-size:0.56rem;">🧹 Swarm task list cleared.</div>`;
+      taskBox.innerHTML = `<div style="color:#9be7ff;font-size:${BubbleSize};">🧹 Swarm task list cleared.</div>`;
     });
 
     taskHead.appendChild(taskTitle);
@@ -3859,10 +3859,10 @@ function renderDeepAgentResultCard(area, res) {
     const clearFilesBtn = document.createElement("button");
     clearFilesBtn.type = "button";
     clearFilesBtn.textContent = "Clear Files";
-    clearFilesBtn.style.cssText = "font-size:0.53rem; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,107,129,0.55); background:rgba(255,107,129,0.14); color:#ffb3be; cursor:pointer;";
+    clearFilesBtn.style.cssText = `font-size:${BubbleSize}; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,107,129,0.55); background:rgba(255,107,129,0.14); color:#ffb3be; cursor:pointer;`;
     clearFilesBtn.addEventListener("click", async () => {
       await window.getPulseAgentFiles("clear");
-      filesBox.innerHTML = `<div style="color:#aefce0;font-size:0.56rem;">🧹 Saved virtual files cleared.</div>`;
+      filesBox.innerHTML = `<div style="color:#aefce0;font-size:${BubbleSize};">🧹 Saved virtual files cleared.</div>`;
     });
 
     filesHead.appendChild(filesTitle);
@@ -3892,7 +3892,7 @@ function renderDeepAgentResultCard(area, res) {
       const copyBtn = document.createElement("button");
       copyBtn.type = "button";
       copyBtn.textContent = "Copy";
-      copyBtn.style.cssText = "font-size:0.56rem; padding:1px 6px; border-radius:4px; border:1px solid #00ffc8; background:rgba(0,255,200,0.14); color:#d8fff5; cursor:pointer;";
+      copyBtn.style.cssText = `font-size:${BubbleSize}; padding:1px 6px; border-radius:4px; border:1px solid #00ffc8; background:rgba(0,255,200,0.14); color:#d8fff5; cursor:pointer;`;
       copyBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -3905,7 +3905,7 @@ function renderDeepAgentResultCard(area, res) {
       const dlBtn = document.createElement("button");
       dlBtn.type = "button";
       dlBtn.textContent = "Download";
-      dlBtn.style.cssText = "font-size:0.56rem; padding:1px 6px; border-radius:4px; border:1px solid #38bdf8; background:rgba(56,189,248,0.16); color:#e0f4ff; cursor:pointer;";
+      dlBtn.style.cssText = `font-size:${BubbleSize}; padding:1px 6px; border-radius:4px; border:1px solid #38bdf8; background:rgba(56,189,248,0.16); color:#e0f4ff; cursor:pointer;`;
       dlBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -3929,7 +3929,7 @@ function renderDeepAgentResultCard(area, res) {
       details.appendChild(summary);
 
       const pre = document.createElement("pre");
-      pre.style.cssText = "margin:6px 0 2px; padding:6px; max-height:220px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:0.58rem; color:#e6fff7; background:rgba(0,10,20,0.65); border-radius:4px;";
+      pre.style.cssText = `margin:6px 0 2px; padding:6px; max-height:220px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:${BubbleSize}; color:#e6fff7; background:rgba(0,10,20,0.65); border-radius:4px;`;
       pre.textContent = contentStr;
       details.appendChild(pre);
 
@@ -4176,7 +4176,7 @@ document.addEventListener("click", (e) => {
 async function appendCompanionMessage(area, role, text, opts = {}) {
   const bubble = document.createElement("div");
   const bubblebr = document.createElement("div");
-  bubble.style.fontSize = "0.6rem";
+  bubble.style.fontSize = BubbleSize;
   bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
   const showTime = `[${new Date().toLocaleString()}]`;
   bubblebr.innerHTML = `<br>`;
@@ -5820,7 +5820,7 @@ let socketsRunOnce = false;
           HigherPanelShown = true;
           if (!EarnDetailsHidden) pbPulseDetailsEarn.style.pointerEvents = "none";
           HigherPanelSwitch.style.opacity = "0.3";
-          HigherStatusPanel.style.display = "inline-block";
+          HigherStatusPanel.style.display = "block";
         } else {
           HigherPanelShown = false;
           pbPulseDetailsEarn.style.pointerEvents = "auto";
