@@ -5371,33 +5371,38 @@ let socketsRunOnce = false;
           height: earnerhelperpanel.style.height,
           maxWidth: earnerhelperpanel.style.maxWidth,
           maxHeight: earnerhelperpanel.style.maxHeight,
+          boxSizing: earnerhelperpanel.style.boxSizing,
           transform: earnerhelperpanel.style.transform,
           zIndex: earnerhelperpanel.style.zIndex
         };
 
-        // 2. Force fullscreen & highest z-index
+        // 2. Force centered inset fullscreen & highest z-index
         Object.assign(earnerhelperpanel.style, {
           position: "fixed",
-          top: "0px",
-          margin: "14px 14px",
-          left: "0px",
-          right: "0px",
-          bottom: "0px",
-          width: "100dvw",
-          height: "100dvh",
-          maxWidth: "100dvw",
-          maxHeight: "100dvh",
+          top: "14px",
+          left: "14px",
+          right: "14px",
+          bottom: "14px",
+          margin: "0px",
+          width: "calc(100dvw - 28px)",
+          height: "calc(100dvh - 28px)",
+          maxWidth: "calc(100dvw - 28px)",
+          maxHeight: "calc(100dvh - 28px)",
+          boxSizing: "border-box",
           transform: "none",
           zIndex: "2147483647"
         });
 
         isPanelFullscreen = true;
+        consoleOvermindCognition.style.fontSize = "16px";
       } else {
         // 3. Restore original state
         Object.assign(earnerhelperpanel.style, savedPanelRect);
         isPanelFullscreen = false;
+        consoleOvermindCognition.style.fontSize = "0.62rem";
       }
     };
+
 
     
     pbPulseDetailsEarn.onclick = async () => {
