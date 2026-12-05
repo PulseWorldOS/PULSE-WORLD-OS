@@ -1376,7 +1376,7 @@ navigator.serviceWorker.addEventListener('message', event => {
 
   if (event.data?.type === 'PULSE_HEARTBEAT_RESPONSE') {
     drainLocalLogsForHeartbeat();
-    PB_LOG3.event("PulseWorld: Heartbeat Response Logs Drained for Memory!");
+    PB_LOG3.info("PulseWorld: Heartbeat Response Logs Drained for Memory!");
   }  
  
   if (event.data?.type === "PULSE_SHARED_BUFFER") {
@@ -1487,7 +1487,7 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
       valueDiv = document.getElementById("assumedValue");
       // valueDiv.textContent = currencyLittle(assumedValue);
       sendToSW('PULSE_HEARTBEAT_REQUEST');
-      PB_LOG3.event("PulseWorld: Sending Pulse Heartbeat Request!");
+      PB_LOG3.info("PulseWorld: Sending Pulse Heartbeat Request!");
       OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
       sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
       sendToSW('PULSE_ASSUMED_VALUE', assumedValue);

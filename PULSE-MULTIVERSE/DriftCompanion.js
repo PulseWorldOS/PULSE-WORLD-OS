@@ -468,7 +468,6 @@ self.addEventListener('message', event => {
 
   if (msg === 'PULSE_HEARTBEAT_REQUEST') {
     sendPulseHeartbeat();
-    PB_LOG.event("PulseWorld OS: Sending Pulse Heartbeat Response!");
     if (event.source) {
       event.source.postMessage({ type: 'PULSE_HEARTBEAT_RESPONSE' });
     }
