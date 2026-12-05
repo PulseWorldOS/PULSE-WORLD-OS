@@ -8175,12 +8175,11 @@ chrome.tabs.onRemoved.addListener((tabId) => {
       break;
     }
   }
-  
   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  FillRealms();
   try {
     backToOriginal();
   } catch (err) {}
-  FillRealms();
   // injectPulseScreenFromMemory();
   // location.reload();
 });
