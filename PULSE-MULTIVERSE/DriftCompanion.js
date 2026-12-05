@@ -41,15 +41,15 @@ function getReadableName(url) {
 const PB_LOG = {
   info(label, data) {
     console.log(
-      `%c[${getReadableName(PulseRealm.CurrentHost)}][INFO][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#55BBFF; font-weight:bold;",
+      `%c[${getReadableName(location.origin)}][INFO][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#33DDFF; font-weight:bold;",
       data || ""
     );
   },
 
   change(label, before, after) {
     console.groupCollapsed(
-      `%c[${getReadableName(PulseRealm.CurrentHost)}][CHANGE][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[${getReadableName(location.origin)}][CHANGE][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#00FFAA; font-weight:bold;"
     );
     console.log("%cBefore:", "color:#FF8888; font-weight:bold;", before);
@@ -59,7 +59,7 @@ const PB_LOG = {
 
   save(label, data) {
     console.log(
-      `%c[${getReadableName(PulseRealm.CurrentHost)}][SAVE][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[${getReadableName(location.origin)}][SAVE][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#00DDFF; font-weight:bold;",
       data
     );
@@ -67,7 +67,7 @@ const PB_LOG = {
 
   load(label, data) {
     console.log(
-      `%c[${getReadableName(PulseRealm.CurrentHost)}][LOAD][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[${getReadableName(location.origin)}][LOAD][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#FFD700; font-weight:bold;",
       data
     );
@@ -75,7 +75,7 @@ const PB_LOG = {
 
   event(label, data) {
     console.log(
-      `%c[${getReadableName(PulseRealm.CurrentHost)}][EVENT][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[${getReadableName(location.origin)}][EVENT][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#FF55AA; font-weight:bold;",
       data
     );
