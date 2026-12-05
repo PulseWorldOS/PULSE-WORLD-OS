@@ -4954,7 +4954,7 @@ function saveCache() {
 
 async function pbRequestCacheList2() {
   PB_LOG3.info("Requesting cache list from PBCompanion…");
-
+  
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: "GET_CACHE_LIST" }, (response) => {
       if (!response || !response.ok) {
@@ -6135,7 +6135,7 @@ async function pbRenderCacheList2() {
     <div id="identityName" class="identityName"></div><div id="accountBalance" class="accountBalance"></div>
     
   `;
-  FillRealms();
+  
   // ⭐ LOCAL STORAGE (IndexedDB + Cache + SW)
   const estimate = await navigator.storage.estimate();
   const localUsed = estimate.usage || 0;
@@ -9077,6 +9077,7 @@ async function updateModuleIcons(settings, browser) {
       ServiceWorkerOnline = res.ServiceWorkerOnline;
     }
   });
+  FillRealms();
   chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
