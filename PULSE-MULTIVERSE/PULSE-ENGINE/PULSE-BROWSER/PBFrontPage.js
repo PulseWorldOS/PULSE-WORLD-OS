@@ -7,6 +7,7 @@ let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseSnapIndex = 0;
 let StreamModular = true;
+let BubbleSize = "0.62rem";
 let MinimizeStream = false;
 let aiswSize = 0;
 let aisw2Size = 0;
@@ -1898,7 +1899,7 @@ async function runLocalAI() {
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     if (CompanionDetailsMessage && PulsePalMemoryAIBuffer.length > 0) {
       PulsePalMemoryAIBuffer.forEach(push => { CompanionDetailsMessage.innerHTML += push; });
-      CompanionDetailsMessage.style.fontSize = "0.62rem";
+      CompanionDetailsMessage.style.fontSize = BubbleSize;
       CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
     }
     let CompanionTitle = document.getElementById("CompanionTitle");
@@ -1915,7 +1916,7 @@ async function runLocalAI() {
       CognitionTitle.style.textAlign = "center";
       CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
     }
-    consoleOvermindCognition.style.fontSize = "0.62rem";
+    consoleOvermindCognition.style.fontSize = BubbleSize;
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     swSize = await getSWSize();
     aiswSize = await getSWAISize();
@@ -2094,7 +2095,7 @@ ${rawPrompt}
       CognitionTitle.style.textAlign = "center";
       CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
     }
-    consoleOvermindCognition.style.fontSize = "0.62rem";
+    consoleOvermindCognition.style.fontSize = BubbleSize;
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     
     chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
@@ -2498,7 +2499,7 @@ async function hydrateHigherHistoryOnce() {
       history.innerHTML = PulseCogMemoryAIBuffer.join("");
     }
     if (area) {
-      area.style.fontSize = "0.62rem";
+      area.style.fontSize = BubbleSize;
       area.scrollTop = area.scrollHeight;
     }
   } catch (_) {}
@@ -2510,13 +2511,7 @@ function appendHigherMessage(area, role, text, opts = {}) {
   if (!target) return;
   const bubble = document.createElement("div");
   bubble.className = "higherBubble";
-  bubble.id = "higherBubble";
-  if (isPanelFullscreen) {
-    bubble.style.fontSize = "1rem";
-  } else {
-    bubble.style.fontSize = "0.62rem";
-  }
-  
+  bubble.id = "higherBubble";  
   bubble.style.lineHeight = "1.4";
   bubble.style.textAlign = "left";
   bubble.style.wordBreak = "normal";
@@ -2553,7 +2548,7 @@ function showHigherThinking(statusText) {
   if (!el) {
     el = document.createElement("div");
     el.id = "higherThinking";
-    el.style.cssText = "font-size:0.62rem; line-height:1.4; text-align:left; word-break:normal; overflow-wrap:break-word; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;";
+    el.style.cssText = `font-size:${BubbleSize}; line-height:1.4; text-align:left; word-break:normal; overflow-wrap:break-word; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;`;
     target.appendChild(el);
     higherThinkingStartedAt = Date.now();
     higherThinkingDetailsOpen = false;
@@ -3457,9 +3452,9 @@ function renderDeepAgentResultCard(area, res) {
   const card = document.createElement("div");
   card.className = "pb-deepagent-card";
   card.style.cssText =
-    "font-size:0.62rem; line-height:1.45; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; " +
-    "border:1px solid rgba(0,255,200,0.35); border-left:3px solid #00ffc8; border-radius:8px; " +
-    "background:rgba(4,20,38,0.88); word-break:normal; overflow-wrap:break-word;";
+    `font-size:${BubbleSize}; line-height:1.45; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; ` +
+    `border:1px solid rgba(0,255,200,0.35); border-left:3px solid #00ffc8; border-radius:8px; ` +
+    `background:rgba(4,20,38,0.88); word-break:normal; overflow-wrap:break-word;`;
 
   const header = document.createElement("div");
   header.style.cssText = "font-weight:700; color:#00ffc8; margin-bottom:4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;";
@@ -4095,7 +4090,7 @@ if (CompanionConsoleSend) {
         if (CompanionDetailsMessage && !document.getElementById("companionThinking")) {
           const compThink = document.createElement("div");
           compThink.id = "companionThinking";
-          compThink.style.cssText = "font-size:0.62rem; line-height:1.4; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;";
+          compThink.style.cssText = `font-size:${BubbleSize}; line-height:1.4; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;`;
           compThink.textContent = "🧠 AI Overmind is thinking…";
           CompanionDetailsMessage.appendChild(compThink);
           CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
@@ -5257,6 +5252,11 @@ let socketsRunOnce = false;
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
     // [Phase 2+] Check GPU status & resume ONLY if user previously enabled a model (never auto-download if Off/unpicked)
     initHigherAIConsoleOnTabStart(false);
+    if (isPanelFullscreen) {
+      BubbleSize = "1rem";
+    } else {
+      BubbleSize = "0.62rem";
+    }
     
     if (!MyPulseIdentity) {
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
@@ -5382,11 +5382,6 @@ let socketsRunOnce = false;
 
     pbPulseDetails.onclick = async () => {
       if (!isPanelFullscreen) {
-        const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
-        // 1. Update all existing bubbles inside the area container
-        consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
-          existingBubble.style.fontSize = targetSize;
-        });
         // 1. Save current inline styles before expanding
         savedPanelRect = {
           position: earnerhelperpanel.style.position,
@@ -5428,11 +5423,11 @@ let socketsRunOnce = false;
         Object.assign(earnerhelperpanel.style, savedPanelRect);
         isPanelFullscreen = false;
       }
-      const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
-      // 1. Update all existing bubbles inside the area container
-      consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
-        existingBubble.style.fontSize = targetSize;
-      });
+      // const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      // // 1. Update all existing bubbles inside the area container
+      // consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+      //   existingBubble.style.fontSize = targetSize;
+      // });
     };
 
     

@@ -9981,7 +9981,7 @@ ${rawPrompt}
       CognitionTitle.style.textAlign = "center";
       CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
     }
-    consoleOvermindCognition.style.fontSize = "0.62rem";
+    consoleOvermindCognition.style.fontSize = BubbleSize;
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
 
     if (aiLogBox) aiLogBox.appendChild(response);
@@ -11139,7 +11139,7 @@ function appendHigherMessage(area, role, text, opts = {}) {
   const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
   if (!target) return;
   const bubble = document.createElement("div");
-  bubble.style.fontSize = "0.62rem";
+  bubble.style.fontSize = BubbleSize;
   bubble.style.lineHeight = "1.4";
   bubble.style.textAlign = "left";
   bubble.style.wordBreak = "normal";
@@ -12024,7 +12024,7 @@ if (CompanionConsoleSend) {
         if (CompanionDetailsMessage && !document.getElementById("companionThinking")) {
           const compThink = document.createElement("div");
           compThink.id = "companionThinking";
-          compThink.style.cssText = "font-size:0.62rem; line-height:1.4; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;";
+          compThink.style.cssText = `font-size:${BubbleSize}; line-height:1.4; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;`;
           compThink.textContent = "🧠 AI Overmind is thinking…";
           CompanionDetailsMessage.appendChild(compThink);
           CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
