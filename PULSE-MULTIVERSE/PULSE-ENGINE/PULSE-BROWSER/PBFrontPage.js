@@ -6,6 +6,7 @@ let LastHistory = null;
 let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseSnapIndex = 0;
+let StreamModular = false;
 let MinimizeStream = false;
 let aiswSize = 0;
 let aisw2Size = 0;
@@ -1991,7 +1992,10 @@ async function runLocalAI() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -2142,7 +2146,10 @@ ${rawPrompt}
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
       // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -3749,7 +3756,10 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -3952,7 +3962,10 @@ if (CompanionConsoleSend) {
           PulseFrame2.style.top = "17px";
           PulseFrame2.style.left = "185px";
           StreamDragANDDrop(false);
-          if (response.StreamModular) MinimizeStream = true;
+          if (response.StreamModular) {
+            MinimizeStream = true;
+            StreamModular = response.StreamModular;
+          }
         }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
@@ -4231,7 +4244,10 @@ if (CompanionConsoleSend) {
             PulseFrame2.style.top = "17px";
             PulseFrame2.style.left = "185px";
             StreamDragANDDrop(false);
-            if (response.StreamModular) MinimizeStream = true;
+            if (response.StreamModular) {
+              MinimizeStream = true;
+              StreamModular = response.StreamModular;
+            }
           }
 
           // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
@@ -6523,7 +6539,10 @@ setInterval(async () => {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -6634,7 +6653,10 @@ setInterval(async () => {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -7220,7 +7242,7 @@ async function openNamedTab(name, url, skip) {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   
-  if (PulseFrame2 && !skip) {
+  if (PulseFrame2 && !skip && StreamModular) {
     if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
       MinimizeOverride = false;
       PulseStreamingLive = true;
@@ -8523,7 +8545,10 @@ async function updateModuleIcons(settings, browser) {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -10425,7 +10450,10 @@ function CheckBackTab() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -10546,7 +10574,10 @@ function CheckBackTab() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -10853,7 +10884,10 @@ function CheckBackTab() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        if (response.StreamModular) MinimizeStream = true;
+        if (response.StreamModular) {
+          MinimizeStream = true;
+          StreamModular = response.StreamModular;
+        }
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
