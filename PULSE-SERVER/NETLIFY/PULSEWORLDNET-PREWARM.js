@@ -5,6 +5,7 @@
 // ============================================================================
 
 import { createClient } from "@supabase/supabase-js";
+import { startPulseNet } from "./PULSE-WORLD-SERVER";
 
 // ⭐ Lazy Supabase client — only created when handler runs, not at module load
 // This prevents crashes during cold starts if env vars are momentarily unavailable
@@ -18,9 +19,11 @@ function getSupabase() {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) throw new Error("Supabase env vars not set (SUPABASE_DATABASE_URL / SUPABASE_SERVICE_ROLE_KEY)");
     _supabase = createClient(url, key);
-  }
+  }  
+  startPulseNet();
   return _supabase;
 }
+
 
 export async function handler() {
 

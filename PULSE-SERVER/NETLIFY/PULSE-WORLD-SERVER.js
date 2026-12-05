@@ -20,6 +20,41 @@
 //    - Touch-aware (PulseTouchOrgan snapshot into heartbeats)
 // ============================================================================
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
+// import { WebSocketServer } from "ws";
+
+
+// const wss = new WebSocketServer({ port: 8080 });
+// const workers = new Set();
+
+// wss.on("connection", (ws) => {
+//   workers.add(ws);
+//   console.log(`[SERVER] Worker connected. Total workers: ${workers.size}`);
+
+//   ws.on("message", (raw) => {
+//     const msg = JSON.parse(raw.toString());
+//     if (msg.type === "JOB_RESULT") {
+//       console.log(`[SERVER] Result for ${msg.jobId}:`, msg.output);
+//     }
+//   });
+
+//   ws.on("close", () => {
+//     workers.delete(ws);
+//     console.log(`[SERVER] Worker disconnected. Total workers: ${workers.size}`);
+//   });
+
+//   // Example: Dispatch a test job 2 seconds after a worker connects
+//   setTimeout(() => {
+//     if (ws.readyState === ws.OPEN) {
+//       ws.send(JSON.stringify({
+//         type: "RUN_JOB",
+//         jobId: `job-${Date.now()}`,
+//         payload: { task: "compute", values: [10, 20, 30] }
+//       }));
+//     }
+//   }, 2000);
+// });
+
+// console.log("[SERVER] Job dispatcher listening on ws://localhost:8080");
 
 navigator.serviceWorker.register('../DriftServerCoordinator.js');
 

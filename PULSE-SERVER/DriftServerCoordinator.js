@@ -15,6 +15,54 @@ let PULSE_BUILD_TIME = self.registration.installing?.scriptURL;
   }
 })();
 
+// import WebSocket from "ws";
+// import fs from "node:fs/promises";
+
+// const SERVER_URL = process.env.SERVER_URL || "ws://localhost:8080";
+
+// // Example local WASM or GPU job runner
+// async function runWasmOrGpuJob(payload) {
+//   // 1. If loading a local .wasm file:
+//   // const wasmBytes = await fs.readFile("./compute.wasm");
+//   // const { instance } = await WebAssembly.instantiate(wasmBytes);
+//   // return instance.exports.process(payload.values);
+
+//   // 2. Or run your local GPU/AI inference here:
+//   const sum = payload.values.reduce((a, b) => a + b, 0);
+//   return { processedBy: process.platform, sum };
+// }
+
+// function connectWorker() {
+//   const ws = new WebSocket(SERVER_URL);
+
+//   ws.on("open", () => {
+//     console.log(`[WORKER] Connected to ${SERVER_URL}`);
+//   });
+
+//   ws.on("message", async (raw) => {
+//     const msg = JSON.parse(raw.toString());
+//     if (msg.type === "RUN_JOB") {
+//       console.log(`[WORKER] Running ${msg.jobId}...`);
+//       const output = await runWasmOrGpuJob(msg.payload);
+//       ws.send(JSON.stringify({
+//         type: "JOB_RESULT",
+//         jobId: msg.jobId,
+//         output
+//       }));
+//     }
+//   });
+
+//   ws.on("close", () => {
+//     console.log("[WORKER] Disconnected. Reconnecting in 3s...");
+//     setTimeout(connectWorker, 3000);
+//   });
+
+//   ws.on("error", (err) => {
+//     console.error("[WORKER] Socket error:", err.message);
+//   });
+// }
+
+// connectWorker();
 
 // ============================================================
 // MULTITHREADED MICRO-SCHEDULER (SAFE, PASSIVE, NON-INTRUSIVE)

@@ -6,6 +6,16 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.115.0",
-    "stripe": "^16.0.0"
-  }
+    "stripe": "^16.0.0",
+    "ws": "^8.23.1"
+  },
+  "version": "1.0.0",
+  "description": "",
+  "main": "PULSE-SERVER-ADMIN.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }
