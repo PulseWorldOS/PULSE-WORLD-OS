@@ -5691,6 +5691,8 @@ let socketsRunOnce = false;
         isPanelFullscreen = false;
       }
       const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+      higherChatHistory = document.getElementById("higherChatHistory");
       // 1. Update all existing bubbles inside the area container
       consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
@@ -5698,6 +5700,7 @@ let socketsRunOnce = false;
       higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
+      HigherStatusPanel.style.fontSize = targetSize;
     };
 
     
@@ -7486,6 +7489,8 @@ function escapeMe(escapePanel) {
       Object.assign(earnerhelperpanel.style, savedPanelRect);
       isPanelFullscreen = false;
       const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+      higherChatHistory = document.getElementById("higherChatHistory");
       // 1. Update all existing bubbles inside the area container
       consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
@@ -7493,6 +7498,7 @@ function escapeMe(escapePanel) {
       higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
+      HigherStatusPanel.style.fontSize = targetSize;
       document.removeEventListener("keydown", handleEscape3);
     }
   };
