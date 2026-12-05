@@ -2353,6 +2353,95 @@ let higherThinkingDetailsOpen = false;
 let presentFallbackPending = false;
 let presentFallbackOrderText = "";
 
+function getDeepAgentToolbarHTML() {
+  return `
+    <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
+      <span style="font-size:0.52rem;color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
+      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:0.53rem;">▶ Demo (/notes.md)</button>
+      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📄 Files</button>
+      <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📊 AI Report</button>
+      <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:0.53rem;">⚡ /swarm</button>
+    </div>
+  `;
+}
+
+function wireDeepAgentToolbarButtons() {
+  const demoBtn = document.getElementById("higherSwarmDemoBtn");
+  const filesBtn = document.getElementById("higherSwarmFilesBtn");
+  const reportBtn = document.getElementById("higherSwarmReportBtn");
+  const composeBtn = document.getElementById("higherSwarmComposeBtn");
+
+  if (demoBtn) {
+    demoBtn.onclick = async () => {
+      demoBtn.disabled = true;
+      try {
+        await window.SwarmMeNow();
+      } finally {
+        demoBtn.disabled = false;
+      }
+    };
+  }
+  if (filesBtn) {
+    filesBtn.onclick = async () => {
+      const area = document.getElementById("consoleOvermindCognition");
+      const [filesRes, tasksRes] = await Promise.all([
+        window.getPulseAgentFiles("list"),
+        window.getPulseSwarmTasks("list"),
+      ]);
+      const keys = Object.keys(filesRes?.files || {});
+      renderDeepAgentResultCard(area, {
+        threadId: `files_${Date.now()}`,
+        ts: Date.now(),
+        modelKey: "Virtual File Store",
+        text: keys.length > 0
+          ? `Saved DeepAgent files (${keys.length}): ${keys.join(", ")}. Expand any file below to read, copy, or download.`
+          : "No DeepAgent virtual files saved yet. Click ▶ Demo (/notes.md) above or type `/swarm Draft a summary in /notes.md`.",
+        files: filesRes?.files || {},
+        tasks: tasksRes?.tasks || [],
+      });
+    };
+  }
+  if (reportBtn) {
+    reportBtn.onclick = async () => {
+      const area = document.getElementById("consoleOvermindCognition");
+      const [repRes, filesRes, tasksRes] = await Promise.all([
+        window.getPulseSwarmReports("list"),
+        window.getPulseAgentFiles("list"),
+        window.getPulseSwarmTasks("list"),
+      ]);
+      const latest = repRes?.latest || null;
+      if (latest) {
+        renderDeepAgentResultCard(area, {
+          ...latest,
+          files: Object.keys(latest.files || {}).length > 0 ? latest.files : (filesRes?.files || {}),
+          tasks: tasksRes?.tasks || latest.tasks || [],
+          ts: Date.now(),
+        });
+      } else {
+        renderDeepAgentResultCard(area, {
+          threadId: `report_${Date.now()}`,
+          ts: Date.now(),
+          modelKey: "Swarm Activity Report",
+          text: "No completed DeepAgent runs recorded yet. Click ▶ Demo (/notes.md) above to run your first tracked multi-AI swarm.",
+          files: filesRes?.files || {},
+          tasks: tasksRes?.tasks || [],
+          auditLog: [],
+        });
+      }
+    };
+  }
+  if (composeBtn) {
+    composeBtn.onclick = () => {
+      const input = document.getElementById("CompanionConsoleInput");
+      if (input) {
+        input.value = "/swarm Plan and write a short report to /notes.md about ";
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    };
+  }
+}
+
 function ensureHigherConsoleContainers() {
   const area = document.getElementById("consoleOvermindCognition");
   if (!area) return { area: null, statusPanel: null, history: null };
@@ -2362,12 +2451,18 @@ function ensureHigherConsoleContainers() {
     statusPanel = document.createElement("div");
     statusPanel.id = "higherStatusPanel";
     statusPanel.style.cssText = "position:sticky; top:0; z-index:2; background:rgba(5,12,24,0.96); border:1px solid rgba(0,255,255,0.28); border-radius:8px; padding:5px 7px; margin:2px 0 6px; font-size:0.58rem; line-height:1.35; text-align:left; word-break:normal; overflow-wrap:break-word; color:#bfefff; backdrop-filter:blur(6px); box-sizing:border-box;";
+    // Render immediate DeepAgents Toolbar placeholder before first status RPC arrives so Demo/Files/AI Report are ALWAYS visible
+    statusPanel.innerHTML = `
+      <div id="higherStateLine" style="margin-bottom:3px;color:#9be7ff;">⏳ Loading Higher AI status…</div>
+      ${getDeepAgentToolbarHTML()}
+    `;
     const titleEl = document.getElementById("CognitionTitle");
     if (titleEl && titleEl.parentElement === area) {
       titleEl.insertAdjacentElement("afterend", statusPanel);
     } else {
       area.prepend(statusPanel);
     }
+    wireDeepAgentToolbarButtons();
   }
 
   let history = document.getElementById("higherChatHistory");
@@ -2747,7 +2842,8 @@ function renderHigherStatusPanel(status, checkingText) {
   if (!statusPanel) return;
 
   if (checkingText && !status) {
-    statusPanel.innerHTML = `<div id="higherGpuLine">🔍 ${escapeHTML(checkingText)}</div>`;
+    statusPanel.innerHTML = `<div id="higherGpuLine">🔍 ${escapeHTML(checkingText)}</div>${getDeepAgentToolbarHTML()}`;
+    wireDeepAgentToolbarButtons();
     return;
   }
   if (!status) return;
@@ -2994,13 +3090,7 @@ function renderHigherStatusPanel(status, checkingText) {
       ${biggerBtnHtml}
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
-    <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
-      <span style="font-size:0.52rem;color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
-      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:0.53rem;">▶ Demo (/notes.md)</button>
-      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📄 Files</button>
-      <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📊 AI Report</button>
-      <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:0.53rem;">⚡ /swarm</button>
-    </div>
+    ${getDeepAgentToolbarHTML()}
     <div id="higherModelRoleTip" style="display:${
       initialTip ? "block" : "none"
     };margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
@@ -3101,80 +3191,7 @@ function renderHigherStatusPanel(status, checkingText) {
   }
 
   // Wire 1-click DeepAgents Swarm toolbar buttons
-  const demoBtn = document.getElementById("higherSwarmDemoBtn");
-  const filesBtn = document.getElementById("higherSwarmFilesBtn");
-  const reportBtn = document.getElementById("higherSwarmReportBtn");
-  const composeBtn = document.getElementById("higherSwarmComposeBtn");
-
-  if (demoBtn) {
-    demoBtn.onclick = async () => {
-      demoBtn.disabled = true;
-      try {
-        await window.SwarmMeNow();
-      } finally {
-        demoBtn.disabled = false;
-      }
-    };
-  }
-  if (filesBtn) {
-    filesBtn.onclick = async () => {
-      const area = document.getElementById("consoleOvermindCognition");
-      const [filesRes, tasksRes] = await Promise.all([
-        window.getPulseAgentFiles("list"),
-        window.getPulseSwarmTasks("list"),
-      ]);
-      const keys = Object.keys(filesRes?.files || {});
-      renderDeepAgentResultCard(area, {
-        threadId: `files_${Date.now()}`,
-        ts: Date.now(),
-        modelKey: "Virtual File Store",
-        text: keys.length > 0
-          ? `Saved DeepAgent files (${keys.length}): ${keys.join(", ")}. Expand any file below to read, copy, or download.`
-          : "No DeepAgent virtual files saved yet. Click ▶ Demo (/notes.md) above or type `/swarm Draft a summary in /notes.md`.",
-        files: filesRes?.files || {},
-        tasks: tasksRes?.tasks || [],
-      });
-    };
-  }
-  if (reportBtn) {
-    reportBtn.onclick = async () => {
-      const area = document.getElementById("consoleOvermindCognition");
-      const [repRes, filesRes, tasksRes] = await Promise.all([
-        window.getPulseSwarmReports("list"),
-        window.getPulseAgentFiles("list"),
-        window.getPulseSwarmTasks("list"),
-      ]);
-      const latest = repRes?.latest || null;
-      if (latest) {
-        renderDeepAgentResultCard(area, {
-          ...latest,
-          files: Object.keys(latest.files || {}).length > 0 ? latest.files : (filesRes?.files || {}),
-          tasks: tasksRes?.tasks || latest.tasks || [],
-          ts: Date.now(),
-        });
-      } else {
-        renderDeepAgentResultCard(area, {
-          threadId: `report_${Date.now()}`,
-          ts: Date.now(),
-          modelKey: "Swarm Activity Report",
-          text: "No completed DeepAgent runs recorded yet. Click ▶ Demo (/notes.md) above to run your first tracked multi-AI swarm.",
-          files: filesRes?.files || {},
-          tasks: tasksRes?.tasks || [],
-          auditLog: [],
-        });
-      }
-    };
-  }
-  if (composeBtn) {
-    composeBtn.onclick = () => {
-      const input = document.getElementById("CompanionConsoleInput");
-      if (input) {
-        input.value = "/swarm Plan and write a short report to /notes.md about ";
-        input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      }
-    };
-  }
+  wireDeepAgentToolbarButtons();
 }
 
 

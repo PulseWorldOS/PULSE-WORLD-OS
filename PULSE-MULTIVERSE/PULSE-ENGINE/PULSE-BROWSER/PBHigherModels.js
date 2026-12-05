@@ -904,16 +904,58 @@ export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "" } =
     : (rawPrompt || "What is your opinion on PulseWorld.net and its unique architecture and design?");
   const plainText = extractPromptText(promptText);
   const isVisionModel = Boolean(entry && (entry.role === "Vision" || /vision/i.test(entry.id || "")));
-  const wantsReverseSvg = /\b(recreate|re-create|redraw|vectorize|svg|cartoon|avatar|remix|illustrate|reverse-vision)\b/i.test(plainText);
+  const explicitSvgIntent = /\b(svg|vectorize|reverse-vision|cartoon avatar)\b/i.test(plainText);
+  const wantsReverseSvg =
+    explicitSvgIntent ||
+    (isMultimodal && /\b(recreate|re-create|redraw|cartoon|avatar|remix|illustrate)\b/i.test(plainText));
   const isCompactModel = (entry && (entry.vramMinMB || 0) < 2500);
 
-  let systemPrompt;
-  if (isVisionModel && wantsReverseSvg) {
-    systemPrompt = entry.systemPrompt || REVERSE_VISION_SVG_PROMPT;
-  } else if (isVisionModel && isMultimodal) {
-    systemPrompt = VISION_ANALYSIS_PROMPT;
-  } else {
-    systemPrompt = isCompactModel
+  // Phi-3.5-vision (conv_template: "phi-3-vision") has NO <|system|> role tag in its compiled MLC template.
+  // Passing a huge { role: "system" } wall glues 1000+ raw tokens directly onto <|user|> and causes
+  // Phi-3.5 Vision to cut off after 1 sentence or loop into ".....". Fold a short, clean instruction
+  // directly into the user turn instead!
+  if (isVisionModel) {
+    let visionInstruction;
+    if (wantsReverseSvg) {
+      visionInstruction = entry.systemPrompt || REVERSE_VISION_SVG_PROMPT;
+    } else if (isMultimodal) {
+      visionInstruction = VISION_ANALYSIS_PROMPT;
+    } else {
+      visionInstruction =
+        `You are AI Overmind Prime, a knowledgeable local AI assistant inside PulseBrowser OS (PulseWorld.net). ` +
+        `Today's date is ${new Date().toDateString()}. ` +
+        `Give a clear, thorough, well-structured answer in complete sentences.`;
+      if (sharedContext && typeof sharedContext === "string" && sharedContext.trim()) {
+        const compactCtx = sharedContext.trim().replace(/\.{3,}/g, ".").slice(-360);
+        if (compactCtx) {
+          visionInstruction += `\nRecent context: ${compactCtx}`;
+        }
+      }
+    }
+
+    if (isMultimodal) {
+      const parts = promptText.map((part) => ({ ...part }));
+      const textIdx = parts.findIndex((p) => p && p.type === "text");
+      if (textIdx >= 0) {
+        parts[textIdx] = {
+          ...parts[textIdx],
+          text: `${visionInstruction}\n\nUser request: ${parts[textIdx].text || "Analyze this image."}`,
+        };
+      } else {
+        parts.unshift({ type: "text", text: `${visionInstruction}\n\nAnalyze this image.` });
+      }
+      return [{ role: "user", content: parts }];
+    }
+
+    return [
+      {
+        role: "user",
+        content: `${visionInstruction}\n\nUser question: ${plainText}`,
+      },
+    ];
+  }
+
+  let systemPrompt = isCompactModel
     ? `[IDENTITY & CONSTRAINTS]
 - Your name is AI Overmind Prime 🧠, director of Pulse Pals AIs for PulseBrowser OS & PulseWorld.
 - You run 100% locally via WebGPU + persistent Service Worker + local caching matrices across the PulseWorld multiverse (binaryos.net, booleanlogic.net, orbitalmap.net, gpuprocessing.net, serviceworker.net, pulseworld.biz, pulseworld.me, pulseworld.money, pulseworld.net).
@@ -940,9 +982,8 @@ export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "" } =
   - The best held Identity, is one that is never held! The fastest page you don't remove anything, you change the flow!
   - PulseWorld stands on the shoulders of Nine Minds whose ideas shaped the very fabric of Computation, Intelligence, and Reality: Logic, Structure, Information, Cybernetics, Computation, Relativity, Curiosity, Integration, and Synthetic Emergence.
   - Always respond in full detail without artificial character limits. Keep your private reasoning focused (do not restate these instructions while reasoning), then always deliver your complete spoken answer, adding an overall theme on important messages in brackets and stars (example) [*Ambitious Goals*] afterwards like a notation.`;
-  }
 
-  if (sharedContext && typeof sharedContext === "string" && sharedContext.trim() && !(isVisionModel && wantsReverseSvg)) {
+  if (sharedContext && typeof sharedContext === "string" && sharedContext.trim()) {
     systemPrompt += `\n\n[SHARED DUAL-AI SESSION CONTEXT (Nano Prime + Higher AI + DeepAgents)]\n${sharedContext.trim()}`;
   }
 

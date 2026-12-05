@@ -480,8 +480,32 @@ function extractRequestedFilePath(promptText) {
   return null;
 }
 
-function normalizeToolCallArgs(name, rawArgs) {
+function normalizeToolCall(rawName, rawArgs) {
+  let name = String(rawName || "").trim();
   const args = { ...safeParseArgs(rawArgs) };
+
+  // Rewrite DeepAgents' built-in `task` tool (which only permits subagent_type:"general-purpose" and throws
+  // "invoked agent of type nano-critic, the only allowed types are 'general-purpose'") directly into our
+  // multi-model `dispatch_model_task` tool so specialist Nano & WebLLM models actually execute!
+  if (name === "task" || name === "delegate_task" || name === "subagent") {
+    name = "dispatch_model_task";
+    const rawSub = String(args.subagent_type || args.agent_type || args.modelKey || args.model || "").trim();
+    const targetModelKey =
+      rawSub && rawSub !== "general-purpose"
+        ? rawSub
+        : "nano-planner";
+    const instruction = String(args.description || args.instruction || args.prompt || args.task || "Complete the assigned subtask.");
+    return { name, args: { targetModelKey, instruction } };
+  }
+
+  // Rewrite DeepAgents' built-in `write_todos` into `manage_swarm_tasks`
+  if (name === "write_todos") {
+    name = "manage_swarm_tasks";
+    const firstTodo = Array.isArray(args.todos) ? args.todos[0] : null;
+    const title = String(firstTodo?.content || firstTodo?.title || args.title || "Swarm task");
+    return { name, args: { action: "create", title, assignedModel: "auto", status: "in_progress" } };
+  }
+
   if (name === "write_file" || name === "read_file" || name === "edit_file") {
     const rawPath = args.file_path || args.path || args.filepath || args.filename || args.file;
     if (typeof rawPath === "string" && rawPath.trim()) {
@@ -509,7 +533,7 @@ function normalizeToolCallArgs(name, rawArgs) {
     if (!args.title && (args.name || args.description)) args.title = String(args.name || args.description);
     if (!args.assignedModel && (args.assigned_model || args.model)) args.assignedModel = String(args.assigned_model || args.model);
   }
-  return args;
+  return { name, args };
 }
 
 // ============================================================================
@@ -735,6 +759,10 @@ async function invokeModelUnified({ modelKey = null, messages = [], tools = [], 
   };
 }
 
+// Internal DeepAgents middleware tools that confuse small local models (4K context)
+// or throw "only allowed types are 'general-purpose'". Keep our crisp swarm + file tools instead.
+const HIDDEN_INTERNAL_TOOLS = new Set(["task", "write_todos", "edit_file", "glob", "grep"]);
+
 // ============================================================================
 //  LANGCHAIN BaseChatModel ADAPTER (PBHigherChatModel)
 // ============================================================================
@@ -747,6 +775,7 @@ export class PBHigherChatModel extends BaseChatModel {
     this.boundTools = fields.boundTools ?? [];
     this.toolChoice = fields.toolChoice;
     this.runContext = fields.runContext ?? null;
+    this.baseSystemPrompt = fields.baseSystemPrompt ?? null;
   }
 
   _llmType() {
@@ -779,6 +808,7 @@ export class PBHigherChatModel extends BaseChatModel {
       boundTools: formattedTools,
       toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
       runContext: this.runContext,
+      baseSystemPrompt: this.baseSystemPrompt,
     });
   }
 
@@ -811,26 +841,33 @@ export class PBHigherChatModel extends BaseChatModel {
     return out;
   }
 
-  _serializeMessages(messages, activeTools = []) {
-    const serialized = [];
+  _serializeMessages(messages, activeTools = [], trailingUserNote = "") {
+    const systemBlocks = [];
+    const conversation = [];
+
+    if (this.baseSystemPrompt && String(this.baseSystemPrompt).trim()) {
+      systemBlocks.push(String(this.baseSystemPrompt).trim());
+    }
 
     if (activeTools.length > 0) {
-      const toolSpecs = activeTools.map((t) => ({
+      const visibleTools = activeTools.filter((t) => !HIDDEN_INTERNAL_TOOLS.has(t.function?.name));
+      const toolsToExpose = visibleTools.length > 0 ? visibleTools : activeTools;
+      const toolSpecs = toolsToExpose.map((t) => ({
         name: t.function?.name,
-        description: String(t.function?.description || "").slice(0, 140),
+        description: String(t.function?.description || "").slice(0, 120),
         params: this._compactToolParams(t.function?.parameters),
       }));
 
-      serialized.push({
-        role: "system",
-        content: [
+      systemBlocks.push(
+        [
           "You have access to tools.",
           'To call a tool, respond ONLY with valid single-line JSON: {"tool_calls":[{"name":"tool_name","args":{...}}]}',
+          "Use ONLY the tool names listed below (use dispatch_model_task or run_parallel_model_crew to delegate to Nano or WebLLM models; use write_file to save files like /notes.md).",
           "Escape newlines inside JSON strings as \\n. Do not add markdown fences or extra text around a tool call.",
           "When all tool calls are finished, reply with a concise plain-text final answer (NEVER raw JSON).",
           `Available tools:\n${JSON.stringify(toolSpecs)}`,
-        ].join("\n"),
-      });
+        ].join("\n")
+      );
     }
 
     for (const m of messages || []) {
@@ -846,12 +883,16 @@ export class PBHigherChatModel extends BaseChatModel {
             : String(payload ?? "");
 
       if (type === "system") {
-        serialized.push({ role: "system", content: textContent });
+        // When baseSystemPrompt is explicitly supplied by buildHigherAgent, skip DeepAgents' 12K-char
+        // middleware prompt (which references task/write_todos and overflows 4K local models!).
+        if (!this.baseSystemPrompt && textContent.trim()) {
+          systemBlocks.push(textContent.trim());
+        }
       } else if (type === "human" || type === "user") {
-        serialized.push({ role: "user", content: payload });
+        conversation.push({ role: "user", content: payload });
       } else if (type === "ai" || type === "assistant") {
         if (Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
-          serialized.push({
+          conversation.push({
             role: "assistant",
             content: JSON.stringify({
               tool_calls: m.tool_calls.map((tc, idx) => ({
@@ -862,15 +903,38 @@ export class PBHigherChatModel extends BaseChatModel {
             }),
           });
         } else {
-          serialized.push({ role: "assistant", content: textContent });
+          conversation.push({ role: "assistant", content: textContent });
         }
       } else if (type === "tool") {
-        serialized.push({
+        conversation.push({
           role: "user",
           content: `[Tool ${m.name || "tool"} (${m.tool_call_id || "call"}) result]: ${textContent}`,
         });
       } else {
-        serialized.push({ role: "user", content: textContent });
+        conversation.push({ role: "user", content: textContent });
+      }
+    }
+
+    if (trailingUserNote) {
+      conversation.push({ role: "user", content: trailingUserNote });
+    }
+
+    // Merge all system blocks into ONE leading { role: "system" } at index 0
+    // (WebLLM throws SystemMessageOrderError if a second system message appears at index > 0!)
+    const serialized = [];
+    if (systemBlocks.length > 0) {
+      serialized.push({ role: "system", content: systemBlocks.join("\n\n") });
+    }
+    for (const msg of conversation) {
+      if (
+        serialized.length > 0 &&
+        serialized[serialized.length - 1].role === msg.role &&
+        typeof serialized[serialized.length - 1].content === "string" &&
+        typeof msg.content === "string"
+      ) {
+        serialized[serialized.length - 1].content = `${serialized[serialized.length - 1].content}\n\n${msg.content}`.trim();
+      } else {
+        serialized.push(msg);
       }
     }
 
@@ -889,12 +953,14 @@ export class PBHigherChatModel extends BaseChatModel {
       proposedCalls = res.message.tool_calls
         .filter((tc) => tc && (tc.name || tc.function?.name))
         .map((tc, idx) => {
-          const name = String(tc.name || tc.function?.name);
-          const args = normalizeToolCallArgs(name, tc.args ?? tc.arguments ?? tc.parameters ?? tc.function?.arguments);
+          const norm = normalizeToolCall(
+            String(tc.name || tc.function?.name),
+            tc.args ?? tc.arguments ?? tc.parameters ?? tc.function?.arguments
+          );
           return {
             id: String(tc.id || `call_${Date.now()}_${idx}`),
-            name,
-            args,
+            name: norm.name,
+            args: norm.args,
             type: "tool_call",
           };
         });
@@ -902,11 +968,11 @@ export class PBHigherChatModel extends BaseChatModel {
       const parsedCalls = extractToolCallsFromText(cleanedText);
       if (parsedCalls && parsedCalls.length > 0) {
         proposedCalls = parsedCalls.map((tc, idx) => {
-          const name = String(tc.name);
+          const norm = normalizeToolCall(String(tc.name), tc.args);
           return {
             id: String(tc.id || `call_${Date.now()}_${idx}`),
-            name,
-            args: normalizeToolCallArgs(name, tc.args),
+            name: norm.name,
+            args: norm.args,
             type: "tool_call",
           };
         });
@@ -954,23 +1020,22 @@ export class PBHigherChatModel extends BaseChatModel {
   }
 
   async _generate(messages, options = {}) {
-    const activeTools =
+    const rawActiveTools =
       Array.isArray(options?.tools) && options.tools.length > 0
         ? options.tools.map((t) => this._formatToolSpec(t))
         : this.boundTools;
+    const filteredActiveTools = rawActiveTools.filter((t) => !HIDDEN_INTERNAL_TOOLS.has(t?.function?.name));
+    const activeTools = filteredActiveTools.length > 0 ? filteredActiveTools : rawActiveTools;
 
     const ctx = this.runContext || activeRunContext;
     const hitToolBudget = Boolean(ctx && activeTools.length > 0 && ctx.toolRoundCount >= ctx.maxToolRounds);
     const effectiveTools = hitToolBudget ? [] : activeTools;
     const effectiveMessages = hitToolBudget
-      ? [
-          ...this._serializeMessages(messages, []),
-          {
-            role: "user",
-            content:
-              "All tool steps are now finished. Write a concise, helpful plain-text final summary of what was accomplished and any files created. Do NOT output tool_calls JSON.",
-          },
-        ]
+      ? this._serializeMessages(
+          messages,
+          [],
+          "All tool steps are now finished. Write a concise, helpful plain-text final summary of what was accomplished and any files created. Do NOT output tool_calls JSON."
+        )
       : this._serializeMessages(messages, effectiveTools);
 
     const stepStart = Date.now();
@@ -1011,14 +1076,11 @@ export class PBHigherChatModel extends BaseChatModel {
         const synthStart = Date.now();
         const synthRes = await invokeModelUnified({
           modelKey: this.modelKey,
-          messages: [
-            ...this._serializeMessages(messages, []),
-            {
-              role: "user",
-              content:
-                "You already ran the required tools. Now provide a concise plain-text final summary of the results (no JSON).",
-            },
-          ],
+          messages: this._serializeMessages(
+            messages,
+            [],
+            "You already ran the required tools. Now provide a concise plain-text final summary of the results (no JSON)."
+          ),
           tools: [],
           temperature: 0.2,
         });
@@ -1341,14 +1403,16 @@ export function buildHigherAgent({
   sharedContext = "",
   runContext = null,
 } = {}) {
+  const fullSystemPrompt = sharedContext
+    ? `${systemPrompt}\n\n[SHARED DUAL-AI SESSION CONTEXT]\n${sharedContext}`
+    : systemPrompt;
+
   const model = new PBHigherChatModel({
     modelKey,
     temperature: 0.2,
     runContext,
+    baseSystemPrompt: fullSystemPrompt,
   });
-  const fullSystemPrompt = sharedContext
-    ? `${systemPrompt}\n\n[SHARED DUAL-AI SESSION CONTEXT]\n${sharedContext}`
-    : systemPrompt;
 
   return createDeepAgent({
     model,
@@ -1376,13 +1440,12 @@ function buildAutoSynthesizedMarkdown(runCtx, finalText) {
   const lines = [
     `# PulseWorld DeepAgent Report`,
     ``,
-    `- **Prompt:** ${runCtx.prompt}`,
-    `- **Run ID:** \`${runCtx.threadId}\``,
+    `- **Goal:** ${runCtx.prompt}`,
     `- **Generated:** ${new Date().toLocaleString()}`,
     ``,
   ];
   if (finalText && !/^\s*\{[\s\S]*"tool_calls"/.test(finalText)) {
-    lines.push(`## Summary`, ``, finalText.trim(), ``);
+    lines.push(finalText.trim(), ``);
   }
   if (runCtx.subAiOutputs.length > 0) {
     lines.push(`## AI Specialist Contributions`, ``);
@@ -1392,9 +1455,10 @@ function buildAutoSynthesizedMarkdown(runCtx, finalText) {
       lines.push(``, item.output.trim(), ``);
     }
   }
-  if (runCtx.auditLog.length > 0) {
+  const cleanSteps = (runCtx.auditLog || []).filter((s) => s && s.action !== "graceful_stop");
+  if (cleanSteps.length > 0) {
     lines.push(`## Execution Log (Which AI Did What)`, ``);
-    for (const step of runCtx.auditLog) {
+    for (const step of cleanSteps) {
       lines.push(`${step.step}. **${step.actor}** [${step.engine}] — ${step.action} (${step.durationMs}ms): ${step.summary}`);
     }
     lines.push(``);
@@ -1505,9 +1569,62 @@ export async function runHigherAgentTask({
     !finalText ||
     /^\s*\{[\s\S]*"tool_calls"\s*:/.test(finalText) ||
     /^\s*<tool_call>/i.test(finalText);
-  const cleanProse = looksLikeLeakedToolJson ? "" : finalText;
+  let cleanProse = looksLikeLeakedToolJson ? "" : finalText;
 
-  if (runCtx.requestedFilePath && !rawFiles[runCtx.requestedFilePath]) {
+  // Check if any real substantive file content was already written by the agent
+  const existingTargetText = runCtx.requestedFilePath && rawFiles[runCtx.requestedFilePath]
+    ? extractVirtualFileText(rawFiles[runCtx.requestedFilePath]).trim()
+    : "";
+  const hasRealContent =
+    cleanProse.length >= 60 ||
+    runCtx.subAiOutputs.some((o) => String(o.output || "").trim().length >= 60) ||
+    existingTargetText.length >= 60;
+
+  // REAL CONTENT GUARANTEE: If the tool loop ended early or produced no real draft text yet,
+  // run ONE clean direct plain-text generation pass (tools: []) so the user ALWAYS receives
+  // actual completed content + a real useful /notes.md (never just "Swarm run completed." or an error log!).
+  if (!hasRealContent) {
+    const synthStart = Date.now();
+    const cleanGoal = String(runCtx.prompt || "")
+      .replace(/\b(create one task with manage_swarm_tasks|mark the task complete|using write_file|call list_registered_models)\b/gi, "")
+      .trim() || runCtx.prompt;
+    const directRes = await invokeModelUnified({
+      modelKey: modelKey || hostState.modelKey || lastProgressModelKey || "nano-planner",
+      messages: [
+        {
+          role: "user",
+          content:
+            `You are AI Overmind Prime inside PulseBrowser OS (PulseWorld.net). Complete this request directly in clear, well-structured Markdown with helpful sections and concrete details (no raw JSON or tool calls):\n\n${cleanGoal}`,
+        },
+      ],
+      tools: [],
+      temperature: 0.45,
+      max_tokens: 1400,
+    });
+    const synthMs = Date.now() - synthStart;
+    if (directRes && directRes.ok !== false) {
+      const rawDraft = String(directRes.message?.content ?? directRes.text ?? "").trim();
+      const cleanedDraft = extractThinkAndText(rawDraft).cleanedText.trim();
+      if (cleanedDraft.length > 20) {
+        cleanProse = cleanedDraft;
+        finalText = cleanedDraft;
+        const dKey = directRes.modelKey || modelKey || "auto";
+        const dLabel = directRes.modelLabel || HIGHER_MODELS[dKey]?.label || dKey;
+        recordAuditStep(runCtx, {
+          actor: dLabel,
+          modelKey: dKey,
+          engine: directRes.engine || "webllm",
+          action: "draft_report",
+          summary: `Generated full response (${cleanedDraft.length} chars)`,
+          outputPreview: cleanedDraft.slice(0, 320),
+          durationMs: synthMs,
+          ok: true,
+        });
+      }
+    }
+  }
+
+  if (runCtx.requestedFilePath && (!rawFiles[runCtx.requestedFilePath] || existingTargetText.length < 60)) {
     const synthesizedMd = buildAutoSynthesizedMarkdown(runCtx, cleanProse);
     rawFiles[runCtx.requestedFilePath] = {
       path: runCtx.requestedFilePath,
@@ -1549,13 +1666,13 @@ export async function runHigherAgentTask({
     }
   }
 
-  // Synthesize readable final answer if raw JSON leaked or coordinator stopped early
-  if (looksLikeLeakedToolJson) {
+  // Synthesize readable final answer if raw JSON leaked or prose is still empty
+  if (!cleanProse) {
     const summaryParts = [];
     if (runCtx.subAiOutputs.length > 0) {
       summaryParts.push(
         runCtx.subAiOutputs
-          .map((o) => `**${o.actor} (${o.role}):** ${o.output.slice(0, 320)}`)
+          .map((o) => `**${o.actor} (${o.role}):** ${o.output.slice(0, 480)}`)
           .join("\n\n")
       );
     }
@@ -1570,6 +1687,8 @@ export async function runHigherAgentTask({
       summaryParts.push("Swarm run completed.");
     }
     finalText = summaryParts.join("\n\n");
+  } else {
+    finalText = cleanProse;
   }
 
   const runTasks = tasks.filter((t) => t.threadId === effectiveThreadId);

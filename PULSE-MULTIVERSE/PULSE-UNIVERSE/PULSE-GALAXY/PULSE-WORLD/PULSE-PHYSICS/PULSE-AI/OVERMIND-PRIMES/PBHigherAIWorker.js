@@ -728,6 +728,77 @@ async function getStatusSnapshot(autoResume = false) {
 //  Single-Prompt Ask Handler (UI Stream)
 // ============================================================================
 
+function pwSanitizeMessagesForWebLLM(messages = [], isVisionModel = false) {
+  const sysParts = [];
+  const nonSystem = [];
+
+  for (const m of messages || []) {
+    if (!m || !m.role) continue;
+    if (m.role === "system") {
+      const txt = typeof m.content === "string" ? m.content.trim() : String(m.content ?? "").trim();
+      if (txt) sysParts.push(txt);
+      continue;
+    }
+    const role = m.role === "assistant" ? "assistant" : "user";
+    const content = m.content;
+    // Merge consecutive same-role string messages to avoid WebLLM MessageOrderError
+    if (
+      nonSystem.length > 0 &&
+      nonSystem[nonSystem.length - 1].role === role &&
+      typeof nonSystem[nonSystem.length - 1].content === "string" &&
+      typeof content === "string"
+    ) {
+      nonSystem[nonSystem.length - 1].content = `${nonSystem[nonSystem.length - 1].content}\n\n${content}`.trim();
+    } else {
+      nonSystem.push({ role, content });
+    }
+  }
+
+  if (nonSystem.length === 0) {
+    nonSystem.push({ role: "user", content: "Hello" });
+  }
+  if (nonSystem[nonSystem.length - 1].role !== "user") {
+    nonSystem.push({ role: "user", content: "Please continue and provide your final answer." });
+  }
+
+  const mergedSystem = sysParts.join("\n\n").trim();
+  if (!mergedSystem) return nonSystem;
+
+  // Phi-3.5-vision has no <|system|> separator in its MLC template — fold system text into first user message
+  if (isVisionModel) {
+    const firstUserIdx = nonSystem.findIndex((m) => m.role === "user");
+    if (firstUserIdx >= 0) {
+      const u = nonSystem[firstUserIdx];
+      if (typeof u.content === "string") {
+        nonSystem[firstUserIdx] = { role: "user", content: `${mergedSystem}\n\n${u.content}`.trim() };
+      } else if (Array.isArray(u.content)) {
+        const parts = u.content.map((p) => ({ ...p }));
+        const tIdx = parts.findIndex((p) => p && p.type === "text");
+        if (tIdx >= 0) {
+          parts[tIdx].text = `${mergedSystem}\n\n${parts[tIdx].text || ""}`.trim();
+        } else {
+          parts.unshift({ type: "text", text: mergedSystem });
+        }
+        nonSystem[firstUserIdx] = { role: "user", content: parts };
+      }
+      return nonSystem;
+    }
+  }
+
+  // Standard WebLLM models: strictly ONE { role: "system" } at index 0 (never triggers SystemMessageOrderError!)
+  return [{ role: "system", content: mergedSystem }, ...nonSystem];
+}
+
+function pwLooksDegenerateVisionCutoff(text, userPlainPrompt) {
+  const s = String(text || "").trim();
+  if (!s) return true;
+  // Detect degenerate ellipsis collapse ("....." or 1-sentence cutoff ending in "...")
+  if (/\.{4,}\s*$/.test(s)) return true;
+  if (s.length < 180 && /\.{3,}\s*$/.test(s) && String(userPlainPrompt || "").length > 12) return true;
+  if (s.length < 30 && String(userPlainPrompt || "").length > 20) return true;
+  return false;
+}
+
 async function runAsk(id, promptText, sharedContext = "") {
   if (!enabled) {
     post({
@@ -772,8 +843,12 @@ async function runAsk(id, promptText, sharedContext = "") {
       }
     } catch (_) {}
 
-    const messages = buildOvermindMessages(promptText, entry, { sharedContext });
     const isVisionModel = entry.role === "Vision" || /vision/i.test(entry.id || "");
+    const isMultimodalPrompt = Array.isArray(promptText);
+    const messages = pwSanitizeMessagesForWebLLM(
+      buildOvermindMessages(promptText, entry, { sharedContext }),
+      isVisionModel
+    );
     const isReasoningModel = /Qwen3|DeepSeek-R1/i.test(entry.id || "");
     const maxTokens = isVisionModel
       ? 2048
@@ -781,14 +856,28 @@ async function runAsk(id, promptText, sharedContext = "") {
         ? 6144
         : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
 
-    const asyncChunks = await engine.chat.completions.create({
-      messages,
-      max_tokens: maxTokens,
-      temperature: isVisionModel ? 0.35 : 0.6,
-      top_p: 0.9,
-      repetition_penalty: 1.1,
-      stream: true,
-    });
+    // Phi-3.5-vision native MLC config uses repetition_penalty: 1.0 (1.1 triggers ellipsis "..." cutoffs!)
+    const completionParams = isVisionModel
+      ? {
+          messages,
+          max_tokens: maxTokens,
+          temperature: isMultimodalPrompt ? 0.3 : 0.65,
+          top_p: 0.92,
+          repetition_penalty: 1.0,
+          presence_penalty: 0.15,
+          frequency_penalty: 0.15,
+          stream: true,
+        }
+      : {
+          messages,
+          max_tokens: maxTokens,
+          temperature: 0.6,
+          top_p: 0.9,
+          repetition_penalty: 1.1,
+          stream: true,
+        };
+
+    const asyncChunks = await engine.chat.completions.create(completionParams);
 
     let fullText = "";
     let lastEmitAt = 0;
@@ -813,6 +902,53 @@ async function runAsk(id, promptText, sharedContext = "") {
       }
     }
 
+    // Auto-recover if Phi-3.5 Vision hit an early "..." / degenerate short cutoff on text chat
+    const plainUserQ = extractPromptText(promptText);
+    if (isVisionModel && !isMultimodalPrompt && pwLooksDegenerateVisionCutoff(fullText, plainUserQ)) {
+      try {
+        if (typeof engine.resetChat === "function") await engine.resetChat();
+        const retryChunks = await engine.chat.completions.create({
+          messages: [
+            {
+              role: "user",
+              content: `${plainUserQ}\n\nPlease write a complete, clear explanation in full paragraphs without trailing ellipses.`,
+            },
+          ],
+          max_tokens: 1536,
+          temperature: 0.7,
+          top_p: 0.92,
+          repetition_penalty: 1.0,
+          presence_penalty: 0.25,
+          frequency_penalty: 0.35,
+          stream: true,
+        });
+        let retryText = "";
+        for await (const chunk of retryChunks) {
+          const delta = chunk?.choices?.[0]?.delta?.content || "";
+          if (delta) {
+            retryText += delta;
+            const now = Date.now();
+            if (now - lastEmitAt >= 120) {
+              lastEmitAt = now;
+              post({
+                kind: "stream",
+                id,
+                modelKey: chosenKey,
+                modelLabel: entry.label,
+                phase: "generating",
+                text: pwNormalizeThinkText(retryText),
+              });
+            }
+          }
+        }
+        if (retryText.trim().length > fullText.trim().length) {
+          fullText = retryText;
+        }
+      } catch (retryErr) {
+        console.warn("[PBHigherAIWorker] Vision cutoff retry failed:", retryErr);
+      }
+    }
+
     const split = pwSplitThink(fullText);
     const hasThinkTag = split.hasThink;
     const spokenPart = hasThinkTag ? split.answer.trim() : fullText.trim();
@@ -833,14 +969,22 @@ async function runAsk(id, promptText, sharedContext = "") {
         if (typeof engine.resetChat === "function") {
           await engine.resetChat();
         }
-        const followUpUserText = extractPromptText(messages[1].content) || "Answer the user's previous request.";
-        const followUpMessages = [
-          messages[0],
-          {
-            role: "user",
-            content: `${followUpUserText}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
-          },
-        ];
+        const followUpUserMsg = messages.length > 1 ? messages[1] : messages[0];
+        const followUpUserText = extractPromptText(followUpUserMsg?.content) || "Answer the user's previous request.";
+        const followUpMessages = messages[0]?.role === "system"
+          ? [
+              messages[0],
+              {
+                role: "user",
+                content: `${followUpUserText}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
+              },
+            ]
+          : [
+              {
+                role: "user",
+                content: `${followUpUserText}\n\n[Your completed internal reasoning notes: ${thinkTail}]\nNow write your complete, direct spoken response to the user (no more reasoning, just the final answer):`,
+              },
+            ];
         const followUpChunks = await engine.chat.completions.create({
           messages: followUpMessages,
           max_tokens: 2048,
@@ -960,22 +1104,24 @@ async function runChatCompletion(payload) {
       }
     } catch (_) {}
 
+    const isVisionModel = entry.role === "Vision" || /vision/i.test(entry.id || "");
     const isReasoningModel = /Qwen3|DeepSeek-R1/i.test(entry.id || "");
-    const maxTokens = payload.max_tokens || (isReasoningModel ? 6144 : HIGHER_MAX_TOKENS);
-    const temperature = typeof payload.temperature === "number" ? payload.temperature : 0.2;
+    const maxTokens = payload.max_tokens || (isVisionModel ? 2048 : (isReasoningModel ? 6144 : HIGHER_MAX_TOKENS));
+    const temperature = typeof payload.temperature === "number" ? payload.temperature : (isVisionModel ? 0.45 : 0.2);
     const stop = Array.isArray(payload.stop) ? payload.stop : undefined;
+    const sanitizedNativeMessages = pwSanitizeMessagesForWebLLM(rawMessages, isVisionModel);
 
     let rawContent = "";
     let nativeToolCalls = [];
     let usedNativeTools = false;
     let usage = null;
 
-    // 1. Attempt native WebLLM tool calling if tools are provided and tool_choice !== "none"
-    if (tools.length > 0 && toolChoice !== "none") {
+    // 1. Attempt native WebLLM tool calling (skip native mode on VLM models that don't have function templates)
+    if (!isVisionModel && tools.length > 0 && toolChoice !== "none") {
       try {
         phase = "generating";
         const nativeRes = await engine.chat.completions.create({
-          messages: rawMessages,
+          messages: sanitizedNativeMessages,
           tools,
           tool_choice: toolChoice,
           max_tokens: maxTokens,
@@ -997,21 +1143,39 @@ async function runChatCompletion(payload) {
 
     // 2. Standard completion OR Prompt-Protocol fallback for models without native tool templates
     if (!usedNativeTools) {
-      const effectiveMessages =
-        tools.length > 0 && toolChoice !== "none"
+      // Avoid double-injecting a conflicting <tool_call> prompt when PBHigherChatModel already included its compact tool spec
+      const alreadyHasToolSpec = rawMessages.some(
+        (m) => typeof m?.content === "string" && /You have access to tools\.[\s\S]*Available tools:/i.test(m.content)
+      );
+      const convertedFallback =
+        tools.length > 0 && toolChoice !== "none" && !alreadyHasToolSpec
           ? pwConvertMessagesForFallback(rawMessages, tools, toolChoice)
           : rawMessages;
+      const effectiveMessages = pwSanitizeMessagesForWebLLM(convertedFallback, isVisionModel);
 
       phase = "generating";
-      const asyncChunks = await engine.chat.completions.create({
-        messages: effectiveMessages,
-        max_tokens: maxTokens,
-        temperature,
-        top_p: 0.9,
-        repetition_penalty: 1.05,
-        stop,
-        stream: true,
-      });
+      const chatParams = isVisionModel
+        ? {
+            messages: effectiveMessages,
+            max_tokens: maxTokens,
+            temperature,
+            top_p: 0.92,
+            repetition_penalty: 1.0,
+            presence_penalty: 0.15,
+            frequency_penalty: 0.15,
+            stop,
+            stream: true,
+          }
+        : {
+            messages: effectiveMessages,
+            max_tokens: maxTokens,
+            temperature,
+            top_p: 0.9,
+            repetition_penalty: 1.05,
+            stop,
+            stream: true,
+          };
+      const asyncChunks = await engine.chat.completions.create(chatParams);
 
       let lastEmitAt = 0;
       for await (const chunk of asyncChunks) {
