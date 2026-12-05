@@ -193,6 +193,7 @@ let HigherPanelSwitch = document.getElementById("SwitchPanel");
 let BrowserHeartbeat = document.getElementById("BrowserHeartbeat");
 let HigherStatusPanel = document.getElementById("higherStatusPanel");
 let consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+let higherChatHistory = document.getElementById("higherChatHistory");
 let consoleMessengerCompanion = document.getElementById("consoleMessengerCompanion");
 let consoleHomeCompanion = document.getElementById("consoleHomeCompanion");
 let consoleHomeCompanion2 = document.getElementById("consoleHomeCompanion2");
@@ -5523,11 +5524,6 @@ let socketsRunOnce = false;
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
     // [Phase 2+] Check GPU status & resume ONLY if user previously enabled a model (never auto-download if Off/unpicked)
     initHigherAIConsoleOnTabStart(false);
-    if (isPanelFullscreen) {
-      consoleOvermindCognition.style.fontSize = "1rem";
-    } else {
-      consoleOvermindCognition.style.fontSize = "0.62rem";
-    }
     
     if (!MyPulseIdentity) {
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
@@ -5689,21 +5685,19 @@ let socketsRunOnce = false;
 
         isPanelFullscreen = true;
         escapeMe(earnerhelperpanel);
-        if (isPanelFullscreen) {
-          consoleOvermindCognition.style.fontSize = "1rem";
-        } else {
-          consoleOvermindCognition.style.fontSize = "0.62rem";
-        }
       } else {
         // 3. Restore original state
         Object.assign(earnerhelperpanel.style, savedPanelRect);
         isPanelFullscreen = false;
       }
-      // const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
-      // // 1. Update all existing bubbles inside the area container
-      // consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
-      //   existingBubble.style.fontSize = targetSize;
-      // });
+      const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      // 1. Update all existing bubbles inside the area container
+      consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
+      higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
     };
 
     
