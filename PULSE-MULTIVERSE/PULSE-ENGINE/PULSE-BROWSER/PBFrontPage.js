@@ -5697,12 +5697,16 @@ let socketsRunOnce = false;
       }
       const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
       higherChatHistory = document.getElementById("higherChatHistory");
       // 1. Update all existing bubbles inside the area container
       consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
       higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
+      CompanionDetailsMessage.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
       HigherStatusPanel.style.fontSize = targetSize;
@@ -7497,12 +7501,16 @@ function escapeMe(escapePanel) {
       isPanelFullscreen = false;
       const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
       higherChatHistory = document.getElementById("higherChatHistory");
       // 1. Update all existing bubbles inside the area container
       consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
       higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
+      CompanionDetailsMessage.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
       HigherStatusPanel.style.fontSize = targetSize;
