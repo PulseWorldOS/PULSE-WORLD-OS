@@ -5382,6 +5382,11 @@ let socketsRunOnce = false;
 
     pbPulseDetails.onclick = async () => {
       if (!isPanelFullscreen) {
+        const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+        // 1. Update all existing bubbles inside the area container
+        consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+          existingBubble.style.fontSize = targetSize;
+        });
         // 1. Save current inline styles before expanding
         savedPanelRect = {
           position: earnerhelperpanel.style.position,
