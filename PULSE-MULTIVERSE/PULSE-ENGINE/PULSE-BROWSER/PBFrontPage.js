@@ -5524,9 +5524,9 @@ let socketsRunOnce = false;
     // [Phase 2+] Check GPU status & resume ONLY if user previously enabled a model (never auto-download if Off/unpicked)
     initHigherAIConsoleOnTabStart(false);
     if (isPanelFullscreen) {
-      BubbleSize = "1rem";
+      consoleOvermindCognition.style.fontSize = "1rem";
     } else {
-      BubbleSize = "0.62rem";
+      consoleOvermindCognition.style.fontSize = "0.62rem";
     }
     
     if (!MyPulseIdentity) {
@@ -5689,6 +5689,11 @@ let socketsRunOnce = false;
 
         isPanelFullscreen = true;
         escapeMe(earnerhelperpanel);
+        if (isPanelFullscreen) {
+          consoleOvermindCognition.style.fontSize = "1rem";
+        } else {
+          consoleOvermindCognition.style.fontSize = "0.62rem";
+        }
       } else {
         // 3. Restore original state
         Object.assign(earnerhelperpanel.style, savedPanelRect);
