@@ -1,10 +1,7 @@
 globalThis.PulseBrowserRealm=globalThis;
 let PulseBrowserRealm = globalThis.PulseBrowserRealm ?? (globalThis.PulseBrowserRealm = {});
-globalThis.PulseIdentityRealm=globalThis;
 let PulseIdentityRealm = globalThis.PulseIdentityRealm ?? (globalThis.PulseIdentityRealm = {});
-globalThis.PulseBankingRealm=globalThis;
 let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBankingRealm = {});
-globalThis.PulseBusinessRealm=globalThis;
 let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
 let ActiveWebSocketsAIResponse = null;
 let SwarmTechLive = false;
