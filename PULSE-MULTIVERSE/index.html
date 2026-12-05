@@ -4135,8 +4135,7 @@ window.addEventListener("message", (event) => {
     event.source.postMessage(
       {
         type: "PULSE_REALM_FILLED",
-        realm: extractCloneableRealm(globalThis.PulseRealm),
-        universe: location.origin
+        realm: extractCloneableRealm(globalThis.PulseRealm)
       },
       event.origin
     );

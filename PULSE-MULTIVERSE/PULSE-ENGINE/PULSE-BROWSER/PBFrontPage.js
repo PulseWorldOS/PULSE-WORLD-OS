@@ -10850,7 +10850,7 @@ function CheckBackTab() {
         console.warn("Invalid origin:", event.origin);
         return;
       }
-      const current = event.data.universe ?? "pulseworld.net";
+      const current = event.origin ?? "pulseworld.net";
       const isMoney = current.includes("pulseworld.money");
       const isBiz = current.includes("pulseworld.biz");
       const isSettings = current.includes("pulseworld.me");
