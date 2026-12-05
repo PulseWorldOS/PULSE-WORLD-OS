@@ -2412,7 +2412,12 @@ function appendHigherMessage(area, role, text, opts = {}) {
   const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
   if (!target) return;
   const bubble = document.createElement("div");
-  bubble.style.fontSize = "0.62rem";
+  if (isPanelFullscreen) {
+    bubble.style.fontSize = "1rem";
+  } else {
+    bubble.style.fontSize = "0.62rem";
+  }
+  
   bubble.style.lineHeight = "1.4";
   bubble.style.textAlign = "left";
   bubble.style.wordBreak = "normal";
@@ -5394,15 +5399,17 @@ let socketsRunOnce = false;
         });
 
         isPanelFullscreen = true;
-        consoleOvermindCognition.style.fontSize = "16px";
       } else {
         // 3. Restore original state
         Object.assign(earnerhelperpanel.style, savedPanelRect);
         isPanelFullscreen = false;
-        consoleOvermindCognition.style.fontSize = "0.62rem";
       }
+      const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      // 1. Update all existing bubbles inside the area container
+      consoleOvermindCognition.querySelectorAll(".bubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
     };
-
 
     
     pbPulseDetailsEarn.onclick = async () => {
