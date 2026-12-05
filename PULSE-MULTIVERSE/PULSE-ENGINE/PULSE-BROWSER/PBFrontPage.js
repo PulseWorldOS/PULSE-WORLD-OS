@@ -6,7 +6,7 @@ let LastHistory = null;
 let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseSnapIndex = 0;
-let StreamModular = false;
+let StreamModular = true;
 let MinimizeStream = false;
 let aiswSize = 0;
 let aisw2Size = 0;
@@ -7241,7 +7241,7 @@ async function openNamedTab(name, url, skip) {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   
-  if (PulseFrame2 && !skip && !StreamModular) {
+  if (PulseFrame2 && !skip && StreamModular) {
     if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
       MinimizeOverride = false;
       PulseStreamingLive = true;
