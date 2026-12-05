@@ -789,17 +789,55 @@ function pwSanitizeMessagesForWebLLM(messages = [], isVisionModel = false) {
   return [{ role: "system", content: mergedSystem }, ...nonSystem];
 }
 
-function pwLooksDegenerateVisionCutoff(text, userPlainPrompt) {
-  const s = String(text || "").trim();
-  if (!s) return true;
-  // Detect degenerate ellipsis collapse ("....." or 1-sentence cutoff ending in "...")
-  if (/\.{4,}\s*$/.test(s)) return true;
-  if (s.length < 180 && /\.{3,}\s*$/.test(s) && String(userPlainPrompt || "").length > 12) return true;
-  if (s.length < 30 && String(userPlainPrompt || "").length > 20) return true;
+let lastAssistantReplyText = "";
+
+function pwNormalizeCompareText(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function pwIsRepeatedAssistantReply(candidate, prevReply, recentTurns = []) {
+  const candNorm = pwNormalizeCompareText(candidate);
+  if (candNorm.length < 36) return false;
+  const comparisons = [];
+  if (prevReply) comparisons.push(prevReply);
+  if (Array.isArray(recentTurns)) {
+    for (const t of recentTurns) {
+      if (t && t.role === "assistant" && t.content) comparisons.push(t.content);
+    }
+  }
+  const candWords = new Set(candNorm.split(" ").filter((w) => w.length > 2));
+  for (const prev of comparisons) {
+    const prevNorm = pwNormalizeCompareText(prev);
+    if (prevNorm.length < 36) continue;
+    if (candNorm === prevNorm) return true;
+    const minLen = Math.min(candNorm.length, prevNorm.length);
+    if (minLen >= 60 && candNorm.slice(0, minLen) === prevNorm.slice(0, minLen)) return true;
+    const prevWords = new Set(prevNorm.split(" ").filter((w) => w.length > 2));
+    if (candWords.size >= 8 && prevWords.size >= 8) {
+      let overlap = 0;
+      for (const w of candWords) if (prevWords.has(w)) overlap++;
+      if (overlap / Math.max(candWords.size, prevWords.size) >= 0.72) return true;
+    }
+  }
   return false;
 }
 
-async function runAsk(id, promptText, sharedContext = "") {
+function pwLooksDegenerateVisionCutoff(text, userPlainPrompt, finishReason = null) {
+  const s = String(text || "").trim();
+  if (!s) return true;
+  // Detect degenerate ellipsis collapse (".....", "...suggesting that in...", or unfinished mid-clause cutoff)
+  if (/\.{4,}\s*$/.test(s)) return true;
+  if (s.length <= 360 && /(\.{3,}|…)\s*$/.test(s) && String(userPlainPrompt || "").length > 6) return true;
+  if (s.length < 30 && String(userPlainPrompt || "").length > 20) return true;
+  if (finishReason === "length" && s.length < 320) return true;
+  return false;
+}
+
+async function runAsk(id, promptText, sharedContext = "", recentTurns = []) {
   if (!enabled) {
     post({
       kind: "reply",
@@ -846,12 +884,17 @@ async function runAsk(id, promptText, sharedContext = "") {
     const isVisionModel = entry.role === "Vision" || /vision/i.test(entry.id || "");
     const isMultimodalPrompt = Array.isArray(promptText);
     const messages = pwSanitizeMessagesForWebLLM(
-      buildOvermindMessages(promptText, entry, { sharedContext }),
+      buildOvermindMessages(promptText, entry, {
+        sharedContext: isMultimodalPrompt ? "" : sharedContext,
+        recentTurns: isMultimodalPrompt ? [] : recentTurns,
+      }),
       isVisionModel
     );
     const isReasoningModel = /Qwen3|DeepSeek-R1/i.test(entry.id || "");
+    // Phi-3.5-vision (_cs4k wasm) uses ~2,557 tokens for a 16-tile HD image out of 4,096 total context,
+    // leaving ~1,450 output tokens; capping multimodal max_tokens at 1400 keeps generation well inside budget.
     const maxTokens = isVisionModel
-      ? 2048
+      ? (isMultimodalPrompt ? 1400 : 2048)
       : isReasoningModel
         ? 6144
         : ((entry.vramMinMB || 0) < 2500 ? 2048 : HIGHER_MAX_TOKENS);
@@ -861,11 +904,11 @@ async function runAsk(id, promptText, sharedContext = "") {
       ? {
           messages,
           max_tokens: maxTokens,
-          temperature: isMultimodalPrompt ? 0.3 : 0.65,
-          top_p: 0.92,
+          temperature: isMultimodalPrompt ? 0.25 : 0.68,
+          top_p: isMultimodalPrompt ? 0.9 : 0.92,
           repetition_penalty: 1.0,
-          presence_penalty: 0.15,
-          frequency_penalty: 0.15,
+          presence_penalty: isMultimodalPrompt ? 0.1 : 0.25,
+          frequency_penalty: isMultimodalPrompt ? 0.1 : 0.25,
           stream: true,
         }
       : {
@@ -881,10 +924,13 @@ async function runAsk(id, promptText, sharedContext = "") {
 
     let fullText = "";
     let lastEmitAt = 0;
+    let finishReason = null;
     phase = "generating";
 
     for await (const chunk of asyncChunks) {
-      const delta = chunk?.choices?.[0]?.delta?.content || "";
+      const choice0 = chunk?.choices?.[0];
+      if (choice0?.finish_reason) finishReason = choice0.finish_reason;
+      const delta = choice0?.delta?.content || "";
       if (delta) {
         fullText += delta;
         const now = Date.now();
@@ -902,24 +948,26 @@ async function runAsk(id, promptText, sharedContext = "") {
       }
     }
 
-    // Auto-recover if Phi-3.5 Vision hit an early "..." / degenerate short cutoff on text chat
+    // Anti-Repeat & Anti-Cutoff Recovery: if any text chat repeats the previous reply verbatim
+    // OR Phi-3.5 Vision cuts off early with "..." / ".....", reset KV cache and regenerate fresh
+    // with ZERO old history so it can NEVER get trapped in a repeating cutoff loop!
     const plainUserQ = extractPromptText(promptText);
-    if (isVisionModel && !isMultimodalPrompt && pwLooksDegenerateVisionCutoff(fullText, plainUserQ)) {
+    const repeatedPrev = !isMultimodalPrompt && pwIsRepeatedAssistantReply(fullText, lastAssistantReplyText, recentTurns);
+    const hitVisionCutoff = isVisionModel && !isMultimodalPrompt && pwLooksDegenerateVisionCutoff(fullText, plainUserQ, finishReason);
+    if (repeatedPrev || hitVisionCutoff) {
       try {
         if (typeof engine.resetChat === "function") await engine.resetChat();
+        const retryMsg = repeatedPrev
+          ? `The user just said: "${plainUserQ}"\n\nReply directly to this new message in fresh, natural wording. Do not repeat any previous apology or answer, and finish every sentence completely.`
+          : `${plainUserQ}\n\nWrite a complete, clear response in full sentences without trailing ellipses.`;
         const retryChunks = await engine.chat.completions.create({
-          messages: [
-            {
-              role: "user",
-              content: `${plainUserQ}\n\nPlease write a complete, clear explanation in full paragraphs without trailing ellipses.`,
-            },
-          ],
+          messages: [{ role: "user", content: retryMsg }],
           max_tokens: 1536,
-          temperature: 0.7,
+          temperature: 0.75,
           top_p: 0.92,
           repetition_penalty: 1.0,
-          presence_penalty: 0.25,
-          frequency_penalty: 0.35,
+          presence_penalty: 0.45,
+          frequency_penalty: 0.45,
           stream: true,
         });
         let retryText = "";
@@ -941,12 +989,21 @@ async function runAsk(id, promptText, sharedContext = "") {
             }
           }
         }
-        if (retryText.trim().length > fullText.trim().length) {
-          fullText = retryText;
+        const retryTrim = retryText.trim();
+        if (
+          retryTrim &&
+          !pwIsRepeatedAssistantReply(retryTrim, lastAssistantReplyText, recentTurns) &&
+          (repeatedPrev || retryTrim.length > fullText.trim().length)
+        ) {
+          fullText = retryTrim;
         }
       } catch (retryErr) {
-        console.warn("[PBHigherAIWorker] Vision cutoff retry failed:", retryErr);
+        console.warn("[PBHigherAIWorker] Repeat/cutoff recovery retry failed:", retryErr);
       }
+    }
+
+    if (isVisionModel && isMultimodalPrompt && finishReason === "length" && fullText.trim().length > 40) {
+      fullText = `${fullText.trim()}\n\n*(Reached Phi-3.5 Vision's 4K context limit — use 🔍 Zoom / Crop on the image preview to zoom into the next section for full detail.)*`;
     }
 
     const split = pwSplitThink(fullText);
@@ -1028,6 +1085,9 @@ async function runAsk(id, promptText, sharedContext = "") {
 
     const clean = pwNormalizeThinkText(fullText).trim();
     if (clean) {
+      if (!isMultimodalPrompt) {
+        lastAssistantReplyText = clean;
+      }
       post({
         kind: "vram_promote",
         loadedModelVramMB: entry.vramMinMB,
@@ -1452,7 +1512,8 @@ self.onmessage = async (event) => {
       const promptId = msg.promptId;
       const promptText = msg.prompt;
       const sharedContext = typeof msg.sharedContext === "string" ? msg.sharedContext : "";
-      const run = queue.then(() => runAsk(promptId, promptText, sharedContext));
+      const recentTurns = Array.isArray(msg.recentTurns) ? msg.recentTurns : [];
+      const run = queue.then(() => runAsk(promptId, promptText, sharedContext, recentTurns));
       queue = run.catch(() => {});
       post({ kind: "rpc", reqId, data: { ok: true, id: promptId } });
       return;

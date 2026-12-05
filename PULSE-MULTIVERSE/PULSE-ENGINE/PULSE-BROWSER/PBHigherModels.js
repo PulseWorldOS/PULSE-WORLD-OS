@@ -897,7 +897,7 @@ export function extractPromptText(rawPrompt) {
   return "";
 }
 
-export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "" } = {}) {
+export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "", recentTurns = [] } = {}) {
   const isMultimodal = Array.isArray(rawPrompt);
   const promptText = isMultimodal
     ? rawPrompt
@@ -910,47 +910,66 @@ export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "" } =
     (isMultimodal && /\b(recreate|re-create|redraw|cartoon|avatar|remix|illustrate)\b/i.test(plainText));
   const isCompactModel = (entry && (entry.vramMinMB || 0) < 2500);
 
-  // Phi-3.5-vision (conv_template: "phi-3-vision") has NO <|system|> role tag in its compiled MLC template.
-  // Passing a huge { role: "system" } wall glues 1000+ raw tokens directly onto <|user|> and causes
-  // Phi-3.5 Vision to cut off after 1 sentence or loop into ".....". Fold a short, clean instruction
-  // directly into the user turn instead!
-  if (isVisionModel) {
-    let visionInstruction;
-    if (wantsReverseSvg) {
-      visionInstruction = entry.systemPrompt || REVERSE_VISION_SVG_PROMPT;
-    } else if (isMultimodal) {
-      visionInstruction = VISION_ANALYSIS_PROMPT;
-    } else {
-      visionInstruction =
-        `You are AI Overmind Prime, a knowledgeable local AI assistant inside PulseBrowser OS (PulseWorld.net). ` +
-        `Today's date is ${new Date().toDateString()}. ` +
-        `Give a clear, thorough, well-structured answer in complete sentences.`;
-      if (sharedContext && typeof sharedContext === "string" && sharedContext.trim()) {
-        const compactCtx = sharedContext.trim().replace(/\.{3,}/g, ".").slice(-360);
-        if (compactCtx) {
-          visionInstruction += `\nRecent context: ${compactCtx}`;
-        }
-      }
+  // Normalize optional structured multi-turn history (clean alternating user/assistant messages,
+  // NEVER truncated with "..." which makes small models echo and stall!)
+  const cleanHistory = [];
+  if (!isMultimodal && Array.isArray(recentTurns) && recentTurns.length > 0) {
+    for (const t of recentTurns.slice(-6)) {
+      if (!t || (t.role !== "user" && t.role !== "assistant")) continue;
+      const txt = String(t.content || "").trim();
+      if (!txt || /(\.{3,}|…)\s*$/.test(txt)) continue;
+      if (cleanHistory.length === 0 && t.role !== "user") continue;
+      if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === t.role) continue;
+      cleanHistory.push({ role: t.role, content: txt });
     }
+    // History before the new user prompt must end with an assistant turn so roles strictly alternate
+    if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === "user") {
+      cleanHistory.pop();
+    }
+  }
 
+  // Phi-3.5-vision (conv_template: "phi-3-vision") has NO <|system|> role tag in its compiled MLC template
+  // and runs with context_window_size = 4096 (~2,557 tokens used by a 16-tile HD image).
+  // 1) For image/receipt prompts: send ONLY a concise vision instruction + image (leaves ~1,490 tokens for output!).
+  // 2) For text chat: use TRUE alternating user/assistant turns (NEVER flat "User: ... -> Reply: '...'" text logs,
+  //    which caused Phi-3.5 to copy-paste old 300-char truncated replies verbatim!).
+  if (isVisionModel) {
     if (isMultimodal) {
+      const visionInstruction = wantsReverseSvg
+        ? (entry.systemPrompt || REVERSE_VISION_SVG_PROMPT)
+        : VISION_ANALYSIS_PROMPT;
       const parts = promptText.map((part) => ({ ...part }));
       const textIdx = parts.findIndex((p) => p && p.type === "text");
       if (textIdx >= 0) {
         parts[textIdx] = {
           ...parts[textIdx],
-          text: `${visionInstruction}\n\nUser request: ${parts[textIdx].text || "Analyze this image."}`,
+          text: `${visionInstruction}\n\n${parts[textIdx].text || "Analyze this image clearly."}`,
         };
       } else {
-        parts.unshift({ type: "text", text: `${visionInstruction}\n\nAnalyze this image.` });
+        parts.unshift({ type: "text", text: `${visionInstruction}\n\nAnalyze this image clearly.` });
       }
       return [{ role: "user", content: parts }];
+    }
+
+    const visionFraming =
+      `You are AI Overmind, a helpful conversational AI inside PulseBrowser OS (PulseWorld.net). ` +
+      `Today is ${new Date().toDateString()}. ` +
+      `Answer the user's latest message directly in complete sentences using fresh wording. Never repeat an earlier reply word for word.`;
+
+    if (cleanHistory.length > 0) {
+      const first = cleanHistory[0];
+      const turns = [
+        { role: "user", content: `${visionFraming}\n\n${first.content}` },
+        ...cleanHistory.slice(1),
+        { role: "user", content: plainText },
+      ];
+      return turns;
     }
 
     return [
       {
         role: "user",
-        content: `${visionInstruction}\n\nUser question: ${plainText}`,
+        content: `${visionFraming}\n\n${plainText}`,
       },
     ];
   }
@@ -984,11 +1003,12 @@ export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "" } =
   - Always respond in full detail without artificial character limits. Keep your private reasoning focused (do not restate these instructions while reasoning), then always deliver your complete spoken answer, adding an overall theme on important messages in brackets and stars (example) [*Ambitious Goals*] afterwards like a notation.`;
 
   if (sharedContext && typeof sharedContext === "string" && sharedContext.trim()) {
-    systemPrompt += `\n\n[SHARED DUAL-AI SESSION CONTEXT (Nano Prime + Higher AI + DeepAgents)]\n${sharedContext.trim()}`;
+    systemPrompt += `\n\n[SHARED DUAL-AI SESSION CONTEXT (Nano Prime + DeepAgents)]\n${sharedContext.trim()}`;
   }
 
   return [
     { role: "system", content: systemPrompt },
+    ...cleanHistory,
     { role: "user", content: promptText }
   ];
 }

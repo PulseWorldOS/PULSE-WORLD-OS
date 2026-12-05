@@ -321,63 +321,126 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     });
   }
 
-  // Integrated TinyPNG-style WebP compression + 512px max dimension scaling
-  async function compressImageTinyPNGStyle(blob, maxDim = 512) {
+  // Apply optional High-Contrast OCR filter on canvas (dramatically sharpens faint thermal receipt ink!)
+  function applyOcrContrastBoost(ctx, w, h) {
+    try {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      let minL = 255;
+      let maxL = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum < minL) minL = lum;
+        if (lum > maxL) maxL = lum;
+      }
+      const span = Math.max(24, maxL - minL);
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        // Stretch dynamic range + slight S-curve so faded ink goes dark and paper stays bright
+        let n = (lum - minL) / span;
+        n = Math.min(1, Math.max(0, (n - 0.5) * 1.45 + 0.5));
+        const v = Math.round(n * 255);
+        d[i] = v;
+        d[i + 1] = v;
+        d[i + 2] = v;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch (_) {}
+  }
+
+  // Render an already-loaded HTMLImageElement into an HD Vision-ready dataUrl
+  // Matches Phi-3.5 Vision's native 336x336 HD crop grid (1344px default; up to 2016px for tall receipts
+  // so narrow receipt text never gets crushed to 3px mush!)
+  async function renderImageForVision(img, {
+    maxDim = 1344,
+    originalBytes = 0,
+    name = "vision-reference.webp",
+    cropRect = null,
+    ocrBoost = false,
+  } = {}) {
+    const sx = cropRect ? Math.max(0, Math.round(cropRect.sx)) : 0;
+    const sy = cropRect ? Math.max(0, Math.round(cropRect.sy)) : 0;
+    const sw = cropRect ? Math.max(1, Math.round(cropRect.sw)) : img.width;
+    const sh = cropRect ? Math.max(1, Math.round(cropRect.sh)) : img.height;
+
+    // For tall vertical receipts/documents (aspect > 1.5), allow up to 2016px height so width stays readable (>=672px)
+    const aspect = sh / Math.max(1, sw);
+    const effectiveMaxDim = aspect > 1.5 && !cropRect ? Math.max(maxDim, 2016) : maxDim;
+    const scale = Math.min(1, effectiveMaxDim / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: ocrBoost });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    if (ocrBoost) {
+      applyOcrContrastBoost(ctx, w, h);
+    }
+
+    const mime = ocrBoost ? "image/png" : "image/webp";
+    const quality = ocrBoost ? undefined : 0.92;
+    return new Promise((resolve) => {
+      canvas.toBlob(
+        async (compressed) => {
+          const finalBlob = compressed || null;
+          const dataUrl = finalBlob ? await blobToDataUrl(finalBlob) : canvas.toDataURL(mime, quality);
+          const compressedBytes = finalBlob ? finalBlob.size : Math.round((dataUrl.length * 3) / 4);
+          const savedPct =
+            originalBytes > 0
+              ? Math.max(0, Math.round((1 - compressedBytes / originalBytes) * 100))
+              : 0;
+          resolve({
+            blob: finalBlob,
+            dataUrl,
+            width: w,
+            height: h,
+            originalBytes,
+            compressedBytes,
+            savedPct,
+            name,
+            ocrBoost,
+          });
+        },
+        mime,
+        quality
+      );
+    });
+  }
+
+  // Integrated HD Vision compression (1344px / 2016px tall receipt preservation — replaces old 512px blur!)
+  async function compressImageTinyPNGStyle(blob, maxDim = 1344, opts = {}) {
     return new Promise((resolve) => {
       const objectUrl = URL.createObjectURL(blob);
       const img = new Image();
 
-      img.onload = () => {
+      img.onload = async () => {
         URL.revokeObjectURL(objectUrl);
         try {
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const w = Math.round(img.width * scale);
-          const h = Math.round(img.height * scale);
-
-          const canvas = document.createElement("canvas");
-          canvas.width = w;
-          canvas.height = h;
-
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(img, 0, 0, w, h);
-
-          canvas.toBlob(
-            async (compressed) => {
-              const finalBlob = compressed || blob;
-              const dataUrl = await blobToDataUrl(finalBlob);
-              const savedPct =
-                blob.size > 0
-                  ? Math.max(0, Math.round((1 - finalBlob.size / blob.size) * 100))
-                  : 0;
-
-              resolve({
-                blob: finalBlob,
-                dataUrl,
-                width: w,
-                height: h,
-                originalBytes: blob.size,
-                compressedBytes: finalBlob.size,
-                savedPct,
-                name: blob.name || "vision-reference.webp",
-              });
-            },
-            "image/webp",
-            0.82
-          );
+          const rendered = await renderImageForVision(img, {
+            maxDim,
+            originalBytes: blob.size,
+            name: blob.name || "vision-reference.webp",
+            ocrBoost: Boolean(opts.ocrBoost),
+          });
+          resolve({ ...rendered, sourceImg: img });
         } catch (err) {
-          console.warn("Compression failed, fallback to original blob:", err);
-          blobToDataUrl(blob).then((dataUrl) =>
-            resolve({
-              blob,
-              dataUrl,
-              width: img.width || 512,
-              height: img.height || 512,
-              originalBytes: blob.size,
-              compressedBytes: blob.size,
-              savedPct: 0,
-              name: blob.name || "vision-reference",
-            })
-          );
+          console.warn("HD Vision render failed, fallback to original blob:", err);
+          const dataUrl = await blobToDataUrl(blob);
+          resolve({
+            blob,
+            dataUrl,
+            width: img.width || 1024,
+            height: img.height || 1024,
+            originalBytes: blob.size,
+            compressedBytes: blob.size,
+            savedPct: 0,
+            name: blob.name || "vision-reference",
+            sourceImg: img,
+          });
         }
       };
 
@@ -388,12 +451,13 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
           resolve({
             blob,
             dataUrl,
-            width: 512,
-            height: 512,
+            width: 1024,
+            height: 1024,
             originalBytes: blob.size,
             compressedBytes: blob.size,
             savedPct: 0,
             name: blob.name || "vision-reference",
+            sourceImg: null,
           })
         );
       };
@@ -402,64 +466,254 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     });
   }
 
-  // Track user's chosen vision mode: 'ask' | 'recreate' | 'analyze'
+  // Track user's chosen vision mode: 'ask' | 'recreate' | 'analyze' | 'receipt'
   let visionMode = "ask";
+  let pendingVisionSourceImg = null;
+  let pendingVisionMeta = { name: "vision-reference", originalBytes: 0, zoomLabel: "", ocrBoost: false };
+
+  function updateVisionPreviewMeta(result) {
+    if (thumbEl) thumbEl.src = result.dataUrl;
+    if (!metaEl) return;
+    const savingsBadge =
+      result.savedPct > 0
+        ? ` • ${formatBytes(result.originalBytes)} → ${formatBytes(result.compressedBytes)} (-${result.savedPct}%)`
+        : "";
+    const extraTags = [
+      pendingVisionMeta.zoomLabel ? `🔍 ${pendingVisionMeta.zoomLabel}` : "",
+      result.ocrBoost ? "🧾 OCR" : "",
+    ]
+      .filter(Boolean)
+      .join(" • ");
+    const tagSuffix = extraTags ? ` • ${extraTags}` : "";
+
+    const pillStyle = (active, color) =>
+      `cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid ${color}; background:${active ? color : "transparent"}; color:${active ? "#000" : color}; font-weight:${active ? "700" : "400"};`;
+
+    metaEl.innerHTML = `
+      <span>👁️ ${escapeHTML(result.name)} (${result.width}×${result.height}${savingsBadge}${tagSuffix})</span>
+      <span style="margin-left:8px; display:inline-flex; flex-wrap:wrap; gap:4px;">
+        <button type="button" id="pvModeZoom" title="Zoom & crop right onto small text or receipt lines for sharper AI reading" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #fbbf24; background:rgba(251,191,36,0.14); color:#fde68a;">🔍 Zoom / Crop</button>
+        <button type="button" id="pvModeReceipt" title="Auto-contrast OCR boost + structured receipt reader" style="${pillStyle(visionMode === "receipt", "#5dff9e")}">🧾 Read Receipt</button>
+        <button type="button" id="pvModeAnalyze" style="${pillStyle(visionMode === "analyze", "#00c8ff")}">📋 Normal Vision</button>
+        <button type="button" id="pvModeRecreate" style="${pillStyle(visionMode === "recreate", "#00ffc8")}">🎨 Recreate SVG</button>
+      </span>
+    `;
+
+    const btnZoom = document.getElementById("pvModeZoom");
+    const btnReceipt = document.getElementById("pvModeReceipt");
+    const btnAnalyze = document.getElementById("pvModeAnalyze");
+    const btnRecreate = document.getElementById("pvModeRecreate");
+
+    if (btnZoom) {
+      btnZoom.onclick = () => openVisionZoomCropModal();
+    }
+    if (btnReceipt) {
+      btnReceipt.onclick = async () => {
+        visionMode = "receipt";
+        if (pendingVisionSourceImg && !pendingVisionMeta.ocrBoost) {
+          const boosted = await renderImageForVision(pendingVisionSourceImg, {
+            maxDim: 1344,
+            originalBytes: pendingVisionMeta.originalBytes,
+            name: pendingVisionMeta.name,
+            ocrBoost: true,
+          });
+          pendingVisionDataUrl = boosted.dataUrl;
+          pendingVisionMeta.ocrBoost = true;
+          updateVisionPreviewMeta(boosted);
+        } else {
+          updateVisionPreviewMeta({ ...result, ocrBoost: pendingVisionMeta.ocrBoost });
+        }
+        textInput.placeholder = "Press Send to transcribe this receipt (or click 🔍 Zoom / Crop to focus on small print)...";
+        textInput.focus();
+      };
+    }
+    if (btnRecreate) {
+      btnRecreate.onclick = () => {
+        visionMode = "recreate";
+        updateVisionPreviewMeta(result);
+        textInput.placeholder = "Optional style notes, or press Send to recreate as SVG...";
+        textInput.focus();
+      };
+    }
+    if (btnAnalyze) {
+      btnAnalyze.onclick = () => {
+        visionMode = "analyze";
+        updateVisionPreviewMeta(result);
+        textInput.placeholder = "Ask anything about this image (e.g. 'create a list of items')...";
+        textInput.focus();
+      };
+    }
+  }
+
+  // Interactive Zoom / Crop + OCR Contrast modal so user can zoom straight into tiny receipt lines!
+  function openVisionZoomCropModal() {
+    if (!pendingVisionSourceImg) return;
+    const existing = document.getElementById("pwVisionZoomModal");
+    if (existing) existing.remove();
+
+    const img = pendingVisionSourceImg;
+    const overlay = document.createElement("div");
+    overlay.id = "pwVisionZoomModal";
+    overlay.style.cssText =
+      "position:fixed; inset:0; z-index:2147483640; background:rgba(3,9,18,0.88); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;";
+
+    const box = document.createElement("div");
+    box.style.cssText =
+      "width:min(680px,96vw); background:#071324; border:1px solid #00c8ff; border-radius:12px; padding:12px 14px; color:#e6f7ff; font-family:system-ui,sans-serif; box-shadow:0 18px 50px rgba(0,0,0,0.65);";
+    box.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:13px; color:#00ffc8;">🔍 Zoom & Crop for Phi-3.5 Vision (Drag image to pan)</strong>
+        <button type="button" id="pwZoomCloseBtn" style="cursor:pointer; background:transparent; border:1px solid #355a7c; color:#bfefff; border-radius:5px; padding:2px 8px; font-size:12px;">✕ Close</button>
+      </div>
+      <div style="position:relative; width:100%; height:360px; background:#02060d; border:1px solid #1e3b5a; border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center;">
+        <canvas id="pwZoomCanvas" width="640" height="360" style="width:100%; height:100%; cursor:grab; display:block;"></canvas>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-top:10px; font-size:12px;">
+        <label style="display:flex; align-items:center; gap:6px;">
+          <span>Zoom:</span>
+          <input id="pwZoomSlider" type="range" min="1" max="4" step="0.1" value="1.8" style="width:140px;" />
+          <span id="pwZoomVal" style="color:#00ffc8; min-width:34px;">1.8x</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+          <input id="pwZoomOcrToggle" type="checkbox" ${pendingVisionMeta.ocrBoost ? "checked" : ""} />
+          <span>🧾 High-Contrast OCR Boost</span>
+        </label>
+        <div style="display:flex; gap:6px;">
+          <button type="button" id="pwZoomResetBtn" style="cursor:pointer; background:#0c2238; border:1px solid #38bdf8; color:#d6f2ff; border-radius:5px; padding:4px 9px; font-size:12px;">Reset</button>
+          <button type="button" id="pwZoomApplyBtn" style="cursor:pointer; background:#00ffc8; border:1px solid #00ffc8; color:#04101c; font-weight:700; border-radius:5px; padding:4px 12px; font-size:12px;">✅ Apply Zoom Crop</button>
+        </div>
+      </div>
+    `;
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    const canvas = document.getElementById("pwZoomCanvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const slider = document.getElementById("pwZoomSlider");
+    const valEl = document.getElementById("pwZoomVal");
+    const ocrToggle = document.getElementById("pwZoomOcrToggle");
+
+    let zoom = parseFloat(slider.value) || 1.8;
+    let panX = 0.5; // normalized center 0..1
+    let panY = 0.5;
+    let dragging = false;
+    let lastClientX = 0;
+    let lastClientY = 0;
+
+    function getCropRect() {
+      const viewW = img.width / zoom;
+      const viewH = img.height / zoom;
+      const sx = Math.max(0, Math.min(img.width - viewW, panX * img.width - viewW / 2));
+      const sy = Math.max(0, Math.min(img.height - viewH, panY * img.height - viewH / 2));
+      return { sx, sy, sw: viewW, sh: viewH };
+    }
+
+    function drawPreview() {
+      const rect = getCropRect();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const fit = Math.min(canvas.width / rect.sw, canvas.height / rect.sh);
+      const dw = Math.round(rect.sw * fit);
+      const dh = Math.round(rect.sh * fit);
+      const dx = Math.round((canvas.width - dw) / 2);
+      const dy = Math.round((canvas.height - dh) / 2);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, dx, dy, dw, dh);
+      if (ocrToggle.checked) {
+        applyOcrContrastBoost(ctx, canvas.width, canvas.height);
+      }
+      valEl.textContent = `${zoom.toFixed(1)}x`;
+    }
+
+    const onMouseMove = (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastClientX;
+      const dy = e.clientY - lastClientY;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      panX = Math.max(0, Math.min(1, panX - dx / (canvas.clientWidth * zoom)));
+      panY = Math.max(0, Math.min(1, panY - dy / (canvas.clientHeight * zoom)));
+      drawPreview();
+    };
+    const onMouseUp = () => {
+      dragging = false;
+      canvas.style.cursor = "grab";
+    };
+    function closeModal() {
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      overlay.remove();
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      dragging = true;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      canvas.style.cursor = "grabbing";
+    });
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoom = Math.max(1, Math.min(4, zoom + (e.deltaY < 0 ? 0.2 : -0.2)));
+      slider.value = String(zoom.toFixed(1));
+      drawPreview();
+    }, { passive: false });
+
+    slider.oninput = () => {
+      zoom = parseFloat(slider.value) || 1;
+      drawPreview();
+    };
+    ocrToggle.onchange = drawPreview;
+    document.getElementById("pwZoomResetBtn").onclick = () => {
+      zoom = 1;
+      panX = 0.5;
+      panY = 0.5;
+      slider.value = "1";
+      ocrToggle.checked = false;
+      drawPreview();
+    };
+    document.getElementById("pwZoomCloseBtn").onclick = closeModal;
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeModal();
+    });
+
+    document.getElementById("pwZoomApplyBtn").onclick = async () => {
+      const rect = getCropRect();
+      const ocrOn = Boolean(ocrToggle.checked);
+      const rendered = await renderImageForVision(img, {
+        maxDim: 1344,
+        originalBytes: pendingVisionMeta.originalBytes,
+        name: pendingVisionMeta.name,
+        cropRect: rect,
+        ocrBoost: ocrOn,
+      });
+      pendingVisionDataUrl = rendered.dataUrl;
+      pendingVisionMeta.zoomLabel = zoom > 1.05 ? `${zoom.toFixed(1)}x` : "";
+      pendingVisionMeta.ocrBoost = ocrOn;
+      if (ocrOn && visionMode === "ask") visionMode = "receipt";
+      updateVisionPreviewMeta(rendered);
+      closeModal();
+    };
+
+    drawPreview();
+  }
 
   async function handleImageFile(file) {
     if (!file || !file.type.startsWith("image/")) return;
     try {
-      const result = await compressImageTinyPNGStyle(file, 512);
+      const result = await compressImageTinyPNGStyle(file, 1344);
       pendingVisionDataUrl = result.dataUrl;
+      pendingVisionSourceImg = result.sourceImg || null;
+      pendingVisionMeta = {
+        name: result.name,
+        originalBytes: result.originalBytes,
+        zoomLabel: "",
+        ocrBoost: false,
+      };
       visionMode = "ask"; // Reset to ask/auto-detect on new upload
 
-      if (thumbEl) thumbEl.src = result.dataUrl;
-      if (metaEl) {
-        const savingsBadge =
-          result.savedPct > 0
-            ? ` • ${formatBytes(result.originalBytes)} → ${formatBytes(
-                result.compressedBytes
-              )} (-${result.savedPct}%)`
-            : "";
-        metaEl.innerHTML = `
-          <span>👁️ ${result.name} (${result.width}×${result.height}${savingsBadge})</span>
-          <span style="margin-left:8px; display:inline-flex; gap:4px;">
-            <button type="button" id="pvModeRecreate" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #00ffc8; background:transparent; color:#00ffc8;">🎨 Recreate SVG</button>
-            <button type="button" id="pvModeAnalyze" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #00c8ff; background:transparent; color:#00c8ff;">📋 Normal Vision</button>
-          </span>
-        `;
-
-        // Wire up instant 1-click mode pills in the preview strip
-        const btnRecreate = document.getElementById("pvModeRecreate");
-        const btnAnalyze = document.getElementById("pvModeAnalyze");
-
-        if (btnRecreate) {
-          btnRecreate.onclick = () => {
-            visionMode = "recreate";
-            btnRecreate.style.background = "#00ffc8";
-            btnRecreate.style.color = "#000";
-            if (btnAnalyze) {
-              btnAnalyze.style.background = "transparent";
-              btnAnalyze.style.color = "#00c8ff";
-            }
-            textInput.placeholder = "Optional style notes, or press Send to recreate as SVG...";
-            textInput.focus();
-          };
-        }
-
-        if (btnAnalyze) {
-          btnAnalyze.onclick = () => {
-            visionMode = "analyze";
-            btnAnalyze.style.background = "#00c8ff";
-            btnAnalyze.style.color = "#000";
-            if (btnRecreate) {
-              btnRecreate.style.background = "transparent";
-              btnRecreate.style.color = "#00ffc8";
-            }
-            textInput.placeholder = "Ask anything about this image (e.g. 'create a list of items')...";
-            textInput.focus();
-          };
-        }
-      }
+      updateVisionPreviewMeta(result);
 
       if (previewStrip) previewStrip.style.display = "flex";
       attachBtn.style.borderColor = "#5dff9e";
@@ -467,7 +721,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
       if (!textInput.value.trim()) {
         textInput.placeholder =
-          "Ask a question (e.g. 'make a list'), pick a mode above, or press Send...";
+          "Ask a question (e.g. 'read this receipt'), click 🔍 Zoom / Crop, or pick a mode above...";
       }
     } catch (err) {
       console.warn("Vision image load failed:", err);
@@ -476,6 +730,8 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
   function clearVisionAttachment() {
     pendingVisionDataUrl = null;
+    pendingVisionSourceImg = null;
+    pendingVisionMeta = { name: "vision-reference", originalBytes: 0, zoomLabel: "", ocrBoost: false };
     visionMode = "ask";
     fileInput.value = "";
     if (thumbEl) thumbEl.src = "";
@@ -526,6 +782,12 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     );
   }
 
+  function isReceiptIntent(text) {
+    return /\b(receipt|invoice|bill|subtotal|total|line items|transcribe|read this|prices)\b/i.test(
+      text
+    );
+  }
+
   // Call this inside your Send handler to build the WebLLM multimodal message!
   window.getPulseVisionPayload = function (userText, { consume = true } = {}) {
     const rawText = (userText || "").trim();
@@ -546,12 +808,16 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
           needsClarification: true,
           mode: "ask",
           promptUserMessage:
-            "I see your image! Would you like me to **recreate this image** as a stylized `<svg>` graphic, or do a **normal vision task** (like listing items or answering questions about it)?",
+            "I see your image! Click **🧾 Read Receipt**, **🔍 Zoom / Crop** (for tiny print), **📋 Normal Vision**, or **🎨 Recreate SVG** above — or type what you want me to read or do.",
           imageUrl,
           content: null,
         };
       }
-      resolvedMode = isRecreationIntent(rawText) ? "recreate" : "analyze";
+      resolvedMode = isRecreationIntent(rawText)
+        ? "recreate"
+        : isReceiptIntent(rawText)
+          ? "receipt"
+          : "analyze";
     }
 
     // Build the final prompt based on resolved mode
@@ -559,6 +825,9 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     if (resolvedMode === "recreate") {
       const styleNote = rawText ? ` Additional instructions: ${rawText}` : "";
       finalPrompt = `Analyze this image and construct a stylized cartoon identity avatar or recreated illustration as a self-contained <svg>.${styleNote}`;
+    } else if (resolvedMode === "receipt") {
+      const extra = rawText ? ` User note: ${rawText}` : "";
+      finalPrompt = `Read this receipt carefully from top to bottom. List the store name, date, every readable line item with its price, subtotal, tax, and final total in clean markdown. If a line is blurry, mark it [unclear] instead of guessing.${extra}`;
     } else {
       // Normal vision mode: pass the user's exact request (e.g., "create a list") straight to Phi Vision
       finalPrompt = rawText || "Describe what you see in this image in detail.";
@@ -577,6 +846,8 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
       ],
     };
   };
+  window.openPulseVisionZoomModal = openVisionZoomCropModal;
+  window.compressPulseVisionImage = compressImageTinyPNGStyle;
 })();
 
 function pulsepalSpeak(message) {

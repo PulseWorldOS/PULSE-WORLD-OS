@@ -1710,7 +1710,7 @@ const SHARED_AI_CONTEXT_MAX_ENTRIES = 16;
 let sharedAIContextEntries = [];
 let sharedAIContextLoaded = false;
 
-function stripThinkAndHtmlForContext(rawText, maxLen = 280) {
+function stripThinkAndHtmlForContext(rawText, maxLen = 420) {
   if (Array.isArray(rawText)) {
     rawText = rawText
       .map((p) => (typeof p === "string" ? p : p?.type === "text" ? p.text : p?.type === "image_url" ? "[Image Attached]" : ""))
@@ -1724,13 +1724,70 @@ function stripThinkAndHtmlForContext(rawText, maxLen = 280) {
     .replace(/\s+/g, " ")
     .trim();
   if (clean.length <= maxLen) return clean;
-  return clean.slice(0, maxLen - 1).trimEnd() + "…";
+  // Never slice mid-word with "..." (trailing ellipsis teaches small local models like Phi-3.5 to cut off and echo "...")!
+  const cut = clean.slice(0, maxLen);
+  const lastSentence = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  if (lastSentence >= Math.floor(maxLen * 0.45)) {
+    return cut.slice(0, lastSentence + 1).trim();
+  }
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).replace(/[.,;:\s…]+$/, "").trim();
+}
+
+function normalizeForEchoCompare(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isPoisonedOrDuplicateAssistantReply(assistantText, existingEntries = []) {
+  const s = String(assistantText || "").trim();
+  if (!s) return true;
+  // Reject truncated ellipsis-cutoff replies ("...suggesting that in..." / ".....") so they never poison future turns
+  if (/(\.{3,}|…)\s*$/.test(s)) return true;
+  const norm = normalizeForEchoCompare(s);
+  if (!norm) return true;
+  const recent = existingEntries.slice(-4);
+  for (const prev of recent) {
+    const prevNorm = normalizeForEchoCompare(prev?.assistantText || "");
+    if (!prevNorm) continue;
+    if (norm === prevNorm) return true;
+    const minLen = Math.min(norm.length, prevNorm.length);
+    if (minLen >= 60 && norm.slice(0, minLen) === prevNorm.slice(0, minLen)) return true;
+    const aWords = new Set(norm.split(" ").filter((w) => w.length > 2));
+    const bWords = new Set(prevNorm.split(" ").filter((w) => w.length > 2));
+    if (aWords.size >= 8 && bWords.size >= 8) {
+      let overlap = 0;
+      for (const w of aWords) if (bWords.has(w)) overlap++;
+      if (overlap / Math.max(aWords.size, bWords.size) >= 0.78) return true;
+    }
+  }
+  return false;
+}
+
+function scrubSharedAIContextEntries(entries = []) {
+  if (!Array.isArray(entries)) return [];
+  const cleaned = [];
+  for (const e of entries) {
+    if (!e || typeof e !== "object") continue;
+    const asst = String(e.assistantText || "").trim();
+    if (!asst || isPoisonedOrDuplicateAssistantReply(asst, cleaned)) continue;
+    cleaned.push(e);
+  }
+  return cleaned.slice(-SHARED_AI_CONTEXT_MAX_ENTRIES);
 }
 
 const sharedAIContextInitPromise = new Promise((resolve) => {
   chrome.storage.local.get([SHARED_AI_CONTEXT_STORAGE_KEY], (res) => {
     if (!chrome.runtime.lastError && Array.isArray(res?.[SHARED_AI_CONTEXT_STORAGE_KEY])) {
-      sharedAIContextEntries = res[SHARED_AI_CONTEXT_STORAGE_KEY].slice(-SHARED_AI_CONTEXT_MAX_ENTRIES);
+      const rawList = res[SHARED_AI_CONTEXT_STORAGE_KEY];
+      sharedAIContextEntries = scrubSharedAIContextEntries(rawList);
+      // Persist cleaned list immediately if legacy poisoned/repeated entries were purged
+      if (sharedAIContextEntries.length !== rawList.length) {
+        safeStorageSet({ [SHARED_AI_CONTEXT_STORAGE_KEY]: sharedAIContextEntries });
+      }
     }
     sharedAIContextLoaded = true;
     resolve();
@@ -1738,11 +1795,12 @@ const sharedAIContextInitPromise = new Promise((resolve) => {
 });
 
 function appendSharedAIContext({ source = "higher", modelLabel = "", userText = "", assistantText = "", meta = null } = {}) {
-  const cleanUser = stripThinkAndHtmlForContext(userText, 180);
-  const cleanAssistant = stripThinkAndHtmlForContext(assistantText, 300);
-  // Never persist empty turns or automatic startup greetings
+  const cleanUser = stripThinkAndHtmlForContext(userText, 220);
+  const cleanAssistant = stripThinkAndHtmlForContext(assistantText, 420);
+  // Never persist empty turns, automatic startup greetings, or poisoned/repeated cutoff echoes
   if (!cleanUser && source !== "deepagent") return null;
   if (!cleanAssistant) return null;
+  if (isPoisonedOrDuplicateAssistantReply(assistantText, sharedAIContextEntries)) return null;
 
   const entry = {
     id: `ctx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1753,12 +1811,6 @@ function appendSharedAIContext({ source = "higher", modelLabel = "", userText = 
     meta: meta || undefined,
     ts: Date.now(),
   };
-
-  // Deduplicate immediate identical updates
-  const prev = sharedAIContextEntries[sharedAIContextEntries.length - 1];
-  if (prev && prev.source === entry.source && prev.userText === entry.userText && prev.assistantText === entry.assistantText) {
-    return prev;
-  }
 
   sharedAIContextEntries.push(entry);
   if (sharedAIContextEntries.length > SHARED_AI_CONTEXT_MAX_ENTRIES) {
@@ -1775,6 +1827,24 @@ function appendSharedAIContext({ source = "higher", modelLabel = "", userText = 
   } catch (_) {}
 
   return entry;
+}
+
+function buildRecentChatTurns(entries = sharedAIContextEntries, { maxTurns = 3, maxTurnChars = 340 } = {}) {
+  if (!Array.isArray(entries) || entries.length === 0) return [];
+  const cleanEntries = scrubSharedAIContextEntries(entries).filter(
+    (e) => e.source === "higher" && e.userText && e.assistantText && !/\[Image Attached\]/i.test(e.userText)
+  );
+  const picked = cleanEntries.slice(-maxTurns);
+  const turns = [];
+  for (const e of picked) {
+    const u = stripThinkAndHtmlForContext(e.userText, 200);
+    const a = stripThinkAndHtmlForContext(e.assistantText, maxTurnChars);
+    if (u && a) {
+      turns.push({ role: "user", content: u });
+      turns.push({ role: "assistant", content: a });
+    }
+  }
+  return turns;
 }
 
 function formatSharedAIContext(entries = sharedAIContextEntries, { sinceTs = 0, excludeSource = null, maxChars = 1800 } = {}) {
@@ -2072,12 +2142,18 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
 
   // Prefer the dedicated Offscreen + Web Worker AI host (isolated from SW & Earner)
   await sharedAIContextInitPromise;
-  const sharedContextBlock = formatSharedAIContext(sharedAIContextEntries, { maxChars: 1800 });
+  const isMultimodalRequest = Array.isArray(MyLowerIntellect);
+  // For multimodal image/receipt calls, NEVER inject unrelated past text chatter (preserves full 4K vision KV-cache!)
+  const recentTurns = isMultimodalRequest ? [] : buildRecentChatTurns(sharedAIContextEntries, { maxTurns: 3, maxTurnChars: 340 });
+  const sharedContextBlock = isMultimodalRequest
+    ? ""
+    : formatSharedAIContext(sharedAIContextEntries, { excludeSource: "higher", maxChars: 900 });
   if (canUseHigherOffscreen()) {
     const offscreenRes = await sendToOffscreenAI("ask", {
       promptId: id,
       prompt: MyLowerIntellect || null,
       sharedContext: sharedContextBlock,
+      recentTurns,
       hydrateState: {
         enabled: higherEnabled,
         userDisabled: higherUserDisabled,
@@ -2107,8 +2183,12 @@ async function runHigherAI(MyLowerIntellect, id) {
     const modelKey = higherActiveModelKey || HIGHER_DEFAULT_KEY;
     const entry = HIGHER_MODELS[modelKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
     await sharedAIContextInitPromise;
-    const sharedContextBlock = formatSharedAIContext(sharedAIContextEntries, { maxChars: 1800 });
-    const messages = buildOvermindMessages(MyLowerIntellect, entry, { sharedContext: sharedContextBlock });
+    const isMultimodalRequest = Array.isArray(MyLowerIntellect);
+    const recentTurns = isMultimodalRequest ? [] : buildRecentChatTurns(sharedAIContextEntries, { maxTurns: 3, maxTurnChars: 340 });
+    const sharedContextBlock = isMultimodalRequest
+      ? ""
+      : formatSharedAIContext(sharedAIContextEntries, { excludeSource: "higher", maxChars: 900 });
+    const messages = buildOvermindMessages(MyLowerIntellect, entry, { sharedContext: sharedContextBlock, recentTurns });
     const maxTokens = (entry.vramMinMB || 0) < 2500 ? 1024 : HIGHER_MAX_TOKENS;
 
     const asyncChunks = await engine.chat.completions.create({

@@ -2020,6 +2020,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           promptId: msg.promptId,
           prompt: msg.prompt,
           sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
+          recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
         });
         sendResponse(res);
         return;
