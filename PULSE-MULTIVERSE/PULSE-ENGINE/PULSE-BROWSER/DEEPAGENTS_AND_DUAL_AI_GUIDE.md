@@ -28,8 +28,8 @@ Chrome extensions cannot load raw npm package names directly. We added a repeata
 - **Entry file:** `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/src/deepagent-vendor-entry.js`
 - **Build script:** `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/build-deepagent.mjs`
 - **Output bundle:** `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/PBDeepAgentBundle.js` (also synced to `OVERMIND-PRIMES/PBDeepAgentBundle.js`)
-- **Unified local-model tool calling:** Removed conflicting `<tool_call>` vs `{"tool_calls":...}` system prompts between `PBHigherAI.js` and `PBHigherAIWorker.js`, compacted tool schemas for 3B to 8B models (like Phi-3.5 Vision), and added a resilient JSON repair parser so minor formatting quirks never leak raw `{"tool_calls":...}` into chat or leave tasks stuck at `pending`.
-- **Interactive Swarm Tasks & Virtual Files Viewer:** Every file created by `write_file` (like `/notes.md`) is persisted to `chrome.storage.local` (`pulseSwarmFiles_v1`) and rendered directly inside the Overmind chat window with one-click **Copy** and **Download** buttons.
+- **Unified, loop-proof local-model tool calling:** Removed conflicting `<tool_call>` vs `{"tool_calls":...}` system prompts between `PBHigherAI.js` and `PBHigherAIWorker.js`, compacted tool schemas for 3B to 8B models (like Phi-3.5 Vision), normalized common parameter aliases (`path` to `file_path`, `text` to `content`, `done` to `complete`), added resilient JSON repair plus a duplicate-call loop-breaker so small models never hit `Recursion limit of 18`, and auto-saved requested files like `/notes.md` while completing finished tasks.
+- **Interactive Swarm Tasks, Virtual Files & "Which AI Did What" Viewer:** Every virtual file created by `write_file` (like `/notes.md`) is persisted in `chrome.storage.local` (`pulseSwarmFiles_v1`), and every AI execution step is logged to `pulseSwarmReports_v1`. Results render directly inside the Overmind chat panel with **AI Participants**, a step-by-step **Which AI Did What** report, **Swarm Tasks** with **Clear Tasks**, and **Virtual Files** with one-click **Copy**, **Download**, and **Clear Files** buttons.
 - **Rebuild command (run anytime you upgrade npm packages):**
   ```bash
   npm run build:deepagent
@@ -44,7 +44,7 @@ Chrome extensions cannot load raw npm package names directly. We added a repeata
 - **Circular TDZ & `_EVOLUTION` v33 CoreMemory boot warnings fixed:** `PULSE-CORE-GOVERNOR.js`, `PULSE-CORE-MEMORY.js`, and the `_EVOLUTION` v33 organs (`Memory`, `Router`, `Impulse`, `Icons`, `Animations`, `Styles`, `Brain`, `Code`, `AIConsole`) now dynamically resolve `PulseCoreMemory`, guard early-boot `CNS.emitImpulse` and `Evolution.getBootPath` calls, and preserve `https://` URLs in `PULSE-PROTOCOL-PORTS.js` and `PULSE-PROTOCOL-PULSE.js`.
 - **UTF-8 & large binary persistence fixed:** `encodeToBinary` / `decodeFromBinary` now use `TextEncoder` / `TextDecoder` with lossless `Uint8Array` / `Set` serialization and chunked base64 encoding.
 - **Service Worker stats, layout & dynamic iframes fixed:** `GET_CACHE_LIST` in `PBCompanion.js` now excludes WebLLM model caches from the Service Worker panel, accurately reports `Multiverse Size`, `First`, and `Last` entries with zero `Infinity KB`, `PBFrontPage.html` uses `overflow: clip` so focus/overflow never pushes the background or left panel off-screen, and `CheckEarnState()` safely tracks dynamically spawned `PulseEarner2Frame` and `PulseEarner3Frame` iframes.
-- **Fast, Trusted-Types-safe Inner HUD:** `PBContent.js` renders local `PageReady` and `PageLoad` stats immediately on `DOMContentLoaded`, `load`, and `pageshow` (BFCache instant restore), fetching SW stats in parallel instead of waiting 3 to 4 seconds.
+- **Fast, Trusted-Types-safe Inner HUD with 1st DOM Lock:** `PBContent.js` renders immediately on `DOMContentLoaded`, `load`, and `pageshow` (BFCache instant restore) with parallel SW lookups. `PageReady` locks cleanly onto your **1st DOM** (`domInteractive`, around 300 to 400ms on PulseWorld) so it never jumps up when late modules run, while a clean secondary **2nd DOM** line right underneath reports when both DOM layers and ESM modules finish.
 - **Supabase Admin read cap:** `PULSE-SERVER/NETLIFY/PULSE-SERVER-SQL.js` strips oversized base64 blobs on `action: "read"` so responses never exceed Netlify's 6 MB payload limit.
 - **Multiverse bundles rebuilt:** Run `npm run build:multiverse` anytime you edit files inside `PULSE-MULTIVERSE/`.
 
@@ -102,7 +102,7 @@ await window.clearPulseSharedContext();
 
 ## 3. Built-In Swarm Tools Available Out of the Box
 
-Inside `PULSE-BROWSER/PBHigherAI.js`, every DeepAgent automatically gets 4 built-in tools (plus DeepAgents' built-in virtual file tools like `write_file`, `read_file`, and `ls`):
+Inside `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/PBHigherAI.js`, every DeepAgent automatically gets 4 built-in tools (plus DeepAgents' built-in virtual file tools like `write_file`, `read_file`, and `ls`):
 
 1. **`list_registered_models`**
    Returns all 7 Gemini Nano profiles (`nano-default`, `nano-fast`, `nano-precise`, `nano-creative`, `nano-coder`, `nano-planner`, `nano-summarizer`), all registered WebLLM models, Chrome Nano availability, and detected GPU VRAM/tier.
@@ -117,10 +117,10 @@ Inside `PULSE-BROWSER/PBHigherAI.js`, every DeepAgent automatically gets 4 built
 
 ## 4. How to Add Your Own Tools & Expand Into Your 12-AI Jury
 
-All DeepAgent tools live in `PULSE-BROWSER/PBHigherAI.js` right next to `DEFAULT_SWARM_TOOLS`.
+All DeepAgent tools live in `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/PBHigherAI.js` right next to `DEFAULT_SWARM_TOOLS`.
 
 ### Adding a New Custom Tool
-1. Open `PULSE-BROWSER/PBHigherAI.js`.
+1. Open `PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/PBHigherAI.js`.
 2. Define a new tool using `tool(...)` and `z.object(...)`:
    ```js
    const scoreJuryVerdictTool = tool(
@@ -174,8 +174,8 @@ await window.runPulseDeepAgent([
 1. Pull latest `main` in your local `PULSE-WORLD-OS` folder.
 2. Open `chrome://extensions` and click the **Reload** icon on **PulseBrowser OS [Console]** (important so Chrome picks up the updated `manifest.json` CSP with `data:` in `connect-src`).
 3. Open a new tab (`PBFrontPage.html`) to test:
-   - Higher AI GPU detection & model loading (no 8 GB freeze)
-   - Camera button image upload + Phi-3.5 Vision (thumbnail preview + clean analysis or SVG recreation)
-   - `/swarm <task>` in the Higher AI chat box
+   - Higher AI GPU detection, user model selection, and instant **Off** persistence (no 8 GB crash or forced 13B override)
+   - Camera button image upload + Phi-3.5 Vision (thumbnail preview + Normal Vision analysis or Reverse-Vision SVG)
+   - Switch to **AI Overmind (Future)** and use the 1-click **DeepAgents Toolbar** (**Clear Tasks**, **▶ Demo (/notes.md)**, **📄 Files**, **📊 AI Report**, and **⚡ /swarm**)
    - Switching between Prime Nano and Higher AI while both stay warm and share context
-   - Visiting any external site (including Google or YouTube) to confirm the HUD and PulseBrowser flag appear cleanly
+   - Visiting PulseWorld and external sites (including Google or YouTube) to confirm the Inner HUD locks `PageReady` to 1st DOM and shows the PulseBrowser flag cleanly with zero CSP or Trusted Types errors
