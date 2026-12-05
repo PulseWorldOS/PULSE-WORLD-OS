@@ -4845,7 +4845,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
           if (msg.OvermindOrders) OvermindOrders = msg.OvermindOrders;
           if (msg.assumedValue) WeassumedValue = assumedValue + msg.assumedValue;
-          sendResponse({ ok: true, PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, WeassumedValue, HisassumedValue, lastEarnBatch, MyPulseIdentity, MyPulseBusiness, MinimizeStream, ActiveWebSockets, ActiveWebSocketsAIResponse });
+          sendResponse({ ok: true, PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, WeassumedValue, HisassumedValue, lastEarnBatch, MyPulseIdentity, MyPulseBusiness, MinimizeStream, SaveandCloseStream, ActiveWebSockets, ActiveWebSocketsAIResponse });
         } catch (err) {
           sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
         }

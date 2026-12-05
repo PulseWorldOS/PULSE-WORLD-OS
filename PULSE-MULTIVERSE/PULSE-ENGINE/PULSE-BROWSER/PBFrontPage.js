@@ -1991,7 +1991,7 @@ async function runLocalAI() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -2142,7 +2142,7 @@ ${rawPrompt}
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
       // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -3749,7 +3749,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -3952,7 +3952,7 @@ if (CompanionConsoleSend) {
           PulseFrame2.style.top = "17px";
           PulseFrame2.style.left = "185px";
           StreamDragANDDrop(false);
-          MinimizeStream = true;
+          if (response.SaveandCloseStream) MinimizeStream = true;
         }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
@@ -4231,7 +4231,7 @@ if (CompanionConsoleSend) {
             PulseFrame2.style.top = "17px";
             PulseFrame2.style.left = "185px";
             StreamDragANDDrop(false);
-            MinimizeStream = true;
+            if (response.SaveandCloseStream) MinimizeStream = true;
           }
 
           // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
@@ -6523,7 +6523,7 @@ setInterval(async () => {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -6634,7 +6634,7 @@ setInterval(async () => {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -8523,7 +8523,7 @@ async function updateModuleIcons(settings, browser) {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -10425,7 +10425,7 @@ function CheckBackTab() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -10546,7 +10546,7 @@ function CheckBackTab() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
@@ -10853,7 +10853,7 @@ function CheckBackTab() {
         PulseFrame2.style.top = "17px";
         PulseFrame2.style.left = "185px";
         StreamDragANDDrop(false);
-        MinimizeStream = true;
+        if (response.SaveandCloseStream) MinimizeStream = true;
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
