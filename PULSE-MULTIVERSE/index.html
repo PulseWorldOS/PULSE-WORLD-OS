@@ -10634,7 +10634,8 @@ if (!PulseRealm.__PULSE_RAF_ACTIVE__) {
   );
 
   (function rafLoop() {
-    PulseRealm.FauxHeartbeat = requestAnimationFrame(rafLoop); // THE FOREVER HEARTBEAT — DO NOT TOUCH
+    requestAnimationFrame(rafLoop); // THE FOREVER HEARTBEAT — DO NOT TOUCH
+    PulseRealm.FauxHeartbeat = rafLoop;
   })();
 }
 
