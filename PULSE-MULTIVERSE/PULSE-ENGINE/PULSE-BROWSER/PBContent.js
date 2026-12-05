@@ -2223,8 +2223,8 @@ function _renderHUDInto(body) {
   addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
   if (!PageLoad) {
     PageLoad = loadTime;
-    addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
   }
+  addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
   if (fullDomTime !== null) {
     addLine("PageInit:", `${fullDomTime}ms`, "#7fdfff", "(Page Enhancements)", "white");
   }
