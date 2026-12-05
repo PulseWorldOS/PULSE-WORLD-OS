@@ -6278,7 +6278,8 @@ async function pbRenderCacheList2() {
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
     const TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
     const TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
-    
+    const TotalMemoryMB = Number(targetRealm.OurLocalMemoryLayerMB) + Number(targetIDRealm.OurLocalMemoryLayerMB) + Number(targetBIZRealm.OurLocalMemoryLayerMB);
+
     li.innerHTML = li.innerHTML + 
       `<br><br>
       Last Realm Drift: <font color="${errorcolor}"><strong>${RealmURL || "-"}</strong></font><br>
@@ -6288,7 +6289,7 @@ async function pbRenderCacheList2() {
         <div style="margin-left: -5px;margin-right: 10px; padding:8px; border-radius:8px;
                   background:rgba(0,255,255,0.08); color:#0FF; font-size:12px;">
 
-        <strong><font color="#FFF">PulseWorld System (RAM) [<font color=${percentColor3}>${WeLocalMemoryLayerMB} MB</font>]</font></strong><br><br>
+        <strong><font color="#FFF">PulseWorld System (RAM) [<font color=${percentColor3}>${TotalMemoryMB.toFixed(2) ?? WeLocalMemoryLayerMB} MB</font>]</font></strong><br><br>
 
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
