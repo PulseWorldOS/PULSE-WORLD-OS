@@ -7857,7 +7857,6 @@ async function openNamedTab(name, url, skip) {
     }
   }
   showPWLoader();
-  FillRealms();
   const identity = normalizeIdentity(url);
   name = identity;
   const override = true;
