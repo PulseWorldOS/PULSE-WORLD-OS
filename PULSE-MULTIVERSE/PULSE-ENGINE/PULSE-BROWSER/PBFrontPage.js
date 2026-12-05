@@ -7485,7 +7485,14 @@ function escapeMe(escapePanel) {
       // 3. Restore original state
       Object.assign(earnerhelperpanel.style, savedPanelRect);
       isPanelFullscreen = false;
-
+      const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      // 1. Update all existing bubbles inside the area container
+      consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
+      higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
       document.removeEventListener("keydown", handleEscape3);
     }
   };
