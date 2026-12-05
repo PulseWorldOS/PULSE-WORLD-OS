@@ -7189,27 +7189,19 @@ function getNextInstanceIndex() {
 
 function escapeMe(escapePanel) {
   if (!escapePanel) escapePanel = earnerhelperpanel;
+  
+  // 3. Define the Escape handler and remove it once triggered
+  const handleEscape3 = (e) => {
+    if (e.key === "Escape") {
+      // 3. Restore original state
+      Object.assign(earnerhelperpanel.style, savedPanelRect);
+      isPanelFullscreen = false;
 
-    const originalStyles2 = {
-      height: earnerhelperpanel.style.height,
-      width: earnerhelperpanel.style.width,
-      inset: earnerhelperpanel.style.inset,
-      objectFit: earnerhelperpanel.style.objectFit,
-    };
-
-    // 3. Define the Escape handler and remove it once triggered
-    const handleEscape3 = (e) => {
-      if (e.key === "Escape") {
-        // 3. Restore original state
-        Object.assign(earnerhelperpanel.style, savedPanelRect);
-        isPanelFullscreen = false;
-
-        document.removeEventListener("keydown", handleEscape3);
-      }
-    };
-
-    document.addEventListener("keydown", handleEscape3);
+      document.removeEventListener("keydown", handleEscape3);
+    }
   };
+
+  document.addEventListener("keydown", handleEscape3);
 }
 
 /**
