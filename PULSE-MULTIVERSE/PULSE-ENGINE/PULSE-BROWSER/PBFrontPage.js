@@ -2632,7 +2632,7 @@ function getDeepAgentToolbarHTML() {
   return `
     <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
       <span style="font-size:${BubbleSize};color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
-      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo (/notes.md)</button>
+      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo</button>
       <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📄 Files</button>
       <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📊 AI Report</button>
       <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">⚡ /swarm</button>
