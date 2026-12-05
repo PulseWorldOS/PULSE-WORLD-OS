@@ -6,6 +6,7 @@
 let gpuCapabilitySize = 0;
 let gpuDescription = null;
 let MoveableAIConsole = false;
+let PageLoad = null;
 let PulseRealm = {};
 let PulseRealmSettings = {};
 let PulseDomScan = false;
@@ -2223,7 +2224,10 @@ function _renderHUDInto(body) {
   if (fullDomTime !== null) {
     addLine("PageInit:", `${fullDomTime}ms`, "#7fdfff", "(Page Enhancements)", "white");
   }
-  addLine("PageLoad:", loading ? `${loadTime}ms…` : `${loadTime}ms`, null, "(Where We Can't!)", "white");
+  PageLoad = loadTime;
+  if (!PageLoad) {
+    addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
+  }
   addLine("Type:", refreshType);
   addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
   addDivider("Global PulseBrowser OS Stats");
