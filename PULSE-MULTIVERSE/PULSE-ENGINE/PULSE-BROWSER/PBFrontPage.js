@@ -6280,8 +6280,14 @@ async function pbRenderCacheList2() {
     let TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
     let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
     const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
-    TotalCacheUsedMB = TotalCacheUsedMB.toFixed(2);
     TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
+
+    if (isNaN(TotalCacheUsedMB)) {
+        TotalCacheUsedMB = "Compiling..";
+    } else {
+        TotalCacheUsedMB = TotalCacheUsedMB.toFixed(2);
+    }
+
 
     // Last Realm Drift: <font color="${errorcolor}"><strong>${RealmURL || "-"}</strong></font><br>
     //   404 Drift Sessions: <font color="#0FF"><strong>${failCount || "0"}</strong></font><br></br>
@@ -6293,7 +6299,7 @@ async function pbRenderCacheList2() {
                   background:rgba(0,255,255,0.08); color:#0FF; font-size:12px;">
 
         <strong><font color="#FFF">PulseWorld Realms (RAM) [<font color=${percentColor3}>${WeLocalMemoryLayerMB} MB</font>]</font></strong><br><br>
-
+        
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
             <strong>PulseWorld:</strong><br>
