@@ -2509,6 +2509,8 @@ function appendHigherMessage(area, role, text, opts = {}) {
   const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
   if (!target) return;
   const bubble = document.createElement("div");
+  bubble.className = "higherBubble";
+  bubble.id = "higherBubble";
   if (isPanelFullscreen) {
     bubble.style.fontSize = "1rem";
   } else {
@@ -5423,7 +5425,7 @@ let socketsRunOnce = false;
       }
       const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
       // 1. Update all existing bubbles inside the area container
-      consoleOvermindCognition.querySelectorAll(".bubble").forEach((existingBubble) => {
+      consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
         existingBubble.style.fontSize = targetSize;
       });
     };
