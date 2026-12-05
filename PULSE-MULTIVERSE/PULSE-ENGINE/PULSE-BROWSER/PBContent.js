@@ -2219,9 +2219,9 @@ function _renderHUDInto(body) {
   addLine("Domain:", PulseRealm.lastDomainClass || "-");
   addLine("Messages:", "No Active Messages", "red");
   addDivider("Local PulseBrowser Tab Stats");
-  addLine("PageReady:", `${domTime}ms`, null, "(1st DOM Ready!)", "gold");
+  addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
   if (fullDomTime !== null) {
-    addLine("2nd DOM:", `${fullDomTime}ms`, "#7fdfff", "(Both DOMs + Modules)", "white");
+    addLine("PageInit:", `${fullDomTime}ms`, "#7fdfff", "(Page Enhancements)", "white");
   }
   addLine("PageLoad:", loading ? `${loadTime}ms…` : `${loadTime}ms`, null, "(Where We Can't!)", "white");
   addLine("Type:", refreshType);
