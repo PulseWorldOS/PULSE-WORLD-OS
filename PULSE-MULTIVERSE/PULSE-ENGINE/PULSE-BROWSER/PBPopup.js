@@ -427,9 +427,11 @@ if (location.href.includes("PBPopup.html")) {
       appendPopupCompanionMessage(CompanionPopupDetailsMessage, "user", text);
       const response = await PromptMeAI(wrappedPrompt);
       console.log("🧠 AI Overmind: ", response);
-      setTimeout(async () => {
-        appendPopupCompanionMessage(CompanionPopupDetailsMessage, "🧠 AI Overmind", response);
-      }, 300);
+      if (!realmSummary) {
+        setTimeout(async () => {
+          appendPopupCompanionMessage(CompanionPopupDetailsMessage, "🧠 AI Overmind", response);
+        }, 300);
+      }
       if (realmSummary && ((text.includes("tab request")) || (text.includes("website request")))) {
         const summarizer = await Summarizer.create({ type: 'tldr', format: 'markdown' });
         const summary = await summarizer.summarize(realmSummary);
