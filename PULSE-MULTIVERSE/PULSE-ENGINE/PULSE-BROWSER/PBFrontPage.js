@@ -10,6 +10,8 @@ let StreamModular = true;
 let MinimizeStream = false;
 let aiswSize = 0;
 let aisw2Size = 0;
+let isPanelFullscreen = false;
+let savedPanelRect = {};
 let aisw3Size = 0;
 let aisw4Size = 0;
 let MinimizeOverride = false;
@@ -5358,9 +5360,6 @@ let socketsRunOnce = false;
         pbPulseDetailsEarn.play();
       }, 1000);
     }
-
-    let isPanelFullscreen = false;
-    let savedPanelRect = {};
 
     pbPulseDetails.onclick = async () => {
       if (!isPanelFullscreen) {
