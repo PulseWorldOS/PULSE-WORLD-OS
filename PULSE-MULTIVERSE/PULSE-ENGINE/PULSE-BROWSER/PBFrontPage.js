@@ -6293,12 +6293,12 @@ async function pbRenderCacheList2() {
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
             <strong>Local Storage:</strong><br>
-            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} MB</span><br>
+            • <span style="color:#0FF">${TotalCacheUsedMB.toFixed(2) ?? "Pulling.."} MB</span><br>
           </div>
 
           <div style="flex:1;">
             <strong>System Quota:</strong><br>
-            • <span style="color:#0FF">${TotalCacheQuotaGB ?? "Pulling.."} GB</span><br>
+            • <span style="color:#0FF">${TotalCacheQuotaGB.toFixed(2) ?? "Pulling.."} GB</span><br>
           </div>
         </div>
       </div>
