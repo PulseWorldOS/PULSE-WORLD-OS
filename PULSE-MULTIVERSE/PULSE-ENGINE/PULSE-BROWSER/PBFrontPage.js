@@ -7243,7 +7243,7 @@ async function openNamedTab(name, url, skip) {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   console.log("StreamModular", StreamModular);
-  if (PulseFrame2 && !skip && StreamModular) {
+  if (PulseFrame2 && !skip && !StreamModular) {
     console.log("StreamModular", StreamModular);
     if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
       MinimizeOverride = false;
