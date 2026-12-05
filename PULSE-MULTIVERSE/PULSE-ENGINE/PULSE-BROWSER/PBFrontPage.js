@@ -6300,7 +6300,7 @@ async function pbRenderCacheList2() {
             • <span style="color:#0FF">${targetRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
           
             <strong>PulseIdentity:</strong><br>
-            • <span style="color:#0FF">${targetIDRealm.PulseCacheUsedMB ?? "Pulling.."} GB</span><br>
+            • <span style="color:#0FF">${targetIDRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
           </div>
 
           <div style="flex:1;">
@@ -6308,7 +6308,7 @@ async function pbRenderCacheList2() {
             • <span style="color:#0FF">${targetBIZRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
         
             <strong>Local Storage:</strong><br>
-            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} GB</span><br>
+            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} MB</span><br>
           </div>
         </div>
       </div>
@@ -8180,7 +8180,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
   try {
     backToOriginal();
   } catch (err) {}
-  
+  FillRealms();
   // injectPulseScreenFromMemory();
   // location.reload();
 });
@@ -9083,7 +9083,6 @@ async function updateModuleIcons(settings, browser) {
       ServiceWorkerOnline = res.ServiceWorkerOnline;
     }
   });
-  FillRealms();
   chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
