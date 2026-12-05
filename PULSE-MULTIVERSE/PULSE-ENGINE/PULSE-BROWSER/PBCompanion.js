@@ -46,7 +46,7 @@ let ErrorOverflow = false;
 let errorLock = false;
 let CompanionDeprivation = false;
 let TakeOfflineSnapshot = false;
-let SaveandCloseStream = false;
+let StreamModular = false;
 let MinimizeStream = false;
 let MoveableAIConsole = false;
 let HelperHudBoolean = false;
@@ -2624,7 +2624,7 @@ chrome.runtime.onInstalled.addListener(async () => {
     contexts: ['all']
   });
   chrome.contextMenus.create({
-    id: 'closeStreaming',
+    id: 'streamModular',
     title: '📺 PulseBrowser OS - Toggle Stream Mode',
     contexts: ['all']
   });
@@ -2723,8 +2723,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     HelperHudBoolean = true;
   } else if (info.menuItemId === 'attemptOfflineSnapshot') {
     TakeOfflineSnapshot = true;
-  } else if (info.menuItemId === 'closeStreaming') {
-    SaveandCloseStream = true;
+  } else if (info.menuItemId === 'streamModular') {
+    StreamModular = true;
   } else if (info.menuItemId === 'minStreaming') {
     MinimizeStream = true;
   } else if (info.menuItemId === 'movingAI') {
@@ -4845,7 +4845,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
           if (msg.OvermindOrders) OvermindOrders = msg.OvermindOrders;
           if (msg.assumedValue) WeassumedValue = assumedValue + msg.assumedValue;
-          sendResponse({ ok: true, PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, WeassumedValue, HisassumedValue, lastEarnBatch, MyPulseIdentity, MyPulseBusiness, MinimizeStream, SaveandCloseStream, ActiveWebSockets, ActiveWebSocketsAIResponse });
+          sendResponse({ ok: true, PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, WeassumedValue, HisassumedValue, lastEarnBatch, MyPulseIdentity, MyPulseBusiness, MinimizeStream, StreamModular, ActiveWebSockets, ActiveWebSocketsAIResponse });
         } catch (err) {
           sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
         }
