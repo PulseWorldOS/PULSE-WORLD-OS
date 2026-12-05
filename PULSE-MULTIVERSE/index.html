@@ -1481,7 +1481,9 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
       assumedValue += jobReward;
       valueDiv = document.getElementById("assumedValue");
       // valueDiv.textContent = currencyLittle(assumedValue);
-      
+      sendToSW('PULSE_HEARTBEAT_REQUEST');
+      OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
+      sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
       sendToSW('PULSE_ASSUMED_VALUE', assumedValue);
       if (totalJobs >= 1000000000) {
         totalJobsString = (totalJobs/1000000000).toFixed(2) + " B";
