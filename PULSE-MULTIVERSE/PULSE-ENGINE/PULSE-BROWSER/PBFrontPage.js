@@ -6266,9 +6266,15 @@ async function pbRenderCacheList2() {
     PulseFrame = document.getElementById("PulseEarnerFrame");
     let frameUrl;
     try { frameUrl = new URL(PulseFrame?.src || "https://www.pulseworld.net"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
-    const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+    let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetRealm = PulseBrowserRealm[realmKey] ??= {};
+    PulseFrameA = document.getElementById("PulseEarnerFrame");
+    try { frameUrl = new URL(PulseFrameA?.src || "https://www.pulseworld.net"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
+    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetIDRealm = PulseIdentityRealm[realmKey] ??= {};
+    PulseFrameB = document.getElementById("PulseEarnerFrame");
+    try { frameUrl = new URL(PulseFrameB?.src || "https://www.pulseworld.net"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
+    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
     const TotalCacheUsedMB = targetRealm.PulseCacheUsedMB + targetIDRealm.PulseCacheUsedMB + targetBIZRealm.PulseCacheUsedMB;
     const TotalCacheQuotaGB = targetRealm.PulseCacheQuotaGB + targetIDRealm.PulseCacheQuotaGB + targetBIZRealm.PulseCacheQuotaGB;
