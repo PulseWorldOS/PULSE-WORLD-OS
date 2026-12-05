@@ -11303,6 +11303,8 @@ function getLocalMemoryLayer() {
   const heap = performance.memory;
   OurLocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024).toFixed(2)).replace(" MB", ""));
   console.log(`Tab Heap Memory [${PulseRealm.CurrentHost}]: `, OurLocalMemoryLayerMB);
+  PulseRealm.LocalMemoryLayer = OurLocalMemoryLayer;
+  PulseRealm.OurLocalMemoryLayerMB = OurLocalMemoryLayerMB;
 
   return {
     usedHeapMB: (heap.usedJSHeapSize / 1024 / 1024).toFixed(2) + " MB",
