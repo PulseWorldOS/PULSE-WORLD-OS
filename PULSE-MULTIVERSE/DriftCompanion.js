@@ -15,6 +15,29 @@ let soakTestTimer = null;
 // ============================================================
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
+function getReadableName(url) {
+  try {
+    const u = new URL(url);
+
+    let host = u.hostname.replace(/^www\./, "");
+
+    const parts = host.split(".");
+
+    if (parts.length >= 2) {
+      host = parts[parts.length - 2];
+    }
+
+    host = host.replace(/[-_]/g, " ");
+
+    host = host.replace(/\b\w/g, c => c.toUpperCase());
+
+    return host;
+
+  } catch {
+    return url;
+  }
+}
+
 const PB_LOG = {
   info(label, data) {
     console.log(
