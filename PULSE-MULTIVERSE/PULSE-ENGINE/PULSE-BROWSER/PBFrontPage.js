@@ -6276,8 +6276,8 @@ async function pbRenderCacheList2() {
     try { frameUrl = new URL(PulseFrameB?.src || "https://www.pulseworld.biz"); } catch (_) { frameUrl = new URL("https://www.pulseworld.biz"); }
     realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
-    const TotalCacheUsedMB = Number(targetRealm.PulseIdentity.PulseCacheUsedMB) + Number(targetIDRealm.PulseIdentity.PulseCacheUsedMB) + Number(targetBIZRealm.PulseIdentity.PulseCacheUsedMB);
-    const TotalCacheQuotaGB = Number(targetRealm.PulseIdentity.PulseCacheQuotaGB) + Number(targetIDRealm.PulseIdentity.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseIdentity.PulseCacheQuotaGB);
+    const TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
+    const TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
     
     li.innerHTML = li.innerHTML + 
       `<br><br>
