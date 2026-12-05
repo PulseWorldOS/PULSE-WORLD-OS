@@ -6296,13 +6296,19 @@ async function pbRenderCacheList2() {
 
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
-            <strong>Local Storage:</strong><br>
-            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} MB</span><br>
+            <strong>PulseWorld:</strong><br>
+            • <span style="color:#0FF">${targetRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
+          
+            <strong>PulseIdentity:</strong><br>
+            • <span style="color:#0FF">${targetIDRealm.PulseCacheUsedMB ?? "Pulling.."} GB</span><br>
           </div>
 
           <div style="flex:1;">
-            <strong>System Quota:</strong><br>
-            • <span style="color:#0FF">${TotalCacheQuotaGB ?? "Pulling.."} GB</span><br>
+            <strong>PulseBusiness:</strong><br>
+            • <span style="color:#0FF">${targetBIZRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
+        
+            <strong>Local Storage:</strong><br>
+            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} GB</span><br>
           </div>
         </div>
       </div>
