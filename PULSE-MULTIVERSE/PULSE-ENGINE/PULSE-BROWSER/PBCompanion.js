@@ -4077,6 +4077,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    case "PB_SWARM_REPORTS": {
+      (async () => {
+        const offRes = await sendToOffscreenAI("swarm_reports", {
+          action: msg.action || "list",
+        });
+        sendResponse(offRes || { ok: false, error: "Offscreen AI host unavailable" });
+      })();
+      return true;
+    }
+
     case "PB_COMPANION_RESUME":
       ServiceWorkerOnline = true;
       safeStorageSet({ ServiceWorkerOnline });

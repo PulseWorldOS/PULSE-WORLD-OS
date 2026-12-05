@@ -871,54 +871,56 @@ async function BootMeNowPlease() {
 // ======================================================
 if (bootVideo) {
   BootMeNowPlease();
-  SwarmMeNow();
+  // Do NOT auto-fire SwarmMeNow() on every tab load — it previously forced WebLLM on and spammed duplicate pending tasks.
+  // Trigger anytime via the 1-click "🐝 Demo (/notes.md)" button in Overmind chat or window.SwarmMeNow().
 }
 
-async function SwarmMeNow() {
-  if (SwarmTechLive) {
-    // 1. Wake up your fast coordinator (or pick one of your 162 WebLLM models)
-    await chrome.runtime.sendMessage({
-      target: "pb-offscreen-ai",
-      op: "enable",
-      modelKey: "nano-planner", // Or a 7B/8B WebLLM modelKey from your 162 list
-    });
+async function SwarmMeNow(customPrompt = null) {
+  const area = document.getElementById("consoleOvermindCognition");
+  const selectedKey = document.getElementById("higherModelSelect")?.value || null;
+  const activeKey = higherAIEnabled ? (higherLastStatus?.modelKey || selectedKey) : "nano-planner";
 
-    // 2. Command the Deep Agent to orchestrate a real multi-model crew
-    const swarmResponse = await chrome.runtime.sendMessage({
-      target: "pb-offscreen-ai",
-      op: "agent",
+  if (area) showHigherThinking("🐝 DeepAgent Swarm is running and tracking which AI handles each step…");
+  try {
+    const promptToRun = customPrompt || (SwarmTechLive
+      ? [
+          "1. Call list_registered_models to see all 7 Nano profiles and available WebLLM models.",
+          "2. Call run_parallel_model_crew with 3 distinct jobs using different models from the registry:",
+          "   - Job A (nano-coder): Generate a working JavaScript helper function for WebGPU memory batching.",
+          "   - Job B (nano-critic): Audit that approach for Chrome MV3 offscreen memory leaks and edge cases.",
+          "   - Job C (nano-planner): Design the fallback routing pipeline.",
+          "3. Synthesize all 3 outputs into a complete technical blueprint saved to /swarm_report.md.",
+          "4. Return a concise plain-text summary."
+        ].join("\n")
+      : "Create one task with manage_swarm_tasks, draft a clear PulseWorld AI system summary and save it to /notes.md using write_file, mark the task complete, and return a short plain-text summary.");
+
+    const response = await window.runPulseDeepAgent(promptToRun, {
+      modelKey: activeKey,
       threadId: `swarm_${Date.now()}`,
-      prompt: [
-        "1. Call list_registered_models to see all 7 Nano profiles and available WebLLM models.",
-        "2. Call run_parallel_model_crew with 3 distinct jobs using different models from the registry:",
-        "   - Job A (nano-coder): Generate a working JavaScript helper function for WebGPU memory batching.",
-        "   - Job B (nano-critic): Audit that approach for Chrome MV3 offscreen memory leaks and edge cases.",
-        "   - Job C (best available WebLLM model or nano-architect): Design the fallback routing pipeline.",
-        "3. Synthesize all 3 outputs into a complete technical blueprint saved to /swarm_report.md.",
-        "4. Return the final synthesized blueprint."
-      ].join("\n"),
     });
-
-    console.log("Swarm Final Output:", swarmResponse.result);
-    console.log("Generated Virtual Files:", swarmResponse.files);
-  } else {
-    // 1. Turn on a model (e.g., Gemini Nano or a WebLLM model)
-    await chrome.runtime.sendMessage({
-      target: "pb-offscreen-ai",
-      op: "enable",
-      modelKey: "nano-default" // or a WebLLM model ID
-    });
-
-    // 2. Tell the Deep Agent to run a task
-    const response = await chrome.runtime.sendMessage({
-      target: "pb-offscreen-ai",
-      op: "agent",
-      prompt: "Plan and draft a summary file in /notes.md"
-    });
-
+    hideHigherThinking();
     console.log("Agent finished:", response);
+    if (area) {
+      if (response && response.ok) {
+        renderDeepAgentResultCard(area, response);
+      } else {
+        appendHigherMessage(
+          area,
+          "🐝 DeepAgent Swarm",
+          `⚠️ ${response?.error || "Enable a Higher AI model (or Chrome Gemini Nano) first, then click Demo (/notes.md) again."}`,
+          { persist: false }
+        );
+      }
+    }
+    return response;
+  } catch (err) {
+    hideHigherThinking();
+    const msg = err && err.message ? err.message : String(err);
+    if (area) appendHigherMessage(area, "🐝 DeepAgent Swarm", `❌ ${msg}`, { persist: false });
+    return { ok: false, error: msg };
   }
-};
+}
+window.SwarmMeNow = SwarmMeNow;
 
 // Utility: load settings
 async function loadOrders() {
@@ -2984,6 +2986,13 @@ function renderHigherStatusPanel(status, checkingText) {
       ${biggerBtnHtml}
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
+    <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
+      <span style="font-size:0.52rem;color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
+      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:0.53rem;">▶ Demo (/notes.md)</button>
+      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📄 Files</button>
+      <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:0.53rem;">📊 AI Report</button>
+      <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:0.53rem;">⚡ /swarm</button>
+    </div>
     <div id="higherModelRoleTip" style="display:${
       initialTip ? "block" : "none"
     };margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
@@ -3079,6 +3088,82 @@ function renderHigherStatusPanel(status, checkingText) {
         }
       } finally {
         toggleBtn.disabled = false;
+      }
+    };
+  }
+
+  // Wire 1-click DeepAgents Swarm toolbar buttons
+  const demoBtn = document.getElementById("higherSwarmDemoBtn");
+  const filesBtn = document.getElementById("higherSwarmFilesBtn");
+  const reportBtn = document.getElementById("higherSwarmReportBtn");
+  const composeBtn = document.getElementById("higherSwarmComposeBtn");
+
+  if (demoBtn) {
+    demoBtn.onclick = async () => {
+      demoBtn.disabled = true;
+      try {
+        await window.SwarmMeNow();
+      } finally {
+        demoBtn.disabled = false;
+      }
+    };
+  }
+  if (filesBtn) {
+    filesBtn.onclick = async () => {
+      const area = document.getElementById("consoleOvermindCognition");
+      const [filesRes, tasksRes] = await Promise.all([
+        window.getPulseAgentFiles("list"),
+        window.getPulseSwarmTasks("list"),
+      ]);
+      const keys = Object.keys(filesRes?.files || {});
+      renderDeepAgentResultCard(area, {
+        threadId: `files_${Date.now()}`,
+        ts: Date.now(),
+        modelKey: "Virtual File Store",
+        text: keys.length > 0
+          ? `Saved DeepAgent files (${keys.length}): ${keys.join(", ")}. Expand any file below to read, copy, or download.`
+          : "No DeepAgent virtual files saved yet. Click ▶ Demo (/notes.md) above or type `/swarm Draft a summary in /notes.md`.",
+        files: filesRes?.files || {},
+        tasks: tasksRes?.tasks || [],
+      });
+    };
+  }
+  if (reportBtn) {
+    reportBtn.onclick = async () => {
+      const area = document.getElementById("consoleOvermindCognition");
+      const [repRes, filesRes, tasksRes] = await Promise.all([
+        window.getPulseSwarmReports("list"),
+        window.getPulseAgentFiles("list"),
+        window.getPulseSwarmTasks("list"),
+      ]);
+      const latest = repRes?.latest || null;
+      if (latest) {
+        renderDeepAgentResultCard(area, {
+          ...latest,
+          files: Object.keys(latest.files || {}).length > 0 ? latest.files : (filesRes?.files || {}),
+          tasks: tasksRes?.tasks || latest.tasks || [],
+          ts: Date.now(),
+        });
+      } else {
+        renderDeepAgentResultCard(area, {
+          threadId: `report_${Date.now()}`,
+          ts: Date.now(),
+          modelKey: "Swarm Activity Report",
+          text: "No completed DeepAgent runs recorded yet. Click ▶ Demo (/notes.md) above to run your first tracked multi-AI swarm.",
+          files: filesRes?.files || {},
+          tasks: tasksRes?.tasks || [],
+          auditLog: [],
+        });
+      }
+    };
+  }
+  if (composeBtn) {
+    composeBtn.onclick = () => {
+      const input = document.getElementById("CompanionConsoleInput");
+      if (input) {
+        input.value = "/swarm Plan and write a short report to /notes.md about ";
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
       }
     };
   }
@@ -3309,6 +3394,18 @@ window.getPulseAgentFiles = function getPulseAgentFiles(action = "list", path = 
   });
 };
 
+window.getPulseSwarmReports = function getPulseSwarmReports(action = "list") {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_SWARM_REPORTS", action }, (res) => {
+      if (chrome.runtime.lastError) {
+        resolve({ ok: false, reports: [], latest: null, error: chrome.runtime.lastError.message });
+        return;
+      }
+      resolve(res || { ok: false, reports: [], latest: null });
+    });
+  });
+};
+
 const _renderedSwarmResultKeys = new Set();
 
 function renderDeepAgentResultCard(area, res) {
@@ -3327,33 +3424,114 @@ function renderDeepAgentResultCard(area, res) {
   const filesObj = res.files && typeof res.files === "object" ? res.files : {};
   const fileEntries = Object.entries(filesObj);
   const tasksArr = Array.isArray(res.tasks) ? res.tasks : [];
+  const auditArr = Array.isArray(res.auditLog) ? res.auditLog : [];
+  const participants = Array.isArray(res.aiParticipants) ? res.aiParticipants : [];
 
   const card = document.createElement("div");
   card.className = "pb-deepagent-card";
   card.style.cssText =
     "font-size:0.62rem; line-height:1.45; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; " +
     "border:1px solid rgba(0,255,200,0.35); border-left:3px solid #00ffc8; border-radius:8px; " +
-    "background:rgba(4,20,38,0.82); word-break:normal; overflow-wrap:break-word;";
+    "background:rgba(4,20,38,0.88); word-break:normal; overflow-wrap:break-word;";
 
   const header = document.createElement("div");
   header.style.cssText = "font-weight:700; color:#00ffc8; margin-bottom:4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;";
   const modelBadge = res.modelKey ? ` (${escapeHTML(String(res.modelKey))})` : "";
-  header.innerHTML = `<span>🐝 DeepAgent Swarm${modelBadge}</span><span style="opacity:0.75; font-weight:400;">[${new Date().toLocaleTimeString()}]</span>`;
+  const durBadge = Number.isFinite(res.totalDurationMs) && res.totalDurationMs > 0
+    ? ` · ${(res.totalDurationMs / 1000).toFixed(1)}s`
+    : "";
+  header.innerHTML = `<span>🐝 DeepAgent Swarm${modelBadge}${durBadge}</span><span style="opacity:0.75; font-weight:400;">[${new Date().toLocaleTimeString()}]</span>`;
   card.appendChild(header);
+
+  if (participants.length > 0) {
+    const pBar = document.createElement("div");
+    pBar.style.cssText = "margin-bottom:5px; display:flex; flex-wrap:wrap; gap:4px;";
+    for (const p of participants) {
+      const pill = document.createElement("span");
+      pill.style.cssText = "font-size:0.54rem; padding:1px 6px; border-radius:999px; background:rgba(167,139,250,0.18); border:1px solid rgba(167,139,250,0.45); color:#e7ddff;";
+      pill.textContent = `🤖 ${p}`;
+      pBar.appendChild(pill);
+    }
+    card.appendChild(pBar);
+  }
 
   const body = document.createElement("div");
   body.style.cssText = "margin-bottom:6px; color:#f4fbff;";
   body.innerHTML = renderAIMarkdown(res.text || "✅ Swarm task completed.");
   card.appendChild(body);
 
+  // 🤖 AI Execution Report ("Which AI Did What")
+  if (auditArr.length > 0) {
+    const auditBox = document.createElement("div");
+    auditBox.className = "pb-deepagent-audit";
+    auditBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(167,139,250,0.09); border:1px solid rgba(167,139,250,0.28);";
+
+    const auditDetails = document.createElement("details");
+    auditDetails.open = true;
+
+    const auditSummary = document.createElement("summary");
+    auditSummary.style.cssText = "cursor:pointer; font-weight:700; color:#d8c4ff; margin-bottom:4px;";
+    auditSummary.textContent = `📊 Which AI Did What (${auditArr.length} step${auditArr.length === 1 ? "" : "s"})`;
+    auditDetails.appendChild(auditSummary);
+
+    for (const step of auditArr) {
+      if (!step) continue;
+      const row = document.createElement("div");
+      row.style.cssText = "padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.09); font-size:0.57rem;";
+      const icon = step.ok === false ? "⚠️" : "✅";
+      const top = document.createElement("div");
+      top.style.cssText = "display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;";
+      const who = document.createElement("span");
+      who.style.cssText = "font-weight:700; color:#f0e6ff;";
+      who.textContent = `${icon} #${step.step || ""} ${step.actor || "AI"}`;
+      const meta = document.createElement("span");
+      meta.style.cssText = "opacity:0.8; color:#a5d8ff;";
+      meta.textContent = `[${step.engine || "system"} · ${step.action || "step"}${step.durationMs ? ` · ${step.durationMs}ms` : ""}]`;
+      top.appendChild(who);
+      top.appendChild(meta);
+      row.appendChild(top);
+
+      if (step.summary) {
+        const desc = document.createElement("div");
+        desc.style.cssText = "color:#d9eeff; margin-top:1px;";
+        desc.textContent = step.summary;
+        row.appendChild(desc);
+      }
+      if (step.outputPreview) {
+        const prev = document.createElement("div");
+        prev.style.cssText = "color:#9ce8d2; opacity:0.9; font-family:ui-monospace,monospace; font-size:0.54rem; margin-top:2px; white-space:pre-wrap; max-height:70px; overflow:auto; background:rgba(0,0,0,0.28); padding:3px 5px; border-radius:4px;";
+        prev.textContent = step.outputPreview;
+        row.appendChild(prev);
+      }
+      auditDetails.appendChild(row);
+    }
+
+    auditBox.appendChild(auditDetails);
+    card.appendChild(auditBox);
+  }
+
+  // 📋 Swarm Tasks (with 1-click Clear Tasks button)
   if (tasksArr.length > 0) {
     const taskBox = document.createElement("div");
     taskBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,180,255,0.08); border:1px solid rgba(0,180,255,0.22);";
-    const taskTitle = document.createElement("div");
-    taskTitle.style.cssText = "font-weight:700; color:#7fdfff; margin-bottom:4px;";
+    const taskHead = document.createElement("div");
+    taskHead.style.cssText = "font-weight:700; color:#7fdfff; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;";
     const doneCount = tasksArr.filter((t) => t && t.status === "completed").length;
+    const taskTitle = document.createElement("span");
     taskTitle.textContent = `📋 Swarm Tasks (${doneCount}/${tasksArr.length} completed)`;
-    taskBox.appendChild(taskTitle);
+
+    const clearTasksBtn = document.createElement("button");
+    clearTasksBtn.type = "button";
+    clearTasksBtn.textContent = "Clear Tasks";
+    clearTasksBtn.style.cssText = "font-size:0.53rem; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,107,129,0.55); background:rgba(255,107,129,0.14); color:#ffb3be; cursor:pointer;";
+    clearTasksBtn.addEventListener("click", async () => {
+      await window.getPulseSwarmTasks("clear");
+      taskBox.innerHTML = `<div style="color:#9be7ff;font-size:0.56rem;">🧹 Swarm task list cleared.</div>`;
+    });
+
+    taskHead.appendChild(taskTitle);
+    taskHead.appendChild(clearTasksBtn);
+    taskBox.appendChild(taskHead);
 
     const recentTasks = tasksArr.slice(-8);
     for (const t of recentTasks) {
@@ -3373,13 +3551,27 @@ function renderDeepAgentResultCard(area, res) {
     card.appendChild(taskBox);
   }
 
+  // 📄 Virtual Files (/notes.md, /swarm_report.md, etc.)
   if (fileEntries.length > 0) {
     const filesBox = document.createElement("div");
     filesBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,255,160,0.07); border:1px solid rgba(0,255,160,0.26);";
-    const filesTitle = document.createElement("div");
-    filesTitle.style.cssText = "font-weight:700; color:#7dffcc; margin-bottom:4px;";
-    filesTitle.textContent = `📄 Virtual Files (${fileEntries.length}) — click to inspect, copy, or download`;
-    filesBox.appendChild(filesTitle);
+    const filesHead = document.createElement("div");
+    filesHead.style.cssText = "font-weight:700; color:#7dffcc; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;";
+    const filesTitle = document.createElement("span");
+    filesTitle.textContent = `📄 Virtual Files (${fileEntries.length}) — inspect, copy, or download`;
+
+    const clearFilesBtn = document.createElement("button");
+    clearFilesBtn.type = "button";
+    clearFilesBtn.textContent = "Clear Files";
+    clearFilesBtn.style.cssText = "font-size:0.53rem; padding:1px 6px; border-radius:4px; border:1px solid rgba(255,107,129,0.55); background:rgba(255,107,129,0.14); color:#ffb3be; cursor:pointer;";
+    clearFilesBtn.addEventListener("click", async () => {
+      await window.getPulseAgentFiles("clear");
+      filesBox.innerHTML = `<div style="color:#aefce0;font-size:0.56rem;">🧹 Saved virtual files cleared.</div>`;
+    });
+
+    filesHead.appendChild(filesTitle);
+    filesHead.appendChild(clearFilesBtn);
+    filesBox.appendChild(filesHead);
 
     for (const [filePath, entry] of fileEntries) {
       const contentStr =
@@ -3390,7 +3582,7 @@ function renderDeepAgentResultCard(area, res) {
             : String(entry?.content ?? "");
 
       const details = document.createElement("details");
-      details.open = fileEntries.length === 1;
+      details.open = true;
       details.style.cssText = "margin:4px 0; padding:4px 6px; border-radius:5px; background:rgba(0,0,0,0.35); border:1px solid rgba(125,255,204,0.2);";
 
       const summary = document.createElement("summary");
@@ -3991,6 +4183,34 @@ if (CompanionConsoleSend) {
       });
 
     } else {
+      // Direct "Which AI Did What" execution report shortcut: `/report`
+      if (/^\/report\b/i.test((originalText || "").trim())) {
+        appendHigherMessage(consoleOvermindCognition, "user", originalText.trim(), { persist: false });
+        const [repRes, filesRes, tasksRes] = await Promise.all([
+          window.getPulseSwarmReports("list"),
+          window.getPulseAgentFiles("list"),
+          window.getPulseSwarmTasks("list"),
+        ]);
+        const latest = repRes?.latest || null;
+        renderDeepAgentResultCard(consoleOvermindCognition, latest
+          ? {
+              ...latest,
+              files: Object.keys(latest.files || {}).length > 0 ? latest.files : (filesRes?.files || {}),
+              tasks: tasksRes?.tasks || latest.tasks || [],
+              ts: Date.now(),
+            }
+          : {
+              threadId: `report_${Date.now()}`,
+              ts: Date.now(),
+              modelKey: "Swarm Activity Report",
+              text: "No completed DeepAgent runs yet. Click ▶ Demo (/notes.md) in the toolbar or type `/swarm Draft a summary in /notes.md`.",
+              files: filesRes?.files || {},
+              tasks: tasksRes?.tasks || [],
+              auditLog: [],
+            });
+        return;
+      }
+
       // Direct virtual-file viewer shortcut: `/files`
       if (/^\/files\b/i.test((originalText || "").trim())) {
         appendHigherMessage(consoleOvermindCognition, "user", originalText.trim(), { persist: false });

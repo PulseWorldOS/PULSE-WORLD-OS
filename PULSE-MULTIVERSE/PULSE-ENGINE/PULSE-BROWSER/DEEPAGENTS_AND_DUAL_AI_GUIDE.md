@@ -52,11 +52,18 @@ Chrome extensions cannot load raw npm package names directly. We added a repeata
 
 ## 2. How to Run DeepAgents Swarm Tasks Right Now
 
-### Option 1: Directly in the Front Page Chat Box
-Switch to the Higher AI chat box on `PBFrontPage.html` and prefix any prompt with `/swarm` or `/agent`, or type `/files` anytime to open the saved virtual files viewer:
+### Option 1: One-Click DeepAgents Toolbar in Overmind Chat (Easiest!)
+Switch to the Higher AI chat panel (`AI Overmind (Future)`) on `PBFrontPage.html`. Right below the model selector dropdown you will see the **DeepAgents Toolbar**:
+- **▶ Demo (/notes.md):** Runs a live multi-step DeepAgent task, saves `/notes.md`, marks its tasks complete, and renders the full card right in chat.
+- **📄 Files:** Opens all saved virtual files (`/notes.md`, `/swarm_report.md`, etc.) with one-click **Copy**, **Download**, and **Clear Files** buttons.
+- **📊 AI Report:** Shows the step-by-step **Which AI Did What** execution log (model name, engine, action, latency in ms, and output preview) plus your Swarm Tasks board (with a **Clear Tasks** button).
+- **⚡ /swarm:** Prefills `/swarm ` in the chat box so you can type any custom multi-AI task.
+
+You can also type `/swarm <goal>`, `/files`, or `/report` directly in the Overmind chat box:
 ```text
 /swarm Create 3 subtasks to design a WebGPU cache monitor, run a parallel crew with nano-planner and nano-coder, and save the plan to /monitor_plan.md
 /files
+/report
 ```
 
 ### Option 2: From Code or Chrome DevTools Console (on `PBFrontPage.html`)
@@ -65,21 +72,22 @@ const response = await window.runPulseDeepAgent(
   "List registered models, create two swarm tasks, and write a brief summary to /notes.md",
   {
     modelKey: "qwen-1.5b", // or "nano-planner", or omit for auto
-    threadId: "my-project-thread-1",
   }
 );
 
 console.log("Final Answer:", response.text);
+console.log("Which AI Did What:", response.auditLog);
 console.log("Virtual Files:", response.files);
 console.log("Tracked Tasks:", response.tasks);
 ```
 
-Inspect or clear saved virtual files (like `/notes.md`) and swarm tasks anytime:
+Inspect or clear saved virtual files, reports, and swarm tasks anytime:
 ```js
 await window.getPulseAgentFiles("list");
 await window.getPulseAgentFiles("get", "/notes.md");
 await window.getPulseAgentFiles("clear");
 
+await window.getPulseSwarmReports("list");
 await window.getPulseSwarmTasks("list");
 await window.getPulseSwarmTasks("clear");
 ```

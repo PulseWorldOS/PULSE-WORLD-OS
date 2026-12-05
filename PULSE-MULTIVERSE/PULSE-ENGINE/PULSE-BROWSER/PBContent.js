@@ -1683,6 +1683,7 @@ setInterval(async () => {
 let _pbHudRetryArmed = false;
 let _pbHudLifecycleWired = false;
 let _pbInstantRestoreMs = null;
+let _pbLockedFirstDomMs = null;
 let _pbPageHideAt = 0;
 
 function _wireHudLoadEvents() {
@@ -2019,6 +2020,7 @@ function _computeFastNavTiming() {
   if (_pbInstantRestoreMs !== null) {
     return {
       domTime: _pbInstantRestoreMs,
+      fullDomTime: null,
       loadTime: _pbInstantRestoreMs,
       loading: false,
       instantCache: true,
@@ -2026,42 +2028,61 @@ function _computeFastNavTiming() {
   }
   const nav = performance.getEntriesByType("navigation")[0];
   const start = nav ? (nav.startTime || 0) : 0;
-  let domTime = 0;
+  let domTime = _pbLockedFirstDomMs || 0;
+  let fullDomTime = null;
   let loadTime = 0;
   let loading = document.readyState !== "complete";
 
   if (nav) {
+    // Lock PageReady onto the FIRST DOM (domInteractive) so multi-DOM / late module loads
+    // never overwrite a 300-400ms First DOM time with a later 1300ms second DOM load.
+    if (_pbLockedFirstDomMs === null) {
+      if (nav.domInteractive > 0) {
+        _pbLockedFirstDomMs = Math.max(1, Math.round(nav.domInteractive - start));
+      } else if (nav.domContentLoadedEventEnd > 0) {
+        _pbLockedFirstDomMs = Math.max(1, Math.round(nav.domContentLoadedEventEnd - start));
+      }
+    }
+    domTime = _pbLockedFirstDomMs !== null ? _pbLockedFirstDomMs : Math.max(1, Math.round(performance.now()));
+
     if (nav.domContentLoadedEventEnd > 0) {
-      domTime = Math.max(1, Math.round(nav.domContentLoadedEventEnd - start));
-    } else if (nav.domInteractive > 0) {
-      domTime = Math.max(1, Math.round(nav.domInteractive - start));
-    } else {
-      domTime = Math.max(1, Math.round(performance.now()));
+      const dclMs = Math.max(domTime, Math.round(nav.domContentLoadedEventEnd - start));
+      if (dclMs - domTime >= 100) {
+        fullDomTime = dclMs;
+      }
     }
 
     if (nav.loadEventEnd > 0) {
-      loadTime = Math.max(1, Math.round(nav.loadEventEnd - start));
+      loadTime = Math.max(domTime, Math.round(nav.loadEventEnd - start));
       loading = false;
     } else if (nav.domComplete > 0 && document.readyState === "complete") {
-      loadTime = Math.max(1, Math.round(nav.domComplete - start));
+      loadTime = Math.max(domTime, Math.round(nav.domComplete - start));
       loading = false;
     } else {
-      loadTime = Math.max(domTime, Math.round(performance.now()));
+      loadTime = Math.max(fullDomTime || domTime, Math.round(performance.now()));
     }
   } else {
     const t = performance.timing || {};
     const base = t.navigationStart || 0;
-    domTime = t.domContentLoadedEventEnd > base ? Math.round(t.domContentLoadedEventEnd - base) : Math.max(1, Math.round(performance.now()));
-    loadTime = t.loadEventEnd > base ? Math.round(t.loadEventEnd - base) : Math.max(domTime, Math.round(performance.now()));
+    if (_pbLockedFirstDomMs === null) {
+      if (t.domInteractive > base) _pbLockedFirstDomMs = Math.max(1, Math.round(t.domInteractive - base));
+      else if (t.domContentLoadedEventEnd > base) _pbLockedFirstDomMs = Math.max(1, Math.round(t.domContentLoadedEventEnd - base));
+    }
+    domTime = _pbLockedFirstDomMs !== null ? _pbLockedFirstDomMs : Math.max(1, Math.round(performance.now()));
+    if (t.domContentLoadedEventEnd > base) {
+      const dclMs = Math.max(domTime, Math.round(t.domContentLoadedEventEnd - base));
+      if (dclMs - domTime >= 100) fullDomTime = dclMs;
+    }
+    loadTime = t.loadEventEnd > base ? Math.round(t.loadEventEnd - base) : Math.max(fullDomTime || domTime, Math.round(performance.now()));
     if (t.loadEventEnd > base) loading = false;
   }
 
-  return { domTime, loadTime, loading, instantCache: false };
+  return { domTime, fullDomTime, loadTime, loading, instantCache: false };
 }
 
 function _renderHUDInto(body) {
   if (!body) return;
-  const { domTime, loadTime, loading, instantCache } = _computeFastNavTiming();
+  const { domTime, fullDomTime, loadTime, loading, instantCache } = _computeFastNavTiming();
 
   // ---------------------------------------------
   // ⭐ WORKLOAD CALCULATION (KB)
@@ -2198,7 +2219,10 @@ function _renderHUDInto(body) {
   addLine("Domain:", PulseRealm.lastDomainClass || "-");
   addLine("Messages:", "No Active Messages", "red");
   addDivider("Local PulseBrowser Tab Stats");
-  addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
+  addLine("PageReady:", `${domTime}ms`, null, "(1st DOM Ready!)", "gold");
+  if (fullDomTime !== null) {
+    addLine("2nd DOM:", `${fullDomTime}ms`, "#7fdfff", "(Both DOMs + Modules)", "white");
+  }
   addLine("PageLoad:", loading ? `${loadTime}ms…` : `${loadTime}ms`, null, "(Where We Can't!)", "white");
   addLine("Type:", refreshType);
   addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
