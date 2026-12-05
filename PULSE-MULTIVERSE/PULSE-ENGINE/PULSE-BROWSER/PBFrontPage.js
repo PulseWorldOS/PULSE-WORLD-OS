@@ -10629,6 +10629,13 @@ if (MemoryWipe) {
 
     if (confirmClear) {
       chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_PULSE_CACHES_HIGHER" });
+      pbPulseDetailsEarn.src = "PulseCacheFiles.mp4";
+      pbPulseDetailsEarn.style.opacity = "1";
+      pbPulseDetailsEarn.play();
+      setTimeout(() => {
+        pbPulseDetailsEarn.src = Before;
+        pbPulseDetailsEarn.style.opacity = BeforeOpacity;
+      }, 5000);
     }
 
     // Ask user if they want to clear caches
