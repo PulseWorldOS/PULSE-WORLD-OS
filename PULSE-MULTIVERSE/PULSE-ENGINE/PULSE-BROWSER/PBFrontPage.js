@@ -6283,10 +6283,10 @@ async function pbRenderCacheList2() {
     TotalCacheUsedMB = TotalCacheUsedMB.toFixed(2);
     TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
 
+    // Last Realm Drift: <font color="${errorcolor}"><strong>${RealmURL || "-"}</strong></font><br>
+    //   404 Drift Sessions: <font color="#0FF"><strong>${failCount || "0"}</strong></font><br></br>
     li.innerHTML = li.innerHTML + 
-      `<br><br>
-      Last Realm Drift: <font color="${errorcolor}"><strong>${RealmURL || "-"}</strong></font><br>
-      404 Drift Sessions: <font color="#0FF"><strong>${failCount || "0"}</strong></font><br>
+      `<br><br>      
       Your Saved Moments: <font color="#0FF"><strong>${pulsemoments || "0"}</strong></font><br>
       <br>
         <div style="margin-left: -5px;margin-right: 10px; padding:8px; border-radius:8px;
