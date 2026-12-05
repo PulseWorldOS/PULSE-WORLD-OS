@@ -427,7 +427,7 @@ if (location.href.includes("PBPopup.html")) {
       appendPopupCompanionMessage(CompanionPopupDetailsMessage, "user", text);
       const response = await PromptMeAI(wrappedPrompt);
       console.log("🧠 AI Overmind: ", response);
-      if (!realmSummary) {
+      if (((!text.includes("tab request")) && (!text.includes("website request")))) {
         setTimeout(async () => {
           appendPopupCompanionMessage(CompanionPopupDetailsMessage, "🧠 AI Overmind", response);
         }, 300);
