@@ -11011,6 +11011,13 @@ function CheckBackTab() {
     });
   }
 
+  // 3. Send the matching realm slice once the iframe finishes loading
+  if (PulseFrameB) {
+    PulseFrameB.addEventListener("load", () => {
+      FillRealms();
+    });
+  }
+
   function sendToSW(msg) {
     try {
       if (navigator.serviceWorker && navigator.serviceWorker.controller) {
