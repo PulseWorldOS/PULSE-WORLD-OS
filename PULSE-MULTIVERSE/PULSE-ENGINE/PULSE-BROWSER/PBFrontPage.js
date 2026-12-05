@@ -1,5 +1,11 @@
 globalThis.PulseBrowserRealm=globalThis;
 let PulseBrowserRealm = globalThis.PulseBrowserRealm ?? (globalThis.PulseBrowserRealm = {});
+globalThis.PulseIdentityRealm=globalThis;
+let PulseIdentityRealm = globalThis.PulseIdentityRealm ?? (globalThis.PulseIdentityRealm = {});
+globalThis.PulseBankingRealm=globalThis;
+let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBankingRealm = {});
+globalThis.PulseBusinessRealm=globalThis;
+let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
 let ActiveWebSocketsAIResponse = null;
 let SwarmTechLive = false;
 let LastHistory = null;
@@ -280,7 +286,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
 
   // Create dynamic Pulse iframes cleanly and keep global references synced
-  spawnPulseFrames("pulse-frame-container", 2000);
+  spawnPulseFrames("pulse-frame-container", 3500);
 
   // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
   const lockViewportScroll = () => {
@@ -10843,6 +10849,51 @@ function CheckBackTab() {
       } catch (e) {
         console.warn("Invalid origin:", event.origin);
         return;
+      }
+      const current = event.data.universe;
+      const isMoney = current.includes("pulseworld.money");
+      const isBiz = current.includes("pulseworld.biz");
+      const isSettings = current.includes("pulseworld.me");
+
+      if (isSettings) {
+        // Ensure PulseBrowserRealm is a clean object
+        if (!PulseIdentityRealm || PulseIdentityRealm === globalThis) {
+          PulseIdentityRealm = {};
+        }
+
+        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+        // Merge the incoming data into the specific realm sub-object
+        PulseIdentityRealm[realmKey] = {
+          ...(PulseIdentityRealm[realmKey] || {}),
+          ...event.data.realm
+        };
+      } else if (isBiz) {
+        // Ensure PulseBrowserRealm is a clean object
+        if (!PulseBusinessRealm || PulseBusinessRealm === globalThis) {
+          PulseBusinessRealm = {};
+        }
+
+        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+        // Merge the incoming data into the specific realm sub-object
+        PulseBusinessRealm[realmKey] = {
+          ...(PulseBusinessRealm[realmKey] || {}),
+          ...event.data.realm
+        };
+      } else if (isMoney) {
+        // Ensure PulseBrowserRealm is a clean object
+        if (!PulseBankingRealm || PulseBankingRealm === globalThis) {
+          PulseBankingRealm = {};
+        }
+
+        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+        // Merge the incoming data into the specific realm sub-object
+        PulseBankingRealm[realmKey] = {
+          ...(PulseBankingRealm[realmKey] || {}),
+          ...event.data.realm
+        };
       }
 
       // Ensure PulseBrowserRealm is a clean object
