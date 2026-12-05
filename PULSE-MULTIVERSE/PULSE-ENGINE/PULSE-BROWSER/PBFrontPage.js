@@ -2356,7 +2356,7 @@ ${rawPrompt}
       CompanionTitle.style.marginBottom = "6px";
       CompanionTitle.style.textAlign = "center";
       CompanionTitle.innerHTML = "🧠 AI Overmind Prime " + showTime;
-      CompanionDetailsMessage.style.fontSize = "0.6rem";
+      CompanionDetailsMessage.style.fontSize = BubbleSize;
       // Auto-greeting on fresh session: ALWAYS show on screen if no real user chat is saved, and do NOT persist it!
       if (!hasRealUserChat(PulsePalMemoryAIBuffer)) {
         appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
