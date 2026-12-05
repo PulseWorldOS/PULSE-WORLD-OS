@@ -112,6 +112,14 @@ function detectPWA() {
     document.documentElement.classList.add('browser-mode');
   }
 }
+const onLine = navigator.onLine;
+let ButtonsNeedRestored = false;
+let gpuEnabled = "GPU Driver Error";
+let PulsePalMemoryAIBuffer = [];
+let PulseCogMemoryAIBuffer = [];
+let HigherPanelSwitch = document.getElementById("SwitchPanel");
+let HigherStatusPanel = document.getElementById("higherStatusPanel");
+let FauxHeartbeat = false;
 let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;
 let TabDomProjection = null;
@@ -690,13 +698,6 @@ checkPersistentStorage(true);
 //     location.href = `?Impulse=${realm}`;
 //   }
 // })();
-const onLine = navigator.onLine;
-let ButtonsNeedRestored = false;
-let gpuEnabled = "GPU Driver Error";
-let PulsePalMemoryAIBuffer = [];
-let PulseCogMemoryAIBuffer = [];
-let HigherPanelSwitch = document.getElementById("SwitchPanel");
-let HigherStatusPanel = document.getElementById("higherStatusPanel");
 
 if (isInIframe()) {
   console.log("Running inside an iframe");
@@ -1485,8 +1486,9 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
 
       assumedValue += jobReward;
       valueDiv = document.getElementById("assumedValue");
+      if (PulseRealm.FauxHeartbeat) FauxHeartbeat = true;
       // valueDiv.textContent = currencyLittle(assumedValue);
-      sendToSW('PULSE_HEARTBEAT_REQUEST', PulseRealm.FauxHeartbeat);
+      sendToSW('PULSE_HEARTBEAT_REQUEST', FauxHeartbeat);
       PB_LOG3.info("PulseWorld: Sending Pulse Heartbeat Request!");
       OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
       sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
@@ -11314,7 +11316,8 @@ if (channel2) {
       if (kind === "command_prompt") {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
-        sendToSW('PULSE_HEARTBEAT_REQUEST', PulseRealm.FauxHeartbeat);
+        if (PulseRealm.FauxHeartbeat) FauxHeartbeat = true;
+        sendToSW('PULSE_HEARTBEAT_REQUEST', FauxHeartbeat);
         OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
         sendToSW('PULSE_MEMORY_TAB', OurLocalMemoryLayerMB);
         OvermindCrossTabSync(OvermindTheirOrders);
