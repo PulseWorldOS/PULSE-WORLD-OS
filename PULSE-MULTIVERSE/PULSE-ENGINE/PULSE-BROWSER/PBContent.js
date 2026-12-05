@@ -2221,13 +2221,13 @@ function _renderHUDInto(body) {
   addLine("Messages:", "No Active Messages", "red");
   addDivider("Local PulseBrowser Tab Stats");
   addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
+  if (!PageLoad) {
+    addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
+  }
   if (fullDomTime !== null) {
     addLine("PageInit:", `${fullDomTime}ms`, "#7fdfff", "(Page Enhancements)", "white");
   }
   PageLoad = loadTime;
-  if (!PageLoad) {
-    addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
-  }
   addLine("Type:", refreshType);
   addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
   addDivider("Global PulseBrowser OS Stats");
