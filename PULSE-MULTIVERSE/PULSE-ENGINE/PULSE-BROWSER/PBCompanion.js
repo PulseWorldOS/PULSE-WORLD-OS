@@ -2635,7 +2635,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   });
   chrome.contextMenus.create({
     id: 'movingAI',
-    title: '📺 PulseBrowser OS - AI Prime Movement',
+    title: '🧑 PulseBrowser OS - AI Prime Movement',
     contexts: ['all']
   });
   chrome.contextMenus.create({
