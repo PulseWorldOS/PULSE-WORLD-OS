@@ -10923,10 +10923,10 @@ function CheckBackTab() {
       return;
     }
 
-    const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+    let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
     PulseBrowserRealm ??= {};
-    const targetRealm = PulseBrowserRealm[realmKey] ??= {};
+    let targetRealm = PulseBrowserRealm[realmKey] ??= {};
     PulseFrame = document.getElementById("PulseEarnerFrame");
 
     PulseFrame.contentWindow.postMessage(
@@ -10936,6 +10936,57 @@ function CheckBackTab() {
       },
       frameUrl.origin
     );
+
+    PulseFrameA = document.getElementById("PulseEarner2Frame");
+
+    try {
+      frameUrl = new URL(PulseFrameA.src);
+    } catch (e) {
+      console.warn("Invalid PulseFrameA src:", PulseFrameA.src);
+      return;
+    }
+
+    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+    PulseIdentityRealm ??= {};
+    targetRealm = PulseIdentityRealm[realmKey] ??= {};
+    PulseFrameA = document.getElementById("PulseEarner2Frame");
+
+    PulseFrameA.contentWindow.postMessage(
+      {
+        type: "FILL_PULSE_REALM",
+        realm: targetRealm
+      },
+      frameUrl.origin
+    );
+
+    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+    PulseBusinessRealm ??= {};
+    targetRealm = PulseBusinessRealm[realmKey] ??= {};
+    PulseFrameB = document.getElementById("PulseEarner3Frame");
+
+    PulseFrameB.contentWindow.postMessage(
+      {
+        type: "FILL_PULSE_REALM",
+        realm: targetRealm
+      },
+      frameUrl.origin
+    );
+
+    // realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+    // PulseBrowserRealm ??= {};
+    // targetRealm = PulseBrowserRealm[realmKey] ??= {};
+    // PulseFrame = document.getElementById("PulseEarnerFrame");
+
+    // PulseFrame.contentWindow.postMessage(
+    //   {
+    //     type: "FILL_PULSE_REALM",
+    //     realm: targetRealm
+    //   },
+    //   frameUrl.origin
+    // );
 
     // Clone DOM safely
     const clone = document.documentElement.cloneNode(true);
