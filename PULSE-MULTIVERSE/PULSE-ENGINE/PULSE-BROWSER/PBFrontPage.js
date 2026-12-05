@@ -5398,6 +5398,7 @@ let socketsRunOnce = false;
         });
 
         isPanelFullscreen = true;
+        escapeMe(earnerhelperpanel);
       } else {
         // 3. Restore original state
         Object.assign(earnerhelperpanel.style, savedPanelRect);
@@ -7186,44 +7187,28 @@ function getNextInstanceIndex() {
   return 1; // fallback
 }
 
-function escapeMe() {
-  PulseFrame2 = document.getElementById("PulseStreamFrame");
-  PulseFrame2.onclick = async () => {
-    // 1. Save the original inline styles so you can revert to them accurately
+function escapeMe(escapePanel) {
+  if (!escapePanel) escapePanel = earnerhelperpanel;
+
     const originalStyles2 = {
-      height: PulseFrame2.style.height,
-      width: PulseFrame2.style.width,
-      inset: PulseFrame2.style.inset,
-      objectFit: PulseFrame2.style.objectFit,
+      height: earnerhelperpanel.style.height,
+      width: earnerhelperpanel.style.width,
+      inset: earnerhelperpanel.style.inset,
+      objectFit: earnerhelperpanel.style.objectFit,
     };
 
-    // 2. Apply maximized styles
-    PulseFrame2.style.height = "650px";
-    PulseFrame2.style.width = "1250px";
-
     // 3. Define the Escape handler and remove it once triggered
-    const handleNextEscape = (e) => {
+    const handleEscape3 = (e) => {
       if (e.key === "Escape") {
-        PulseFrame2.style.opacity = "0";
-        PulseFrame2.src = "about:blank";
-        document.removeEventListener("keydown", handleNextEscape);
-      }
-    };
-    
-    // 3. Define the Escape handler and remove it once triggered
-    const handleEscape2 = (e) => {
-      if (e.key === "Escape") {
-        PulseFrame2.style.height = originalStyles2.height;
-        PulseFrame2.style.width = originalStyles2.width;
-        PulseFrame2.style.inset = originalStyles2.inset;
-        PulseFrame2.style.objectFit = originalStyles2.objectFit;
+        // 3. Restore original state
+        Object.assign(earnerhelperpanel.style, savedPanelRect);
+        isPanelFullscreen = false;
 
-        document.removeEventListener("keydown", handleEscape2);
-        document.addEventListener("keydown", handleNextEscape);
+        document.removeEventListener("keydown", handleEscape3);
       }
     };
 
-    document.addEventListener("keydown", handleEscape2);
+    document.addEventListener("keydown", handleEscape3);
   };
 }
 
