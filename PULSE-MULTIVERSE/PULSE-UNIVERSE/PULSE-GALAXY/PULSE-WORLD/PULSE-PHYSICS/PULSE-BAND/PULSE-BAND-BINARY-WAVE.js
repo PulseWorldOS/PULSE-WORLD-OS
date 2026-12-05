@@ -994,7 +994,7 @@ export function createBinaryWavePulse({
 
   function surfaceV3Unified(bits, mode) {
     try {
-      const pattern = `binary/${mode}/${bits.length}`;
+      const pattern = `binary/normal/${bits.length}`;
       const payload = {
         bitsLength: bits.length,
         mode,
