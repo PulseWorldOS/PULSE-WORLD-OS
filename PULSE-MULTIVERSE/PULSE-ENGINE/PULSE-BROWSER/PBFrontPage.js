@@ -10960,6 +10960,15 @@ function CheckBackTab() {
       frameUrl.origin
     );
 
+    PulseFrameB = document.getElementById("PulseEarner3Frame");
+
+    try {
+      frameUrl = new URL(PulseFrameB.src);
+    } catch (e) {
+      console.warn("Invalid PulseFrameB src:", PulseFrameB.src);
+      return;
+    }
+
     realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
     PulseBusinessRealm ??= {};
