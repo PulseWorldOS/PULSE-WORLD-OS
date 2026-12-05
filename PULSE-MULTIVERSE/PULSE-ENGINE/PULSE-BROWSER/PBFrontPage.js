@@ -10621,13 +10621,7 @@ if (MemoryWipe) {
   MemoryWipe.addEventListener("click", async () => {
     const Before = pbPulseDetailsEarn.src;
     const BeforeOpacity = pbPulseDetailsEarn.style.opacity;
-    pbPulseDetailsEarn.src = "BrainWipe.mp4";
-    pbPulseDetailsEarn.style.opacity = "1";
-    pbPulseDetailsEarn.play();
-    setTimeout(() => {
-      pbPulseDetailsEarn.src = Before;
-      pbPulseDetailsEarn.style.opacity = BeforeOpacity;
-    }, 5000);
+    
     // Ask user if they want to clear caches
     const confirmClear = confirm(
       "PulseBrowser OS: Clear your Higher Intellect Files from your Browser?"
@@ -10644,6 +10638,13 @@ if (MemoryWipe) {
 
     if (confirmClear2) {
       wipeHigherMemory();
+      pbPulseDetailsEarn.src = "BrainWipe.mp4";
+      pbPulseDetailsEarn.style.opacity = "1";
+      pbPulseDetailsEarn.play();
+      setTimeout(() => {
+        pbPulseDetailsEarn.src = Before;
+        pbPulseDetailsEarn.style.opacity = BeforeOpacity;
+      }, 5000);
     }
 
     // Re-render after everything
