@@ -6276,9 +6276,11 @@ async function pbRenderCacheList2() {
     try { frameUrl = new URL(PulseFrameB?.src || "https://www.pulseworld.biz"); } catch (_) { frameUrl = new URL("https://www.pulseworld.biz"); }
     realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
-    const TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
-    const TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
+    let TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
+    let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
     const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
+    TotalCacheUsedMB = TotalCacheUsedMB.toFixed(2);
+    TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
 
     li.innerHTML = li.innerHTML + 
       `<br><br>
@@ -6294,12 +6296,12 @@ async function pbRenderCacheList2() {
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
             <strong>Local Storage:</strong><br>
-            • <span style="color:#0FF">${TotalCacheUsedMB.toFixed(2) ?? "Pulling.."} MB</span><br>
+            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} MB</span><br>
           </div>
 
           <div style="flex:1;">
             <strong>System Quota:</strong><br>
-            • <span style="color:#0FF">${TotalCacheQuotaGB.toFixed(2) ?? "Pulling.."} GB</span><br>
+            • <span style="color:#0FF">${TotalCacheQuotaGB ?? "Pulling.."} GB</span><br>
           </div>
         </div>
       </div>
