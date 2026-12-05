@@ -192,6 +192,8 @@ let securitypanel = document.getElementById("security-panel");
 let HigherPanelSwitch = document.getElementById("SwitchPanel");
 let BrowserHeartbeat = document.getElementById("BrowserHeartbeat");
 let HigherStatusPanel = document.getElementById("higherStatusPanel");
+let aiHigherStartup = document.getElementById("aiHigherStartup");
+let aiStartup = document.getElementById("aiStartup");
 let consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
 let higherChatHistory = document.getElementById("higherChatHistory");
 let consoleMessengerCompanion = document.getElementById("consoleMessengerCompanion");
@@ -5701,6 +5703,8 @@ let socketsRunOnce = false;
         existingBubble.style.fontSize = targetSize;
       });
       HigherStatusPanel.style.fontSize = targetSize;
+      aiHigherStartup.style.fontSize = targetSize;
+      aiStartup.style.fontSize = targetSize;
     };
 
     
@@ -5816,7 +5820,7 @@ let socketsRunOnce = false;
           HigherPanelShown = true;
           if (!EarnDetailsHidden) pbPulseDetailsEarn.style.pointerEvents = "none";
           HigherPanelSwitch.style.opacity = "0.3";
-          HigherStatusPanel.style.display = "block";
+          HigherStatusPanel.style.display = "inline-block";
         } else {
           HigherPanelShown = false;
           pbPulseDetailsEarn.style.pointerEvents = "auto";
@@ -7499,6 +7503,8 @@ function escapeMe(escapePanel) {
         existingBubble.style.fontSize = targetSize;
       });
       HigherStatusPanel.style.fontSize = targetSize;
+      aiHigherStartup.style.fontSize = targetSize;
+      aiStartup.style.fontSize = targetSize;
       document.removeEventListener("keydown", handleEscape3);
     }
   };
