@@ -4131,6 +4131,7 @@ window.addEventListener("message", (event) => {
     globalThis.PulseBrowserRealm ??= {};
     globalThis.PulseBrowserRealm[realmKey] = globalThis.PulseRealm;
 
+
     // 4. Send the safely cloned domain slice back to the exact extension that asked
     event.source.postMessage(
       {

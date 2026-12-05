@@ -10855,7 +10855,7 @@ function CheckBackTab() {
       if (isSettings) {
         // Ensure PulseBrowserRealm is a clean object
         if (!PulseIdentityRealm || PulseIdentityRealm === globalThis) {
-          PulseIdentityRealm = {};
+          PulseIdentityRealm = MyPulseIdentity ?? {};
         }
 
         const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
@@ -10868,7 +10868,7 @@ function CheckBackTab() {
       } else if (isBiz) {
         // Ensure PulseBrowserRealm is a clean object
         if (!PulseBusinessRealm || PulseBusinessRealm === globalThis) {
-          PulseBusinessRealm = {};
+          PulseBusinessRealm = MyPulseIdentity ?? {};
         }
 
         const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
@@ -10881,7 +10881,7 @@ function CheckBackTab() {
       } else if (isMoney) {
         // Ensure PulseBrowserRealm is a clean object
         if (!PulseBankingRealm || PulseBankingRealm === globalThis) {
-          PulseBankingRealm = {};
+          PulseBankingRealm = MyPulseIdentity ?? {};
         }
 
         const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
