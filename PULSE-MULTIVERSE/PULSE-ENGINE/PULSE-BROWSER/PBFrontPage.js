@@ -175,6 +175,7 @@ const messengerinnerhelperpanel = document.getElementById("messenger-inner-helpe
 const pbPulseScreen = document.getElementById("pbPulseScreen");
 const pbPulseEarn = document.getElementById("pbPulseEarn");
 const pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
+const pbPulseDetails = document.getElementById("pbPulseDetails");
 const pbPulseMessenger = document.getElementById("pbPulseMessenger");
 const pbWrapper = document.getElementById("pbWrapper");
 const bootVideo = document.getElementById("pbBootEntrance");
@@ -5352,6 +5353,49 @@ let socketsRunOnce = false;
         pbPulseDetailsEarn.play();
       }, 1000);
     }
+
+    let isPanelFullscreen = false;
+    let savedPanelRect = {};
+
+    pbPulseDetails.onclick = async () => {
+      if (!isPanelFullscreen) {
+        // 1. Save current inline styles before expanding
+        savedPanelRect = {
+          position: earnerhelperpanel.style.position,
+          top: earnerhelperpanel.style.top,
+          left: earnerhelperpanel.style.left,
+          right: earnerhelperpanel.style.right,
+          bottom: earnerhelperpanel.style.bottom,
+          width: earnerhelperpanel.style.width,
+          height: earnerhelperpanel.style.height,
+          maxWidth: earnerhelperpanel.style.maxWidth,
+          maxHeight: earnerhelperpanel.style.maxHeight,
+          transform: earnerhelperpanel.style.transform,
+          zIndex: earnerhelperpanel.style.zIndex
+        };
+
+        // 2. Force fullscreen & highest z-index
+        Object.assign(earnerhelperpanel.style, {
+          position: "fixed",
+          top: "0px",
+          left: "0px",
+          right: "0px",
+          bottom: "0px",
+          width: "100dvw",
+          height: "100dvh",
+          maxWidth: "100dvw",
+          maxHeight: "100dvh",
+          transform: "none",
+          zIndex: "2147483647"
+        });
+
+        isPanelFullscreen = true;
+      } else {
+        // 3. Restore original state
+        Object.assign(earnerhelperpanel.style, savedPanelRect);
+        isPanelFullscreen = false;
+      }
+    };
 
     
     pbPulseDetailsEarn.onclick = async () => {

@@ -1419,6 +1419,29 @@
       transform-style: preserve-3d;
     }
 
+    #pbPulseDetails {
+      position: absolute;
+      top: 0px;
+      right: 5px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 24px;
+      width: clamp(30px, 12vw, 35px);
+      display: block;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.8rem;
+      
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
     #pbPulseDetailsEarning {
       z-index: 10;
       cursor: pointer;
@@ -3482,7 +3505,10 @@
   <div class="earner-helper-panel" id="earner-helper-panel">
     <video id="pbPulseDetailsEarn" class="pbPulseDetailsEarn" src="PulsePalDetails.mp4" autoplay muted playsinline aria-label="pbPulseDetailsEarn"></video>
     <div class="pulsepal-talk" id="pulsepal-talk">Welcome, 🧑 Fellow Multiversal Drifter, to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in the Multiverse, Check me out!</div>
-    <div class="earner-inner-helper-panel" id="earner-inner-helper-panel">      
+    <div class="earner-inner-helper-panel" id="earner-inner-helper-panel">
+      <svg class="pbPulseDetails" id="pbPulseDetails" xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+      </svg>
       <div class="earner-mini-bunker-panel" id="earner-mini-bunker-panel">
         <img src="PulseBrowser-Bunker.webp" class="PBBunker" id="PBBunker">
       </div>
