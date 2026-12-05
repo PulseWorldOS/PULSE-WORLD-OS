@@ -15,6 +15,49 @@ let soakTestTimer = null;
 // ============================================================
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
+const PB_LOG = {
+  info(label, data) {
+    console.log(
+      `%c[${getReadableName(PulseRealm.CurrentHost)}][INFO][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#55BBFF; font-weight:bold;",
+      data || ""
+    );
+  },
+
+  change(label, before, after) {
+    console.groupCollapsed(
+      `%c[${getReadableName(PulseRealm.CurrentHost)}][CHANGE][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#00FFAA; font-weight:bold;"
+    );
+    console.log("%cBefore:", "color:#FF8888; font-weight:bold;", before);
+    console.log("%cAfter:", "color:#88FF88; font-weight:bold;", after);
+    console.groupEnd();
+  },
+
+  save(label, data) {
+    console.log(
+      `%c[${getReadableName(PulseRealm.CurrentHost)}][SAVE][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#00DDFF; font-weight:bold;",
+      data
+    );
+  },
+
+  load(label, data) {
+    console.log(
+      `%c[${getReadableName(PulseRealm.CurrentHost)}][LOAD][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#FFD700; font-weight:bold;",
+      data
+    );
+  },
+
+  event(label, data) {
+    console.log(
+      `%c[${getReadableName(PulseRealm.CurrentHost)}][EVENT][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#FF55AA; font-weight:bold;",
+      data
+    );
+  }
+};
 // --- CONFIG ----------------------------------------------------
 
 const META_DB = "PulseWorld-Drift";
@@ -402,6 +445,7 @@ self.addEventListener('message', event => {
 
   if (msg === 'PULSE_HEARTBEAT_REQUEST') {
     sendPulseHeartbeat();
+    PB_LOG.event("PulseWorld OS: Sending Pulse Heartbeat Response!");
     if (event.source) {
       event.source.postMessage({ type: 'PULSE_HEARTBEAT_RESPONSE' });
     }
