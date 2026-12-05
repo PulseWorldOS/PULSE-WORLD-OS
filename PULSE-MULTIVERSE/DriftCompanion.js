@@ -402,6 +402,9 @@ self.addEventListener('message', event => {
 
   if (msg === 'PULSE_HEARTBEAT_REQUEST') {
     sendPulseHeartbeat();
+    if (event.source) {
+      event.source.postMessage({ type: 'PULSE_HEARTBEAT_RESPONSE' });
+    }
   }
 
   // Shared buffer request from page/worker

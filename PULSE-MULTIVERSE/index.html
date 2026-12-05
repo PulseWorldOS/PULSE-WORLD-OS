@@ -1373,6 +1373,11 @@ navigator.serviceWorker.addEventListener('message', event => {
     if (earnBatch) earnBatch.innerHTML = lastEarnBatch;
     console.log('Service Worker confirmed Total Accumulated Value:', event.data.newValue);
   }
+
+  if (event.data?.type === 'PULSE_HEARTBEAT_RESPONSE') {
+    drainLocalLogsForHeartbeat();
+    console.log("PulseWorld Heartbeat Response: Logs Drained for Memory!")
+  }  
  
   if (event.data?.type === "PULSE_SHARED_BUFFER") {
     const sharedView = new Uint8Array(event.data.buffer);
@@ -12287,7 +12292,7 @@ document.addEventListener("visibilitychange", () => {
     if (PulseRealm.TropicPulseScanner) {
       PulseRealm.TropicPulseScanner.close();
     }
-    
+    drainLocalLogsForHeartbeat();
     pbPanel.style.display = "none";
     clearInterval(balanceBankTimer);
     clearInterval(motionTickTimer);
