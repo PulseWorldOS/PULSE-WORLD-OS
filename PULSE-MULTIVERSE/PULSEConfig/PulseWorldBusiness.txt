@@ -83,10 +83,10 @@
   #stairsBtn2 {
     position: fixed;
     z-index: 5;
-    width: 7.7dvw;
+    width: 9.7dvw;
     height: 27.5dvh;
     padding: 0;
-    right: 670px;
+    right: 600px;
     bottom: 220px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -114,10 +114,10 @@
   #stairsBtn {
     position: fixed;
     z-index: 5;
-    width: 7.7dvw;
+    width: 9.7dvw;
     height: 27.5dvh;
     padding: 0;
-    left: 670px;
+    left: 600px;
     bottom: 220px;
     border-radius: 6px;
     border: 1px solid #0ff;
