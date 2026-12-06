@@ -441,6 +441,7 @@
 </head>
 
 <body>
+  <div class="bg" id="PulseWorldBusiness1"></div>
   <div id="media-wrapper"class="media-wrapper">
     <video id="stairsVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldStairs"></video>
     <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldEntrance"></video
@@ -456,7 +457,6 @@
   <button id="shopBtn7" aria-label="Pulse Shop7" role="button">Pulse Shop7 Left</button>
   <button id="welcomeBtn" aria-label="Pulse Entrance Shop" role="button">Pulse Welcome Entrance Shop</button>
   <button id="realmBtn" aria-label="Pulse Realm" role="button">Pulse Private Realm</button>
-  <div class="bg" id="PulseWorldBusiness1"></div>
 <script>
 
 PulseRealm._2_DOM_START = performance.now();
