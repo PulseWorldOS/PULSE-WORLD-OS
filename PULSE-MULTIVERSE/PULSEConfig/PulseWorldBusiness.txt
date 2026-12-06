@@ -417,7 +417,7 @@
 </head>
 
 <body>
-  <div class="media-wrapper">
+  <div id="media-wrapper"class="media-wrapper">
     <video id="stairsVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Stairs"></video>
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
