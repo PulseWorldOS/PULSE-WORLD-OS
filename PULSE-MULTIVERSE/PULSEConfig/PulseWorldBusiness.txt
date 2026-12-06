@@ -88,9 +88,6 @@
     padding: 0;
     right: 200px;
     bottom: 270px;
-    /* TRUE CENTERING WITH NO LEFT/RIGHT */
-    inset-inline: 0;
-    margin-inline: auto;
     border-radius: 6px;
     border: 1px solid #0ff;
     background: rgba(0,0,0,0.0);
@@ -122,9 +119,6 @@
     padding: 0;
     left: 200px;
     bottom: 270px;
-    /* TRUE CENTERING WITH NO LEFT/RIGHT */
-    inset-inline: 0;
-    margin-inline: auto;
     border-radius: 6px;
     border: 1px solid #0ff;
     background: rgba(0,0,0,0.0);
