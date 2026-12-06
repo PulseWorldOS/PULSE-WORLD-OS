@@ -145,7 +145,7 @@
     position: fixed;
     z-index: 5;
     width: 12.7dvw;
-    height: 19.5dvh;
+    height: 21.5dvh;
     padding: 0;
     left: 510px;
     bottom: 460px;
@@ -175,7 +175,7 @@
     position: fixed;
     z-index: 5;
     width: 12.7dvw;
-    height: 19.5dvh;
+    height: 21.5dvh;
     padding: 0;
     right: 510px;
     bottom: 460px;
@@ -196,6 +196,66 @@
     transform: scale(1.03);
   }
   #shopBtn2:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
+  #shopBtn3 {
+    position: fixed;
+    z-index: 5;
+    width: 12.7dvw;
+    height: 21.5dvh;
+    padding: 0;
+    left: 210px;
+    bottom: 500px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #shopBtn3:hover {
+    transform: scale(1.03);
+  }
+  #shopBtn3:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
+  #shopBtn4 {
+    position: fixed;
+    z-index: 5;
+    width: 12.7dvw;
+    height: 21.5dvh;
+    padding: 0;
+    right: 210px;
+    bottom: 500px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #shopBtn4:hover {
+    transform: scale(1.03);
+  }
+  #shopBtn4:active {
     backdrop-filter: blur(2px) brightness(0.85);
     transform: scale(0.92) translateY(1px);
     filter: brightness(0.85);
@@ -240,8 +300,10 @@
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
   <button id="stairsBtn2" aria-label="Pulse Stairs" role="button">Pulse Stairs Right</button>
-  <button id="shopBtn" aria-label="Pulse Shop" role="button">Pulse Stairs Left</button>
-  <button id="shopBtn2" aria-label="Pulse Shop" role="button">Pulse Stairs Right</button>
+  <button id="shopBtn" aria-label="Pulse Shop1" role="button">Pulse Shop1 Left</button>
+  <button id="shopBtn2" aria-label="Pulse Shop2" role="button">Pulse Shop2 Right</button>
+  <button id="shopBtn3" aria-label="Pulse Shop3" role="button">Pulse Shop3 Left</button>
+  <button id="shopBtn4" aria-label="Pulse Shop4" role="button">Pulse Shop4 Right</button>
   <button id="realmBtn" aria-label="Pulse Realm" role="button">Pulse Private Realm</button>
   <div class="bg" id="PulseWorldBusiness1"></div>
 <script>
