@@ -80,44 +80,13 @@
     background: #000;
     opacity: 0;
   }
-  #stairsBtn {
-    position: fixed;
-    z-index: 5;
-    width: 7.7dvw;
-    height: 27.5dvh;
-    padding: 0;
-    right: 670px;
-    bottom: 220px;
-    border-radius: 6px;
-    border: 1px solid #0ff;
-    background: rgba(0,0,0,0.0);
-    color: #0ff;
-    display: flex;
-    justify-content: center;
-    cursor: pointer;
-    transition: transform 0.12s ease, 
-                box-shadow 0.12s ease, 
-                filter 0.12s ease,
-                backdrop-filter 0.15s ease;
-    backdrop-filter: none;
-  }
-  #stairsBtn:hover {
-    transform: scale(1.03);
-  }
-  #stairsBtn:active {
-    backdrop-filter: blur(2px) brightness(0.85);
-    transform: scale(0.92) translateY(1px);
-    filter: brightness(0.85);
-    box-shadow: 0 0 6px #0ff inset;
-  }
-
   #stairsBtn2 {
     position: fixed;
     z-index: 5;
     width: 7.7dvw;
     height: 27.5dvh;
     padding: 0;
-    left: 670px;
+    right: 670px;
     bottom: 220px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -141,6 +110,99 @@
     filter: brightness(0.85);
     box-shadow: 0 0 6px #0ff inset;
   }
+
+  #stairsBtn {
+    position: fixed;
+    z-index: 5;
+    width: 7.7dvw;
+    height: 27.5dvh;
+    padding: 0;
+    left: 670px;
+    bottom: 220px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #stairsBtn:hover {
+    transform: scale(1.03);
+  }
+  #stairsBtn:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
+  #realmBtn {
+    position: fixed;
+    z-index: 5;
+    width: 7.7dvw;
+    height: 27.5dvh;
+    padding: 0;
+    right: 70px;
+    bottom: 220px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #realmBtn:hover {
+    transform: scale(1.03);
+  }
+  #realmBtn:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
+   #stairsBtn3 {
+    position: fixed;
+    z-index: 5;
+    width: 80dvw;
+    height: 27.5dvh;
+    padding: 0;
+    /* TRUE CENTERING WITH NO LEFT/RIGHT */
+    inset-inline: 0;
+    margin-inline: auto;
+    bottom: 220px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #stairsBtn3:hover {
+    transform: scale(1.03);
+  }
+  #stairsBtn3:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
 </style>
 </head>
 
@@ -150,6 +212,8 @@
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
   <button id="stairsBtn2" aria-label="Pulse Stairs" role="button">Pulse Stairs Right</button>
+  <button id="stairsBtn3" aria-label="Pulse Stairs" role="button">Pulse Stairs Up</button>
+  <button id="realmBtn" aria-label="Pulse Realm" role="button">Pulse Private Realm</button>
   <div class="bg" id="PulseWorldBusiness1"></div>
 <script>
 
