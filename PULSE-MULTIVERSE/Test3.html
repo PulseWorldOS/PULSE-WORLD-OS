@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Croctoberfest Belize | Hosted by Crocs Sunset Sports Bar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b131e;
+      --bg-darker: #070c14;
+      --bg-card: #131f30;
+      --bg-card-hover: #192940;
+      --sunset-orange: #ff6b35;
+      --sunset-gold: #f7b538;
+      --tropical-teal: #2ec4b6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --gradient-sunset: linear-gradient(135deg, #ff6b35 0%, #f7b538 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Outfit', sans-serif;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      background: var(--bg-darker);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .top-bar a:hover {
+      color: var(--sunset-gold);
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(11, 19, 30, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.3rem;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--gradient-sunset);
+      display: grid;
+      place-items: center;
+      color: #0b131e;
+      font-size: 1.15rem;
+    }
+
+    .logo span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    nav ul {
+      display: flex;
+      list-style: none;
+      gap: 22px;
+      align-items: center;
+    }
+
+    nav a {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-main);
+      transition: color 0.2s;
+    }
+
+    nav a:hover {
+      color: var(--sunset-gold);
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gradient-sunset);
+      color: #0b131e;
+      box-shadow: 0 4px 20px rgba(255, 107, 53, 0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-main);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--sunset-gold);
+      color: var(--sunset-gold);
+    }
+
+    /* Hero */
+    .fest-hero {
+      padding: 84px 5% 68px;
+      background:
+        linear-gradient(110deg, rgba(11, 19, 30, 0.95) 0%, rgba(11, 19, 30, 0.78) 55%, rgba(11, 19, 30, 0.45) 100%),
+        url('https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1800&q=80') center/cover no-repeat;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero-wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .pill-tag {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(46, 196, 182, 0.14);
+      border: 1px solid rgba(46, 196, 182, 0.35);
+      color: var(--tropical-teal);
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      margin-bottom: 16px;
+    }
+
+    .fest-hero h1 {
+      font-size: clamp(2.6rem, 5vw, 4.2rem);
+      line-height: 1.06;
+      font-weight: 800;
+      margin-bottom: 16px;
+    }
+
+    .fest-hero h1 span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .fest-hero p {
+      color: #cbd5e1;
+      font-size: 1.08rem;
+      margin-bottom: 24px;
+      max-width: 580px;
+    }
+
+    .date-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 26px;
+    }
+
+    .date-pill {
+      background: rgba(19, 31, 48, 0.9);
+      border: 1px solid var(--border-subtle);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+    }
+
+    .date-pill strong {
+      color: var(--sunset-gold);
+      display: block;
+    }
+
+    /* Countdown Card */
+    .countdown-card {
+      background: rgba(19, 31, 48, 0.92);
+      border: 1px solid rgba(247, 181, 56, 0.25);
+      border-radius: 20px;
+      padding: 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .countdown-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 18px 0;
+      text-align: center;
+    }
+
+    .time-box {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px 8px;
+    }
+
+    .time-box strong {
+      display: block;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.7rem;
+      color: var(--sunset-gold);
+    }
+
+    .time-box span {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    section {
+      padding: 84px 5%;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 680px;
+      margin: 0 auto 48px;
+    }
+
+    .section-head span {
+      color: var(--sunset-orange);
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(2rem, 3.5vw, 2.7rem);
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--text-muted);
+    }
+
+    .two-col {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    .info-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 28px;
+    }
+
+    .info-panel h3 {
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+      color: var(--sunset-gold);
+    }
+
+    .perk-list {
+      list-style: none;
+      margin: 16px 0 22px;
+      display: grid;
+      gap: 8px;
+      font-size: 0.92rem;
+      color: #cbd5e1;
+    }
+
+    .perk-list li::before {
+      content: "✓ ";
+      color: var(--tropical-teal);
+      font-weight: 700;
+    }
+
+    .ticket-grid {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 28px;
+    }
+
+    .ticket-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .ticket-card.vip {
+      border-color: rgba(247, 181, 56, 0.45);
+      background: linear-gradient(180deg, rgba(255, 107, 53, 0.08) 0%, var(--bg-card) 45%);
+    }
+
+    .price-big {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.3rem;
+      font-weight: 800;
+      color: var(--sunset-gold);
+      margin: 10px 0 18px;
+    }
+
+    .partners-strip {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+    }
+
+    .partner-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 18px 12px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    footer {
+      background: var(--bg-darker);
+      border-top: 1px solid var(--border-subtle);
+      padding: 36px 5%;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+      z-index: 2000;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      max-width: 440px;
+      width: 100%;
+      padding: 28px;
+      position: relative;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 5px;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-dark);
+      color: var(--text-main);
+    }
+
+    @media (max-width: 900px) {
+      .hero-wrap, .two-col {
+        grid-template-columns: 1fr;
+      }
+      nav ul {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <span>🌴 Hosted by <strong>Crocs Sunset Sports Bar &amp; Grill</strong> • San Pedro, Belize</span>
+    <div>
+      <a href="mailto:Info@croctoberfestbelize.com">✉️ Info@croctoberfestbelize.com</a>
+      &nbsp;•&nbsp;
+      <a href="tel:+5016567070">📞 +501-656-7070</a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <a href="https://www.pulseworld.net/test#home" class="logo">
+      <div class="logo-badge">🐊</div>
+      <div>CROCTOBERFEST <span>BELIZE</span></div>
+    </a>
+
+    <nav>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#schedule">Schedule</a></li>
+        <li><a href="#tickets">Tickets</a></li>
+        <li><a href="#sponsors">Partners</a></li>
+        <li><a href="https://www.pulseworld.net/test#home">Crocs Bar</a></li>
+      </ul>
+    </nav>
+
+    <button class="btn btn-primary" onclick="openTicketModal('General Admission')">Get Tickets</button>
+  </header>
+
+  <!-- Hero -->
+  <section class="fest-hero">
+    <div class="hero-wrap">
+      <div>
+        <span class="pill-tag">MUSIC • ARTS • CULTURE IN SAN PEDRO</span>
+        <h1>Croctoberfest <span>Belize</span></h1>
+        <p>
+          Two high-energy days of live music, cultural performances, island food, art, family attractions, and outdoor cinema—hosted by <strong>Crocs Sunset Sports Bar &amp; Grill</strong> in San Pedro, Belize.
+        </p>
+
+        <div class="date-pills">
+          <div class="date-pill">
+            <strong>Day 1 • Oct 17</strong>
+            <span>10:00 AM – 10:00 PM (After Party till 2 AM)</span>
+          </div>
+          <div class="date-pill">
+            <strong>Day 2 • Oct 18</strong>
+            <span>10:00 AM – 6:00 PM</span>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <button class="btn btn-primary" onclick="openTicketModal('General Admission')">Purchase Ticket</button>
+          <a href="#schedule" class="btn btn-outline">View Schedule</a>
+          <a href="https://www.pulseworld.net/test#menu" class="btn btn-outline">Crocs Bar Menu</a>
+        </div>
+      </div>
+
+      <div class="countdown-card">
+        <span style="color: var(--sunset-gold); font-size: 0.78rem; font-weight: 700; letter-spacing: 1.2px;">FESTIVAL COUNTDOWN</span>
+        <h2 style="font-size: 1.45rem; margin-top: 4px;">Next October Edition</h2>
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 4px;">Countdown to October 17 in San Pedro, Belize:</p>
+
+        <div class="countdown-grid">
+          <div class="time-box"><strong id="cd-days">00</strong><span>Days</span></div>
+          <div class="time-box"><strong id="cd-hours">00</strong><span>Hours</span></div>
+          <div class="time-box"><strong id="cd-mins">00</strong><span>Mins</span></div>
+          <div class="time-box"><strong id="cd-secs">00</strong><span>Secs</span></div>
+        </div>
+
+        <button class="btn btn-primary" style="width: 100%;" onclick="openTicketModal('VIP Admission ($200)')">
+          Reserve VIP Pass — $200
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- About & Schedule -->
+  <section id="about">
+    <div class="section-head">
+      <span>BELIZE'S PREMIER MUSIC &amp; ARTS EXPERIENCE</span>
+      <h2>Two Days of Island Culture &amp; Fun</h2>
+      <p>Built around community, live entertainment, and family-friendly festival grounds right alongside Crocs Sunset Sports Bar.</p>
+    </div>
+
+    <div class="two-col" id="schedule">
+      <div class="info-panel">
+        <h3>Day 1 • Oct 17 (10am – 10pm, After Party till 2am)</h3>
+        <p style="color: var(--text-muted); font-size: 0.92rem;">Kick off the festival with all-day live music, vendor markets, family attractions, outdoor big-screen projections, and late-night after-party energy.</p>
+        <ul class="perk-list">
+          <li>Live music all day &amp; evening after party till 2 AM</li>
+          <li>Giant crocodile water slide, bounce houses &amp; kids activities</li>
+          <li>Arts &amp; vendor market, community exhibits &amp; giveaways</li>
+          <li>Outdoor movie &amp; projector area plus food &amp; drink vendors</li>
+        </ul>
+      </div>
+
+      <div class="info-panel">
+        <h3>Day 2 • Oct 18 (10am – 6pm)</h3>
+        <p style="color: var(--text-muted); font-size: 0.92rem;">Keep the island celebration rolling into Sunday with family fun, cultural showcases, local makers, contests, and sunset vibes.</p>
+        <ul class="perk-list">
+          <li>Family Fun Zone &amp; festival ground access</li>
+          <li>Arts &amp; vendor market and community exhibits</li>
+          <li>Festival contests, giveaways &amp; outdoor screen zone</li>
+          <li>Easy connection to Crocs Sunset Sports Bar &amp; Grill</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tickets -->
+  <section id="tickets" style="background: var(--bg-darker);">
+    <div class="section-head">
+      <span>EVENT PASS &amp; TICKETS</span>
+      <h2>Choose Your Festival Pass</h2>
+      <p>Food, beverages, merchandise, and select premium activities sold separately on General Admission.</p>
+    </div>
+
+    <div class="ticket-grid">
+      <div class="ticket-card">
+        <div>
+          <span style="color: var(--tropical-teal); font-weight: 700; font-size: 0.8rem; text-transform: uppercase;">Two-Day Pass</span>
+          <h3 style="font-size: 1.5rem; margin-top: 4px;">General Admission</h3>
+          <div class="price-big">TBA</div>
+          <ul class="perk-list">
+            <li>Two-Day Festival Access (Oct 17–18)</li>
+            <li>Access to all Festival Grounds &amp; Family Fun Zone</li>
+            <li>Giant Crocodile Water Slide &amp; bounce houses</li>
+            <li>Arts &amp; vendor market + outdoor movie &amp; projector area</li>
+            <li>Food &amp; drink vendors, community exhibits &amp; giveaways</li>
+          </ul>
+        </div>
+        <button class="btn btn-outline" style="width: 100%;" onclick="openTicketModal('General Admission (TBA)')">
+          Register / Buy Ticket
+        </button>
+      </div>
+
+      <div class="ticket-card vip">
+        <div>
+          <span style="color: var(--sunset-gold); font-weight: 700; font-size: 0.8rem; text-transform: uppercase;">Limited Capacity</span>
+          <h3 style="font-size: 1.5rem; margin-top: 4px;">VIP Admission</h3>
+          <div class="price-big">$200</div>
+          <ul class="perk-list">
+            <li>Two-Day Festival Access + all General Admission attractions</li>
+            <li>Exclusive Third-Floor Skybox-Style VIP Lounge with sweeping views</li>
+            <li>Priority Entry, Express Check-in &amp; dedicated VIP bar/concierge</li>
+            <li>VIP gift package, commemorative credential &amp; VIP-only giveaways</li>
+          </ul>
+        </div>
+        <button class="btn btn-primary" style="width: 100%;" onclick="openTicketModal('VIP Admission ($200)')">
+          Buy VIP Pass — $200
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Partners -->
+  <section id="sponsors">
+    <div class="section-head">
+      <span>PARTNERS WHO COLLABORATE WITH US</span>
+      <h2>Festival Partners &amp; Sponsors</h2>
+      <p>Want to sponsor or partner with Croctoberfest Belize? Reach out to <a href="mailto:Info@croctoberfestbelize.com" style="color: var(--sunset-gold);">Info@croctoberfestbelize.com</a>.</p>
+    </div>
+
+    <div class="partners-strip">
+      <div class="partner-box">Crocs Sunset Bar</div>
+      <div class="partner-box">Sponsor Partner 2</div>
+      <div class="partner-box">Sponsor Partner 3</div>
+      <div class="partner-box">Sponsor Partner 4</div>
+      <div class="partner-box">Sponsor Partner 5</div>
+      <div class="partner-box">Sponsor Partner 6</div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p style="margin-bottom: 10px;">
+      <a href="https://www.pulseworld.net/test#home" style="color: var(--sunset-gold); font-weight: 600;">Crocs Sunset Sports Bar</a>
+      &nbsp;•&nbsp;
+      <a href="#schedule">Schedule</a>
+      &nbsp;•&nbsp;
+      <a href="#tickets">Booking</a>
+      &nbsp;•&nbsp;
+      <a href="mailto:Info@croctoberfestbelize.com">Info@croctoberfestbelize.com</a>
+    </p>
+    <p>COPYRIGHT © 2026 CROCTOBERFEST BELIZE &amp; CROCS SUNSET SPORTS BAR — ALL RIGHTS RESERVED.</p>
+  </footer>
+
+  <!-- Ticket Modal -->
+  <div class="modal-backdrop" id="ticketModal">
+    <div class="modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="font-size: 1.4rem;">Festival Ticket Request</h3>
+        <button onclick="closeTicketModal()" style="background:none;border:none;color:var(--text-muted);font-size:1.5rem;cursor:pointer;">&times;</button>
+      </div>
+      <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 16px;">
+        Reserve your pass for Croctoberfest Belize in San Pedro.
+      </p>
+
+      <form onsubmit="submitTicket(event)">
+        <div class="form-group">
+          <label>Pass Type</label>
+          <select id="passType">
+            <option value="General Admission (TBA)">General Admission (TBA)</option>
+            <option value="VIP Admission ($200)">VIP Admission ($200)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Full Name *</label>
+          <input type="text" required placeholder="Your name" />
+        </div>
+        <div class="form-group">
+          <label>Email or WhatsApp *</label>
+          <input type="text" required placeholder="you@example.com or +501-..." />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Pass Request</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function openTicketModal(passName) {
+      const select = document.getElementById('passType');
+      if (passName && select) {
+        for (const opt of select.options) {
+          if (opt.value === passName) {
+            select.value = passName;
+            break;
+          }
+        }
+      }
+      document.getElementById('ticketModal').classList.add('open');
+    }
+
+    function closeTicketModal() {
+      document.getElementById('ticketModal').classList.remove('open');
+    }
+
+    function submitTicket(e) {
+      e.preventDefault();
+      alert('Pass request received! We will follow up with festival details from Crocs Sunset Sports Bar.');
+      e.target.reset();
+      closeTicketModal();
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      let year = now.getFullYear();
+      let target = new Date(`${year}-10-17T10:00:00`);
+      if (now > target) {
+        target = new Date(`${year + 1}-10-17T10:00:00`);
+      }
+      const diff = Math.max(0, target - now);
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const mins = Math.floor((diff / (1000 * 60)) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+
+      document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+      document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+      document.getElementById('cd-mins').textContent = String(mins).padStart(2, '0');
+      document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
+    }
+
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+  </script>
+</body>
+</html>
