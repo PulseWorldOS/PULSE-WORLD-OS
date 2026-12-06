@@ -232,7 +232,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     {
       id: "PulseEarner2Frame",
       className: "PulseEarner2Frame",
-      src: "https://www.pulseworld.me?Impulse=PulseWorldInventory"
+      src: "https://www.pulseworld.me?Impulse=PulseWorldEmail"
     },
     {
       id: "PulseEarner3Frame",
@@ -284,7 +284,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
   
   // Create dynamic Pulse iframes cleanly and keep global references synced
-  spawnPulseFrames("pulse-frame-container", 3500);
+  spawnPulseFrames("pulse-frame-container", 1500);
 
   // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
   const lockViewportScroll = () => {
