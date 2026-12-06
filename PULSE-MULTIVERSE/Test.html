@@ -778,29 +778,70 @@
     </a>
   </div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script>
-    (function initCrocsMap() {
-      const mapEl = document.getElementById('crocs-leaflet-map');
-      if (!mapEl || typeof L === 'undefined') return;
+  <!-- Community Movie Nights -->
+<section id="movies" style="padding: 90px 5%; background: #080e17;">
+  <div style="max-width: 1200px; margin: 0 auto;">
+    <div style="text-align: center; max-width: 680px; margin: 0 auto 48px;">
+      <span style="color: #ff6b35; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; font-size: 0.8rem; display: block; margin-bottom: 8px;">
+        BIG SCREEN • FRESH POPCORN • SHARED VIBES
+      </span>
+      <h2 style="font-size: clamp(2rem, 3.5vw, 2.75rem); margin-bottom: 12px;">
+        Community Movie Nights at Crocs
+      </h2>
+      <p style="color: #94a3b8;">
+        Watching movies alone at home doesn't beat laughing, gasping, and sharing a bowl of hot popcorn with neighbors and new friends. Grab a seat, order a cold drink, and experience cinema together every <strong style="color: #f8fafc;">Wednesday</strong> and <strong style="color: #f8fafc;">Saturday</strong>—plus <strong style="color: #f8fafc;">special event nights</strong>.
+      </p>
+    </div>
 
-      const lat = 17.9384102;
-      const lng = -87.9538373;
-      const map = L.map('crocs-leaflet-map').setView([lat, lng], 17);
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; margin-bottom: 36px;">
+      <div style="background: #131f30; border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 26px;">
+        <div style="color: #f7b538; font-weight: 800; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px;">
+          EVERY WEDNESDAY
+        </div>
+        <h3 style="font-size: 1.35rem; margin-bottom: 10px;">Midweek Crowd Classics</h3>
+        <p style="color: #94a3b8; font-size: 0.94rem; margin-bottom: 16px;">
+          Break up the week with cult favorites, comedies, and feel-good picks that bring locals, expats, and visitors together on the big screen.
+        </p>
+        <span style="color: #2ec4b6; font-size: 0.82rem; font-weight: 600;">🍿 Fresh Hot Popcorn • Cold Drinks</span>
+      </div>
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+      <div style="background: #131f30; border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 26px;">
+        <div style="color: #f7b538; font-weight: 800; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px;">
+          EVERY SATURDAY
+        </div>
+        <h3 style="font-size: 1.35rem; margin-bottom: 10px;">Weekend Big-Screen Hangout</h3>
+        <p style="color: #94a3b8; font-size: 0.94rem; margin-bottom: 16px;">
+          Pack the patio and bar for weekend blockbusters, adventures, and group watch parties—built for cheering, chatting, and meeting people.
+        </p>
+        <span style="color: #2ec4b6; font-size: 0.82rem; font-weight: 600;">🎬 Full Big Screen • Island Cocktails</span>
+      </div>
 
-      L.marker([lat, lng])
-        .addTo(map)
-        .bindPopup('<strong>Crocs Sunset Sports Bar &amp; Grill</strong><br>San Pedro, Belize')
-        .openPopup();
+      <div style="background: #131f30; border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 26px;">
+        <div style="color: #f7b538; font-weight: 800; font-size: 0.85rem; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px;">
+          SPECIAL EVENTS
+        </div>
+        <h3 style="font-size: 1.35rem; margin-bottom: 10px;">Theme Nights &amp; Community Specials</h3>
+        <p style="color: #94a3b8; font-size: 0.94rem; margin-bottom: 16px;">
+          From double features and holiday screenings to charity &amp; community nights, occasional special events turn the big screen into an island gathering.
+        </p>
+        <span style="color: #2ec4b6; font-size: 0.82rem; font-weight: 600;">✨ Watch for Pop-Up Event Dates</span>
+      </div>
+    </div>
 
-      setTimeout(() => map.invalidateSize(), 100);
-    })();
-  </script>
+    <div style="background: linear-gradient(135deg, rgba(255, 107, 53, 0.14), rgba(247, 181, 56, 0.08)); border: 1px solid rgba(247, 181, 56, 0.3); border-radius: 18px; padding: 24px 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px;">
+      <div>
+        <h4 style="font-size: 1.2rem; margin-bottom: 4px;">Come for the movie, stay for the people.</h4>
+        <p style="color: #cbd5e1; font-size: 0.92rem; margin: 0;">
+          Want to suggest a Wednesday or Saturday title, or ask about our next special screening? Call or WhatsApp <strong style="color: #f7b538;">+501-656-7070</strong>.
+        </p>
+      </div>
+      <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <button class="btn btn-primary" onclick="openModal('reserve')">Save a Seat for Movie Night</button>
+        <a href="#contact" class="btn btn-outline">Suggest a Movie</a>
+      </div>
+    </div>
+  </div>
+</section>
 </div>
 
   <!-- Contact & Location -->
@@ -900,6 +941,29 @@
     </div>
   </div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function initCrocsMap() {
+      const mapEl = document.getElementById('crocs-leaflet-map');
+      if (!mapEl || typeof L === 'undefined') return;
+
+      const lat = 17.9384102;
+      const lng = -87.9538373;
+      const map = L.map('crocs-leaflet-map').setView([lat, lng], 17);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      L.marker([lat, lng])
+        .addTo(map)
+        .bindPopup('<strong>Crocs Sunset Sports Bar &amp; Grill</strong><br>San Pedro, Belize')
+        .openPopup();
+
+      setTimeout(() => map.invalidateSize(), 100);
+    })();
+  </script>
   <script>
     const menuData = {
       cocktails: [
