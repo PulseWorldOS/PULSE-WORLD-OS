@@ -430,7 +430,8 @@
 
 <body>
   <div id="media-wrapper"class="media-wrapper">
-    <video id="actionVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Stairs"></video>
+    <video id="stairsVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Stairs"></video>
+    <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Stairs"></video
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
   <button id="stairsBtn2" aria-label="Pulse Stairs" role="button">Pulse Stairs Right</button>
@@ -476,49 +477,67 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const badge2 = document.getElementById("pulsepal-badge");
   const talk2 = document.getElementById("pulsepal-talk");
   const mediaWrapper = document.getElementById("media-wrapper");
-  const actionVideo = document.getElementById("actionVideo");
+  const stairsVideo = document.getElementById("stairsVideo");
   const stairs2Btn = document.getElementById("stairs2Btn");
   const stairsBtn = document.getElementById("stairsBtn");
+  const entranceVideo = document.getElementById("entranceVideo");
 
-  if (actionVideo) {
-    actionVideo.onclick = async () => {
+  if (stairsVideo) {
+    stairsVideo.onclick = async () => {
      
       try {
         // Stop playback immediately
-        actionVideo.pause();
-        actionVideo.currentTime = 0;
+        stairsVideo.pause();
+        stairsVideo.currentTime = 0;
       } catch (err) {
-        console.warn("actionVideo pause error:", err);
+        console.warn("stairsVideo pause error:", err);
       }
 
       // Hide the video membrane
-      actionVideo.style.opacity = "0";
-      actionVideo.style.display = "none";
+      stairsVideo.style.opacity = "0";
+      stairsVideo.style.display = "none";
+    };
+  }
+
+  if (entranceVideo) {
+    entranceVideo.onclick = async () => {
+     
+      try {
+        // Stop playback immediately
+        entranceVideo.pause();
+        entranceVideo.currentTime = 0;
+      } catch (err) {
+        console.warn("entranceVideo pause error:", err);
+      }
+
+      // Hide the video membrane
+      entranceVideo.style.opacity = "0";
+      entranceVideo.style.display = "none";
     };
   }
 
   welcomeBtn.onclick = () => {
     mediaWrapper.style.opacity = "1";
-    actionVideo.style.display = "block";
-    actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
-    actionVideo.currentTime = 0;
-    actionVideo.play();
+    entranceVideo.style.display = "block";
+    entranceVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
+    entranceVideo.currentTime = 0;
+    entranceVideo.play();
   };
 
   stairsBtn.onclick = () => {
     mediaWrapper.style.opacity = "1";
-    actionVideo.style.display = "block";
-    actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
-    actionVideo.currentTime = 0;
-    actionVideo.play();
+    stairsVideo.style.display = "block";
+    stairsVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
+    stairsVideo.currentTime = 0;
+    stairsVideo.play();
   };
 
   stairs2Btn.onclick = () => {
     mediaWrapper.style.opacity = "1";
-    actionVideo.style.display = "block";
-    actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
-    actionVideo.currentTime = 0;
-    actionVideo.play();
+    stairsVideo.style.display = "block";
+    stairsVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
+    stairsVideo.currentTime = 0;
+    stairsVideo.play();
   };
 
   function pulsepalSpeak(message) {
