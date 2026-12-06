@@ -623,6 +623,7 @@
 
     /* PulsePal Image */
     .pulsepal-image {
+      border-radius: 20px;
       width: 300px;
       height: 300px;
       object-fit: cover;
@@ -636,6 +637,50 @@
       z-index: 9999;
       font-family: 'Segoe UI', sans-serif;
     }
+
+    /* Main PulsePal Bubble */
+    .pulsepal-button {
+      background: radial-gradient(circle at center, 
+        #00e6c3 0%,   /* bright teal */
+        #009f8a 40%,  /* deep teal */
+        #cfa300 100%  /* warm gold */
+      );
+
+      border: 2px solid #4db8ff;
+      border-radius: 50%;
+      width: clamp(100px, 32vw, 160px);
+      height: clamp(100px, 32vw, 160px);
+      cursor: pointer;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      overflow: hidden;
+      padding: 0;
+
+      box-shadow: 0 0 15px rgba(77,184,255,0.6);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .pulsepal-button:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 28px rgba(77,184,255,0.9);
+    }
+
+    /* Show Bubble When Active */
+    .pulsepal-button.talking + .pulsepal-talk {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+
+    /* Focus Accessibility */
+    .pulsepal-button:focus {
+      outline: 2px solid #6bff6b;
+      outline-offset: 4px;
+    }
+
   </style>
 </head>
 <body>
@@ -1013,7 +1058,7 @@
 </section>
 
 <div id="pulsepal-overlay" role="region" aria-label="PulsePal Bubble">
-  <button id="pulsepal-badge" class="pulsepal-button" aria-label="PulsePal Status">
+  <button id="pulsepal-button" class="pulsepal-button" aria-label="PulsePal Status">
     <img src="./_EXPRESSIONS/_PICTURES/CrocsyAI.webp" class="pulsepal-image" alt="CrocsyAI"/>
   </button>
 </div>
