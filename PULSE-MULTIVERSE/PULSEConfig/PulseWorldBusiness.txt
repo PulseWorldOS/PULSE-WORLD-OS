@@ -477,6 +477,8 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const talk2 = document.getElementById("pulsepal-talk");
   const mediaWrapper = document.getElementById("media-wrapper");
   const actionVideo = document.getElementById("actionVideo");
+  const stairs2Btn = document.getElementById("stairs2Btn");
+  const stairsBtn = document.getElementById("stairsBtn");
 
   if (actionVideo) {
     actionVideo.onclick = async () => {
