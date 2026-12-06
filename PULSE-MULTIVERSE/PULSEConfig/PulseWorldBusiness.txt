@@ -148,7 +148,7 @@
     height: 19.5dvh;
     padding: 0;
     left: 610px;
-    bottom: 620px;
+    bottom: 460px;
     border-radius: 6px;
     border: 1px solid #0ff;
     background: rgba(0,0,0,0.0);
@@ -177,8 +177,8 @@
     width: 9.7dvw;
     height: 19.5dvh;
     padding: 0;
-    left: 610px;
-    bottom: 620px;
+    right: 610px;
+    bottom: 460px;
     border-radius: 6px;
     border: 1px solid #0ff;
     background: rgba(0,0,0,0.0);
