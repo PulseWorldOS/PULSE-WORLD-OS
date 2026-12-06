@@ -99,6 +99,17 @@
     background: #000;
     opacity: 0;
   }
+
+  /* IMAGE WRAPPER */
+  .media-wrapper4 {
+    position: relative;
+    overflow: hidden;
+    justify-self: center;
+    border-radius: 12px;
+    background: #000;
+    opacity: 0;
+  }
+
   #stairsBtn2 {
     position: fixed;
     z-index: 5;
