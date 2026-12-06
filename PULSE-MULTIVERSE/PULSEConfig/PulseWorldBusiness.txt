@@ -478,7 +478,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const talk2 = document.getElementById("pulsepal-talk");
   const mediaWrapper = document.getElementById("media-wrapper");
   const stairsVideo = document.getElementById("stairsVideo");
-  const stairs2Btn = document.getElementById("stairs2Btn");
+  const stairsBtn2 = document.getElementById("stairsBtn2");
   const stairsBtn = document.getElementById("stairsBtn");
   const entranceVideo = document.getElementById("entranceVideo");
 
@@ -532,7 +532,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.play();
   };
 
-  stairs2Btn.onclick = () => {
+  stairsBtn2.onclick = () => {
     mediaWrapper.style.opacity = "1";
     stairsVideo.style.display = "block";
     stairsVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
