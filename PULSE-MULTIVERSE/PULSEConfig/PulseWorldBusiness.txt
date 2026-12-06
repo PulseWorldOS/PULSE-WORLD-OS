@@ -451,6 +451,7 @@
     height: 100dvh;
     object-fit: cover;
     z-index: 99999999;
+    pointer-events: none;
     opacity: 1;
     transition: opacity 1.2s ease-out;
     filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 25px #0ff);
@@ -463,6 +464,7 @@
     height: 100dvh;
     object-fit: cover;
     z-index: 99999999;
+    pointer-events: none;
     opacity: 1;
     transition: opacity 1.2s ease-out;
     filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 25px #0ff);
@@ -475,6 +477,7 @@
     height: 100dvh;
     object-fit: cover;
     z-index: 99999999;
+    pointer-events: none;
     opacity: 1;
     transition: opacity 1.2s ease-out;
     filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 25px #0ff);
@@ -486,6 +489,7 @@
     width: 100dvw;
     height: 100dvh;
     object-fit: cover;
+    pointer-events: none;
     z-index: 99999999;
     opacity: 1;
     transition: opacity 1.2s ease-out;
@@ -649,6 +653,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   }
 
   welcomeBtn.onclick = () => {
+    entranceVideo.style.pointerEvents = "auto";
     mediaWrapper2.style.opacity = "1";
     entranceVideo.style.opacity = "1";
     entranceVideo.style.display = "block";
@@ -657,6 +662,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   };
 
   stairsBtn.onclick = () => {
+    stairsVideo.style.pointerEvents = "auto";
     mediaWrapper.style.opacity = "1";
     stairsVideo.style.opacity = "1";
     stairsVideo.style.display = "block";
@@ -665,6 +671,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   };
 
   stairsBtn2.onclick = () => {
+    stairsVideo.style.pointerEvents = "auto";
     mediaWrapper.style.opacity = "1";
     stairsVideo.style.opacity = "1";
     stairsVideo.style.display = "block";
@@ -673,6 +680,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   };
 
   realmBtn.onclick = () => {
+    realmVideo.style.pointerEvents = "auto";
     mediaWrapper3.style.opacity = "1";
     realmVideo.style.opacity = "1";
     realmVideo.style.display = "block";
@@ -691,6 +699,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         realmVideo.style.opacity = "0";
         realmVideo.style.display = "none";
       mediaWrapper4.style.opacity = "1";
+      realmVideo2.style.pointerEvents = "auto";
       realmVideo2.style.opacity = "1";
       realmVideo2.style.display = "block";
       realmVideo2.currentTime = 0;
