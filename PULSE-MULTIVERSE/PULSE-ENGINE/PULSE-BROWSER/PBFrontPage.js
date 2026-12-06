@@ -883,7 +883,6 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   };
   window.openPulseVisionZoomModal = openVisionZoomCropModal;
   window.compressPulseVisionImage = compressImageTinyPNGStyle;
-  console.log("Send Admin Alert Email: ", PulseBrowserRealm.PulseWorldSendAdminAlertEmail);
 })();
 
 function pulsepalSpeak(message) {
