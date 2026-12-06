@@ -183,36 +183,36 @@ export const GOOGLE_MAPS_KEY = kc.maps().apiKey;
 // UI / PLACEHOLDER
 export const PLACEHOLDER_IMAGE_URL = kc.get("PLACEHOLDER_IMAGE_URL");
 
-export function onRequest(config, handler) {
-  return async function(request) {
-    const req = {
-      method: request.method || "GET",
-      query: request.query || {},
-      body: request.body || {}
-    };
+// export function onRequest(config, handler) {
+//   return async function(request) {
+//     const req = {
+//       method: request.method || "GET",
+//       query: request.query || {},
+//       body: request.body || {}
+//     };
 
-    const res = {
-      status(code) {
-        this._status = code;
-        return this;
-      },
-      json(obj) {
-        return { status: this._status || 200, body: obj };
-      }
-    };
+//     const res = {
+//       status(code) {
+//         this._status = code;
+//         return this;
+//       },
+//       json(obj) {
+//         return { status: this._status || 200, body: obj };
+//       }
+//     };
 
-    return handler(req, res);
-  };
-}
-export function onCall(handler) {
-  return async function(input) {
-    try {
-      return await handler(input);
-    } catch (err) {
-      return { success: false, error: String(err.message || err) };
-    }
-  };
-}
+//     return handler(req, res);
+//   };
+// }
+// export function onCall(handler) {
+//   return async function(input) {
+//     try {
+//       return await handler(input);
+//     } catch (err) {
+//       return { success: false, error: String(err.message || err) };
+//     }
+//   };
+// }
 
 export const deleteField = () => ({ nullValue: null });
 
