@@ -2139,7 +2139,7 @@ function getCleanPageText(maxLength = 6000) {
 
   // Use textContent directly (faster on detached nodes than innerText)
   const text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-
+  console.log("Bunker Realm Data: ", text.slice(0, maxLength));
   return text.slice(0, maxLength);
 }
 
