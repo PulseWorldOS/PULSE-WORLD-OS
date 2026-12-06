@@ -476,12 +476,12 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const badge2 = document.getElementById("pulsepal-badge");
   const talk2 = document.getElementById("pulsepal-talk");
   const mediaWrapper = document.getElementById("media-wrapper");
-  const stairsVideo = document.getElementById("stairsVideo");
+  const actionVideo = document.getElementById("actionVideo");
 
   welcomeBtn.onclick = () => {
     mediaWrapper.style.opacity = "1";
-    stairsVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
-    stairsVideo.play();
+    actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
+    actionVideo.play();
   };
 
   function pulsepalSpeak(message) {
