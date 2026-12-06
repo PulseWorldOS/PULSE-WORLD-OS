@@ -668,6 +668,48 @@
       box-shadow: 0 0 28px rgba(77,184,255,0.9);
     }
 
+    .pulsepal-talk {
+      position: absolute;
+      bottom: 190px;
+      left: 10px;
+      max-width: 280px;
+      width: 280px;
+      /* ⭐ FULLY OPAQUE SOLID GRADIENT */
+      background: linear-gradient(135deg, #00e6c3 0%, #cfa300 100%);
+
+      color: #000000;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.4;
+      letter-spacing: 0.5px;
+
+      padding: 8px 10px;
+      border-radius: 16px;
+      z-index: 999999;
+      /* ⭐ REMOVE ALL FADING / GLOW / TRANSPARENCY */
+      box-shadow: none;
+
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* ⭐ SOLID TAIL — NO TRANSPARENCY */
+    .pulsepal-talk::after {
+      content: "";
+      position: absolute;
+      bottom: -14px;
+      left: 35px;
+      width: 0;
+      height: 0;
+
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+
+      /* FULLY OPAQUE */
+      border-top: 14px solid #00e6c3;
+    }
+
     /* Show Bubble When Active */
     .pulsepal-button.talking + .pulsepal-talk {
       opacity: 1;
@@ -1075,6 +1117,7 @@
   <button id="pulsepal-button" class="pulsepal-button" aria-label="PulsePal Status">
     <video id="CrocsyAI" src="./_EXPRESSIONS/_VIDEOS/CrocsyAI.mp4" autoplay muted loop playsinline style="display:block;" aria-label="CrocsyAI"></video>
     <!-- <img src="./_EXPRESSIONS/_PICTURES/CrocsyAI.webp" class="pulsepal-image" alt="CrocsyAI"/> -->
+    <div class="pulsepal-talk" id="pulsepal-talk">Welcome to Crocs Sunset Sports Bar! Ask me anything about our Menu or our Services!</div>
   </button>
 </div>
 
@@ -1142,6 +1185,11 @@
     })();
   </script>
   <script>
+    const CrocsyAI = document.getElementById("CrocsyAI");
+    const modal = document.getElementById('actionModal');
+    const title = document.getElementById('modalTitle');
+    const desc = document.getElementById('modalDesc');
+    const group = document.getElementById('partySizeGroup');
     const menuData = {
       cocktails: [
         { name: "Crocs Sunset Punch", price: "$14", desc: "Belizean dark & coconut rums, fresh pineapple, orange juice, and a hibiscus float.", tag: "House Favorite" },
@@ -1201,11 +1249,6 @@
         return;
       }
 
-      const modal = document.getElementById('actionModal');
-      const title = document.getElementById('modalTitle');
-      const desc = document.getElementById('modalDesc');
-      const group = document.getElementById('partySizeGroup');
-
       title.textContent = 'Reserve a Table';
       desc.textContent = 'Save your spot for sunset drinks, live music, or game night.';
       group.innerHTML = '<label>Party Size & Time</label><input type="text" placeholder="e.g., 4 guests at 5:30 PM" required />';
@@ -1223,7 +1266,9 @@
       e.target.reset();
       closeModal();
     }
-
+    setTimeout(() => {
+      CrocsyAI.style.display = "none";
+    }, 5200);
     // Initialize default menu tab
     filterMenu('cocktails');
   </script>
