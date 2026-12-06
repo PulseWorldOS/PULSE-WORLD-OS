@@ -2725,7 +2725,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   });
   chrome.contextMenus.create({
     id: 'attemptOfflineSnapshot',
-    title: '🔍 PulseBrowser - Offline Snapshot',
+    title: '🔍 PulseBrowser - Save Moment',
     contexts: ['all']
   });
   chrome.contextMenus.create({

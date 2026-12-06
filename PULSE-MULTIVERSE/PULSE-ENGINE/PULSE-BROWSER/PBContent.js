@@ -1212,7 +1212,7 @@ chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowCT  }, (response) =
   if (response.pulseTabs) pulseTabs = response.pulseTabs;
   if (response.TakeOfflineSnapshot) {
     try {
-      const offline = makeOfflineKey(location.href.replace(window.location.hash, ""));
+      const offline = makeMomentKey(location.href.replace(window.location.hash, ""));
       chrome.runtime.sendMessage({ type: "HISTORY_BACK", url: offline  });
       location.href = offline;
     } catch (err) {
@@ -1668,7 +1668,7 @@ setInterval(async () => {
     if (response.pulseTabs) pulseTabs = response.pulseTabs;
     if (response.TakeOfflineSnapshot) {
       try {
-        const offline = makeOfflineKey(location.href.replace(window.location.hash, ""));
+        const offline = makeMomentKey(location.href.replace(window.location.hash, ""));
         chrome.runtime.sendMessage({ type: "HISTORY_BACK", url: offline  });
         location.href = offline;
       } catch (err) {
@@ -1894,24 +1894,6 @@ function showPulseStreamPrompt(video) {
       border-radius:6px;
       cursor:pointer;
     ">Cancel Action</button>
-
-    <button id="saveMoment" style="
-      background:#222;
-      color:#0FF;
-      border:1px solid #0FF;
-      padding:6px 12px;
-      border-radius:6px;
-      cursor:pointer;
-    ">Save Moment</button>
-
-    <button id="offlineBtn" style="
-      background:#222;
-      color:#0FF;
-      border:1px solid #0FF;
-      padding:6px 12px;
-      border-radius:6px;
-      cursor:pointer;
-    ">Offline Reality</button>
   `;
 
   document.body.appendChild(box);
