@@ -2139,7 +2139,7 @@ function getCleanPageText(maxLength = 6000) {
 
   // Use textContent directly (faster on detached nodes than innerText)
   const text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-  console.log("Bunker Realm Data: ", text.slice(0, maxLength));
+  
   return text.slice(0, maxLength);
 }
 
@@ -2151,6 +2151,7 @@ async function askLocalModelWithLiveWeb(websiteURL) {
     if (!websiteURL) {
       // Ensure local page text is also sliced to a safe limit
       cleanText = getCleanPageText().slice(0, 6000);
+      console.log("Bunker Realm Data: ", cleanText);
     } else {
       const webResponse = await fetch(websiteURL);
       const rawHtml = await webResponse.text();
