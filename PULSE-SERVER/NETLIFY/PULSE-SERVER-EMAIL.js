@@ -63,7 +63,7 @@ function buildBrandedHtml({ mode, fromDisplay, fromEmail, subject, htmlBody, tex
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; max-width:640px; margin:0 auto; padding:24px; background:#0b0f17; color:#e6f4ff; border-radius:14px; border:1px solid #1d2d44;">
       <div style="text-align:center; margin-bottom:18px;">
         <img
-          src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/PulseWorldOSLogo.webp.pex"
+          src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/PulseWorldOSLogo.webp"
           alt="PulseWorld OS"
           style="width:72px; height:auto; border-radius:12px;"
         />

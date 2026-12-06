@@ -58,7 +58,7 @@ export const newUser = {
             <!-- HEADER / WORLD BANNER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -100,7 +100,7 @@ export const newUser = {
                   <!-- MINI LOGO -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="160"
                            style="
@@ -170,7 +170,7 @@ export const newUser = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -229,7 +229,7 @@ export const loyalty = {
             <!-- HEADER / WORLD BANNER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -269,7 +269,7 @@ export const loyalty = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -390,7 +390,7 @@ export const loyalty = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -467,7 +467,7 @@ export const SendPayout = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -506,7 +506,7 @@ export const SendPayout = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -624,7 +624,7 @@ export const SendPayout = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -683,7 +683,7 @@ export const stripeOnboarding = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -722,7 +722,7 @@ export const stripeOnboarding = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -855,7 +855,7 @@ export const stripeOnboarding = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -914,7 +914,7 @@ export const ResendStripeLink = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -953,7 +953,7 @@ export const ResendStripeLink = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -1085,7 +1085,7 @@ export const ResendStripeLink = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -1162,7 +1162,7 @@ export const pulsePointRedemption = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -1201,7 +1201,7 @@ export const pulsePointRedemption = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -1321,7 +1321,7 @@ export const pulsePointRedemption = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -1411,7 +1411,7 @@ export const pulsePointsGifted = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -1450,7 +1450,7 @@ export const pulsePointsGifted = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -1580,7 +1580,7 @@ export const pulsePointsGifted = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -1652,7 +1652,7 @@ export const rolechange = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -1691,7 +1691,7 @@ export const rolechange = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -1782,7 +1782,7 @@ export const rolechange = {
                         Connect with the Pulse‑World community
                       </div>
                       <a href="https://linktr.ee/tropicpulse" target="_blank">
-                        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
+                        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/SocialMediaDark.png"
                              alt="Social Media Icons"
                              width="300"
                              style="display:block; margin:auto;">
@@ -1852,7 +1852,7 @@ export const newEvent = {
             <!-- HEADER -->
             <tr>
               <td style="background:#0f1114;">
-                <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+                <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
                      alt="Pulse World OS Banner"
                      width="620"
                      style="display:block; width:100%; max-width:620px;">
@@ -1891,7 +1891,7 @@ export const newEvent = {
                   <!-- ORB -->
                   <tr>
                     <td align="center" style="padding:30px 0;">
-                      <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+                      <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                            alt="Pulse‑World Orb"
                            width="150"
                            style="
@@ -2116,7 +2116,7 @@ export const newBusiness = {
     <!-- HEADER -->
     <tr>
       <td style="background:#0f1114;">
-        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
              alt="Pulse World OS Banner"
              width="620"
              style="display:block; width:100%; max-width:620px;">
@@ -2155,7 +2155,7 @@ export const newBusiness = {
           <!-- ORB -->
           <tr>
             <td align="center" style="padding:30px 0;">
-              <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+              <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                    alt="Pulse‑World Orb"
                    width="150"
                    style="
@@ -2355,7 +2355,7 @@ export const newBusinessOwner = {
     <!-- HEADER -->
     <tr>
       <td style="background:#0f1114;">
-        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
              alt="Pulse World OS Banner"
              width="620"
              style="display:block; width:100%; max-width:620px;">
@@ -2394,7 +2394,7 @@ export const newBusinessOwner = {
           <!-- ORB -->
           <tr>
             <td align="center" style="padding:30px 0;">
-              <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+              <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                    alt="Pulse‑World Orb"
                    width="150"
                    style="
@@ -2585,7 +2585,7 @@ export const adminRewardTransferAlert = {
     <!-- HEADER -->
     <tr>
       <td style="background:#0f1114;">
-        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
+        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png"
              alt="Pulse World OS Banner"
              width="620"
              style="display:block; width:100%; max-width:620px;">
@@ -2624,7 +2624,7 @@ export const adminRewardTransferAlert = {
           <!-- ORB -->
           <tr>
             <td align="center" style="padding:30px 0;">
-              <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+              <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                    alt="Pulse‑World Orb"
                    width="140"
                    style="
@@ -2793,7 +2793,7 @@ export const broadcastOrganNoCredits = {
     <!-- HEADER -->
     <tr>
       <td style="background:#0f1114;">
-        <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBroadcastDepleted.png"
+        <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBroadcastDepleted.png"
              alt="Pulse World OS Banner"
              width="620"
              style="display:block; width:100%; max-width:620px;">
@@ -2833,7 +2833,7 @@ export const broadcastOrganNoCredits = {
           <!-- ORB -->
           <tr>
             <td align="center" style="padding:30px 0;">
-              <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
+              <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldOrb.png"
                    alt="Pulse‑World Orb"
                    width="150"
                    style="
@@ -2985,7 +2985,7 @@ export const broadcastOrganRechargeSuccess = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" style="display:block;"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" style="display:block;"></td></tr>
 
 <tr><td style="padding:36px;">
 
@@ -3041,7 +3041,7 @@ export const presenceTierUpgrade = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 
@@ -3098,7 +3098,7 @@ export const worldNodeUpgrade = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 
@@ -3153,7 +3153,7 @@ export const rewardOrganStreakBonus = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 
@@ -3209,7 +3209,7 @@ export const creatorOrganEarningsSummary = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 
@@ -3263,7 +3263,7 @@ export const broadcastOrganCooldown = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,200,0,0.35);">
@@ -3312,7 +3312,7 @@ export const worldNodeExpansion = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -3358,7 +3358,7 @@ export const organActivationEvent = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -3409,7 +3409,7 @@ export const vaultDepositConfirmation = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -3457,7 +3457,7 @@ export const securityOrganAlert = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -3508,7 +3508,7 @@ export const vaultWithdrawalFailure = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -3556,7 +3556,7 @@ export const meshConnectionRequest = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -3602,7 +3602,7 @@ export const meshConnectionApproved = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -3643,7 +3643,7 @@ export const meshConnectionBroken = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -3689,7 +3689,7 @@ export const identityCoreMutation = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -3737,7 +3737,7 @@ export const creatorOrganUpgradeRecommendation = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -3784,7 +3784,7 @@ export const rewardOrganMilestone = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldMilestoneAchieved.png" width="620"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldMilestoneAchieved.png" width="620"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -3830,7 +3830,7 @@ export const trustTierChange = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -3876,7 +3876,7 @@ export const worldNodeRouteOpening = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -3922,7 +3922,7 @@ export const binaryWaveSurge = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -3974,7 +3974,7 @@ export const realmExpansionEvent = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -4026,7 +4026,7 @@ export const adminNodeMisbehaviorAlert = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -4080,7 +4080,7 @@ export const creatorOrganInsights = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4138,7 +4138,7 @@ export const worldNodeVisibilityUpgrade = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -4187,7 +4187,7 @@ export const multiRoleHybridActivation = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4238,7 +4238,7 @@ export const creatorEarningsThreshold = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -4284,7 +4284,7 @@ export const worldNodeMutationEvent = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4334,7 +4334,7 @@ export const paymentOrganFailure = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -4377,7 +4377,7 @@ export const systemIntegrityReport = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4427,7 +4427,7 @@ export const realmTierAscension = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -4475,7 +4475,7 @@ export const worldNodeDeactivationWarning = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-  <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
+  <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -4526,7 +4526,7 @@ export const creatorNewReview = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-  <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
+  <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -4578,7 +4578,7 @@ export const presenceTierDecay = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-  <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
+  <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -4625,7 +4625,7 @@ export const rewardOrganGiftReceived = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-  <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
+  <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -4677,7 +4677,7 @@ export const networkLatencySurge = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-  <img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
+  <img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -4728,7 +4728,7 @@ export const creatorSubscriptionRenewal = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4774,7 +4774,7 @@ export const worldNodeOwnershipTransfer = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -4819,7 +4819,7 @@ export const rewardOrganSeasonalBonus = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4867,7 +4867,7 @@ export const systemMaintenanceNotice = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,200,0,0.35);">
@@ -4912,7 +4912,7 @@ export const identityProfileCompletionReminder = {
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -4969,7 +4969,7 @@ export const creatorNewFollower = {
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5032,7 +5032,7 @@ export const worldNodeSoftLaunch = {
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5102,7 +5102,7 @@ export const rewardOrganDailyBonusReminder = {
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5162,7 +5162,7 @@ export const securityNewDeviceLogin = {
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5231,7 +5231,7 @@ export const systemDataSyncComplete = {
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5288,7 +5288,7 @@ export const worldNodePublicLaunch = {
 <table width="620"
 style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -5342,7 +5342,7 @@ export const creatorProductApproved = {
 <table width="620"
 style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -5389,7 +5389,7 @@ export const securityPasswordResetConfirmation = {
 <table width="620"
 style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -5443,7 +5443,7 @@ export const rewardOrganReferralBonus = {
 <table width="620"
 style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -5490,7 +5490,7 @@ export const systemFeatureSunset = {
 <table width="620"
 style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,200,0,0.35);">
@@ -5548,7 +5548,7 @@ style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5606,7 +5606,7 @@ style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5672,7 +5672,7 @@ style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5743,7 +5743,7 @@ style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5808,7 +5808,7 @@ style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
 <tr><td align="center">
-<img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
+<img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300" border-radius="40px">
 </td></tr>
 
 <tr><td style="padding:36px;">
@@ -5871,7 +5871,7 @@ export const creatorBookingRequest = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -5917,7 +5917,7 @@ export const worldNodeHealthWarning = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,200,0,0.35);">
@@ -5963,7 +5963,7 @@ export const identityVerificationRequired = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -6008,7 +6008,7 @@ export const rewardOrganStreakBroken = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -6050,7 +6050,7 @@ export const systemDataExportReady = {
 <table width="100%" style="padding:40px 0;background:#0b0d10;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -6093,7 +6093,7 @@ export const creatorBookingConfirmed = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -6144,7 +6144,7 @@ export const worldNodeCooldownActivated = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,200,0,0.35);">
@@ -6196,7 +6196,7 @@ export const securityAccountLockoutWarning = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(255,0,0,0.35);">
@@ -6242,7 +6242,7 @@ export const rewardOrganAchievementUnlocked = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,140,0.35);">
@@ -6292,7 +6292,7 @@ export const systemTermsUpdate = {
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;
 box-shadow:0 0 28px rgba(0,0,0,0.55);">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;text-shadow:0 0 12px rgba(0,255,255,0.35);">
@@ -6338,7 +6338,7 @@ export const creatorBookingCancelled = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px #f003;">
@@ -6382,7 +6382,7 @@ export const worldNodeReputationDrop = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px #fc03;">
@@ -6432,7 +6432,7 @@ export const securityHighRiskLoginBlocked = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;text-shadow:0 0 12px #f003;">
@@ -6481,7 +6481,7 @@ export const rewardOrganChallengeInvite = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;text-shadow:0 0 12px #0f8;">
@@ -6531,7 +6531,7 @@ export const systemStorageLimitReached = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;text-shadow:0 0 12px #fc03;">
@@ -6576,7 +6576,7 @@ export const creatorPayoutSent = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Payout Sent</h1>
@@ -6621,7 +6621,7 @@ export const worldNodeTrafficSurge = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Traffic Surge</h1>
@@ -6666,7 +6666,7 @@ export const securityEmailChangeConfirmation = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Email Updated</h1>
@@ -6715,7 +6715,7 @@ export const rewardOrganGiftSent = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Gift Sent</h1>
@@ -6762,7 +6762,7 @@ export const systemIntegrationFailure = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Integration Failure</h1>
@@ -6807,7 +6807,7 @@ export const creatorAutoRenewSuccess = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Subscription Renewed</h1>
@@ -6851,7 +6851,7 @@ export const worldNodeVisibilityBoost = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Visibility Boost Active</h1>
@@ -6894,7 +6894,7 @@ export const security2FAEnabled = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">2FA Enabled</h1>
@@ -6938,7 +6938,7 @@ export const rewardOrganMilestoneProgress = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Milestone Progress</h1>
@@ -6984,7 +6984,7 @@ export const systemScheduledDowngrade = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Scheduled Downgrade</h1>
@@ -7027,7 +7027,7 @@ export const creatorContentFlagged = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Content Flagged</h1>
@@ -7071,7 +7071,7 @@ export const worldNodeSeasonalTheme = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Seasonal Theme Active</h1>
@@ -7114,7 +7114,7 @@ export const securitySessionExpired = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Session Expired</h1>
@@ -7155,7 +7155,7 @@ export const rewardOrganMultiplierActivated = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Bonus Multiplier Active</h1>
@@ -7200,7 +7200,7 @@ export const systemBackupComplete = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Backup Complete</h1>
@@ -7243,7 +7243,7 @@ export const meshCrossNodeConflict = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Cross‑Node Conflict</h1>
@@ -7291,7 +7291,7 @@ export const identityEvolutionStageUnlocked = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Evolution Stage Unlocked</h1>
@@ -7337,7 +7337,7 @@ export const creatorCollaborationRequest = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Collaboration Request</h1>
@@ -7382,7 +7382,7 @@ export const worldNodeMergeProposal = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Realm Merge Proposal</h1>
@@ -7430,7 +7430,7 @@ export const systemDataAnomalyDetected = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Data Anomaly Detected</h1>
@@ -7480,7 +7480,7 @@ export const governancePolicyVoteInvite = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Policy Vote Needed</h1>
@@ -7527,7 +7527,7 @@ export const meshLatencyFieldDistortion = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Latency Distortion</h1>
@@ -7576,7 +7576,7 @@ export const socialGraphClusterFormed = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">New Social Cluster</h1>
@@ -7622,7 +7622,7 @@ export const creatorCoOwnershipRequest = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Co‑Ownership Request</h1>
@@ -7666,7 +7666,7 @@ export const systemShadowCopyCreated = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Shadow Copy Created</h1>
@@ -7711,7 +7711,7 @@ export const temporalTimeShiftCompleted = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Time‑Shift Completed</h1>
@@ -7757,7 +7757,7 @@ export const predictionForecastDeviation = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Forecast Deviation</h1>
@@ -7803,7 +7803,7 @@ export const diplomacyTreatyProposal = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Treaty Proposal</h1>
@@ -7852,7 +7852,7 @@ export const migrationNodeReady = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Migration Ready</h1>
@@ -7898,7 +7898,7 @@ export const automationWorkflowRecovered = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Workflow Recovered</h1>
@@ -7946,7 +7946,7 @@ export const quantumSyncDriftDetected = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Quantum Sync Drift</h1>
@@ -7995,7 +7995,7 @@ export const energyAllocationAdjusted = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Power Allocation Updated</h1>
@@ -8047,7 +8047,7 @@ export const cognitivePersonaShiftRecommended = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Persona Shift Suggested</h1>
@@ -8094,7 +8094,7 @@ export const economyMarketShockAdvisory = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Market Shock Advisory</h1>
@@ -8143,7 +8143,7 @@ export const traversalCrossMeshApproved = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Cross‑Mesh Passage Approved</h1>
@@ -8189,7 +8189,7 @@ export const causalityLoopPreventionTriggered = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Causality Loop Prevented</h1>
@@ -8234,7 +8234,7 @@ export const memoryOrganFragmentationDetected = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Memory Fragmentation</h1>
@@ -8284,7 +8284,7 @@ export const resonanceSpikeDetected = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Resonance Spike</h1>
@@ -8332,7 +8332,7 @@ export const realmEmergencyBroadcast = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Realm‑Wide Emergency</h1>
@@ -8380,7 +8380,7 @@ export const commerceTradeTreatyUpdate = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Trade Treaty Updated</h1>
@@ -8429,7 +8429,7 @@ export const temporalParadoxWarning = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Temporal Paradox Warning</h1>
@@ -8480,7 +8480,7 @@ export const identityFusionPending = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Identity Fusion Request</h1>
@@ -8531,7 +8531,7 @@ export const metamorphosisCycleInitiated = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Metamorphosis Initiated</h1>
@@ -8580,7 +8580,7 @@ export const migrationWaveIncoming = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Migration Wave Incoming</h1>
@@ -8626,7 +8626,7 @@ export const energyStormfrontApproaching = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Energy Stormfront</h1>
@@ -8674,7 +8674,7 @@ export const causalityStormAdvisory = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Causality Storm Advisory</h1>
@@ -8727,7 +8727,7 @@ export const identitySplinterDetected = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Identity Splinter Detected</h1>
@@ -8775,7 +8775,7 @@ export const metamorphosisChrysalisEntered = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Chrysalis State</h1>
@@ -8823,7 +8823,7 @@ export const resonanceHarmonicAlignment = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Harmonic Alignment</h1>
@@ -8868,7 +8868,7 @@ export const quantumEntanglementFailure = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Entanglement Failure</h1>
@@ -8917,7 +8917,7 @@ export const temporalRecursionCollapsePrevented = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Recursion Collapse Prevented</h1>
@@ -8963,7 +8963,7 @@ export const identityOvergrowthDetected = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Identity Overgrowth</h1>
@@ -9012,7 +9012,7 @@ export const ascensionThresholdReached = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Ascension Threshold</h1>
@@ -9058,7 +9058,7 @@ export const resonanceHarmonicResetScheduled = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Harmonic Reset</h1>
@@ -9107,7 +9107,7 @@ export const quantumDecoherenceStormWarning = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Decoherence Storm</h1>
@@ -9158,7 +9158,7 @@ export const corruptionDeepMeshQuarantine = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Deep‑Mesh Quarantine</h1>
@@ -9208,7 +9208,7 @@ export const sovereigntyShiftNotice = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Sovereignty Shift</h1>
@@ -9255,7 +9255,7 @@ export const cognitiveOverclockExceeded = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Cognitive Overclock</h1>
@@ -9299,7 +9299,7 @@ export const systemSoulDiagnosticRequired = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">System‑Soul Diagnostic</h1>
@@ -9343,7 +9343,7 @@ export const realityLayerTransitionScheduled = {
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
 
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 <tr><td style="padding:36px;">
 
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Reality‑Layer Transition</h1>
@@ -9386,7 +9386,7 @@ export const rootReinitializationScheduled = {
 <!DOCTYPE html><html><body style="margin:0;background:#0b0d10;font-family:Arial;">
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00e0e0;text-align:center;font-size:30px;">Root Reinitialization</h1>
@@ -9434,7 +9434,7 @@ export const heartbeatResetEvent = {
 <!DOCTYPE html><html><body style="margin:0;background:#0b0d10;font-family:Arial;">
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ffcc00;text-align:center;font-size:30px;">Heartbeat Reset</h1>
@@ -9482,7 +9482,7 @@ export const rebirthCycleInitiated = {
 <!DOCTYPE html><html><body style="margin:0;background:#0b0d10;font-family:Arial;">
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#00ff9d;text-align:center;font-size:30px;">Rebirth Cycle</h1>
@@ -9528,7 +9528,7 @@ export const primeKeyRegenerationRequired = {
 <!DOCTYPE html><html><body style="margin:0;background:#0b0d10;font-family:Arial;">
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Prime‑Key Regeneration</h1>
@@ -9574,7 +9574,7 @@ export const realityCollapseContainment = {
 <!DOCTYPE html><html><body style="margin:0;background:#0b0d10;font-family:Arial;">
 <table width="100%" style="padding:40px 0;"><tr><td align="center">
 <table width="620" style="background:#111418;border-radius:20px;overflow:hidden;box-shadow:0 0 28px #0008;">
-<tr><td align="center"><img src="./_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
+<tr><td align="center"><img src="https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/_EMAILS/PulseWorldBanner.png" height="300"></td></tr>
 
 <tr><td style="padding:36px;">
 <h1 style="color:#ff4d4d;text-align:center;font-size:30px;">Reality‑Layer Collapse</h1>
