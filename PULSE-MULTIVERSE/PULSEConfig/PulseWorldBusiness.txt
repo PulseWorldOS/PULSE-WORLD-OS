@@ -491,13 +491,30 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
 
       // Hide the video membrane
       actionVideo.style.opacity = "0";
-
+      actionVideo.style.display = "none";
     };
   }
 
   welcomeBtn.onclick = () => {
     mediaWrapper.style.opacity = "1";
+    actionVideo.style.display = "block";
     actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
+    actionVideo.currentTime = 0;
+    actionVideo.play();
+  };
+
+  stairsBtn.onclick = () => {
+    mediaWrapper.style.opacity = "1";
+    actionVideo.style.display = "block";
+    actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
+    actionVideo.currentTime = 0;
+    actionVideo.play();
+  };
+
+  stairs2Btn.onclick = () => {
+    mediaWrapper.style.opacity = "1";
+    actionVideo.style.display = "block";
+    actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldStairs";
     actionVideo.currentTime = 0;
     actionVideo.play();
   };
