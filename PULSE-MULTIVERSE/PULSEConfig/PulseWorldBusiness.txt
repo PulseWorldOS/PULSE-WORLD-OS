@@ -267,7 +267,7 @@
     width: 12.7dvw;
     height: 21.5dvh;
     padding: 0;
-    left: 200px;
+    left: 450px;
     bottom: 220px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -297,7 +297,7 @@
     width: 12.7dvw;
     height: 21.5dvh;
     padding: 0;
-    right: 200px;
+    right: 450px;
     bottom: 220px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -389,7 +389,7 @@
     width: 9.7dvw;
     height: 27.5dvh;
     padding: 0;
-    left: 80px;
+    left: 180px;
     bottom: 200px;
     border-radius: 6px;
     border: 1px solid #0ff;
