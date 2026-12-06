@@ -237,7 +237,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     {
       id: "PulseEarner3Frame",
       className: "PulseEarner3Frame",
-      src: "https://www.pulseworld.biz?Impulse=PulseWorldEmail"
+      src: "https://www.pulseworld.biz"
     }
   ];
 
