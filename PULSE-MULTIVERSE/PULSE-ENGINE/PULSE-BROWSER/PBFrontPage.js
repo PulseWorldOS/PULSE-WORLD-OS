@@ -282,7 +282,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     }
     return null;
   }
-
+  
   // Create dynamic Pulse iframes cleanly and keep global references synced
   spawnPulseFrames("pulse-frame-container", 3500);
 
@@ -883,6 +883,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   };
   window.openPulseVisionZoomModal = openVisionZoomCropModal;
   window.compressPulseVisionImage = compressImageTinyPNGStyle;
+  console.log("Send Admin Alert Email: ", PulseBrowserRealm.PulseWorldSendAdminAlertEmail);
 })();
 
 function pulsepalSpeak(message) {

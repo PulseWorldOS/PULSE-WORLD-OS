@@ -425,7 +425,6 @@ import { emailTemplates } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-
 log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pulse Multiversal Warp Gate Pulse Rift Collapsed!",
   "color:gold; font-weight:bold; font-family:monospace;");
 
-
 async function sendAdminAlertEmail(templateId, payload) {
   try {
     const res = await fetch("/.netlify/functions/PULSE-SERVER-EMAIL", {
@@ -458,7 +457,6 @@ async function sendAdminAlertEmail(templateId, payload) {
     return { success: false, error: err.message || String(err) };
   }
 }
-
 
    // ============================================================
 // Pulse World OS — EMAIL PAGE LOGIC (v32 Cosmic Sync)

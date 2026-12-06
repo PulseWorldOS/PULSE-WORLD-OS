@@ -3506,3 +3506,5 @@ PulseRealm.WorldEmailAlert = {
 }
 PulseRealm.PulseWorldEmailAlert = PulseWorldEmailAlert;
 PulseRealm.PulseWorldSendAlertEmail = sendEmailAlert;
+
+PulseRealm.PulseWorldSendAdminAlertEmail = sendAdminAlertEmail;
