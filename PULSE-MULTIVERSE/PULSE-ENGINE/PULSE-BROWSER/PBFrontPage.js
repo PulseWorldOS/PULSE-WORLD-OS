@@ -6554,7 +6554,6 @@ async function pbRenderCacheList2() {
         TotalCacheUsedMB = TotalCacheUsedMB.toFixed(2);
     }
 
-
     // Last Realm Drift: <font color="${errorcolor}"><strong>${RealmURL || "-"}</strong></font><br>
     //   404 Drift Sessions: <font color="#0FF"><strong>${failCount || "0"}</strong></font><br></br>
     li.innerHTML = li.innerHTML + 
@@ -6569,18 +6568,18 @@ async function pbRenderCacheList2() {
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
             <strong>PulseWorld:</strong><br>
-            • <span style="color:#0FF">${targetRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
+            • <span style="color:${percentColor}">${targetRealm.PulseCacheUsedMB ?? "Syncing.."} MB</span><br>
           
             <strong>PulseIdentity:</strong><br>
-            • <span style="color:#0FF">${targetIDRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
+            • <span style="color:${percentColor}">${targetIDRealm.PulseCacheUsedMB ?? "Syncing.."} MB</span><br>
           </div>
 
           <div style="flex:1;">
             <strong>PulseBusiness:</strong><br>
-            • <span style="color:#0FF">${targetBIZRealm.PulseCacheUsedMB ?? "Pulling.."} MB</span><br>
+            • <span style="color:${percentColor}">${targetBIZRealm.PulseCacheUsedMB ?? "Syncing.."} MB</span><br>
         
             <strong>Local Storage:</strong><br>
-            • <span style="color:#0FF">${TotalCacheUsedMB ?? "Pulling.."} MB</span><br>
+            • <span style="color:${percentColor}">${TotalCacheUsedMB ?? "Compiling.."} MB</span><br>
           </div>
         </div>
       </div>
