@@ -679,6 +679,17 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     realmVideo.currentTime = 0;
     realmVideo.play();
     setTimeout(() => {
+      try {
+          // Stop playback immediately
+          realmVideo.pause();
+          realmVideo.currentTime = 0;
+        } catch (err) {
+          console.warn("realmVideo2 pause error:", err);
+        }
+
+        // Hide the video membrane
+        realmVideo.style.opacity = "0";
+        realmVideo.style.display = "none";
       mediaWrapper4.style.opacity = "1";
       realmVideo2.style.opacity = "1";
       realmVideo2.style.display = "block";
