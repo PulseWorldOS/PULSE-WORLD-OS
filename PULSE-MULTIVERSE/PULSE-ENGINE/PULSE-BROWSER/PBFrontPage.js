@@ -10,6 +10,7 @@ let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseSnapIndex = 0;
 let StreamModular = true;
+let SendHistory = null;
 let BubbleSize = "0.62rem";
 let MinimizeStream = false;
 let aiswSize = 0;
@@ -1227,7 +1228,7 @@ async function loadOrders() {
       PB_LOG3.change("PB_GATHER_ORDERS", OvermindMyOrders, response.OvermindOrders);
     }
   });
-  const SendHistory = CompanionDetailsMessage.innerText;
+  SendHistory = CompanionDetailsMessage.innerText;
   if (SendHistory !== LastHistory) OvermindCrossTabSync(SendHistory);
   MyLowerIntellect = null;    
 }
@@ -1306,6 +1307,7 @@ if (channel) {
         handleOvermindResponse(payload, ts);
         // earnerminirate2panel.textContent = payload;
       } else if (kind === "command_ack") {
+        OvermindCrossTabSync(SendHistory);
         logger.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {

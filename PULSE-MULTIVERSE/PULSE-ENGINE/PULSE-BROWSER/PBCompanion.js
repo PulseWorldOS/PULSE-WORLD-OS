@@ -257,6 +257,7 @@ if (channel) {
         handleOvermindResponse(payload, ts);
         console.log("Payload: ", payload);
       } else if (kind === "command_ack") {
+        OvermindCrossTabSync(PulsePalMemoryAIBuffer);
         logger3.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {

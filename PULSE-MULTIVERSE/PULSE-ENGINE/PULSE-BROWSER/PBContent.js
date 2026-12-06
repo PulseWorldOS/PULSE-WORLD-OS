@@ -380,6 +380,7 @@ if (channel) {
       if (kind === "command_prompt") {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
+        OvermindCrossTabSync(OvermindTheirOrders);
         logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {

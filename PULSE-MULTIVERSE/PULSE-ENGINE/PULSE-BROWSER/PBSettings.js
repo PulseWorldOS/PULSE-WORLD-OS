@@ -251,6 +251,7 @@ if (channel2) {
         // appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "🧠 AI Overmind", summary);
         handleOvermindResponse2(payload, ts);
       } else if (kind === "command_ack") {
+        OvermindCrossTabSync2(OvermindSettingsOrders);
         logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
       }
     } catch (err) {
