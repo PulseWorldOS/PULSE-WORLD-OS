@@ -478,6 +478,23 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const mediaWrapper = document.getElementById("media-wrapper");
   const actionVideo = document.getElementById("actionVideo");
 
+  if (actionVideo) {
+    actionVideo.onclick = async () => {
+     
+      try {
+        // Stop playback immediately
+        actionVideo.pause();
+        actionVideo.currentTime = 0;
+      } catch (err) {
+        console.warn("actionVideo pause error:", err);
+      }
+
+      // Hide the video membrane
+      actionVideo.style.opacity = "0";
+      actionVideo.style.display = "none";
+    };
+  }
+
   welcomeBtn.onclick = () => {
     mediaWrapper.style.opacity = "1";
     actionVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
