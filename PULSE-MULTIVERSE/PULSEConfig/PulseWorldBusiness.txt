@@ -145,7 +145,7 @@
     position: fixed;
     z-index: 5;
     width: 9.7dvw;
-    height: 27.5dvh;
+    height: 19.5dvh;
     padding: 0;
     left: 610px;
     bottom: 620px;
@@ -175,7 +175,7 @@
     position: fixed;
     z-index: 5;
     width: 9.7dvw;
-    height: 27.5dvh;
+    height: 19.5dvh;
     padding: 0;
     left: 610px;
     bottom: 620px;
