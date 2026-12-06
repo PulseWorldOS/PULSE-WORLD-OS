@@ -89,6 +89,16 @@
     background: #000;
     opacity: 0;
   }
+
+  /* IMAGE WRAPPER */
+  .media-wrapper3 {
+    position: relative;
+    overflow: hidden;
+    justify-self: center;
+    border-radius: 12px;
+    background: #000;
+    opacity: 0;
+  }
   #stairsBtn2 {
     position: fixed;
     z-index: 5;
@@ -446,6 +456,18 @@
     transition: opacity 1.2s ease-out;
     filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 25px #0ff);
   }
+
+  #realmVideo {
+    position: fixed;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    object-fit: cover;
+    z-index: 99999999;
+    opacity: 1;
+    transition: opacity 1.2s ease-out;
+    filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 25px #0ff);
+  }
 </style>
 </head>
 
@@ -456,6 +478,9 @@
   </div>
   <div id="media-wrapper2"class="media-wrapper2">
     <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldEntrance"></video>
+  </div>
+  <div id="media-wrapper3"class="media-wrapper3">
+    <video id="realmVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldRealm" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldRealm"></video>
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
   <button id="stairsBtn2" aria-label="Pulse Stairs" role="button">Pulse Stairs Right</button>
@@ -502,7 +527,9 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const mediaWrapper = document.getElementById("media-wrapper");
   const mediaWrapper2 = document.getElementById("media-wrapper2");
   const stairsVideo = document.getElementById("stairsVideo");
+  const realmVideo = document.getElementById("realmVideo");
   const stairsBtn2 = document.getElementById("stairsBtn2");
+  const realmBtn = document.getElementById("realmBtn");
   const stairsBtn = document.getElementById("stairsBtn");
   const entranceVideo = document.getElementById("entranceVideo");
 
@@ -540,8 +567,26 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     };
   }
 
+  if (realmVideo) {
+    realmVideo.onclick = async () => {
+     
+      try {
+        // Stop playback immediately
+        realmVideo.pause();
+        realmVideo.currentTime = 0;
+      } catch (err) {
+        console.warn("realmVideo pause error:", err);
+      }
+
+      // Hide the video membrane
+      realmVideo.style.opacity = "0";
+      realmVideo.style.display = "none";
+    };
+  }
+
   welcomeBtn.onclick = () => {
     mediaWrapper2.style.opacity = "1";
+    entranceVideo.style.opacity = "1";
     entranceVideo.style.display = "block";
     entranceVideo.currentTime = 0;
     entranceVideo.play();
@@ -549,6 +594,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
 
   stairsBtn.onclick = () => {
     mediaWrapper.style.opacity = "1";
+    stairsVideo.style.opacity = "1";
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
@@ -556,9 +602,18 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
 
   stairsBtn2.onclick = () => {
     mediaWrapper.style.opacity = "1";
+    stairsVideo.style.opacity = "1";
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
+  };
+
+  realmBtn.onclick = () => {
+    mediaWrapper3.style.opacity = "1";
+    realmVideo.style.opacity = "1";
+    realmVideo.style.display = "block";
+    realmVideo.currentTime = 0;
+    realmVideo.play();
   };
 
   function pulsepalSpeak(message) {
