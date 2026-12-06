@@ -941,8 +941,11 @@
       const mapEl = document.getElementById('crocs-leaflet-map');
       if (!mapEl || typeof L === 'undefined') return;
 
-      const lat = 17.9384102;
-      const lng = -87.9538373;
+      const lat = 17.93838;
+      const lng = -87.95115;
+
+      // const lat = 17.9384102;
+      // const lng = -87.9538373;
       const map = L.map('crocs-leaflet-map').setView([lat, lng], 17);
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
