@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Venue – Crocs Sunset Sports Bar &amp; Grill | Croctoberfest Belize</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b131e;
+      --bg-darker: #070c14;
+      --bg-card: #131f30;
+      --bg-card-hover: #192940;
+      --sunset-orange: #ff6b35;
+      --sunset-gold: #f7b538;
+      --tropical-teal: #2ec4b6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --gradient-sunset: linear-gradient(135deg, #ff6b35 0%, #f7b538 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Outfit', sans-serif;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      background: var(--bg-darker);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .top-bar a:hover {
+      color: var(--sunset-gold);
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(11, 19, 30, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.25rem;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--gradient-sunset);
+      display: grid;
+      place-items: center;
+      color: #0b131e;
+      font-size: 1.15rem;
+    }
+
+    .logo span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    nav ul {
+      display: flex;
+      list-style: none;
+      gap: 18px;
+      align-items: center;
+    }
+
+    nav a {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-main);
+      transition: color 0.2s;
+    }
+
+    nav a:hover, nav a.active-link {
+      color: var(--sunset-gold);
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gradient-sunset);
+      color: #0b131e;
+      box-shadow: 0 4px 20px rgba(255, 107, 53, 0.3);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-main);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--sunset-gold);
+      color: var(--sunset-gold);
+    }
+
+    /* Hero */
+    .venue-hero {
+      padding: 72px 5% 56px;
+      background:
+        linear-gradient(110deg, rgba(11, 19, 30, 0.94) 0%, rgba(11, 19, 30, 0.78) 55%, rgba(11, 19, 30, 0.45) 100%),
+        url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1800&q=80') center/cover no-repeat;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      color: var(--sunset-gold);
+      font-weight: 800;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+
+    .venue-hero h1 {
+      font-size: clamp(2.3rem, 4.8vw, 3.8rem);
+      line-height: 1.08;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .venue-hero h1 span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .venue-hero p {
+      color: #cbd5e1;
+      max-width: 720px;
+      font-size: 1.04rem;
+      margin-bottom: 24px;
+    }
+
+    .location-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(19, 31, 48, 0.9);
+      border: 1px solid rgba(46, 196, 182, 0.35);
+      color: var(--tropical-teal);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+
+    section {
+      padding: 78px 5%;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 44px;
+    }
+
+    .section-head span {
+      color: var(--sunset-orange);
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.95rem, 3.5vw, 2.65rem);
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--text-muted);
+    }
+
+    /* Interactive Level Explorer */
+    .level-box {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 28px;
+    }
+
+    .level-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .level-btn {
+      padding: 9px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-dark);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    .level-btn.active {
+      background: var(--gradient-sunset);
+      color: #0b131e;
+      border-color: transparent;
+    }
+
+    /* Six Venue Features Grid */
+    .features-grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 24px;
+      transition: transform 0.2s, border-color 0.2s, background 0.2s;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(247, 181, 56, 0.35);
+      background: var(--bg-card-hover);
+    }
+
+    .feature-emoji {
+      font-size: 1.5rem;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .feature-card h3 {
+      font-size: 1.25rem;
+      margin-bottom: 6px;
+    }
+
+    .feature-card p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* VIP Lounge + Family Attractions */
+    .two-col {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 26px;
+    }
+
+    .spotlight-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(247, 181, 56, 0.32);
+      border-radius: 20px;
+      padding: 28px;
+    }
+
+    .family-grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+    }
+
+    .attraction-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 22px;
+    }
+
+    .attraction-card h3 {
+      font-size: 1.15rem;
+      color: var(--sunset-gold);
+      margin-bottom: 6px;
+    }
+
+    .attraction-card p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    /* Inside Crocs Filterable Zones */
+    .zone-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .zone-pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .zone-pill.active {
+      background: rgba(255, 107, 53, 0.18);
+      border-color: var(--sunset-orange);
+      color: var(--sunset-gold);
+    }
+
+    .zones-grid {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+
+    .zone-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .zone-tag {
+      font-size: 0.74rem;
+      color: var(--tropical-teal);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .zone-card h4 {
+      font-size: 1.15rem;
+      margin: 6px 0;
+    }
+
+    .zone-card p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    /* Visit Banner */
+    .visit-banner {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: linear-gradient(135deg, rgba(255, 107, 53, 0.16), rgba(247, 181, 56, 0.08));
+      border: 1px solid rgba(247, 181, 56, 0.35);
+      border-radius: 20px;
+      padding: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    footer {
+      background: var(--bg-darker);
+      border-top: 1px solid var(--border-subtle);
+      padding: 36px 5%;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 12px;
+    }
+
+    .footer-links a:hover {
+      color: var(--sunset-gold);
+    }
+
+    @media (max-width: 900px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+      nav ul {
+        display: none;
+      }
+    }
+
+    #CrocsBarLogo {
+      width: 100px;
+      height: 100px;
+      border-radius: 40px;
+      object-fit: cover;
+      z-index: 9999999999;
+      opacity: 1;
+      filter: brightness(1.25);
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    /* PulsePal Image */
+    .pulsepal-image {
+      border-radius: 20px;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    /* PulsePal Bubble Overlay */
+    #pulsepal-overlay {
+      position: fixed;
+      bottom: 50px;
+      left: 20px;
+      z-index: 9999;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    /* Main PulsePal Bubble */
+    .pulsepal-button {
+      background: radial-gradient(circle at center, 
+        #00e6c3 0%,   /* bright teal */
+        #009f8a 40%,  /* deep teal */
+        #cfa300 100%  /* warm gold */
+      );
+
+      border: 2px solid #4db8ff;
+      border-radius: 50%;
+      width: clamp(100px, 32vw, 160px);
+      height: clamp(100px, 32vw, 160px);
+      cursor: pointer;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      overflow: hidden;
+      padding: 0;
+
+      box-shadow: 0 0 15px rgba(77,184,255,0.6);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .pulsepal-button:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 28px rgba(77,184,255,0.9);
+    }
+
+    .pulsepal-talk {
+      position: absolute;
+      bottom: 190px;
+      left: 10px;
+      max-width: 280px;
+      width: 280px;
+      /* ⭐ FULLY OPAQUE SOLID GRADIENT */
+      background: linear-gradient(135deg, #00e6c3 0%, #cfa300 100%);
+
+      color: #000000;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.4;
+      letter-spacing: 0.5px;
+
+      padding: 8px 10px;
+      border-radius: 16px;
+      z-index: 999999;
+      /* ⭐ REMOVE ALL FADING / GLOW / TRANSPARENCY */
+      box-shadow: none;
+
+      opacity: 1;
+      transform: scale(0.9);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* ⭐ SOLID TAIL — NO TRANSPARENCY */
+    .pulsepal-talk::after {
+      content: "";
+      position: absolute;
+      bottom: -14px;
+      left: 35px;
+      width: 0;
+      height: 0;
+
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+
+      /* FULLY OPAQUE */
+      border-top: 14px solid #00e6c3;
+    }
+
+    /* Show Bubble When Active */
+    .pulsepal-button.talking + .pulsepal-talk {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+
+    /* Focus Accessibility */
+    .pulsepal-button:focus {
+      outline: 2px solid #6bff6b;
+      outline-offset: 4px;
+    }
+
+    #CrocsyAI {
+      width: 100%;
+      height: 100%;
+      border-radius: 40px;
+      object-fit: cover;
+      z-index: 9999999999;
+      opacity: 1;
+      filter: brightness(1.25);
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <span>📍 One mile north of the bridge · Half-mile south of Truck Stop · Ambergris Caye, Belize</span>
+    <div>
+      <a href="https://crocsbar.com/">Crocs Sunset Sports Bar</a>
+      &nbsp;•&nbsp;
+      <a href="https://croctoberfestbelize.com/contact/">Contact Us</a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <a href="https://www.pulseworld.net/test#home" class="logo">
+      <video id="CrocsBarLogo" src="./_EXPRESSIONS/_VIDEOS/CrocsBarLogo.mp4" autoplay muted loop playsinline style="display:block;" aria-label="CrocsBarLogo"></video>
+      <!-- <img src="./_EXPRESSIONS/_PICTURES/Crocs.webp" style="border-radius: 40px;" alt="Cocktails at Crocs Sunset Sports Bar"> -->
+      <div>Croctoberfest VENUE</span></div>
+    </a>
+
+    <nav>
+      <ul>
+        <li><a href="https://www.pulseworld.net/test#home">Home</a></li>
+        <li><a href="https://www.pulseworld.net/test3">Get Ticket</a></li>
+        <li><a href="https://croctoberfestbelize.com/event-schedule/">Event Schedule</a></li>
+        <li><a href="https://croctoberfestbelize.com/our-goal/">Goal</a></li>
+        <li><a href="https://www.pulseworld.net/test7" class="active-link">Venue</a></li>
+        <li><a href="https://www.pulseworld.net/test5">Artists</a></li>
+        <li><a href="https://www.pulseworld.net/test6">Contact Us</a></li>
+        <li><a href="https://croctoberfestbelize.com/become-a-sponsor/">Become a Sponsor</a></li>
+      </ul>
+    </nav>
+
+    <a href="https://croctoberfestbelize.com/buy-ticket/" class="btn btn-primary">Plan Your Visit →</a>
+  </header>
+
+  <!-- Hero -->
+  <section class="venue-hero">
+    <div class="hero-inner">
+      <span class="eyebrow">THE VENUE • CROCTOBERFEST BELIZE</span>
+      <h1>Crocs Sunset <span>Sports Bar &amp; Grill</span></h1>
+      <p>
+        The lagoon-side home of Croctoberfest Belize — where great food, great people, and unforgettable sunsets come together on Ambergris Caye. Situated just one mile north of the bridge and a half-mile south of Truck Stop, Crocs features a waterfront atmosphere, full-service restaurant and bars, giant sports screens, live music, family attractions, and panoramic sunset views.
+      </p>
+
+      <div class="location-strip">
+        <span>📍 One mile north of the bridge · Half-mile south of Truck Stop · Ambergris Caye, Belize</span>
+      </div>
+
+      <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <a href="#what-youll-find" class="btn btn-primary">Explore Venue Spaces</a>
+        <a href="#vip-lounge" class="btn btn-outline">Third-Floor VIP Lounge</a>
+        <a href="https://maps.google.com/?cid=17828608345793232316&g_mp=CiVnb29nbGUubWFwcy5wbGFjZXMudjEuUGxhY2VzLkdldFBsYWNlEAMYASAF" target="_blank" rel="noopener noreferrer" class="btn btn-outline">Open in Maps ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Multi-Level Explorer -->
+  <section style="padding-bottom: 36px;">
+    <div class="level-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+        <div>
+          <span style="color: var(--sunset-gold); font-size: 0.78rem; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;">
+            MULTI-LEVEL WATERFRONT LAYOUT
+          </span>
+          <h2 style="font-size: 1.65rem;">Navigate the Crocs Experience</h2>
+        </div>
+
+        <div class="level-tabs" role="group" aria-label="Venue spaces">
+          <button class="level-btn active" onclick="selectLevel('lagoon', this)">Lagoon &amp; Grill Decks</button>
+          <button class="level-btn" onclick="selectLevel('festival', this)">Festival Grounds &amp; Stage</button>
+          <button class="level-btn" onclick="selectLevel('vip', this)">Third-Floor VIP Lounge</button>
+        </div>
+      </div>
+
+      <div id="levelDetail" style="background: var(--bg-dark); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 20px;"></div>
+    </div>
+  </section>
+
+  <!-- What You'll Find -->
+  <section id="what-youll-find">
+    <div class="section-head">
+      <span>WHAT YOU'LL FIND</span>
+      <h2>Built for Food, Festivals &amp; Everything in Between</h2>
+      <p>A multi-level waterfront venue combining the relaxed charm of the Caribbean with major festival energy.</p>
+    </div>
+
+    <div class="features-grid">
+      <article class="feature-card">
+        <span class="feature-emoji">🌅</span>
+        <h3>Sunset Lagoon Views</h3>
+        <p>Spectacular panoramic views of Belize's famous sunsets from elevated waterfront decks.</p>
+      </article>
+
+      <article class="feature-card">
+        <span class="feature-emoji">🍽️</span>
+        <h3>Restaurant &amp; Bars</h3>
+        <p>A full-service kitchen and multiple bars serving up Caribbean flavors and ice-cold drinks.</p>
+      </article>
+
+      <article class="feature-card">
+        <span class="feature-emoji">📺</span>
+        <h3>Giant Sports Screens</h3>
+        <p>Catch every game on giant screens throughout the venue with a true sports-bar atmosphere.</p>
+      </article>
+
+      <article class="feature-card">
+        <span class="feature-emoji">🎶</span>
+        <h3>Live Music &amp; Stage</h3>
+        <p>Ample room for live performances, concerts, and the full Croctoberfest lineup.</p>
+      </article>
+
+      <article class="feature-card">
+        <span class="feature-emoji">👨‍👩‍👧‍👦</span>
+        <h3>Family Entertainment</h3>
+        <p>Family-friendly attractions and activities so everyone has a place at the party.</p>
+      </article>
+
+      <article class="feature-card">
+        <span class="feature-emoji">🎪</span>
+        <h3>Festival Event Spaces</h3>
+        <p>Multiple event areas for vendors, cultural exhibits, and community gatherings.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- The VIP Lounge -->
+  <section id="vip-lounge" style="background: var(--bg-darker);">
+    <div class="two-col">
+      <div class="spotlight-card">
+        <span class="eyebrow">THE VIP LOUNGE</span>
+        <h2 style="font-size: 1.9rem; margin-bottom: 10px;">Elevate Your Festival Experience</h2>
+        <p style="color: #cbd5e1; font-size: 0.94rem; margin-bottom: 14px;">
+          The Third Floor VIP Lounge offers a bird's-eye view of the main stage along with an expansive elevated panorama of the entire festival grounds, giving guests the best seats in the house.
+        </p>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">
+          Your VIP Pass also includes exclusive meet-and-greet opportunities with festival headliners, a dedicated VIP bar with private bartenders and servers, personalized concierge service, premium bottle service, and complimentary festival merchandise.
+        </p>
+      </div>
+
+      <div class="spotlight-card" style="border-color: rgba(46, 196, 182, 0.35);">
+        <span style="color: var(--tropical-teal); font-weight: 800; font-size: 0.78rem; letter-spacing: 1.4px; text-transform: uppercase;">
+          LAGOON &amp; STAGE ADVANTAGE
+        </span>
+        <h3 style="font-size: 1.5rem; margin: 6px 0 12px;">Dining, Sports &amp; Festival Grounds in One Spot</h3>
+        <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 18px;">
+          Whether you stop by for an everyday meal, watch a big game on the giant screens, or spend two full days at Croctoberfest Belize, Crocs connects waterfront hospitality with live island entertainment.
+        </p>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+          <a href="https://crocsbar.com/" class="btn btn-outline">Crocs Bar Home</a>
+          <a href="https://www.pulseworld.net/test3" class="btn btn-primary">Get Festival Tickets →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Family Attractions -->
+  <section id="family-attractions">
+    <div class="section-head">
+      <span>FAMILY ATTRACTIONS</span>
+      <h2>Fun for Every Kid (and Kid at Heart)</h2>
+      <p>Bring the whole family — there's something for every kid at Crocs.</p>
+    </div>
+
+    <div class="family-grid">
+      <article class="attraction-card">
+        <h3>🐊 Giant Crocodile Water Slide</h3>
+        <p>Cool off and ride down our towering crocodile-themed water slide — a guaranteed crowd favorite.</p>
+      </article>
+
+      <article class="attraction-card">
+        <h3>🪢 Harness Adventure</h3>
+        <p>Strap in and bounce sky-high on our safe, supervised harness attraction.</p>
+      </article>
+
+      <article class="attraction-card">
+        <h3>🤸 Trampoline</h3>
+        <p>Jump, flip, and burn off energy on the trampoline — fun for kids of all ages.</p>
+      </article>
+
+      <article class="attraction-card">
+        <h3>🎈 Bouncy House</h3>
+        <p>The little ones will love bouncing the day away in our colorful inflatable bouncy house.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Inside Crocs Spaces -->
+  <section id="inside-crocs" style="background: var(--bg-darker);">
+    <div class="section-head">
+      <span>INSIDE CROCS</span>
+      <h2>A Look Around the Waterfront Home</h2>
+      <p>Explore the spaces across Crocs Sunset Sports Bar &amp; Grill on Ambergris Caye.</p>
+    </div>
+
+    <div class="zone-pills">
+      <button class="zone-pill active" onclick="filterZones('all', this)">All Spaces</button>
+      <button class="zone-pill" onclick="filterZones('views', this)">Lagoon &amp; Sunset</button>
+      <button class="zone-pill" onclick="filterZones('food', this)">Grill &amp; Bars</button>
+      <button class="zone-pill" onclick="filterZones('festival', this)">Festival &amp; Multi-Level</button>
+    </div>
+
+    <div class="zones-grid" id="zonesGrid"></div>
+
+    <div class="visit-banner" style="margin-top: 40px;">
+      <div>
+        <h3 style="font-size: 1.55rem; margin-bottom: 6px;">Come Experience Crocs</h3>
+        <p style="color: #cbd5e1; font-size: 0.94rem; margin: 0;">
+          Join us on the lagoon for Croctoberfest Belize — food, music, sunsets, and unforgettable nights.
+        </p>
+      </div>
+      <a href="https://croctoberfestbelize.com/buy-ticket/" class="btn btn-primary">Plan Your Visit →</a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p style="font-weight: 700; color: var(--text-main); margin-bottom: 6px;">Croctoberfest Belize</p>
+    <p style="margin-bottom: 12px;">© 2026 Croctoberfest Belize · Crocs Sunset Sports Bar &amp; Grill · Ambergris Caye · All rights reserved</p>
+    <div class="footer-links">
+      <a href="https://croctoberfestbelize.com/event-schedule/">Schedule</a>
+      <a href="https://croctoberfestbelize.com/artists/">About Artists</a>
+      <a href="https://croctoberfestbelize.com/buy-ticket/">Booking</a>
+      <a href="https://croctoberfestbelize.com/terms-and-conditions/">Terms &amp; Conditions</a>
+      <a href="https://croctoberfestbelize.com/privacy-policy/">Privacy Policy</a>
+      <a href="https://www.facebook.com/share/1GWTQAQwye/">Facebook</a>
+      <a href="https://www.instagram.com/croctoberfestbelize/">Instagram</a>
+    </div>
+  </footer>
+
+  <script>
+    const levels = {
+      lagoon: {
+        title: "Lagoon-Side Dining, Bars & Giant Sports Screens",
+        desc: "Enjoy waterfront seating overlooking the lagoon, order from the full-service kitchen and bars, and catch live games across giant screens in a true island sports-bar setting."
+      },
+      festival: {
+        title: "Festival Grounds, Stage & Family Attractions",
+        desc: "Ample room for live performances, vendors, cultural exhibits, community gatherings, and family favorites like the Giant Crocodile Water Slide, Harness Adventure, Trampoline, and Bouncy House."
+      },
+      vip: {
+        title: "Third-Floor VIP Lounge & Elevated Views",
+        desc: "Take in panoramic views of the lagoon and main stage from the Third Floor VIP Lounge, complete with dedicated VIP bar/concierge service, bottle service, VIP merchandise, and headliner meet-and-greets."
+      }
+    };
+
+    const spaces = [
+      { cat: "views", tag: "Sunset & Water", title: "Crocs Waterfront Venue", desc: "Lagoon-side setting along Ambergris Caye built for golden-hour views and breezy island evenings." },
+      { cat: "views", tag: "Panoramic", title: "Lagoon-Side Dining & Views", desc: "Sweeping water and sunset sightlines from the decks and elevated viewing areas." },
+      { cat: "food", tag: "Kitchen & Bar", title: "Grill, Bars & Seating", desc: "Full-service restaurant and multiple bars serving Caribbean dishes, cold brews, and cocktails." },
+      { cat: "festival", tag: "Multi-Level", title: "Multi-Level Event Layout", desc: "Multiple event areas and viewing levels that flex from casual bar nights to full festival crowds." }
+    ];
+
+    function selectLevel(key, btn) {
+      document.querySelectorAll(".level-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const info = levels[key];
+      document.getElementById("levelDetail").innerHTML = `
+        <h3 style="color: var(--sunset-gold); font-size: 1.2rem; margin-bottom: 6px;">${info.title}</h3>
+        <p style="color: #cbd5e1; font-size: 0.94rem;">${info.desc}</p>
+      `;
+    }
+
+    function filterZones(cat, btn) {
+      document.querySelectorAll(".zone-pill").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      const list = cat === "all" ? spaces : spaces.filter(s => s.cat === cat);
+      document.getElementById("zonesGrid").innerHTML = list.map(s => `
+        <article class="zone-card">
+          <span class="zone-tag">✦ ${s.tag}</span>
+          <h4>${s.title}</h4>
+          <p>${s.desc}</p>
+        </article>
+      `).join("");
+    }
+
+    selectLevel("lagoon");
+    filterZones("all");
+  </script>
+</body>
+</html>
