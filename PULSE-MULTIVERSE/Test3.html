@@ -855,6 +855,11 @@
       document.getElementById('cd-secs').textContent = String(secs).padStart(2, '0');
     }
 
+    setTimeout(() => {
+      const CrocsyAI = document.getElementById("pulsepal-overlay");
+      CrocsyAI.style.display = "none";
+    }, 5200);
+
     updateCountdown();
     setInterval(updateCountdown, 1000);
   </script>

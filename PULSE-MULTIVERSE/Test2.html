@@ -1251,6 +1251,11 @@
       document.getElementById('receiptModal').classList.remove('open');
     }
 
+    setTimeout(() => {
+      const CrocsyAI = document.getElementById("pulsepal-overlay");
+      CrocsyAI.style.display = "none";
+    }, 5200);
+
     renderMenu();
     renderCart();
   </script>

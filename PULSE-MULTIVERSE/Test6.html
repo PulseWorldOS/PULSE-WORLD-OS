@@ -720,6 +720,11 @@
       banner.textContent = `✓ Message logged for ${name} (${topic}). You can also email Info@croctoberfestbelize.com or call +501-656-5333.`;
       e.target.reset();
     }
+
+    setTimeout(() => {
+      const CrocsyAI = document.getElementById("pulsepal-overlay");
+      CrocsyAI.style.display = "none";
+    }, 5200);
   </script>
 </body>
 </html>

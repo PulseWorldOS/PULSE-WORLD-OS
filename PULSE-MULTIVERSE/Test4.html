@@ -775,6 +775,11 @@
       document.getElementById('tabDescContent').style.display = isDesc ? 'block' : 'none';
       document.getElementById('tabReviewsContent').style.display = isDesc ? 'none' : 'block';
     }
+
+    setTimeout(() => {
+      const CrocsyAI = document.getElementById("pulsepal-overlay");
+      CrocsyAI.style.display = "none";
+    }, 5200);
   </script>
 </body>
 </html>

@@ -1185,7 +1185,6 @@
     })();
   </script>
   <script>
-    const CrocsyAI = document.getElementById("pulsepal-overlay");
     const modal = document.getElementById('actionModal');
     const title = document.getElementById('modalTitle');
     const desc = document.getElementById('modalDesc');
@@ -1267,6 +1266,7 @@
       closeModal();
     }
     setTimeout(() => {
+      const CrocsyAI = document.getElementById("pulsepal-overlay");
       CrocsyAI.style.display = "none";
     }, 5200);
     // Initialize default menu tab

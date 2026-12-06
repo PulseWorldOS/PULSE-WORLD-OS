@@ -997,6 +997,11 @@
       closeSponsorModal();
     }
 
+    setTimeout(() => {
+      const CrocsyAI = document.getElementById("pulsepal-overlay");
+      CrocsyAI.style.display = "none";
+    }, 5200);
+
     filterTiers("all");
   </script>
 </body>
