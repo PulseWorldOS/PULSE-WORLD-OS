@@ -2130,17 +2130,80 @@ function PulsesafeStorageSet(dataObject) {
 }
 
 function getCleanPageText(maxLength = 6000) {
+  const readCleanEl = (id, cap = 1600) => {
+    const el = document.getElementById(id);
+    if (!el) return "";
+    const c = el.cloneNode(true);
+    c.querySelectorAll("script, style, svg, select, option, button, input, textarea").forEach((n) => n.remove());
+    const t = (c.textContent || "").replace(/\s+/g, " ").trim();
+    return t ? t.slice(0, cap) : "";
+  };
+
+  // Capture all live PulseBrowser OS telemetry, memory, cache, rates, and HUD panels cleanly first
+  // so 161-model <select> dropdowns, chat history, or port scan text never drown out system stats!
+  const sections = [];
+
+  const earnerParts = [
+    readCleanEl("identityName", 120),
+    readCleanEl("accountBalance", 120),
+    readCleanEl("earner-mini-rate-panel", 120),
+    readCleanEl("earner-mini-panel", 120),
+  ].filter(Boolean);
+  if (earnerParts.length > 0) {
+    sections.push(`[EARNER & IDENTITY RATES]: ${earnerParts.join(" | ")}`);
+  }
+
+  const cacheText = readCleanEl("cache-panel", 1800);
+  if (cacheText) {
+    sections.push(`[MEMORY, GPU & CACHE STATS]: ${cacheText}`);
+  }
+
+  const hudIds = [
+    ["Kernel", "pb-hud-kernel"],
+    ["Warm", "pb-hud-warm"],
+    ["Performance", "pb-hud-performance"],
+    ["Accelerator", "pb-hud-accelerator"],
+    ["Navigator", "pb-hud-navigator"],
+    ["Router", "pb-hud-router"],
+    ["Settings", "pb-hud-settings"],
+    ["Experimental", "pb-hud-experimental"],
+    ["Flags", "pb-hud-flags"],
+  ];
+  const hudParts = [];
+  for (const [label, id] of hudIds) {
+    const t = readCleanEl(id, 520);
+    if (t) hudParts.push(`${label}: ${t}`);
+  }
+  if (hudParts.length > 0) {
+    sections.push(`[LIVE TELEMETRY, RATIOS & RATES]: ${hudParts.join(" | ")}`);
+  }
+
+  const secText = readCleanEl("security-inner-panel", 320);
+  if (secText) {
+    sections.push(`[SECURITY PORTS SUMMARY]: ${secText}`);
+  }
+
+  if (sections.length > 0) {
+    const structured = sections.join("\n\n");
+    if (structured.length >= maxLength) return structured.slice(0, maxLength);
+    // Append any additional non-chat/non-dropdown page content within remaining budget
+    const clone = document.body.cloneNode(true);
+    clone.querySelectorAll(
+      'nav, footer, aside, script, style, noscript, iframe, svg, select, option, button, input, textarea, [hidden], [aria-hidden="true"], ' +
+      '#higherStatusPanel, #higherChatHistory, #consoleOvermindCompanion, #consoleOvermindCognition, #higherVisionPreviewStrip, #pwVisionZoomModal, ' +
+      '#security-panel, #cache-panel, #earner-panel, #pb-hud-kernel, #pb-hud-warm, #pb-hud-performance, #pb-hud-accelerator, #pb-hud-navigator, #pb-hud-router, #pb-hud-settings, #pb-hud-experimental, #pb-hud-flags'
+    ).forEach((el) => el.remove());
+    const extra = (clone.textContent || "").replace(/\s+/g, " ").trim();
+    const combined = extra ? `${structured}\n\n[OTHER PAGE STATS]: ${extra}` : structured;
+    return combined.slice(0, maxLength);
+  }
+
   const clone = document.body.cloneNode(true);
-
-  // Remove non-content and hidden elements
   clone.querySelectorAll(
-    'nav, footer, aside, script, style, noscript, iframe, svg, [hidden], [aria-hidden="true"]'
-  ).forEach(el => el.remove());
-
-  // Use textContent directly (faster on detached nodes than innerText)
-  const text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-  
-  return text.slice(0, maxLength);
+    'nav, footer, aside, script, style, noscript, iframe, svg, select, option, button, input, textarea, [hidden], [aria-hidden="true"], ' +
+    '#higherStatusPanel, #higherChatHistory, #consoleOvermindCompanion, #consoleOvermindCognition, #higherVisionPreviewStrip, #pwVisionZoomModal'
+  ).forEach((el) => el.remove());
+  return (clone.textContent || "").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
 
@@ -2149,8 +2212,8 @@ async function askLocalModelWithLiveWeb(websiteURL) {
     let cleanText = "";
 
     if (!websiteURL) {
-      // Ensure local page text is also sliced to a safe limit
-      cleanText = getCleanPageText().slice(0, 6000);
+      // Ensure local page text captures all live system stats, ratios, rates, memory, cache, and security cleanly
+      cleanText = getCleanPageText(6000);
       console.log("Bunker Realm Data: ", cleanText);
     } else {
       const webResponse = await fetch(websiteURL);
@@ -2181,7 +2244,7 @@ async function askLocalModelWithLiveWeb(websiteURL) {
       );
     } else {
       finalAnswer = await activeSession.prompt(
-        `Use this Document Element of this Page to do a Bunker Scan and tell me about my System: ${cleanText}`
+        `Perform a complete PulseBrowser OS Bunker Scan using ALL telemetry sections below. Cover key memory/GPU/cache numbers, performance ratios and rates, warm/accelerator stats, earner rates, and a brief 1-sentence security port summary (do NOT only talk about ports):\n\n${cleanText}`
       );
     }
 
