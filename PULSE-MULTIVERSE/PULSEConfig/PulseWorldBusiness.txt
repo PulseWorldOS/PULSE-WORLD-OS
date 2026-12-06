@@ -74,7 +74,8 @@
   /* IMAGE WRAPPER */
   .media-wrapper {
     position: fixed;
-    top: 100px;
+    margin-left: 100px;
+    bottom: 300px;
     /* TRUE CENTERING WITH NO LEFT/RIGHT */
     inset-inline: 0;
     margin-inline: auto;
