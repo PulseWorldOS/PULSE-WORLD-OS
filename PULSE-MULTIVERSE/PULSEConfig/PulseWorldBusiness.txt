@@ -610,12 +610,23 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
       // Hide the video membrane
       realmVideo.style.opacity = "0";
       realmVideo.style.display = "none";
+      mediaWrapper4.style.opacity = "1";
+      realmVideo2.style.opacity = "1";
+      realmVideo2.style.display = "block";
+      realmVideo2.currentTime = 0;
+      realmVideo2.play();
       setTimeout(() => {
-        mediaWrapper4.style.opacity = "1";
-        realmVideo2.style.opacity = "1";
-        realmVideo2.style.display = "block";
-        realmVideo2.currentTime = 0;
-        realmVideo2.play();
+        try {
+          // Stop playback immediately
+          realmVideo2.pause();
+          realmVideo2.currentTime = 0;
+        } catch (err) {
+          console.warn("realmVideo2 pause error:", err);
+        }
+
+        // Hide the video membrane
+        realmVideo2.style.opacity = "0";
+        realmVideo2.style.display = "none";
       }, 5200);
     };
   }
@@ -673,6 +684,19 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
       realmVideo2.style.display = "block";
       realmVideo2.currentTime = 0;
       realmVideo2.play();
+      setTimeout(() => {
+        try {
+          // Stop playback immediately
+          realmVideo2.pause();
+          realmVideo2.currentTime = 0;
+        } catch (err) {
+          console.warn("realmVideo2 pause error:", err);
+        }
+
+        // Hide the video membrane
+        realmVideo2.style.opacity = "0";
+        realmVideo2.style.display = "none";
+      }, 5200);
     }, 5200);
   };
 
