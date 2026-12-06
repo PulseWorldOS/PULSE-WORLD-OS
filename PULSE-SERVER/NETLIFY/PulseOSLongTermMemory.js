@@ -120,17 +120,7 @@ import { PulseWorldExpressMiddleLayer } from "../X-PULSE-X/3RDPARTY/PULSE-WORLD-
 import { createEmailTransport } from "../X-PULSE-X/3RDPARTY/PulseWorldEmailAlert-v20.js";
 import {PulseSecurityPort} from "../PULSE-PROTOCOL/PULSE-PROTOCOL-SECURITY.js";
 import { getTwilioClient as twilio } from "../X-PULSE-X/3RDPARTY/PulseWorldSMSAlert-v30.js";
-import { onCall, onRequest } from "firebase-functions/v2/https";
 
-export const submitOrder = onCall((request) => {
-  const payload = request.data;
-  const uid = request.auth?.uid;
-  return { ok: true, uid, received: payload };
-});
-
-export const healthCheck = onRequest((req, res) => {
-  res.status(200).json({ status: "online" });
-});
 
 const log = PulseRealm.PulseLog || console.log;
 const warn = PulseRealm.PulseWarn || console.warn;
@@ -183,36 +173,46 @@ export const GOOGLE_MAPS_KEY = kc.maps().apiKey;
 // UI / PLACEHOLDER
 export const PLACEHOLDER_IMAGE_URL = kc.get("PLACEHOLDER_IMAGE_URL");
 
-// export function onRequest(config, handler) {
-//   return async function(request) {
-//     const req = {
-//       method: request.method || "GET",
-//       query: request.query || {},
-//       body: request.body || {}
-//     };
+export function onRequest(config, handler) {
+  return async function(request) {
+    const req = {
+      method: request.method || "GET",
+      query: request.query || {},
+      body: request.body || {}
+    };
 
-//     const res = {
-//       status(code) {
-//         this._status = code;
-//         return this;
-//       },
-//       json(obj) {
-//         return { status: this._status || 200, body: obj };
-//       }
-//     };
+    const res = {
+      status(code) {
+        this._status = code;
+        return this;
+      },
+      json(obj) {
+        return { status: this._status || 200, body: obj };
+      }
+    };
 
-//     return handler(req, res);
-//   };
-// }
-// export function onCall(handler) {
-//   return async function(input) {
-//     try {
-//       return await handler(input);
-//     } catch (err) {
-//       return { success: false, error: String(err.message || err) };
-//     }
-//   };
-// }
+    return handler(req, res);
+  };
+}
+export function onCall(handler) {
+  return async function(input) {
+    try {
+      return await handler(input);
+    } catch (err) {
+      return { success: false, error: String(err.message || err) };
+    }
+  };
+}
+
+export const submitOrder = onCall((request) => {
+  const payload = request.data;
+  const uid = request.auth?.uid;
+  return { ok: true, uid, received: payload };
+});
+
+export const healthCheck = onRequest((req, res) => {
+  res.status(200).json({ status: "online" });
+});
 
 export const deleteField = () => ({ nullValue: null });
 

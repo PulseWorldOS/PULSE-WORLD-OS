@@ -6,7 +6,6 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { startPulseNet } from "./PULSE-WORLD-SERVER";
-import { PulseOnCall, PulseRequest, submitOrder, healthCheck} from "./PulseOSLongTermMemory.js";
 
 // ⭐ Lazy Supabase client — only created when handler runs, not at module load
 // This prevents crashes during cold starts if env vars are momentarily unavailable
