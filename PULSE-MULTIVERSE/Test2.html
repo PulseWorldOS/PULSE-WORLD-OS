@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pick Up & Delivery | Crocs Sunset Sports Bar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b131e;
+      --bg-darker: #070c14;
+      --bg-card: #131f30;
+      --bg-card-hover: #192940;
+      --sunset-orange: #ff6b35;
+      --sunset-gold: #f7b538;
+      --tropical-teal: #2ec4b6;
+      --success-green: #22c55e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --gradient-sunset: linear-gradient(135deg, #ff6b35 0%, #f7b538 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Outfit', sans-serif;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      background: var(--bg-darker);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--tropical-teal);
+      font-weight: 600;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--tropical-teal);
+      box-shadow: 0 0 10px var(--tropical-teal);
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 900;
+      background: rgba(11, 19, 30, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.35rem;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--gradient-sunset);
+      display: grid;
+      place-items: center;
+      color: #0b131e;
+      font-size: 1.15rem;
+    }
+
+    .logo span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gradient-sunset);
+      color: #0b131e;
+      box-shadow: 0 4px 18px rgba(255, 107, 53, 0.28);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(255, 107, 53, 0.42);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text-main);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--sunset-gold);
+      color: var(--sunset-gold);
+    }
+
+    /* Page Banner */
+    .page-banner {
+      padding: 42px 5% 28px;
+      background:
+        radial-gradient(circle at 85% 20%, rgba(255, 107, 53, 0.16), transparent 45%),
+        radial-gradient(circle at 15% 80%, rgba(46, 196, 182, 0.12), transparent 40%),
+        var(--bg-darker);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .banner-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 24px;
+    }
+
+    .page-banner h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
+      line-height: 1.1;
+      margin: 8px 0;
+    }
+
+    .page-banner h1 span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .page-banner p {
+      color: var(--text-muted);
+      max-width: 560px;
+    }
+
+    /* Mode Switcher */
+    .mode-switcher {
+      display: inline-flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      padding: 5px;
+      border-radius: 12px;
+      gap: 6px;
+    }
+
+    .mode-btn {
+      padding: 10px 20px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: var(--gradient-sunset);
+      color: #0b131e;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 36px 5% 90px;
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      gap: 32px;
+      align-items: start;
+    }
+
+    /* Filter & Search Bar */
+    .controls-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .category-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+
+    .pill-btn.active, .pill-btn:hover {
+      background: rgba(255, 107, 53, 0.16);
+      border-color: var(--sunset-orange);
+      color: var(--sunset-gold);
+    }
+
+    .search-box {
+      position: relative;
+      min-width: 230px;
+      flex: 1;
+      max-width: 300px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 10px 14px 10px 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 0.88rem;
+    }
+
+    .search-box input:focus {
+      outline: none;
+      border-color: var(--sunset-gold);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    /* Items Grid */
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 18px;
+    }
+
+    .food-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .food-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(247, 181, 56, 0.35);
+      background: var(--bg-card-hover);
+    }
+
+    .food-img-wrap {
+      position: relative;
+      height: 155px;
+      overflow: hidden;
+    }
+
+    .food-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .badge-chip {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(11, 19, 30, 0.86);
+      backdrop-filter: blur(6px);
+      color: var(--tropical-teal);
+      border: 1px solid rgba(46, 196, 182, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .food-body {
+      padding: 18px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .food-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .food-top h3 {
+      font-size: 1.12rem;
+    }
+
+    .item-price {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 700;
+      color: var(--sunset-gold);
+      font-size: 1.05rem;
+      white-space: nowrap;
+    }
+
+    .food-desc {
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      margin-bottom: 14px;
+    }
+
+    .note-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+    }
+
+    .note-input::placeholder {
+      color: #64748b;
+    }
+
+    .card-footer-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qty-stepper {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .qty-stepper button {
+      width: 30px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .qty-stepper button:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--sunset-gold);
+    }
+
+    .qty-stepper span {
+      padding: 0 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    /* Order Cart Panel */
+    .cart-panel {
+      position: sticky;
+      top: 84px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .cart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 16px;
+    }
+
+    .eta-box {
+      background: rgba(46, 196, 182, 0.1);
+      border: 1px solid rgba(46, 196, 182, 0.3);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+    }
+
+    .eta-box strong {
+      color: var(--tropical-teal);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .cart-items {
+      max-height: 250px;
+      overflow-y: auto;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cart-empty {
+      text-align: center;
+      padding: 26px 12px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      border: 1px dashed rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+    }
+
+    .cart-row {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cart-row-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .cart-row-note {
+      font-size: 0.76rem;
+      color: var(--sunset-gold);
+    }
+
+    .cart-row-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .mini-remove {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    .mini-remove:hover {
+      color: #ef4444;
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .field-group input, .field-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-size: 0.88rem;
+    }
+
+    .tip-pills {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .tip-btn {
+      padding: 7px 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-dark);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tip-btn.active {
+      background: rgba(247, 181, 56, 0.18);
+      border-color: var(--sunset-gold);
+      color: var(--sunset-gold);
+    }
+
+    .summary-lines {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 12px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+    }
+
+    .summary-total {
+      display: flex;
+      justify-content: space-between;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-main);
+      padding-top: 8px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.14);
+    }
+
+    .summary-total span:last-child {
+      color: var(--sunset-gold);
+    }
+
+    /* Receipt Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+      z-index: 2000;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(46, 196, 182, 0.35);
+      border-radius: 20px;
+      max-width: 460px;
+      width: 100%;
+      padding: 28px;
+      position: relative;
+    }
+
+    .receipt-box {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .cart-panel {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="live-pill">
+      <span class="live-dot"></span>
+      <span>Kitchen & Bar Open • 1 Mile North of the Bridge, San Pedro</span>
+    </div>
+    <div>
+      <a href="tel:+5016567070">📞 Dispatch / Hotline: <strong>+501-656-7070</strong></a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <a href="https://www.pulseworld.net/test#home" class="logo">
+      <div class="logo-badge">🐊</div>
+      <div>CROCS <span>SUNSET</span></div>
+    </a>
+
+    <div class="header-actions">
+      <a href="https://www.pulseworld.net/test#home" class="btn btn-outline">← Back to Site</a>
+      <a href="https://www.pulseworld.net/test#contact" class="btn btn-primary">Need Help?</a>
+    </div>
+  </header>
+
+  <!-- Banner -->
+  <section class="page-banner">
+    <div class="banner-inner">
+      <div>
+        <span style="color: var(--sunset-gold); font-weight: 700; font-size: 0.8rem; letter-spacing: 1.4px;">FAST ISLAND SERVICE</span>
+        <h1>Pick Up & <span>Delivery</span></h1>
+        <p>Order chilled Belikin buckets, sunset cocktails, and fresh bar bites for dockside pickup or island delivery across San Pedro.</p>
+      </div>
+
+      <div class="mode-switcher" role="group" aria-label="Order fulfillment mode">
+        <button class="mode-btn active" id="btnPickup" onclick="setMode('pickup')">🏃 Pick Up (Free)</button>
+        <button class="mode-btn" id="btnDelivery" onclick="setMode('delivery')">🛵 Delivery (+$6 BZD)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Ordering Workspace -->
+  <main class="workspace">
+    <!-- Left: Menu & Filters -->
+    <div>
+      <div class="controls-bar">
+        <div class="category-pills">
+          <button class="pill-btn active" onclick="setCategory('all', this)">All Items</button>
+          <button class="pill-btn" onclick="setCategory('cocktails', this)">Sunset Cocktails</button>
+          <button class="pill-btn" onclick="setCategory('bites', this)">Bar Bites & Grill</button>
+          <button class="pill-btn" onclick="setCategory('brews', this)">Local Brews & Classics</button>
+        </div>
+
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="searchInput" placeholder="Search drinks, tacos, wings..." oninput="renderMenu()" />
+        </div>
+      </div>
+
+      <div class="items-grid" id="itemsGrid"></div>
+    </div>
+
+    <!-- Right: Interactive Order Cart -->
+    <aside class="cart-panel">
+      <div class="cart-header">
+        <div>
+          <h2 style="font-size: 1.35rem;">Your Order</h2>
+          <span id="modeBadge" style="font-size: 0.8rem; color: var(--sunset-gold); font-weight: 600;">Mode: Pick Up</span>
+        </div>
+        <button class="btn btn-outline" style="padding: 6px 12px; font-size: 0.78rem;" onclick="clearCart()">Clear</button>
+      </div>
+
+      <div class="eta-box" id="etaBox">
+        <strong>⏱️ Estimated Ready Time: 15–20 mins</strong>
+        <span>Pick up at Crocs Bar (1 Mile North of the Bridge, San Pedro).</span>
+      </div>
+
+      <div class="cart-items" id="cartItems">
+        <div class="cart-empty">Your bag is empty. Add drinks or bites from the menu to start!</div>
+      </div>
+
+      <div class="field-group">
+        <label>Your Name *</label>
+        <input type="text" id="custName" placeholder="e.g., Mateo Castillo" />
+      </div>
+
+      <div class="field-group">
+        <label>Phone / WhatsApp *</label>
+        <input type="tel" id="custPhone" placeholder="+501-656-0000" />
+      </div>
+
+      <div class="field-group" id="deliveryAddressGroup" style="display: none;">
+        <label>San Pedro Drop-Off / Golf Cart / Dock *</label>
+        <input type="text" id="custAddress" placeholder="Street, resort, dock, or landmark" />
+      </div>
+
+      <div class="field-group">
+        <label>Timing</label>
+        <select id="timeSlot">
+          <option value="ASAP (Fresh from Bar & Kitchen)">ASAP (Fresh from Bar & Kitchen)</option>
+          <option value="5:00 PM — Sunset Window">5:00 PM — Sunset Window</option>
+          <option value="6:30 PM — Evening Session">6:30 PM — Evening Session</option>
+          <option value="8:00 PM — Late Night">8:00 PM — Late Night</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label>Bartender / Kitchen Tip</label>
+        <div class="tip-pills">
+          <button type="button" class="tip-btn" onclick="setTip(0, this)">No Tip</button>
+          <button type="button" class="tip-btn active" onclick="setTip(0.10, this)">10%</button>
+          <button type="button" class="tip-btn" onclick="setTip(0.15, this)">15%</button>
+          <button type="button" class="tip-btn" onclick="setTip(0.20, this)">20%</button>
+        </div>
+      </div>
+
+      <div class="summary-lines">
+        <div class="summary-line">
+          <span>Subtotal</span>
+          <span id="subtotalVal">$0.00 BZD</span>
+        </div>
+        <div class="summary-line">
+          <span>Delivery Fee</span>
+          <span id="deliveryVal">$0.00 BZD</span>
+        </div>
+        <div class="summary-line">
+          <span>Tip</span>
+          <span id="tipVal">$0.00 BZD</span>
+        </div>
+        <div class="summary-total">
+          <span>Total</span>
+          <span id="totalVal">$0.00 BZD</span>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" style="width: 100%; padding: 13px; font-size: 0.98rem;" onclick="submitOrder()">
+        Place Order Now
+      </button>
+    </aside>
+  </main>
+
+  <!-- Order Confirmation Modal -->
+  <div class="modal-backdrop" id="receiptModal">
+    <div class="modal-card">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="font-size: 1.45rem; color: var(--tropical-teal);">✓ Order Sent!</h3>
+        <button onclick="closeReceipt()" style="background:none;border:none;color:var(--text-muted);font-size:1.5rem;cursor:pointer;">&times;</button>
+      </div>
+      <p style="color: var(--text-muted); font-size: 0.88rem; margin-top: 4px;">
+        We've logged your order ticket for Crocs Sunset Sports Bar.
+      </p>
+
+      <div class="receipt-box" id="receiptDetails"></div>
+
+      <div style="display: flex; gap: 10px;">
+        <a id="whatsappShareBtn" href="https://wa.me/5016567070" target="_blank" class="btn btn-outline" style="flex: 1;">
+          Send via WhatsApp
+        </a>
+        <button class="btn btn-primary" style="flex: 1;" onclick="closeReceipt()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const catalog = [
+      {
+        id: 'sunset-punch',
+        category: 'cocktails',
+        name: 'Crocs Sunset Punch',
+        price: 14,
+        badge: 'House Favorite',
+        desc: 'Belizean dark & coconut rums, fresh pineapple, orange juice, and a hibiscus float.',
+        img: 'https://images.unsplash.com/photo-1536935338788-846bb9981813?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'spicy-rita',
+        category: 'cocktails',
+        name: 'San Pedro Spicy Rita',
+        price: 16,
+        badge: 'Spicy Kick',
+        desc: 'Reposado tequila, fresh key lime, agave nectar, and muddled local habanero.',
+        img: 'https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'lagoon-mojito',
+        category: 'cocktails',
+        name: 'Lagoon Breeze Mojito',
+        price: 15,
+        badge: 'Island Classic',
+        desc: 'White rum, garden mint, fresh lime wedges, cane sugar, and chilled club soda.',
+        img: 'https://images.unsplash.com/photo-1551538827-9c037cb4f32a?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'croc-bites',
+        category: 'bites',
+        name: 'Crocodile Tail Bites',
+        price: 22,
+        badge: 'Must Try',
+        desc: 'Crispy seasoned bites served with our signature smoky chipotle-lime dipping sauce.',
+        img: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'jerk-wings',
+        category: 'bites',
+        name: 'Island Jerk Wings',
+        price: 20,
+        badge: 'Game Day',
+        desc: '10 jumbo wings tossed in house Caribbean jerk glaze with cool ranch.',
+        img: 'https://images.unsplash.com/photo-1527477373773-8633e267c1f5?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'fish-tacos',
+        category: 'bites',
+        name: 'Baja Fish Tacos',
+        price: 22,
+        badge: 'Fresh Catch',
+        desc: 'Fresh local catch, cabbage slaw, pickled onions, and cilantro crema.',
+        img: 'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'belikin-bucket',
+        category: 'brews',
+        name: 'Bucket of 6 Belikin Beers',
+        price: 42,
+        badge: 'Party Pack',
+        desc: 'Six frost-cold local Belikin beers iced down and ready for pickup or delivery.',
+        img: 'https://images.unsplash.com/photo-1535958636474-b021ee887b13?auto=format&fit=crop&w=700&q=80'
+      },
+      {
+        id: 'rum-ting',
+        category: 'brews',
+        name: 'Rum & Ting',
+        price: 12,
+        badge: 'Refreshing',
+        desc: 'Classic Caribbean white rum paired with sparkling grapefruit Ting.',
+        img: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=700&q=80'
+      }
+    ];
+
+    let state = {
+      mode: 'pickup', // 'pickup' | 'delivery'
+      category: 'all',
+      tipRate: 0.10,
+      deliveryFee: 6,
+      cart: []
+    };
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.getElementById('btnPickup').classList.toggle('active', mode === 'pickup');
+      document.getElementById('btnDelivery').classList.toggle('active', mode === 'delivery');
+      document.getElementById('modeBadge').textContent = mode === 'pickup' ? 'Mode: Pick Up' : 'Mode: San Pedro Delivery';
+      document.getElementById('deliveryAddressGroup').style.display = mode === 'delivery' ? 'block' : 'none';
+
+      const etaBox = document.getElementById('etaBox');
+      if (mode === 'pickup') {
+        etaBox.innerHTML = `
+          <strong>⏱️ Estimated Ready Time: 15–20 mins</strong>
+          <span>Pick up at Crocs Sunset Sports Bar (1 Mile North of the Bridge).</span>
+        `;
+      } else {
+        etaBox.innerHTML = `
+          <strong>🛵 Estimated Delivery: 30–45 mins</strong>
+          <span>Delivering across San Pedro & nearby north/south drop-offs (+$6 BZD).</span>
+        `;
+      }
+      updateSummary();
+    }
+
+    function setCategory(cat, btn) {
+      state.category = cat;
+      document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const grid = document.getElementById('itemsGrid');
+
+      const filtered = catalog.filter(item => {
+        const matchesCat = state.category === 'all' || item.category === state.category;
+        const matchesQuery = !q || item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+        return matchesCat && matchesQuery;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="cart-empty" style="grid-column: 1 / -1;">No matching items found. Try another search or category.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => `
+        <article class="food-card">
+          <div>
+            <div class="food-img-wrap">
+              <img src="${item.img}" alt="${item.name}">
+              <span class="badge-chip">✦ ${item.badge}</span>
+            </div>
+            <div class="food-body">
+              <div>
+                <div class="food-top">
+                  <h3>${item.name}</h3>
+                  <span class="item-price">$${item.price} BZD</span>
+                </div>
+                <p class="food-desc">${item.desc}</p>
+              </div>
+              <div>
+                <input type="text" class="note-input" id="note-${item.id}" placeholder="Optional note (e.g., extra lime, mild spice, less ice)" />
+                <div class="card-footer-row">
+                  <button class="btn btn-primary" style="width: 100%;" onclick="addToCart('${item.id}')">
+                    + Add to Order
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function addToCart(id) {
+      const item = catalog.find(x => x.id === id);
+      const noteInput = document.getElementById(`note-${id}`);
+      const note = noteInput ? noteInput.value.trim() : '';
+
+      const existing = state.cart.find(c => c.id === id && c.note === note);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cart.push({ ...item, qty: 1, note });
+      }
+      if (noteInput) noteInput.value = '';
+      renderCart();
+    }
+
+    function changeQty(index, delta) {
+      state.cart[index].qty += delta;
+      if (state.cart[index].qty <= 0) {
+        state.cart.splice(index, 1);
+      }
+      renderCart();
+    }
+
+    function removeItem(index) {
+      state.cart.splice(index, 1);
+      renderCart();
+    }
+
+    function clearCart() {
+      state.cart = [];
+      renderCart();
+    }
+
+    function setTip(rate, btn) {
+      state.tipRate = rate;
+      document.querySelectorAll('.tip-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      updateSummary();
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cartItems');
+      if (!state.cart.length) {
+        container.innerHTML = `<div class="cart-empty">Your bag is empty. Add drinks or bites from the menu to start!</div>`;
+        updateSummary();
+        return;
+      }
+
+      container.innerHTML = state.cart.map((item, idx) => `
+        <div class="cart-row">
+          <div>
+            <div class="cart-row-title">${item.name}</div>
+            ${item.note ? `<div class="cart-row-note">Note: ${item.note}</div>` : ''}
+          </div>
+          <div class="cart-row-right">
+            <div class="qty-stepper">
+              <button onclick="changeQty(${idx}, -1)">-</button>
+              <span>${item.qty}</span>
+              <button onclick="changeQty(${idx}, 1)">+</button>
+            </div>
+            <span>$${(item.price * item.qty).toFixed(2)}</span>
+            <button class="mini-remove" onclick="removeItem(${idx})" title="Remove">&times;</button>
+          </div>
+        </div>
+      `).join('');
+
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const delivery = state.cart.length > 0 && state.mode === 'delivery' ? state.deliveryFee : 0;
+      const tip = subtotal * state.tipRate;
+      const total = subtotal + delivery + tip;
+
+      document.getElementById('subtotalVal').textContent = `$${subtotal.toFixed(2)} BZD`;
+      document.getElementById('deliveryVal').textContent = `$${delivery.toFixed(2)} BZD`;
+      document.getElementById('tipVal').textContent = `$${tip.toFixed(2)} BZD`;
+      document.getElementById('totalVal').textContent = `$${total.toFixed(2)} BZD`;
+    }
+
+    function submitOrder() {
+      if (!state.cart.length) {
+        alert('Please add at least one item to your order first.');
+        return;
+      }
+
+      const name = document.getElementById('custName').value.trim();
+      const phone = document.getElementById('custPhone').value.trim();
+      const address = document.getElementById('custAddress').value.trim();
+      const timeSlot = document.getElementById('timeSlot').value;
+
+      if (!name || !phone) {
+        alert('Please enter your name and phone/WhatsApp number.');
+        return;
+      }
+      if (state.mode === 'delivery' && !address) {
+        alert('Please enter a San Pedro drop-off location for delivery.');
+        return;
+      }
+
+      const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+      const delivery = state.mode === 'delivery' ? state.deliveryFee : 0;
+      const tip = subtotal * state.tipRate;
+      const total = subtotal + delivery + tip;
+      const orderId = 'CROCS-' + Math.floor(1000 + Math.random() * 9000);
+
+      const itemsListHtml = state.cart.map(i =>
+        `<div>• ${i.qty}x ${i.name} ($${(i.price * i.qty).toFixed(2)})${i.note ? ` — <em>${i.note}</em>` : ''}</div>`
+      ).join('');
+
+      document.getElementById('receiptDetails').innerHTML = `
+        <div style="font-weight:700;color:var(--sunset-gold);margin-bottom:8px;">Ticket #${orderId} • ${state.mode.toUpperCase()}</div>
+        <div><strong>Guest:</strong> ${name} (${phone})</div>
+        <div><strong>Timing:</strong> ${timeSlot}</div>
+        ${state.mode === 'delivery' ? `<div><strong>Drop-Off:</strong> ${address}</div>` : `<div><strong>Location:</strong> 1 Mile North of the Bridge, San Pedro</div>`}
+        <hr style="border:none;border-top:1px solid var(--border-subtle);margin:10px 0;">
+        ${itemsListHtml}
+        <hr style="border:none;border-top:1px solid var(--border-subtle);margin:10px 0;">
+        <div style="font-weight:800;font-size:1rem;">Total Due: $${total.toFixed(2)} BZD</div>
+      `;
+
+      const summaryText = encodeURIComponent(
+        `Hi Crocs Sunset Sports Bar! Order ${orderId} (${state.mode.toUpperCase()}) for ${name} (${phone}). Time: ${timeSlot}. Total: $${total.toFixed(2)} BZD.`
+      );
+      document.getElementById('whatsappShareBtn').href = `https://wa.me/5016567070?text=${summaryText}`;
+
+      document.getElementById('receiptModal').classList.add('open');
+    }
+
+    function closeReceipt() {
+      document.getElementById('receiptModal').classList.remove('open');
+    }
+
+    renderMenu();
+    renderCart();
+  </script>
+</body>
+</html>

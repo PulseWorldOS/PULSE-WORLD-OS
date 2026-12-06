@@ -888,21 +888,21 @@
       `).join('');
     }
 
-    function openModal(type) {
+    function openModal(type, orderUrl = 'order.html') {
+      if (type === 'order') {
+        window.location.href = orderUrl;
+        return;
+      }
+
       const modal = document.getElementById('actionModal');
       const title = document.getElementById('modalTitle');
       const desc = document.getElementById('modalDesc');
       const group = document.getElementById('partySizeGroup');
 
-      if (type === 'order') {
-        title.textContent = 'Pick Up & Delivery';
-        desc.textContent = 'Call +501-656-7070 directly or send your order details below.';
-        group.innerHTML = '<label>Order Details & Address</label><input type="text" placeholder="Items & delivery address (or Pick Up)" required />';
-      } else {
-        title.textContent = 'Reserve a Table';
-        desc.textContent = 'Save your spot for sunset drinks, live music, or game night.';
-        group.innerHTML = '<label>Party Size & Time</label><input type="text" placeholder="e.g., 4 guests at 5:30 PM" required />';
-      }
+      title.textContent = 'Reserve a Table';
+      desc.textContent = 'Save your spot for sunset drinks, live music, or game night.';
+      group.innerHTML = '<label>Party Size & Time</label><input type="text" placeholder="e.g., 4 guests at 5:30 PM" required />';
+
       modal.classList.add('open');
     }
 
