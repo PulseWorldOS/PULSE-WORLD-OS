@@ -57,6 +57,7 @@ export async function handler() {
     await warm("../pulse-multiverse/_creation_barrier/pulse-boot-barrier.js", null);
     await warm("../pulse-multiverse/_creation_barrier/pulse-boot-world.js", null);
     await warm("../pulse-multiverse/PULSEConfig/PulseWorldReality.txt", null);
+    await warm("../pulse-multiverse/PULSEConfig/PULSE-ENGINE-BLOCK.txt", null);
     await warm("../pulse-multiverse/PULSEConfig/PulseWorldInventory.txt", null);
     await warm("../pulse-multiverse/PULSEConfig/PulseWorldBusiness.txt", null);
     await warm("../pulse-multiverse/PULSEConfig/PulseWorldRewards.txt", null);
