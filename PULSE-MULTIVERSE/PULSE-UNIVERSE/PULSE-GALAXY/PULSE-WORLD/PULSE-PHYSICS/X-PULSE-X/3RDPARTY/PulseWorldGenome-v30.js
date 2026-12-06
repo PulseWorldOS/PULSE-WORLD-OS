@@ -25,6 +25,17 @@ import {PulseTranslatorSkeletalOutput} from "../../PULSE-TRANSLATOR/PulseTransla
 
 // Social graph organ (v30 IMMORTAL-ADV++)
 import { createPulseWorldSocialGraphV30 as createPulseWorldSocialGraph } from "../PulseWorldSocialGraph-v30.js";
+import { onCall, onRequest } from "firebase-functions/v2/https";
+
+export const submitOrder = onCall((request) => {
+  const payload = request.data;
+  const uid = request.auth?.uid;
+  return { ok: true, uid, received: payload };
+});
+
+export const healthCheck = onRequest((req, res) => {
+  res.status(200).json({ status: "online" });
+});
 
 const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
@@ -52,36 +63,36 @@ export const PulseWorldGenomeMeta = Object.freeze({
 });
 
 
-export function onRequest(config, handler) {
-  return async function(request) {
-    const req = {
-      method: request.method || "GET",
-      query: request.query || {},
-      body: request.body || {}
-    };
+// export function onRequest(config, handler) {
+//   return async function(request) {
+//     const req = {
+//       method: request.method || "GET",
+//       query: request.query || {},
+//       body: request.body || {}
+//     };
 
-    const res = {
-      status(code) {
-        this._status = code;
-        return this;
-      },
-      json(obj) {
-        return { status: this._status || 200, body: obj };
-      }
-    };
+//     const res = {
+//       status(code) {
+//         this._status = code;
+//         return this;
+//       },
+//       json(obj) {
+//         return { status: this._status || 200, body: obj };
+//       }
+//     };
 
-    return handler(req, res);
-  };
-}
-export function onCall(handler) {
-  return async function(input) {
-    try {
-      return await handler(input);
-    } catch (err) {
-      return { success: false, error: String(err.message || err) };
-    }
-  };
-}
+//     return handler(req, res);
+//   };
+// }
+// export function onCall(handler) {
+//   return async function(input) {
+//     try {
+//       return await handler(input);
+//     } catch (err) {
+//       return { success: false, error: String(err.message || err) };
+//     }
+//   };
+// }
 
 export const deleteField = () => ({ nullValue: null });
 
