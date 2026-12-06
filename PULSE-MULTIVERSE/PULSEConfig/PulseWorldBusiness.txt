@@ -383,6 +383,36 @@
     filter: brightness(0.85);
     box-shadow: 0 0 6px #0ff inset;
   }
+  #shopBtn7 {
+    position: fixed;
+    z-index: 5;
+    width: 9.7dvw;
+    height: 27.5dvh;
+    padding: 0;
+    left: 80px;
+    bottom: 200px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #shopBtn7:hover {
+    transform: scale(1.03);
+  }
+  #shopBtn7:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
 </style>
 </head>
 
@@ -396,6 +426,9 @@
   <button id="shopBtn2" aria-label="Pulse Shop2" role="button">Pulse Shop2 Right</button>
   <button id="shopBtn3" aria-label="Pulse Shop3" role="button">Pulse Shop3 Left</button>
   <button id="shopBtn4" aria-label="Pulse Shop4" role="button">Pulse Shop4 Right</button>
+  <button id="shopBtn5" aria-label="Pulse Shop5" role="button">Pulse Shop5 Left</button>
+  <button id="shopBtn6" aria-label="Pulse Shop6" role="button">Pulse Shop6 Right</button>
+  <button id="shopBtn7" aria-label="Pulse Shop7" role="button">Pulse Shop7 Left</button>
   <button id="welcomeBtn" aria-label="Pulse Entrance Shop" role="button">Pulse Welcome Entrance Shop</button>
   <button id="realmBtn" aria-label="Pulse Realm" role="button">Pulse Private Realm</button>
   <div class="bg" id="PulseWorldBusiness1"></div>
