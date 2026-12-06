@@ -2208,11 +2208,12 @@ function getCleanPageText(maxLength = 6000) {
 
 
 async function askLocalModelWithLiveWeb(websiteURL) {
+  let activeSession = null;
   try {
     let cleanText = "";
 
     if (!websiteURL) {
-      // Ensure local page text captures all live system stats, ratios, rates, memory, cache, and security cleanly
+      // Ensure local page text captures all live system stats, storage MB, warm paths, ratios, rates, and brief security summary
       cleanText = getCleanPageText(6000);
       console.log("Bunker Realm Data: ", cleanText);
     } else {
@@ -2225,7 +2226,7 @@ async function askLocalModelWithLiveWeb(websiteURL) {
       cleanText = (doc.body.innerText || "").replace(/\s+/g, " ").trim().slice(0, 6000);
 
       // 2. Summarize safely if needed
-      if (cleanText) {
+      if (cleanText && typeof Summarizer !== "undefined" && typeof Summarizer.create === "function") {
         const summarizer = await Summarizer.create({ type: "tldr", format: "markdown" });
         const summary = await summarizer.summarize(cleanText);
         appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", summary);
@@ -2234,25 +2235,85 @@ async function askLocalModelWithLiveWeb(websiteURL) {
       }
     }
 
-    // 3. Check remaining session quota or clone a fresh session to avoid history overflow
-    const activeSession = await aiSession.clone(); 
-    let finalAnswer = "";
+    // 3. Create a clean isolated Nano session for Bunker Scan / Live Web so old port-only chat history
+    //    never takes precedence over live storage MB, warm paths, ratios, and rates!
+    const hasNanoApi = typeof LanguageModel !== "undefined" && typeof LanguageModel.availability === "function";
+    const nanoAvail = hasNanoApi ? await LanguageModel.availability().catch(() => "unavailable") : "unavailable";
 
+    if (nanoAvail !== "unavailable") {
+      try {
+        const scanSystemPrompt = websiteURL
+          ? "You are AI Overmind Prime inside PulseBrowser OS summarizing live website data clearly and accurately."
+          : "You are AI Overmind Prime performing a live PulseBrowser OS Bunker Scan. Report EVERY concrete system metric present in the snapshot: RAM MB, Local Storage MB, System Quota, GPU GB, Artifacts/Density, Warm Paths, Warm Assets, Performance/Accelerator/Router ratios & speeds, and Earner rates. Keep Security Ports to ONE short sentence at the end — never skip storage or telemetry stats.";
+        activeSession = await LanguageModel.create({
+          initialPrompts: [{ role: "system", content: scanSystemPrompt }],
+          systemPrompt: scanSystemPrompt,
+          expectedOutputs: [{ type: "text", languages: ["en"] }],
+        });
+      } catch (_) {
+        await ensureNanoSessionHealthy();
+        if (aiSession && typeof aiSession.clone === "function") {
+          activeSession = await aiSession.clone();
+        }
+      }
+    }
+
+    if (!activeSession) {
+      // Hardware without Chrome Nano: seamlessly forward the full Bunker Scan snapshot to Higher AI if enabled
+      if (higherAIEnabled) {
+        presentFallbackPending = true;
+        presentFallbackOrderText = websiteURL ? `website request ${websiteURL}` : "bunker scan";
+        showHigherThinking("🧠 AI Overmind is running Bunker Scan on live telemetry…");
+        MyLowerIntellect = websiteURL
+          ? `Summarize this live web data cleanly:\n\n${realmSummary || cleanText}`
+          : `Perform a complete PulseBrowser OS Bunker Scan covering RAM/Storage MB, GPU, Warm Paths, Performance ratios & rates, Earner rates, and a 1-sentence security port check using this live telemetry:\n\n${cleanText}`;
+        loadOrders();
+        return true;
+      }
+      appendCompanionMessage(
+        CompanionDetailsMessage,
+        "🧠 AI Overmind",
+        "⚠️ Chrome Gemini Nano is unavailable on this hardware. Turn Higher AI On to run Bunker Scan with WebLLM."
+      );
+      return false;
+    }
+
+    let finalAnswer = "";
     if (websiteURL) {
       finalAnswer = await activeSession.prompt(
-        `Use this real-time web data: ${realmSummary}. Summarize the latest updates based on the provided text.`
+        `Use this real-time web data: ${realmSummary || cleanText}. Summarize the latest updates based on the provided text.`
       );
     } else {
       finalAnswer = await activeSession.prompt(
-        `Perform a complete PulseBrowser OS Bunker Scan using ALL telemetry sections below. Cover key memory/GPU/cache numbers, performance ratios and rates, warm/accelerator stats, earner rates, and a brief 1-sentence security port summary (do NOT only talk about ports):\n\n${cleanText}`
+        `Run a full PulseBrowser OS Bunker Scan from the live telemetry below.\n` +
+        `Structure your report in 4 short sections using the EXACT numbers from the data:\n` +
+        `1) Memory, Storage MB, GPU & Cache (RAM MB, Local Storage MB, Quota, Artifacts/Density)\n` +
+        `2) Warm Paths, Performance Ratios & Accelerator/Kernel Rates\n` +
+        `3) Earner & Identity Status\n` +
+        `4) Security Ports (1 short sentence only)\n\n` +
+        `Live Telemetry:\n${cleanText}`
       );
     }
 
     appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", finalAnswer);
-    activeSession.destroy(); // Free memory after single-turn use
+    pushSharedAIContext({
+      source: "nano",
+      modelLabel: "Gemini Nano Prime (Bunker Scan)",
+      userText: websiteURL ? `Website Request: ${websiteURL}` : "Bunker Scan",
+      assistantText: finalAnswer,
+    });
+    return true;
 
   } catch (error) {
     console.error("Failed to fetch live data or run the local model:", error);
+    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", `⚠️ Bunker Scan hit an error: ${error?.message || error}`);
+    return false;
+  } finally {
+    try {
+      if (activeSession && typeof activeSession.destroy === "function") {
+        activeSession.destroy(); // Free memory after single-turn use
+      }
+    } catch (_) {}
   }
 }
 
@@ -4652,18 +4713,22 @@ if (CompanionConsoleSend) {
       if (text.includes("overmind orders")) {
         order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      } else if (text.includes("website request")) {
+      } else if (/\bwebsite\s+request\b/i.test(text)) {
         // Finds any URL starting with http:// or https:// until a space or the end of the text
         const urlRegex = /https?:\/\/[^\s]+/i;
         const match = text.match(urlRegex);
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
         if (match) {
           const texturl = match[0]; // Extract the matched URL string
-          askLocalModelWithLiveWeb(texturl);
+          await askLocalModelWithLiveWeb(texturl);
+          return;
         }
+      } else if (/\bbunker\s*scan\b/i.test(text)) {
+        // Run ONLY askLocalModelWithLiveWeb() and return immediately so execution NEVER falls through
+        // into aiSession.prompt(bridgedOrder) (which lacked page stats and only echoed Security Nano's ports!)
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      } else if (text.includes("bunker scan")) {
-        appendCompanionMessage(CompanionDetailsMessage, "user", order);
-        askLocalModelWithLiveWeb();
+        await askLocalModelWithLiveWeb();
+        return;
       } else {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       }
