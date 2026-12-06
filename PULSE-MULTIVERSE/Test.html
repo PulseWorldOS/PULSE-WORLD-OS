@@ -611,7 +611,7 @@
 
   <!-- Top Info Bar -->
   <div class="top-bar">
-    <span>📍 San Pedro, Belize — 1 Mile North of the Bridge</span>
+    <span><a href="https://www.google.com/maps/search/?api=1&query=17.93838,-87.95115">📍 San Pedro, Belize — 1 Mile North of the Bridge</a></span>
     <a href="tel:+5016567070">📞 +501-656-7070</a>
   </div>
 
@@ -749,6 +749,45 @@
       </div>
     </div>
   </section>
+
+  <div id="crocs-map-widget" style="border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); background: #131f30;">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <div id="crocs-leaflet-map" style="height: 280px; width: 100%;"></div>
+
+  <div style="padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <strong style="display: block; color: #f7b538;">Crocs Sunset Sports Bar</strong>
+      <span style="font-size: 0.85rem; color: #94a3b8;">1 Mile North of the Bridge, San Pedro, Belize</span>
+    </div>
+    <a
+      href="https://www.google.com/maps/search/?api=1&query=17.93838,-87.95115"
+      target="_blank"
+      rel="noopener noreferrer"
+      style="padding: 9px 16px; border-radius: 8px; background: linear-gradient(135deg, #ff6b35 0%, #f7b538 100%); color: #0b131e; font-weight: 700; font-size: 0.85rem; text-decoration: none;"
+    >
+      Open in Google Maps ↗
+    </a>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    (function initCrocsMap() {
+      const lat = 17.93838;
+      const lng = -87.95115;
+      const map = L.map('crocs-leaflet-map').setView([lat, lng], 16);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      L.marker([lat, lng])
+        .addTo(map)
+        .bindPopup('<strong>Crocs Sunset Sports Bar</strong><br>1 Mile North of the Bridge, San Pedro')
+        .openPopup();
+    })();
+  </script>
+</div>
 
   <!-- Contact & Location -->
   <section id="contact" style="background: #080e17;">
