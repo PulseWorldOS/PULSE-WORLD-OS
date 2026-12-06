@@ -8,6 +8,7 @@ let PulseRealmSettings = {};
 let lastFailURL = "https://www.pulseworld.net";
 let authorityRealm = null;
 let realmSummary = null;
+let realmIntelligence = null;
 // Load saved PulseTabs from extension storage at startup
 let pulseTabs = {};
 
@@ -1798,6 +1799,7 @@ setInterval(async () => {
   chrome.runtime.sendMessage({ type: "PBAUTHORITY_REALM_CLAIM"  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response.realmSummary) realmSummary = response.realmSummary;
+    if (response.realmIntelligence) realmIntelligence = response.realmIntelligence;
     if (response.realm) authorityRealm = response.realm;
     if (response.pulseTabs) pulseTabs = response.pulseTabs;
   });
@@ -1846,6 +1848,7 @@ async function loadWorld() {
   chrome.runtime.sendMessage({ type: "PBAUTHORITY_REALM_CLAIM"  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response.realmSummary) realmSummary = response.realmSummary;
+    if (response.realmIntelligence) realmIntelligence = response.realmIntelligence;
     if (response.realm) authorityRealm = response.realm;
     if (response.pulseTabs) pulseTabs = response.pulseTabs;
   });

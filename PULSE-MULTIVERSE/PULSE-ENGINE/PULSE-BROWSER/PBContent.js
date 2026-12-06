@@ -32,6 +32,7 @@ const CACHE_NAME = "PulseBrowser-Companion";
 // Load saved PulseTabs from extension storage at startup
 let pulseTabs = {};
 let realmSummary = null;
+let realmIntelligence = null;
 
 
 function isInIframe() {
@@ -3069,12 +3070,29 @@ async function PulseBrowserDomScan() {
     return;
   }
 
+  // Tiny link preview (first 10 non-Google links)
+  const tinyLinks = [...clone.querySelectorAll("a[href]")]
+    .filter(a => {
+      try {
+        const host = new URL(a.href).hostname.toLowerCase();
+        return !host.includes("google.");
+      } catch {
+        return false; // skips invalid or relative non-URL hrefs like "javascript:"
+      }
+    })
+    .slice(0, 100)
+    .map(a => ({
+      href: a.href,
+      text: a.innerText.trim().slice(0, 60)
+    }));
+
   (async () => {
     try {
       // 1. Get the visible text content of the body
       realmSummary = document.body.innerText;
       // 2. Slice the text to the first 7000 characters
       realmSummary = realmSummary.slice(0, 5000);
+      realmIntelligence = tinyLinks;
       //   await navigator.clipboard.writeText(trimmedText);
       //   console.log('Text successfully copied to clipboard');
     } catch (err) {
@@ -3159,22 +3177,6 @@ async function PulseBrowserDomScan() {
     images: previewItems.length
   };
 
-  // Tiny link preview (first 10 non-Google links)
-  const tinyLinks = [...clone.querySelectorAll("a[href]")]
-    .filter(a => {
-      try {
-        const host = new URL(a.href).hostname.toLowerCase();
-        return !host.includes("google.");
-      } catch {
-        return false; // skips invalid or relative non-URL hrefs like "javascript:"
-      }
-    })
-    .slice(0, 30)
-    .map(a => ({
-      href: a.href,
-      text: a.innerText.trim().slice(0, 60)
-    }));
-
 
   // Favicon extraction
   let favicon = null;
@@ -3244,7 +3246,7 @@ async function PulseBrowserDomScan() {
   cacheit(realm);
   chrome.runtime.sendMessage({ type: "PBCONTENT_REALM_CLAIM", realm });
   const authorityRealm = clone.innerHTML.slice(0, 5000);
-  chrome.runtime.sendMessage({ type: "PBAUTHORITY_REALM", realm: authorityRealm, realmSummary, assumedValue: tabValue });
+  chrome.runtime.sendMessage({ type: "PBAUTHORITY_REALM", realm: authorityRealm, realmSummary, realmIntelligence, assumedValue: tabValue });
   
   safeStorageSet({ [snapshotKey]: snapshot });
 }

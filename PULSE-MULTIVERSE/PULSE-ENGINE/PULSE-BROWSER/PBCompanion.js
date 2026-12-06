@@ -41,6 +41,7 @@ let timeProof = null;
 let pulseTabs = {};
 let ErrorCount = 0;
 let realmSummary = null;
+let realmIntelligence = null;
 const MAX_ERRORS = 1000;
 let ErrorOverflow = false;
 let errorLock = false;
@@ -4453,7 +4454,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           ServiceWorkerOnline = res.ServiceWorkerOnline;
         }
         // Send the response INSIDE the callback!
-        sendResponse({ ok: true, ServiceWorkerOnline, CompanionMessage, realmSummary });
+        sendResponse({ ok: true, ServiceWorkerOnline, CompanionMessage, realmSummary, realmIntelligence });
       });
 
       return true; // Now this is valid because sendResponse is called asynchronously above!
@@ -4481,6 +4482,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (msg.realmSummary) {
         realmSummary = msg.realmSummary;
+      }
+      if (msg.realmIntelligence) {
+        realmIntelligence = msg.realmIntelligence;
       }
       if (msg.assumedValue) {
         HisassumedValue = msg.assumedValue;
@@ -4522,7 +4526,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       break;
 
     case "PBAUTHORITY_REALM_CLAIM":
-      sendResponse({ ok: true, realm: authorityRealm, pulseTabs, realmSummary });
+      sendResponse({ ok: true, realm: authorityRealm, pulseTabs, realmSummary, realmIntelligence });
       authorityRealm = null;
       break;
 

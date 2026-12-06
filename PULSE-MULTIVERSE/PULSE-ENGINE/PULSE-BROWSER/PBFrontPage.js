@@ -57,6 +57,7 @@ let searchEngineActiveLink = null;
 let bootVideoRun1 = false;
 let CompanionMessage = null;
 let realmSummary = null;
+let realmIntelligence = null;
 let higherAIDisplay = null;
 let higherGPUAIDisplay = null;
 let higherAIBytes = 0;
@@ -7577,6 +7578,7 @@ setInterval(async () => {
     }
     ServiceWorkerOnline = response.ServiceWorkerOnline;
     if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
+    if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
     if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
@@ -9570,6 +9572,7 @@ async function updateModuleIcons(settings, browser) {
     }
     ServiceWorkerOnline = response.ServiceWorkerOnline;
     if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
+    if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
     if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
@@ -11729,6 +11732,7 @@ function CheckBackTab() {
         }
         ServiceWorkerOnline = response.ServiceWorkerOnline;
         if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
+        if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
@@ -12038,6 +12042,7 @@ function CheckBackTab() {
         }
         ServiceWorkerOnline = response.ServiceWorkerOnline;
         if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
+        if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
