@@ -4773,7 +4773,6 @@ async function CheckHostMessages(options = {}) {
 }
 PulseRealm.CheckHostMessages = CheckHostMessages;
 
-
 async function pulseSupabaseSync(options = {}) {
   const force = Boolean(options?.force);
   if (!force && PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__) return null;

@@ -15,7 +15,7 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
-
+let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;
 let gpuDescription = null;
@@ -2683,6 +2683,7 @@ setInterval(async () => {
   chrome.runtime.getPlatformInfo();
   console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
   await pulseSupabaseSync();
+  await CheckHostMessages();
   OvermindCrossTabSync(PulsePalMemoryAIBuffer);
 }, 30000);
 
@@ -3410,6 +3411,69 @@ function currency(amount, displayCurrency = "$") {
 }
 
 let __PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
+
+async function CheckHostMessages(options = {}) {
+  const force = Boolean(options?.force);
+  if (!force && __PULSE_SUPABASE_SYNC_SUSPENDED__) return null;
+
+  try {
+    const storedIdentity = MyPulseIdentity || {};
+
+    if (!storedIdentity.id) {
+      console.warn("CheckHostMessages skipped: No identity ID found in MyPulseIdentity", storedIdentity);
+      return null;
+    }
+
+    if (!force) return null;
+
+    const response = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-pulse-mode": "sync"
+      },
+      body: JSON.stringify({
+        action: "extsync",
+        identity: storedIdentity,
+        host: "PulseBrowser OS",
+        online: typeof navigator !== "undefined" ? navigator.onLine : true,
+        inactive: false
+      })
+    });
+
+    const data = await response.json().catch(() => ({ ok: response.ok }));
+
+    if (!response.ok && response.status !== 409 && !force) {
+      __PULSE_SUPABASE_SYNC_SUSPENDED__ = true;
+      console.error("Error Attempting To Sync Messages:", response.status, data.error || "");
+      return { status: response.status, ...data };
+    } else if (response.ok) {
+      __PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
+    }
+
+    if (data.ok === false) {
+      console.error("Error Attempting To Sync Messages:", data.error || data);
+      return { status: response.status, ...data };
+    }
+
+    // Only extract a string message (ignore boolean `true` when no message is queued)
+    const incomingMessage = typeof data.message === "string"
+      ? data.message
+      : (typeof data.synced === "string" ? data.synced : null);
+
+    if (incomingMessage && incomingMessage.trim() !== "") {
+      HostHigherMessage = incomingMessage;
+      appendCompanionMessage(CompanionDetailsMessage, "user", HostHigherMessage);
+      HostHigherMessage = null;
+    }
+
+    return { status: response.status, ...data };
+  } catch (err) {
+    if (!force) __PULSE_SUPABASE_SYNC_SUSPENDED__ = true;
+    console.error("Bigger Error Attempting To Sync Messages:", err);
+    return { ok: false, error: err?.message || "Message sync failed" };
+  }
+}
 
 async function pulseSupabaseSync() {
   if (__PULSE_SUPABASE_SYNC_SUSPENDED__) return;
