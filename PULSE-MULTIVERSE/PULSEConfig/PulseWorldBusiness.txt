@@ -144,10 +144,10 @@
   #shopBtn {
     position: fixed;
     z-index: 5;
-    width: 9.7dvw;
+    width: 12.7dvw;
     height: 19.5dvh;
     padding: 0;
-    left: 610px;
+    left: 510px;
     bottom: 460px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -174,10 +174,10 @@
   #shopBtn2 {
     position: fixed;
     z-index: 5;
-    width: 9.7dvw;
+    width: 12.7dvw;
     height: 19.5dvh;
     padding: 0;
-    right: 610px;
+    right: 510px;
     bottom: 460px;
     border-radius: 6px;
     border: 1px solid #0ff;
