@@ -117,7 +117,7 @@
     width: 9.7dvw;
     height: 27.5dvh;
     padding: 0;
-    left: 600px;
+    left: 610px;
     bottom: 220px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -141,13 +141,73 @@
     filter: brightness(0.85);
     box-shadow: 0 0 6px #0ff inset;
   }
+  #shopBtn {
+    position: fixed;
+    z-index: 5;
+    width: 9.7dvw;
+    height: 27.5dvh;
+    padding: 0;
+    left: 610px;
+    bottom: 620px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #shopBtn:hover {
+    transform: scale(1.03);
+  }
+  #shopBtn:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
+  #shopBtn2 {
+    position: fixed;
+    z-index: 5;
+    width: 9.7dvw;
+    height: 27.5dvh;
+    padding: 0;
+    left: 610px;
+    bottom: 620px;
+    border-radius: 6px;
+    border: 1px solid #0ff;
+    background: rgba(0,0,0,0.0);
+    color: #0ff;
+    display: flex;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.12s ease, 
+                box-shadow 0.12s ease, 
+                filter 0.12s ease,
+                backdrop-filter 0.15s ease;
+    backdrop-filter: none;
+  }
+  #shopBtn2:hover {
+    transform: scale(1.03);
+  }
+  #shopBtn2:active {
+    backdrop-filter: blur(2px) brightness(0.85);
+    transform: scale(0.92) translateY(1px);
+    filter: brightness(0.85);
+    box-shadow: 0 0 6px #0ff inset;
+  }
   #realmBtn {
     position: fixed;
     z-index: 5;
     width: 9.7dvw;
     height: 27.5dvh;
     padding: 0;
-    right: 70px;
+    right: 80px;
     bottom: 200px;
     border-radius: 6px;
     border: 1px solid #0ff;
@@ -180,6 +240,8 @@
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
   <button id="stairsBtn2" aria-label="Pulse Stairs" role="button">Pulse Stairs Right</button>
+  <button id="shopBtn" aria-label="Pulse Shop" role="button">Pulse Stairs Left</button>
+  <button id="shopBtn2" aria-label="Pulse Shop" role="button">Pulse Stairs Right</button>
   <button id="realmBtn" aria-label="Pulse Realm" role="button">Pulse Private Realm</button>
   <div class="bg" id="PulseWorldBusiness1"></div>
 <script>
