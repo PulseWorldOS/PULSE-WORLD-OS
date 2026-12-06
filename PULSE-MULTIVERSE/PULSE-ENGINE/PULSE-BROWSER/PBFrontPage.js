@@ -499,6 +499,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     metaEl.innerHTML = `
       <span>👁️ ${escapeHTML(result.name)} (${result.width}×${result.height}${savingsBadge}${tagSuffix})</span>
       <span style="margin-left:8px; display:inline-flex; flex-wrap:wrap; gap:4px;">
+        <button type="button" id="pvModeSwarmScan" title="Aces in their places: Phi-3.5 Vision scans HD receipt -> Exact Math verifies totals & averages -> Analyst Nano summarizes & saves /receipt_analysis.md" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #c084fc; background:rgba(192,132,252,0.18); color:#f3e8ff; font-weight:700;">🐝 Scan + Nano Math</button>
         <button type="button" id="pvModeZoom" title="Zoom & crop right onto small text or receipt lines for sharper AI reading" style="cursor:pointer; font-size:11px; padding:2px 6px; border-radius:4px; border:1px solid #fbbf24; background:rgba(251,191,36,0.14); color:#fde68a;">🔍 Zoom / Crop</button>
         <button type="button" id="pvModeReceipt" title="Auto-contrast OCR boost + structured receipt reader" style="${pillStyle(visionMode === "receipt", "#5dff9e")}">🧾 Read Receipt</button>
         <button type="button" id="pvModeAnalyze" style="${pillStyle(visionMode === "analyze", "#00c8ff")}">📋 Normal Vision</button>
@@ -506,11 +507,38 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
       </span>
     `;
 
+    const btnSwarmScan = document.getElementById("pvModeSwarmScan");
     const btnZoom = document.getElementById("pvModeZoom");
     const btnReceipt = document.getElementById("pvModeReceipt");
     const btnAnalyze = document.getElementById("pvModeAnalyze");
     const btnRecreate = document.getElementById("pvModeRecreate");
 
+    if (btnSwarmScan) {
+      btnSwarmScan.onclick = async () => {
+        btnSwarmScan.disabled = true;
+        try {
+          let scanDataUrl = pendingVisionDataUrl;
+          if (pendingVisionSourceImg && !pendingVisionMeta.ocrBoost) {
+            const boosted = await renderImageForVision(pendingVisionSourceImg, {
+              maxDim: 1344,
+              originalBytes: pendingVisionMeta.originalBytes,
+              name: pendingVisionMeta.name,
+              ocrBoost: true,
+            });
+            scanDataUrl = boosted.dataUrl;
+            pendingVisionDataUrl = boosted.dataUrl;
+            pendingVisionMeta.ocrBoost = true;
+          }
+          const userNote = textInput ? textInput.value.trim() : "";
+          const fileName = pendingVisionMeta.name || "receipt";
+          if (textInput) textInput.value = "";
+          clearVisionAttachment();
+          await window.runPulseReceiptSwarmFlow({ imageDataUrl: scanDataUrl, userNote, fileName });
+        } finally {
+          btnSwarmScan.disabled = false;
+        }
+      };
+    }
     if (btnZoom) {
       btnZoom.onclick = () => openVisionZoomCropModal();
     }
@@ -1160,28 +1188,32 @@ if (bootVideo) {
 async function SwarmMeNow(customPrompt = null) {
   const area = document.getElementById("consoleOvermindCognition");
   const selectedKey = document.getElementById("higherModelSelect")?.value || null;
-  const activeKey = higherAIEnabled ? (higherLastStatus?.modelKey || selectedKey) : "nano-planner";
+  const activeKey = higherAIEnabled ? (higherLastStatus?.modelKey || selectedKey) : null;
 
-  if (area) showHigherThinking("🐝 DeepAgent Swarm is running and tracking which AI handles each step…");
+  // If user currently has an image attached, run the live Phi-3.5 Vision -> Exact Math -> Analyst Nano receipt swarm!
+  const attachedPeek = typeof window.getPulseVisionPayload === "function"
+    ? window.getPulseVisionPayload(customPrompt || "", { consume: false })
+    : { hasImage: false };
+  if (attachedPeek && attachedPeek.hasImage && attachedPeek.imageUrl) {
+    const consumed = window.getPulseVisionPayload(customPrompt || "Scan and total this document", { consume: true });
+    return await window.runPulseReceiptSwarmFlow({
+      imageDataUrl: consumed.imageUrl,
+      userNote: customPrompt || "",
+      fileName: "attached-document",
+    });
+  }
+
+  if (area) showHigherThinking("🐝 Multi-AI Concert running: Security Nano + Active Overmind + Analyst Nano…");
   try {
-    const promptToRun = customPrompt || (SwarmTechLive
-      ? [
-          "1. Call list_registered_models to see all 7 Nano profiles and available WebLLM models.",
-          "2. Call run_parallel_model_crew with 3 distinct jobs using different models from the registry:",
-          "   - Job A (nano-coder): Generate a working JavaScript helper function for WebGPU memory batching.",
-          "   - Job B (nano-critic): Audit that approach for Chrome MV3 offscreen memory leaks and edge cases.",
-          "   - Job C (nano-planner): Design the fallback routing pipeline.",
-          "3. Synthesize all 3 outputs into a complete technical blueprint saved to /swarm_report.md.",
-          "4. Return a concise plain-text summary."
-        ].join("\n")
-      : "Create one task with manage_swarm_tasks, draft a clear PulseWorld AI system summary and save it to /notes.md using write_file, mark the task complete, and return a short plain-text summary.");
+    const promptToRun = customPrompt ||
+      "Run a live PulseWorld OS multi-AI status brief: audit local WebSocket security, summarize PulseWorld's core local-AI architecture, and highlight key optimization takeaways in /swarm_report.md.";
 
-    const response = await window.runPulseDeepAgent(promptToRun, {
+    const response = await window.runPulseMultiAiConcert(promptToRun, {
       modelKey: activeKey,
-      threadId: `swarm_${Date.now()}`,
+      targetFile: "/swarm_report.md",
     });
     hideHigherThinking();
-    console.log("Agent finished:", response);
+    console.log("Multi-AI Concert finished:", response);
     if (area) {
       if (response && response.ok) {
         renderDeepAgentResultCard(area, response);
@@ -1189,7 +1221,7 @@ async function SwarmMeNow(customPrompt = null) {
         appendHigherMessage(
           area,
           "🐝 DeepAgent Swarm",
-          `⚠️ ${response?.error || "Enable a Higher AI model (or Chrome Gemini Nano) first, then click Demo (/notes.md) again."}`,
+          `⚠️ ${response?.error || "Enable a Higher AI model (or Chrome Gemini Nano) first, then click ▶ Demo again."}`,
           { persist: false }
         );
       }
@@ -2637,8 +2669,9 @@ function getDeepAgentToolbarHTML() {
   return `
     <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
       <span style="font-size:${BubbleSize};color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
-      <button id="higherSwarmDemoBtn" type="button" title="Run a live DeepAgent Swarm task and generate /notes.md" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo</button>
-      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /notes.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📄 Files</button>
+      <button id="higherSwarmDemoBtn" type="button" title="Run a live Multi-AI Concert (Security Nano + Active Overmind + Analyst Nano, or Phi-3.5 + Nano Math if an image is attached)" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo</button>
+      <button id="higherSwarmRosterBtn" type="button" title="View all connected Nano agents (including Security WebSocket Scanner) + active Higher AI models you can assign tasks to" style="cursor:pointer;background:rgba(93,255,158,0.14);border:1px solid #5dff9e;color:#d6ffe7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">🤖 Active AIs</button>
+      <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /swarm_report.md or /receipt_analysis.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📄 Files</button>
       <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📊 AI Report</button>
       <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">⚡ /swarm</button>
     </div>
@@ -2647,6 +2680,7 @@ function getDeepAgentToolbarHTML() {
 
 function wireDeepAgentToolbarButtons() {
   const demoBtn = document.getElementById("higherSwarmDemoBtn");
+  const rosterBtn = document.getElementById("higherSwarmRosterBtn");
   const filesBtn = document.getElementById("higherSwarmFilesBtn");
   const reportBtn = document.getElementById("higherSwarmReportBtn");
   const composeBtn = document.getElementById("higherSwarmComposeBtn");
@@ -2658,6 +2692,18 @@ function wireDeepAgentToolbarButtons() {
         await window.SwarmMeNow();
       } finally {
         demoBtn.disabled = false;
+      }
+    };
+  }
+  if (rosterBtn) {
+    rosterBtn.onclick = async () => {
+      rosterBtn.disabled = true;
+      try {
+        const area = document.getElementById("consoleOvermindCognition");
+        const roster = await window.getPulseActiveAiRoster();
+        renderActiveAiRosterCard(area, roster);
+      } finally {
+        rosterBtn.disabled = false;
       }
     };
   }
@@ -3707,6 +3753,208 @@ window.getPulseSwarmReports = function getPulseSwarmReports(action = "list") {
   });
 };
 
+window.getPulseActiveAiRoster = function getPulseActiveAiRoster() {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_HIGHER_ROSTER" }, (res) => {
+      if (chrome.runtime.lastError) {
+        resolve({ ok: false, error: chrome.runtime.lastError.message });
+        return;
+      }
+      resolve(res || { ok: false, error: "Could not read active AI roster" });
+    });
+  });
+};
+
+window.runPulseMultiAiConcert = function runPulseMultiAiConcert(prompt, opts = {}) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      {
+        type: "PB_HIGHER_CONCERT",
+        prompt: String(prompt || ""),
+        targetFile: opts.targetFile || "/swarm_report.md",
+        modelKey: opts.modelKey || null,
+      },
+      (res) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve(res || { ok: false, error: "No response from Multi-AI Concert host" });
+      }
+    );
+  });
+};
+
+window.runPulseReceiptSwarm = function runPulseReceiptSwarm({ imageDataUrl, userNote = "", fileName = "receipt", targetFile = "/receipt_analysis.md", modelKey = "phi-3.5-vision" } = {}) {
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      {
+        type: "PB_HIGHER_RECEIPT_SWARM",
+        imageDataUrl,
+        userNote,
+        fileName,
+        targetFile,
+        modelKey,
+      },
+      (res) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve(res || { ok: false, error: "No response from Receipt Swarm host" });
+      }
+    );
+  });
+};
+
+window.runPulseReceiptSwarmFlow = async function runPulseReceiptSwarmFlow({ imageDataUrl, userNote = "", fileName = "receipt" } = {}) {
+  const area = document.getElementById("consoleOvermindCognition");
+  if (!imageDataUrl) {
+    if (area) appendHigherMessage(area, "🐝 Receipt Swarm", "⚠️ Attach a receipt or shipping list image first, then click 🐝 Scan + Nano Math.", { persist: false });
+    return { ok: false, error: "No image attached" };
+  }
+  if (area) {
+    appendHigherMessage(area, "user", `🐝 Scan + Nano Math: ${fileName}${userNote ? ` — ${userNote}` : ""}`);
+    appendHigherMessage(area, "👁️ Vision Input", `![Receipt Scan](${imageDataUrl})`, { persist: false });
+  }
+  // Ensure Phi-3.5 Vision is enabled & selected before scanning
+  const activeKey = higherLastStatus?.modelKey || "";
+  if (!higherAIEnabled) {
+    if (area) appendHigherMessage(area, "🌐 Overmind", "Starting Phi-3.5 Vision for HD receipt scan…", { persist: false });
+    const started = await enableHigherAI("phi-3.5-vision");
+    if (!started) return { ok: false, error: "Could not enable Phi-3.5 Vision" };
+  } else if (!/vision/i.test(activeKey) && typeof switchHigherModel === "function") {
+    if (area) appendHigherMessage(area, "🌐 Overmind", "Switching active Higher AI to Phi-3.5 Vision for receipt scan…", { persist: false });
+    const switched = await switchHigherModel("phi-3.5-vision");
+    if (!switched) return { ok: false, error: "Could not switch to Phi-3.5 Vision" };
+  }
+
+  if (area) showHigherThinking("🐝 Aces in their places: 👁️ Phi-3.5 Vision scanning HD image -> 🧮 Exact Math -> 🤖 Analyst Nano summarizing…");
+  const res = await window.runPulseReceiptSwarm({ imageDataUrl, userNote, fileName });
+  hideHigherThinking();
+  if (area) {
+    if (res && res.ok) {
+      renderDeepAgentResultCard(area, res);
+    } else {
+      appendHigherMessage(area, "🐝 Receipt Swarm", `❌ ${res?.error || "Receipt scan swarm failed."}`, { persist: false });
+    }
+  }
+  return res;
+};
+
+function renderActiveAiRosterCard(area, roster) {
+  if (!area) return;
+  const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
+  if (!target) return;
+
+  const card = document.createElement("div");
+  card.className = "pb-active-ai-roster";
+  card.style.cssText =
+    `width:100%; max-width:100%; box-sizing:border-box; overflow:hidden; font-size:${BubbleSize}; line-height:1.4; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; ` +
+    `border:1px solid rgba(93,255,158,0.45); border-left:3px solid #5dff9e; border-radius:8px; ` +
+    `background:rgba(4,24,34,0.92); overflow-wrap:anywhere; word-break:break-word;`;
+
+  const nanoReady = Boolean(roster?.nano?.available);
+  const extNanos = Array.isArray(roster?.extensionNanos) ? roster.extensionNanos : [];
+  const specNanos = Array.isArray(roster?.specialistNanos) ? roster.specialistNanos : [];
+  const higher = roster?.higherAI || {};
+  const sec = roster?.securityScan || {};
+
+  const head = document.createElement("div");
+  head.style.cssText = "font-weight:700; color:#5dff9e; margin-bottom:5px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;";
+  head.innerHTML = `<span>🤖 Active PulseBrowser AI Roster (${extNanos.length + specNanos.length} Connected Nanos + ${higher.enabled ? "1 Active Higher AI" : "Higher AI Off"})</span><span style="opacity:0.75;font-weight:400;">Bus turns: ${roster?.busCount ?? 0}</span>`;
+  card.appendChild(head);
+
+  const makeRow = (id, label, badgeText, badgeColor, desc, allowAssign = true) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:6px; padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.09); flex-wrap:wrap; min-width:0;";
+    const left = document.createElement("div");
+    left.style.cssText = "flex:1; min-width:160px; overflow-wrap:anywhere;";
+    left.innerHTML = `<strong style="color:#f0fbff;">${escapeHTML(label)}</strong> <code style="color:#7fdfff;">${escapeHTML(id)}</code> <span style="color:${badgeColor};">[${escapeHTML(badgeText)}]</span><div style="opacity:0.82;">${escapeHTML(desc)}</div>`;
+    row.appendChild(left);
+    if (allowAssign) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "Assign";
+      btn.style.cssText = `cursor:pointer; flex-shrink:0; font-size:${BubbleSize}; padding:1px 7px; border-radius:4px; border:1px solid #00ffc8; background:rgba(0,255,200,0.14); color:#d8fff5;`;
+      btn.onclick = () => {
+        const input = document.getElementById("CompanionConsoleInput");
+        if (input) {
+          input.value = `/swarm Use ${id} to `;
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+        }
+      };
+      row.appendChild(btn);
+    }
+    return row;
+  };
+
+  // Section 1: Active Higher AI (WebLLM)
+  const sHigher = document.createElement("div");
+  sHigher.style.cssText = "margin-bottom:6px; padding:5px 7px; border-radius:6px; background:rgba(0,200,255,0.08); border:1px solid rgba(0,200,255,0.25);";
+  sHigher.innerHTML = `<div style="font-weight:700;color:#7fdfff;margin-bottom:3px;">🧠 Higher AI (WebGPU WebLLM · ${higher.webllmCatalogCount || 162} models in catalog)</div>`;
+  sHigher.appendChild(
+    makeRow(
+      higher.modelKey || "phi-3.5-vision",
+      higher.modelLabel || "No Higher AI Loaded",
+      higher.enabled ? (higher.stage === "ready" ? "ONLINE" : (higher.stage || "ENABLED").toUpperCase()) : "OFF",
+      higher.enabled ? "#5dff9e" : "#ffbe76",
+      higher.enabled
+        ? `Role: ${higher.role || "General"} · Connected to Shared AI Bus & Receipt Vision Swarm`
+        : "Pick any model in the dropdown above and click Load/Enable to pair it with your Nanos.",
+      Boolean(higher.enabled)
+    )
+  );
+  card.appendChild(sHigher);
+
+  // Section 2: Your 4 Connected Extension Nano Units
+  const sExt = document.createElement("div");
+  sExt.style.cssText = "margin-bottom:6px; padding:5px 7px; border-radius:6px; background:rgba(93,255,158,0.07); border:1px solid rgba(93,255,158,0.25);";
+  sExt.innerHTML = `<div style="font-weight:700;color:#5dff9e;margin-bottom:3px;">⚡ Your 4 Connected Extension Nano Units (${nanoReady ? "Chrome Nano READY" : `Chrome Nano: ${escapeHTML(roster?.nano?.state || "unavailable")}`})</div>`;
+  for (const n of extNanos) {
+    const extra = n.id === "nano-security" && sec.scanned
+      ? ` · Live scan: ${sec.openCount || 0} open port(s)`
+      : "";
+    sExt.appendChild(
+      makeRow(
+        n.id,
+        n.label,
+        n.available ? "CONNECTED" : "STANDBY",
+        n.available ? "#5dff9e" : "#ffbe76",
+        `${n.role} (${n.location})${extra}`
+      )
+    );
+  }
+  card.appendChild(sExt);
+
+  // Section 3: Swarm Specialist Nano Units
+  const sSpec = document.createElement("div");
+  sSpec.style.cssText = "margin-bottom:5px; padding:5px 7px; border-radius:6px; background:rgba(167,139,250,0.08); border:1px solid rgba(167,139,250,0.28);";
+  sSpec.innerHTML = `<div style="font-weight:700;color:#d8c4ff;margin-bottom:3px;">🐝 DeepAgents Swarm Specialists (Callable in /swarm & Receipt Math)</div>`;
+  for (const n of specNanos) {
+    sSpec.appendChild(
+      makeRow(
+        n.id,
+        n.label,
+        n.available ? "READY" : "FALLBACK",
+        n.available ? "#00ffc8" : "#ffbe76",
+        n.role
+      )
+    );
+  }
+  card.appendChild(sSpec);
+
+  // Section 4: Isolated External Web Chat note
+  const note = document.createElement("div");
+  note.style.cssText = "opacity:0.8; color:#bfefff; margin-top:4px;";
+  note.textContent = "🔒 External Website Chat (PULSE-MULTIVERSE/index.html) is intentionally kept isolated from extension memory.";
+  card.appendChild(note);
+
+  target.appendChild(card);
+  area.scrollTop = area.scrollHeight;
+}
+
 const _renderedSwarmResultKeys = new Set();
 
 function renderDeepAgentResultCard(area, res) {
@@ -3731,12 +3979,12 @@ function renderDeepAgentResultCard(area, res) {
   const card = document.createElement("div");
   card.className = "pb-deepagent-card";
   card.style.cssText =
-    `font-size:${BubbleSize}; line-height:1.45; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; ` +
+    `width:100%; max-width:100%; box-sizing:border-box; overflow:hidden; font-size:${BubbleSize}; line-height:1.45; text-align:left; color:#eaf8ff; margin:6px 0; padding:8px 10px; ` +
     `border:1px solid rgba(0,255,200,0.35); border-left:3px solid #00ffc8; border-radius:8px; ` +
-    `background:rgba(4,20,38,0.88); word-break:normal; overflow-wrap:break-word;`;
+    `background:rgba(4,20,38,0.88); overflow-wrap:anywhere; word-break:break-word;`;
 
   const header = document.createElement("div");
-  header.style.cssText = "font-weight:700; color:#00ffc8; margin-bottom:4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;";
+  header.style.cssText = "font-weight:700; color:#00ffc8; margin-bottom:4px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; min-width:0;";
   const modelBadge = res.modelKey ? ` (${escapeHTML(String(res.modelKey))})` : "";
   const durBadge = Number.isFinite(res.totalDurationMs) && res.totalDurationMs > 0
     ? ` · ${(res.totalDurationMs / 1000).toFixed(1)}s`
@@ -3746,10 +3994,10 @@ function renderDeepAgentResultCard(area, res) {
 
   if (participants.length > 0) {
     const pBar = document.createElement("div");
-    pBar.style.cssText = "margin-bottom:5px; display:flex; flex-wrap:wrap; gap:4px;";
+    pBar.style.cssText = "margin-bottom:5px; display:flex; flex-wrap:wrap; gap:4px; max-width:100%;";
     for (const p of participants) {
       const pill = document.createElement("span");
-      pill.style.cssText = `${BubbleSize}; padding:1px 6px; border-radius:999px; background:rgba(167,139,250,0.18); border:1px solid rgba(167,139,250,0.45); color:#e7ddff;`;
+      pill.style.cssText = `font-size:${BubbleSize}; padding:1px 6px; border-radius:999px; background:rgba(167,139,250,0.18); border:1px solid rgba(167,139,250,0.45); color:#e7ddff; max-width:100%; overflow-wrap:anywhere;`;
       pill.textContent = `🤖 ${p}`;
       pBar.appendChild(pill);
     }
@@ -3757,7 +4005,7 @@ function renderDeepAgentResultCard(area, res) {
   }
 
   const body = document.createElement("div");
-  body.style.cssText = "margin-bottom:6px; color:#f4fbff;";
+  body.style.cssText = "margin-bottom:6px; color:#f4fbff; max-width:100%; overflow-wrap:anywhere; word-break:break-word;";
   body.innerHTML = renderAIMarkdown(res.text || "✅ Swarm task completed.");
   card.appendChild(body);
 
@@ -3765,7 +4013,7 @@ function renderDeepAgentResultCard(area, res) {
   if (auditArr.length > 0) {
     const auditBox = document.createElement("div");
     auditBox.className = "pb-deepagent-audit";
-    auditBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(167,139,250,0.09); border:1px solid rgba(167,139,250,0.28);";
+    auditBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(167,139,250,0.09); border:1px solid rgba(167,139,250,0.28); max-width:100%; box-sizing:border-box; overflow:hidden;";
 
     const auditDetails = document.createElement("details");
     auditDetails.open = true;
@@ -3778,15 +4026,15 @@ function renderDeepAgentResultCard(area, res) {
     for (const step of auditArr) {
       if (!step) continue;
       const row = document.createElement("div");
-      row.style.cssText = `padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.09); font-size:${BubbleSize};`;
+      row.style.cssText = `padding:3px 0; border-bottom:1px dashed rgba(255,255,255,0.09); font-size:${BubbleSize}; max-width:100%; overflow-wrap:anywhere; word-break:break-word;`;
       const icon = step.ok === false ? "⚠️" : "✅";
       const top = document.createElement("div");
-      top.style.cssText = "display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap;";
+      top.style.cssText = "display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; min-width:0;";
       const who = document.createElement("span");
-      who.style.cssText = "font-weight:700; color:#f0e6ff;";
+      who.style.cssText = "font-weight:700; color:#f0e6ff; overflow-wrap:anywhere;";
       who.textContent = `${icon} #${step.step || ""} ${step.actor || "AI"}`;
       const meta = document.createElement("span");
-      meta.style.cssText = "opacity:0.8; color:#a5d8ff;";
+      meta.style.cssText = "opacity:0.8; color:#a5d8ff; overflow-wrap:anywhere;";
       meta.textContent = `[${step.engine || "system"} · ${step.action || "step"}${step.durationMs ? ` · ${step.durationMs}ms` : ""}]`;
       top.appendChild(who);
       top.appendChild(meta);
@@ -3794,13 +4042,13 @@ function renderDeepAgentResultCard(area, res) {
 
       if (step.summary) {
         const desc = document.createElement("div");
-        desc.style.cssText = "color:#d9eeff; margin-top:1px;";
+        desc.style.cssText = "color:#d9eeff; margin-top:1px; overflow-wrap:anywhere; word-break:break-word;";
         desc.textContent = step.summary;
         row.appendChild(desc);
       }
       if (step.outputPreview) {
         const prev = document.createElement("div");
-        prev.style.cssText = `color:#9ce8d2; opacity:0.9; font-family:ui-monospace,monospace; font-size:${BubbleSize}; margin-top:2px; white-space:pre-wrap; max-height:70px; overflow:auto; background:rgba(0,0,0,0.28); padding:3px 5px; border-radius:4px;`;
+        prev.style.cssText = `color:#9ce8d2; opacity:0.92; font-family:ui-monospace,monospace; font-size:${BubbleSize}; margin-top:2px; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; max-width:100%; box-sizing:border-box; max-height:110px; overflow-y:auto; overflow-x:hidden; background:rgba(0,0,0,0.28); padding:4px 6px; border-radius:4px;`;
         prev.textContent = step.outputPreview;
         row.appendChild(prev);
       }
@@ -3814,9 +4062,9 @@ function renderDeepAgentResultCard(area, res) {
   // 📋 Swarm Tasks (with 1-click Clear Tasks button)
   if (tasksArr.length > 0) {
     const taskBox = document.createElement("div");
-    taskBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,180,255,0.08); border:1px solid rgba(0,180,255,0.22);";
+    taskBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,180,255,0.08); border:1px solid rgba(0,180,255,0.22); max-width:100%; box-sizing:border-box; overflow:hidden;";
     const taskHead = document.createElement("div");
-    taskHead.style.cssText = "font-weight:700; color:#7fdfff; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;";
+    taskHead.style.cssText = "font-weight:700; color:#7fdfff; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;";
     const doneCount = tasksArr.filter((t) => t && t.status === "completed").length;
     const taskTitle = document.createElement("span");
     taskTitle.textContent = `📋 Swarm Tasks (${doneCount}/${tasksArr.length} completed)`;
@@ -3838,9 +4086,10 @@ function renderDeepAgentResultCard(area, res) {
     for (const t of recentTasks) {
       if (!t) continue;
       const row = document.createElement("div");
-      row.style.cssText = "display:flex; justify-content:space-between; gap:6px; padding:2px 0; border-bottom:1px dashed rgba(255,255,255,0.08);";
+      row.style.cssText = "display:flex; justify-content:space-between; gap:6px; padding:2px 0; border-bottom:1px dashed rgba(255,255,255,0.08); flex-wrap:wrap; min-width:0;";
       const icon = t.status === "completed" ? "✅" : t.status === "in_progress" ? "🔄" : t.status === "blocked" ? "⛔" : "⏳";
       const left = document.createElement("span");
+      left.style.cssText = "overflow-wrap:anywhere;";
       left.textContent = `${icon} ${t.title || t.id}`;
       const right = document.createElement("span");
       right.style.cssText = "opacity:0.78; white-space:nowrap;";
@@ -3852,12 +4101,12 @@ function renderDeepAgentResultCard(area, res) {
     card.appendChild(taskBox);
   }
 
-  // 📄 Virtual Files (/notes.md, /swarm_report.md, etc.)
+  // 📄 Virtual Files (/swarm_report.md, /receipt_analysis.md, /notes.md, etc.)
   if (fileEntries.length > 0) {
     const filesBox = document.createElement("div");
-    filesBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,255,160,0.07); border:1px solid rgba(0,255,160,0.26);";
+    filesBox.style.cssText = "margin-top:6px; padding:6px 8px; border-radius:6px; background:rgba(0,255,160,0.07); border:1px solid rgba(0,255,160,0.26); max-width:100%; box-sizing:border-box; overflow:hidden;";
     const filesHead = document.createElement("div");
-    filesHead.style.cssText = "font-weight:700; color:#7dffcc; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px;";
+    filesHead.style.cssText = "font-weight:700; color:#7dffcc; margin-bottom:4px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;";
     const filesTitle = document.createElement("span");
     filesTitle.textContent = `📄 Virtual Files (${fileEntries.length}) — inspect, copy, or download`;
 
@@ -3884,15 +4133,16 @@ function renderDeepAgentResultCard(area, res) {
 
       const details = document.createElement("details");
       details.open = true;
-      details.style.cssText = "margin:4px 0; padding:4px 6px; border-radius:5px; background:rgba(0,0,0,0.35); border:1px solid rgba(125,255,204,0.2);";
+      details.style.cssText = "margin:4px 0; padding:4px 6px; border-radius:5px; background:rgba(0,0,0,0.35); border:1px solid rgba(125,255,204,0.2); max-width:100%; box-sizing:border-box; overflow:hidden;";
 
       const summary = document.createElement("summary");
-      summary.style.cssText = "cursor:pointer; font-weight:700; color:#aefce0; display:flex; align-items:center; justify-content:space-between; gap:6px;";
+      summary.style.cssText = "cursor:pointer; font-weight:700; color:#aefce0; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;";
       const nameSpan = document.createElement("span");
+      nameSpan.style.cssText = "overflow-wrap:anywhere;";
       nameSpan.textContent = `${filePath} (${contentStr.length} chars)`;
 
       const btnGroup = document.createElement("span");
-      btnGroup.style.cssText = "display:inline-flex; gap:4px;";
+      btnGroup.style.cssText = "display:inline-flex; gap:4px; flex-shrink:0;";
 
       const copyBtn = document.createElement("button");
       copyBtn.type = "button";
@@ -3934,7 +4184,7 @@ function renderDeepAgentResultCard(area, res) {
       details.appendChild(summary);
 
       const pre = document.createElement("pre");
-      pre.style.cssText = `margin:6px 0 2px; padding:6px; max-height:220px; overflow:auto; white-space:pre-wrap; font-family:ui-monospace,monospace; font-size:${BubbleSize}; color:#e6fff7; background:rgba(0,10,20,0.65); border-radius:4px;`;
+      pre.style.cssText = `margin:6px 0 2px; padding:6px; max-height:340px; max-width:100%; box-sizing:border-box; overflow-y:auto; overflow-x:hidden; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; font-family:ui-monospace,monospace; font-size:${BubbleSize}; color:#e6fff7; background:rgba(0,10,20,0.65); border-radius:4px;`;
       pre.textContent = contentStr;
       details.appendChild(pre);
 
@@ -4536,12 +4786,25 @@ if (CompanionConsoleSend) {
       // Direct DeepAgents Swarm shortcut: `/agent <goal>` or `/swarm <goal>`
       if (/^\/(agent|swarm)\b/i.test((originalText || "").trim())) {
         const swarmPrompt = originalText.trim().replace(/^\/(agent|swarm)\s*/i, "").trim();
+        // If an image/receipt is attached alongside `/swarm`, run the live Phi-3.5 Vision -> Exact Math -> Analyst Nano swarm!
+        const attachedSwarmImg = typeof window.getPulseVisionPayload === "function"
+          ? window.getPulseVisionPayload(swarmPrompt || "Scan and total this document", { consume: false })
+          : { hasImage: false };
+        if (attachedSwarmImg && attachedSwarmImg.hasImage && attachedSwarmImg.imageUrl) {
+          const consumed = window.getPulseVisionPayload(swarmPrompt || "Scan and total this document", { consume: true });
+          await window.runPulseReceiptSwarmFlow({
+            imageDataUrl: consumed.imageUrl,
+            userNote: swarmPrompt,
+            fileName: "attached-receipt",
+          });
+          return;
+        }
         if (!swarmPrompt) {
-          appendHigherMessage(consoleOvermindCognition, "🐝 DeepAgent Swarm", "Usage: `/swarm <your multi-step task>` (example: `/swarm break down a WebGPU cache audit into 3 tasks and save /notes.md`) — or type `/files` to inspect saved virtual files.", { persist: false });
+          appendHigherMessage(consoleOvermindCognition, "🐝 DeepAgent Swarm", "Usage: `/swarm <your multi-step task>` (example: `/swarm Write a short report to /overmind.md about PulseWorld`) — or attach a receipt and click **🐝 Scan + Nano Math**, or click **🤖 Active AIs** to pick any agent.", { persist: false });
           return;
         }
         appendHigherMessage(consoleOvermindCognition, "user", originalText.trim());
-        showHigherThinking("🐝 DeepAgent Swarm is planning & orchestrating tools…");
+        showHigherThinking("🐝 Multi-AI Swarm running (Security Nano + Active Overmind + Analyst Nano)…");
         const selectedKey = document.getElementById("higherModelSelect")?.value || null;
         const swarmRes = await window.runPulseDeepAgent(swarmPrompt, {
           modelKey: higherAIEnabled ? (higherLastStatus?.modelKey || selectedKey) : "nano-planner",

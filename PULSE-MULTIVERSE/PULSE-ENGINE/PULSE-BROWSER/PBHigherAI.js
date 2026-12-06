@@ -103,43 +103,129 @@ function mergeHostHydrateState(h) {
 }
 
 // ============================================================================
-//  MODEL REGISTRY (7 Gemini Nano Profiles + Full WebLLM Model Registry)
+//  MODEL REGISTRY (All Connected Extension Nanos + Swarm Specialists + WebLLM)
+//  Note: External website chat (index.html) is intentionally kept isolated.
 // ============================================================================
 export const NANO_PROFILE_CONFIGS = {
+  // --- 4 Real Connected PulseBrowser Extension Nano Units ---
+  "nano-prime": {
+    label: "Prime Nano (Front Page)",
+    location: "PBFrontPage.js",
+    role: "Front-page AI Overmind Prime (Present) & user conversation coordinator",
+    category: "extension",
+    temperature: 0.45,
+    topK: 32,
+    systemPrompt: "You are Prime Nano (Front Page Overmind) inside PulseBrowser OS. Be direct, insightful, and coordinate cleanly with Security Nano, Popup Nano, Settings Nano, and Higher AI.",
+  },
+  "nano-security": {
+    label: "Security Nano (WebSocket Scanner)",
+    location: "PBCompanion.js",
+    role: "Active local WebSocket & open-port security auditor",
+    category: "extension",
+    temperature: 0.15,
+    topK: 16,
+    systemPrompt: "You are Security Nano (Active WebSocket Scanner) inside PulseBrowser OS. Review local port/WebSocket scan data accurately: treat closed/refused/timeout ports as safe and only flag genuinely open/listening ports clearly in plain text.",
+  },
+  "nano-popup": {
+    label: "Popup Nano (Toolbar Pal)",
+    location: "PBPopup.js",
+    role: "Toolbar quick-assistant & active-tab summarizer",
+    category: "extension",
+    temperature: 0.4,
+    topK: 28,
+    systemPrompt: "You are Popup Nano (Toolbar Pulse Pal) inside PulseBrowser OS. Provide rapid, crisp tab summaries and quick answers synced with the rest of the PulseBrowser AI swarm.",
+  },
+  "nano-settings": {
+    label: "Settings Nano (Multiverse)",
+    location: "PBSettings.js",
+    role: "Multiverse settings, caching, and browser optimization advisor",
+    category: "extension",
+    temperature: 0.25,
+    topK: 24,
+    systemPrompt: "You are Settings Nano (Multiverse Config AI) inside PulseBrowser OS. Advise on PulseBrowser settings, WebGPU tiers, offline cache controls, and performance tuning.",
+  },
+  // --- Swarm Specialist Nano Units ---
+  "nano-analyst": {
+    label: "Analyst Nano (Math & Data)",
+    location: "PBHigherAI.js",
+    role: "Receipts, shipping lists, totals, averages, and document Q&A",
+    category: "swarm",
+    temperature: 0.1,
+    topK: 12,
+    systemPrompt: "You are Analyst Nano (Math & Data Specialist) inside PulseBrowser OS. Summarize structured numbers, receipt totals, item averages, and answer data questions accurately without inventing figures.",
+  },
+  "nano-planner": {
+    label: "Planner Nano (Swarm Director)",
+    location: "PBHigherAI.js",
+    role: "Breaks complex goals into concrete steps and assigns specialist AIs",
+    category: "swarm",
+    temperature: 0.2,
+    topK: 24,
+    systemPrompt: "You are Planner Nano inside PulseBrowser OS. Break complex objectives into concrete, ordered tasks and assign specialist AI roles.",
+  },
+  "nano-coder": {
+    label: "Coder Nano (JS / WebGPU)",
+    location: "PBHigherAI.js",
+    role: "JavaScript, WebGPU, and Chrome MV3 code & debugging",
+    category: "swarm",
+    temperature: 0.15,
+    topK: 20,
+    systemPrompt: "You are Coder Nano inside PulseBrowser OS. Write clean, bug-free JavaScript/WebGPU/Chrome MV3 code with clear edge-case handling.",
+  },
+  "nano-critic": {
+    label: "Critic Nano (Auditor)",
+    location: "PBHigherAI.js",
+    role: "Audits outputs for edge cases, accuracy gaps, and memory leaks",
+    category: "swarm",
+    temperature: 0.15,
+    topK: 16,
+    systemPrompt: "You are Critic Nano inside PulseBrowser OS. Audit drafts, code, and numbers for edge cases, discrepancies, and missing details.",
+  },
+  "nano-summarizer": {
+    label: "Summarizer Nano (Reports)",
+    location: "PBHigherAI.js",
+    role: "Condenses multi-AI outputs into crisp Markdown reports",
+    category: "swarm",
+    temperature: 0.2,
+    topK: 20,
+    systemPrompt: "You are Summarizer Nano inside PulseBrowser OS. Condense multi-AI outputs into clear, structured, information-dense Markdown reports.",
+  },
+  // --- Backwards-compatible profile aliases ---
   "nano-default": {
+    label: "Gemini Nano (Default)",
+    location: "PBHigherAI.js",
+    role: "General fast local Nano assistant",
+    category: "alias",
     temperature: 0.6,
     topK: 40,
     systemPrompt: "You are PulseWorld Gemini Nano (Default), a fast local assistant running inside PulseBrowser OS. Be direct, accurate, and concise.",
   },
   "nano-fast": {
+    label: "Gemini Nano (Fast)",
+    location: "PBHigherAI.js",
+    role: "Short crisp answers",
+    category: "alias",
     temperature: 0.3,
     topK: 20,
     systemPrompt: "You are PulseWorld Gemini Nano (Fast). Respond immediately with short, crisp, actionable answers.",
   },
   "nano-precise": {
+    label: "Gemini Nano (Precise)",
+    location: "PBHigherAI.js",
+    role: "Strict factual formatting and exact outputs",
+    category: "alias",
     temperature: 0.1,
     topK: 10,
     systemPrompt: "You are PulseWorld Gemini Nano (Precise). Prioritize factual accuracy, strict formatting, and exact JSON/code when requested.",
   },
   "nano-creative": {
+    label: "Gemini Nano (Creative)",
+    location: "PBHigherAI.js",
+    role: "Creative ideas and UI/design angles",
+    category: "alias",
     temperature: 0.9,
     topK: 64,
     systemPrompt: "You are PulseWorld Gemini Nano (Creative). Brainstorm original ideas, narratives, and fresh UI/design angles.",
-  },
-  "nano-coder": {
-    temperature: 0.15,
-    topK: 20,
-    systemPrompt: "You are PulseWorld Gemini Nano (Coder). Write clean, bug-free JavaScript/WebGPU/Chrome MV3 code with clear edge-case handling.",
-  },
-  "nano-planner": {
-    temperature: 0.2,
-    topK: 24,
-    systemPrompt: "You are PulseWorld Gemini Nano (Planner). Break complex objectives into concrete, ordered tasks and assign specialist roles.",
-  },
-  "nano-summarizer": {
-    temperature: 0.2,
-    topK: 20,
-    systemPrompt: "You are PulseWorld Gemini Nano (Summarizer). Condense long discussions and tool results into crisp, information-dense summaries.",
   },
 };
 
@@ -231,8 +317,8 @@ async function callNanoProfile(modelKey, messages = [], options = {}) {
     return { ok: false, unavailable: true, error: `Chrome Gemini Nano unavailable (${nanoCheck.state})` };
   }
 
-  const profileKey = MODEL_REGISTRY.isNanoModel(modelKey) ? modelKey : "nano-default";
-  const cfg = NANO_PROFILE_CONFIGS[profileKey] || NANO_PROFILE_CONFIGS["nano-default"];
+  const profileKey = MODEL_REGISTRY.isNanoModel(modelKey) ? modelKey : "nano-prime";
+  const cfg = NANO_PROFILE_CONFIGS[profileKey] || NANO_PROFILE_CONFIGS["nano-prime"];
   let session = null;
   try {
     session = await LanguageModel.create({
@@ -248,7 +334,7 @@ async function callNanoProfile(modelKey, messages = [], options = {}) {
     return {
       ok: true,
       modelKey: profileKey,
-      modelLabel: `Gemini Nano (${profileKey})`,
+      modelLabel: cfg.label || `Gemini Nano (${profileKey})`,
       message: { role: "assistant", content: text },
       text,
       engine: "chrome-nano",
@@ -1466,6 +1552,708 @@ function buildAutoSynthesizedMarkdown(runCtx, finalText) {
   return lines.join("\n").trim() + "\n";
 }
 
+// Detect prompt/tool-schema echo (e.g. Phi-3.5 Vision parroting "Available tools:[...]" or "[SHARED DUAL-AI SESSION CONTEXT]")
+export function looksLikePromptOrToolEcho(text) {
+  const s = String(text || "").trim();
+  if (!s) return true;
+  if (/^\s*\{[\s\S]*"tool_calls"\s*:/.test(s) || /^\s*<tool_call>/i.test(s)) return true;
+  if (/Available tools:\s*\[\s*\{/i.test(s)) return true;
+  if (/\[SHARED DUAL-AI SESSION CONTEXT\]/i.test(s)) return true;
+  if (/You have access to tools\.\s*To call a tool, respond ONLY/i.test(s)) return true;
+  if (/"name"\s*:\s*"list_registered_models"|"name"\s*:\s*"manage_swarm_tasks"/i.test(s)) return true;
+  return false;
+}
+
+// Deterministic receipt / shipping-list number & stats extractor ("Aces in their places": exact JS math!)
+export function parseReceiptNumbersAndStats(rawText = "") {
+  const lines = String(rawText || "").split(/\r?\n/);
+  const items = [];
+  let subtotal = null;
+  let tax = null;
+  let printedTotal = null;
+
+  const summaryRe = /\b(sub[\s-]?total|subtotal|tax|sales\s*tax|vat|gst|hst|total|grand\s*total|amount\s*due|balance|change|cash|visa|mastercard|debit|credit|tender|tip|gratuity|discount)\b/i;
+  const priceRe = /\$?\s*(-?\d{1,5}[.,]\d{2})\b/g;
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/[*_`]/g, "").trim();
+    if (!line || line.length < 3) continue;
+    const matches = [...line.matchAll(priceRe)];
+    if (matches.length === 0) continue;
+    const lastMatch = matches[matches.length - 1];
+    const val = parseFloat(String(lastMatch[1]).replace(",", "."));
+    if (!Number.isFinite(val)) continue;
+
+    if (/\bsub[\s-]?total\b/i.test(line)) {
+      subtotal = val;
+      continue;
+    }
+    if (/\b(sales\s*)?(tax|vat|gst|hst)\b/i.test(line)) {
+      tax = (tax || 0) + val;
+      continue;
+    }
+    if (/\b(grand\s*total|total|amount\s*due|balance\s*due)\b/i.test(line) && !/sub[\s-]?total/i.test(line)) {
+      printedTotal = val;
+      continue;
+    }
+    if (summaryRe.test(line)) continue;
+    if (val <= 0) continue;
+
+    const labelPart = line
+      .slice(0, lastMatch.index)
+      .replace(/^[\s\-•*\d.)]+/, "")
+      .replace(/[:.\s$-]+$/, "")
+      .trim();
+    if (!labelPart || labelPart.length < 2) continue;
+    items.push({ name: labelPart.slice(0, 80), price: Number(val.toFixed(2)) });
+  }
+
+  const itemCount = items.length;
+  const itemsSum = Number(items.reduce((acc, it) => acc + it.price, 0).toFixed(2));
+  const avgPrice = itemCount > 0 ? Number((itemsSum / itemCount).toFixed(2)) : 0;
+  let highestItem = null;
+  let lowestItem = null;
+  for (const it of items) {
+    if (!highestItem || it.price > highestItem.price) highestItem = it;
+    if (!lowestItem || it.price < lowestItem.price) lowestItem = it;
+  }
+  const computedTotal = Number((itemsSum + (tax || 0)).toFixed(2));
+  const discrepancy =
+    printedTotal !== null && itemCount > 0
+      ? Number((printedTotal - computedTotal).toFixed(2))
+      : null;
+
+  return {
+    items,
+    itemCount,
+    itemsSum,
+    avgPrice,
+    highestItem,
+    lowestItem,
+    subtotal,
+    tax: tax !== null ? Number(tax.toFixed(2)) : null,
+    printedTotal,
+    computedTotal,
+    discrepancy,
+  };
+}
+
+// Fetch live Security Nano WebSocket scan from PBCompanion.js (or chrome.storage.local snapshot)
+async function fetchLiveSecurityScanData(passedData = null) {
+  if (passedData && (passedData.aiSummary || (Array.isArray(passedData.sockets) && passedData.sockets.length > 0))) {
+    return passedData;
+  }
+  try {
+    const res = await new Promise((resolve) => {
+      chrome.runtime.sendMessage({ type: "PB_GET_SECURITY_SCAN" }, (r) => {
+        if (chrome.runtime.lastError) { resolve(null); return; }
+        resolve(r || null);
+      });
+    });
+    if (res && res.ok) return res;
+  } catch (_) {}
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const snap = await chrome.storage.local.get(["pulseSecurityScanSnapshot_v1"]);
+      if (snap?.pulseSecurityScanSnapshot_v1) return snap.pulseSecurityScanSnapshot_v1;
+    }
+  } catch (_) {}
+  return { sockets: [], openCount: 0, aiSummary: "" };
+}
+
+// Helper: invoke a clean plain-text AI step (tools: []) with automatic fallback if primary echoes or fails
+async function runCleanSpecialistStep({ modelKey, userPrompt, temperature = 0.35, max_tokens = 1200, fallbackKeys = ["nano-analyst", "nano-prime"] }) {
+  const candidates = [modelKey, ...fallbackKeys].filter(Boolean);
+  const tried = new Set();
+  for (const key of candidates) {
+    if (tried.has(key)) continue;
+    tried.add(key);
+    const start = Date.now();
+    const res = await invokeModelUnified({
+      modelKey: key,
+      messages: [{ role: "user", content: userPrompt }],
+      tools: [],
+      temperature,
+      max_tokens,
+    });
+    const durationMs = Date.now() - start;
+    if (res && res.ok !== false) {
+      const raw = String(res.message?.content ?? res.text ?? "").trim();
+      const cleaned = extractThinkAndText(raw).cleanedText.trim();
+      if (cleaned.length >= 25 && !looksLikePromptOrToolEcho(cleaned)) {
+        const resolvedKey = res.modelKey || key;
+        const resolvedLabel = res.modelLabel || NANO_PROFILE_CONFIGS[resolvedKey]?.label || HIGHER_MODELS[resolvedKey]?.label || resolvedKey;
+        return { ok: true, text: cleaned, modelKey: resolvedKey, modelLabel: resolvedLabel, engine: res.engine || "webllm", durationMs };
+      }
+    }
+  }
+  return { ok: false, text: "", modelKey: modelKey || "auto", modelLabel: modelKey || "AI", engine: "system", durationMs: 0 };
+}
+
+// ============================================================================
+//  REAL MULTI-AI CONCERT PIPELINE (Security Nano + Active Higher/Prime + Analyst Nano)
+//  Executes multiple real AIs in concert (never just a plan!) & saves full report.
+// ============================================================================
+export async function runMultiAiConcert({
+  prompt = "",
+  targetFile = "/swarm_report.md",
+  modelKey = null,
+  securityData = null,
+} = {}) {
+  const effectiveThreadId = `concert_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const startedAt = Date.now();
+  const cleanGoal = String(prompt || "").trim() ||
+    "Run a live PulseWorld multi-AI check combining Security Nano's WebSocket audit, Overmind's system brief, and Analyst Nano's combined summary.";
+  const resolvedTargetFile = extractRequestedFilePath(cleanGoal) || targetFile || "/swarm_report.md";
+
+  const runCtx = {
+    runId: effectiveThreadId,
+    threadId: effectiveThreadId,
+    prompt: cleanGoal,
+    startedAt,
+    auditLog: [],
+    subAiOutputs: [],
+    writtenFiles: {},
+    runTaskIds: [],
+    requestedFilePath: resolvedTargetFile,
+  };
+
+  // Load any previously saved document (e.g. /receipt_analysis.md) if user is asking questions about a scanned document
+  const existingStore = await loadSwarmFiles();
+  let attachedDocContext = "";
+  const wantsDocQa = /\b(receipt|shipping|invoice|document|scan|average|total|items|notes\.md|overmind\.md|receipt_analysis)\b/i.test(cleanGoal);
+  if (wantsDocQa && existingStore["/receipt_analysis.md"]) {
+    attachedDocContext = `\n\n[SAVED RECEIPT / DOCUMENT DATA (/receipt_analysis.md)]\n${extractVirtualFileText(existingStore["/receipt_analysis.md"]).slice(0, 2200)}`;
+  }
+
+  // Create real tracked Swarm Tasks for each participating AI
+  let tasks = await loadSwarmTasks();
+  const makeTask = (title, assignedModel) => {
+    const t = {
+      id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      assignedModel,
+      status: "in_progress",
+      resultNote: "",
+      threadId: effectiveThreadId,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    tasks.push(t);
+    runCtx.runTaskIds.push(t.id);
+    return t;
+  };
+
+  const hasActiveHigher = Boolean(!hostState.userDisabled && hostState.enabled && (modelKey || hostState.modelKey || lastProgressModelKey));
+  const higherKey = hasActiveHigher
+    ? (HIGHER_MODELS[modelKey] ? modelKey : (HIGHER_MODELS[hostState.modelKey] ? hostState.modelKey : lastProgressModelKey))
+    : null;
+  const higherLabel = higherKey ? (HIGHER_MODELS[higherKey]?.label || higherKey) : "Prime Nano (Front Page)";
+
+  const t1 = makeTask("Live Security WebSocket Audit", "nano-security");
+  const t2 = makeTask(`Core Drafting & Analysis (${higherKey || "nano-prime"})`, higherKey || "nano-prime");
+  const t3 = makeTask("Cross-Check & Final Synthesis", "nano-analyst");
+  tasks = await saveSwarmTasks(tasks);
+
+  // --- AI STEP 1: Security Nano (Real WebSocket Scan) ---
+  const secStart = Date.now();
+  const secSnap = await fetchLiveSecurityScanData(securityData);
+  const rawSockets = secSnap?.sockets;
+  const socketList = Array.isArray(rawSockets)
+    ? rawSockets
+    : (rawSockets && typeof rawSockets === "object"
+      ? Object.entries(rawSockets).map(([port, info]) => ({
+          port,
+          ...(typeof info === "object" && info ? info : { status: String(info) }),
+        }))
+      : []);
+  const openPorts = socketList.filter((s) => s && /open|in_use|listening/i.test(String(s.status || s.state || "")));
+  let secText = String(secSnap?.aiSummary || "").trim();
+  let secEngine = "chrome-nano";
+  if (!secText) {
+    const secPrompt = `Summarize this local browser WebSocket port scan in 2 concise sentences (treat closed/refused/timeout ports as safe; only flag open ports). Open ports: ${openPorts.length}. Scan sample: ${JSON.stringify(socketList.slice(0, 12))}`;
+    const secStep = await runCleanSpecialistStep({
+      modelKey: "nano-security",
+      userPrompt: secPrompt,
+      temperature: 0.15,
+      max_tokens: 320,
+      fallbackKeys: higherKey ? [higherKey] : [],
+    });
+    secText = secStep.ok
+      ? secStep.text
+      : `Checked ${socketList.length} local ports: ${openPorts.length} open port(s) detected.`;
+    secEngine = secStep.ok ? secStep.engine : "security-scanner";
+  }
+  const secMs = Date.now() - secStart;
+  recordAuditStep(runCtx, {
+    actor: "Security Nano (WebSocket Scanner)",
+    modelKey: "nano-security",
+    engine: secEngine,
+    action: "security_audit",
+    summary: `Checked local WebSockets (${openPorts.length} open port${openPorts.length === 1 ? "" : "s"})`,
+    outputPreview: secText.slice(0, 320),
+    durationMs: secMs,
+    ok: true,
+  });
+  runCtx.subAiOutputs.push({
+    actor: "Security Nano (WebSocket Scanner)",
+    modelKey: "nano-security",
+    engine: secEngine,
+    role: "Active WebSocket Security Audit",
+    instruction: "Check live browser WebSocket/port security state",
+    output: secText,
+  });
+  t1.status = "completed";
+  t1.resultNote = `${openPorts.length} open port(s) verified`;
+  t1.updatedAt = Date.now();
+
+  // --- AI STEP 2: Primary Drafter (Active Higher AI e.g. Phi-3.5 Vision / Qwen, or Prime Nano) ---
+  const drafterPrompt = [
+    `You are ${higherLabel} working inside PulseBrowser OS (PulseWorld.net).`,
+    `Write a clear, helpful, well-structured response completing this user request directly in clean Markdown (do NOT repeat instructions or output JSON):`,
+    ``,
+    cleanGoal,
+    attachedDocContext,
+  ].join("\n");
+  const draftStep = await runCleanSpecialistStep({
+    modelKey: higherKey || "nano-prime",
+    userPrompt: drafterPrompt,
+    temperature: 0.45,
+    max_tokens: 1200,
+    fallbackKeys: ["nano-prime", "nano-summarizer"],
+  });
+  const draftText = draftStep.ok
+    ? draftStep.text
+    : `Completed request for "${cleanGoal}" using available PulseBrowser local telemetry.`;
+  recordAuditStep(runCtx, {
+    actor: draftStep.modelLabel || higherLabel,
+    modelKey: draftStep.modelKey,
+    engine: draftStep.engine,
+    action: "draft_analysis",
+    summary: `Drafted primary report (${draftText.length} chars)`,
+    outputPreview: draftText.slice(0, 320),
+    durationMs: draftStep.durationMs,
+    ok: draftStep.ok,
+  });
+  runCtx.subAiOutputs.push({
+    actor: draftStep.modelLabel || higherLabel,
+    modelKey: draftStep.modelKey,
+    engine: draftStep.engine,
+    role: "Primary Drafter",
+    instruction: cleanGoal,
+    output: draftText,
+  });
+  t2.status = "completed";
+  t2.resultNote = `Drafted ${draftText.length} chars`;
+  t2.updatedAt = Date.now();
+
+  // --- AI STEP 3: Analyst Nano (Cross-Check + Executive Takeaways) ---
+  const analystPrompt = [
+    `You are Analyst Nano inside PulseBrowser OS. Two other AIs just completed their parts of a user task.`,
+    `User request: ${cleanGoal}`,
+    ``,
+    `1) Security Nano status: ${secText.slice(0, 400)}`,
+    `2) ${draftStep.modelLabel || higherLabel} draft: ${draftText.slice(0, 1400)}`,
+    ``,
+    `Write 3 to 4 crisp bullet takeaways synthesizing both results, noting any key stats, risks, or next actions. Plain Markdown bullets only.`,
+  ].join("\n");
+  const analystStep = await runCleanSpecialistStep({
+    modelKey: "nano-analyst",
+    userPrompt: analystPrompt,
+    temperature: 0.2,
+    max_tokens: 500,
+    fallbackKeys: ["nano-summarizer", higherKey].filter(Boolean),
+  });
+  const analystText = analystStep.ok
+    ? analystStep.text
+    : `- Security posture: ${secText.slice(0, 180)}\n- Core draft completed by ${draftStep.modelLabel || higherLabel} (${draftText.length} chars).`;
+  recordAuditStep(runCtx, {
+    actor: analystStep.modelLabel || "Analyst Nano (Math & Data)",
+    modelKey: analystStep.modelKey,
+    engine: analystStep.engine,
+    action: "synthesize_verify",
+    summary: `Synthesized multi-AI takeaways (${analystText.length} chars)`,
+    outputPreview: analystText.slice(0, 320),
+    durationMs: analystStep.durationMs,
+    ok: analystStep.ok,
+  });
+  runCtx.subAiOutputs.push({
+    actor: analystStep.modelLabel || "Analyst Nano (Math & Data)",
+    modelKey: analystStep.modelKey,
+    engine: analystStep.engine,
+    role: "Cross-Check & Executive Synthesis",
+    instruction: "Verify and synthesize Security Nano + Primary Drafter outputs",
+    output: analystText,
+  });
+  t3.status = "completed";
+  t3.resultNote = `Saved ${resolvedTargetFile}`;
+  t3.updatedAt = Date.now();
+  tasks = await saveSwarmTasks(tasks);
+
+  // Build crisp complete report & save to virtual file store
+  const fullMarkdown = [
+    `# PulseWorld Multi-AI Swarm Report`,
+    ``,
+    `- **Request:** ${cleanGoal}`,
+    `- **Generated:** ${new Date().toLocaleString()}`,
+    `- **Participating AIs:** Security Nano (${secEngine}), ${draftStep.modelLabel || higherLabel} (${draftStep.engine}), ${analystStep.modelLabel || "Analyst Nano"} (${analystStep.engine})`,
+    ``,
+    `## 1. Main Report (${draftStep.modelLabel || higherLabel})`,
+    ``,
+    draftText,
+    ``,
+    `## 2. Executive Synthesis & Verification (${analystStep.modelLabel || "Analyst Nano"})`,
+    ``,
+    analystText,
+    ``,
+    `## 3. Live Local Security Check (Security Nano — WebSocket Scanner)`,
+    ``,
+    secText,
+    ``,
+  ].join("\n");
+
+  const rawFiles = {
+    [resolvedTargetFile]: {
+      path: resolvedTargetFile,
+      content: fullMarkdown,
+      updatedAt: Date.now(),
+    },
+  };
+  recordAuditStep(runCtx, {
+    actor: "Swarm File Writer",
+    modelKey: "virtual-fs",
+    engine: "virtual-fs",
+    action: "write_file",
+    summary: `Saved ${resolvedTargetFile} (${fullMarkdown.length} chars)`,
+    outputPreview: fullMarkdown.slice(0, 260),
+    durationMs: 1,
+    ok: true,
+  });
+
+  const { normalized: normalizedFiles } = await mergeSwarmFiles(rawFiles, effectiveThreadId);
+  const fileKeys = Object.keys(normalizedFiles);
+  const runTasks = tasks.filter((t) => t.threadId === effectiveThreadId);
+  const aiParticipants = [
+    ...new Set(
+      runCtx.auditLog
+        .filter((s) => s.engine !== "virtual-fs" && s.engine !== "task-board" && s.engine !== "system")
+        .map((s) => `${s.actor} (${s.engine})`)
+    ),
+  ];
+
+  const finalText = `${draftText}\n\n**Analyst Nano Takeaways:**\n${analystText}`;
+  const ts = Date.now();
+  const reportRecord = {
+    threadId: effectiveThreadId,
+    prompt: cleanGoal,
+    modelKey: higherKey || "multi-ai-concert",
+    text: finalText,
+    fileKeys,
+    files: normalizedFiles,
+    tasks: runTasks,
+    auditLog: runCtx.auditLog,
+    aiParticipants,
+    totalDurationMs: ts - startedAt,
+    ts,
+  };
+  await appendSwarmReport(reportRecord);
+
+  broadcastRuntime({
+    type: "PB_HIGHER_AGENT_RESULT",
+    threadId: effectiveThreadId,
+    prompt: cleanGoal,
+    text: finalText,
+    modelKey: higherKey || "multi-ai-concert",
+    fileKeys,
+    taskCount: runTasks.length,
+    auditLog: runCtx.auditLog,
+    aiParticipants,
+    ts,
+  });
+
+  return { ok: true, ...reportRecord, result: finalText, runTasks };
+}
+
+// ============================================================================
+//  RECEIPT / SHIPPING-LIST MULTI-AI SWARM ("Aces in Their Places")
+//  Step 1: Phi-3.5 Vision scans HD image -> Step 2: Deterministic JS Math ->
+//  Step 3: Analyst Nano summarizes & flags discrepancies -> /receipt_analysis.md
+// ============================================================================
+export async function runReceiptAnalysisSwarm({
+  imageDataUrl = "",
+  userNote = "",
+  fileName = "receipt",
+  targetFile = "/receipt_analysis.md",
+  modelKey = "phi-3.5-vision",
+} = {}) {
+  if (!imageDataUrl || !String(imageDataUrl).startsWith("data:image/")) {
+    return { ok: false, error: "Attach a receipt or shipping list image first, then click 🐝 Scan + Nano Math." };
+  }
+  const effectiveThreadId = `receipt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const startedAt = Date.now();
+  const runCtx = {
+    runId: effectiveThreadId,
+    threadId: effectiveThreadId,
+    prompt: `Scan ${fileName} with Phi-3.5 Vision, compute exact totals/averages, and summarize with Analyst Nano${userNote ? ` (${userNote})` : ""}`,
+    startedAt,
+    auditLog: [],
+    subAiOutputs: [],
+    runTaskIds: [],
+  };
+
+  let tasks = await loadSwarmTasks();
+  const makeTask = (title, assignedModel) => {
+    const t = {
+      id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      assignedModel,
+      status: "in_progress",
+      resultNote: "",
+      threadId: effectiveThreadId,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    tasks.push(t);
+    runCtx.runTaskIds.push(t.id);
+    return t;
+  };
+  const tVision = makeTask(`Scan ${fileName} (OCR Extraction)`, "phi-3.5-vision");
+  const tMath = makeTask("Verify Exact Line-Item Totals & Averages", "math-engine");
+  const tNano = makeTask("Summarize & Answer Insights", "nano-analyst");
+  tasks = await saveSwarmTasks(tasks);
+
+  // Step 1: Phi-3.5 Vision scans the HD/zoomed receipt image (zero system bloat, clean multimodal turn!)
+  const visionStart = Date.now();
+  const scanPrompt = [
+    `Transcribe every readable line from this receipt or shipping list accurately.`,
+    `Format each line item on its own line as: Item Name - $Price`,
+    `Also list Store/Merchant, Date, Subtotal, Tax, and Total if visible. Mark blurry parts [unclear] without guessing.`,
+    userNote ? `User focus: ${userNote}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const visionRes = await callWorkerRpc("chat", {
+    modelKey: HIGHER_MODELS[modelKey] ? modelKey : "phi-3.5-vision",
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: scanPrompt },
+          { type: "image_url", image_url: { url: imageDataUrl } },
+        ],
+      },
+    ],
+    tools: [],
+    temperature: 0.2,
+    max_tokens: 1350,
+  });
+  const visionMs = Date.now() - visionStart;
+  if (!visionRes || visionRes.ok === false) {
+    tVision.status = "blocked";
+    tVision.resultNote = visionRes?.error || "Enable Phi-3.5 Vision first";
+    await saveSwarmTasks(tasks);
+    return {
+      ok: false,
+      error: visionRes?.error || "Enable Phi-3.5 Vision first so it can scan the receipt image.",
+    };
+  }
+  const rawScanText = extractThinkAndText(String(visionRes.message?.content ?? visionRes.text ?? "")).cleanedText.trim();
+  const visionLabel = visionRes.modelLabel || HIGHER_MODELS["phi-3.5-vision"]?.label || "Phi 3.5 Vision";
+  recordAuditStep(runCtx, {
+    actor: visionLabel,
+    modelKey: visionRes.modelKey || "phi-3.5-vision",
+    engine: "webllm",
+    action: "vision_ocr_scan",
+    summary: `Scanned ${fileName} (${rawScanText.length} chars extracted)`,
+    outputPreview: rawScanText.slice(0, 320),
+    durationMs: visionMs,
+    ok: true,
+  });
+  tVision.status = "completed";
+  tVision.resultNote = `Extracted ${rawScanText.length} chars`;
+  tVision.updatedAt = Date.now();
+
+  // Step 2: Exact Deterministic Math Engine (eliminates LLM counting/addition errors!)
+  const mathStart = Date.now();
+  const stats = parseReceiptNumbersAndStats(rawScanText);
+  const mathMs = Math.max(1, Date.now() - mathStart);
+  const fmt = (n) => (n === null || n === undefined ? "N/A" : `$${Number(n).toFixed(2)}`);
+  const statsLines = [
+    `- **Items Detected:** ${stats.itemCount}`,
+    `- **Verified Items Sum:** ${fmt(stats.itemsSum)}`,
+    `- **Average Item Price:** ${fmt(stats.avgPrice)}`,
+    `- **Highest Item:** ${stats.highestItem ? `${stats.highestItem.name} (${fmt(stats.highestItem.price)})` : "N/A"}`,
+    `- **Lowest Item:** ${stats.lowestItem ? `${stats.lowestItem.name} (${fmt(stats.lowestItem.price)})` : "N/A"}`,
+    `- **Tax Detected:** ${fmt(stats.tax)}`,
+    `- **Computed Total (Items + Tax):** ${fmt(stats.computedTotal)}`,
+    `- **Printed Total on Receipt:** ${fmt(stats.printedTotal)}`,
+  ];
+  if (stats.discrepancy !== null && Math.abs(stats.discrepancy) >= 0.02) {
+    statsLines.push(`- **Math Check Notice:** Difference of ${fmt(Math.abs(stats.discrepancy))} between summed items and printed total (likely a blurry line or unlisted discount/fee — use 🔍 Zoom / Crop if needed).`);
+  }
+  const statsBlock = statsLines.join("\n");
+  recordAuditStep(runCtx, {
+    actor: "Exact Math & Stats Engine",
+    modelKey: "math-engine",
+    engine: "deterministic-math",
+    action: "verify_totals",
+    summary: `${stats.itemCount} item(s) · Sum ${fmt(stats.itemsSum)} · Avg ${fmt(stats.avgPrice)} · Total ${fmt(stats.printedTotal ?? stats.computedTotal)}`,
+    outputPreview: statsBlock.slice(0, 320),
+    durationMs: mathMs,
+    ok: true,
+  });
+  tMath.status = "completed";
+  tMath.resultNote = `${stats.itemCount} items, sum ${fmt(stats.itemsSum)}`;
+  tMath.updatedAt = Date.now();
+
+  // Step 3: Analyst Nano summarizes the scan + verified math (Aces in their places!)
+  const nanoPrompt = [
+    `You are Analyst Nano inside PulseBrowser OS. Phi-3.5 Vision just scanned a document (${fileName}) and the exact math engine computed verified totals.`,
+    ``,
+    `[VERIFIED MATH STATS]`,
+    statsBlock,
+    ``,
+    `[PHI-3.5 VISION RAW SCAN]`,
+    rawScanText.slice(0, 1600),
+    ``,
+    userNote ? `[USER QUESTION]: ${userNote}` : `[TASK]: Write a concise summary highlighting the store/category, key spending breakdown, average item cost, and any unreadable/missing items.`,
+    `Use ONLY the verified numbers above. Do not invent items or prices.`,
+  ].join("\n");
+
+  const nanoStep = await runCleanSpecialistStep({
+    modelKey: "nano-analyst",
+    userPrompt: nanoPrompt,
+    temperature: 0.15,
+    max_tokens: 650,
+    fallbackKeys: ["nano-summarizer", "nano-prime", modelKey],
+  });
+  const nanoSummary = nanoStep.ok
+    ? nanoStep.text
+    : `Scanned ${stats.itemCount} item(s) totaling ${fmt(stats.itemsSum)} (average ${fmt(stats.avgPrice)} per item).`;
+
+  recordAuditStep(runCtx, {
+    actor: nanoStep.modelLabel || "Analyst Nano (Math & Data)",
+    modelKey: nanoStep.modelKey,
+    engine: nanoStep.engine,
+    action: "analyze_summarize",
+    summary: `Summarized receipt & verified math (${nanoSummary.length} chars)`,
+    outputPreview: nanoSummary.slice(0, 320),
+    durationMs: nanoStep.durationMs,
+    ok: nanoStep.ok,
+  });
+  tNano.status = "completed";
+  tNano.resultNote = `Saved ${targetFile}`;
+  tNano.updatedAt = Date.now();
+  tasks = await saveSwarmTasks(tasks);
+
+  // Build complete searchable markdown artifact saved to /receipt_analysis.md
+  const itemTable =
+    stats.items.length > 0
+      ? [
+          `| # | Item | Price |`,
+          `|---:|---|---:|`,
+          ...stats.items.map((it, idx) => `| ${idx + 1} | ${it.name} | ${fmt(it.price)} |`),
+        ].join("\n")
+      : "_No clear dollar prices parsed automatically — try 🔍 Zoom / Crop + 🧾 High-Contrast OCR Boost on the item section._";
+
+  const fullMd = [
+    `# Receipt / Document Swarm Analysis (${fileName})`,
+    ``,
+    `- **Generated:** ${new Date().toLocaleString()}`,
+    `- **Vision Scanner:** ${visionLabel} (webllm)`,
+    `- **Data Analyst:** ${nanoStep.modelLabel || "Analyst Nano"} (${nanoStep.engine})`,
+    ``,
+    `## 1. Analyst Nano Summary`,
+    ``,
+    nanoSummary,
+    ``,
+    `## 2. Verified Math & Statistics`,
+    ``,
+    statsBlock,
+    ``,
+    `## 3. Parsed Line Items`,
+    ``,
+    itemTable,
+    ``,
+    `## 4. Raw Phi-3.5 Vision Transcription`,
+    ``,
+    rawScanText,
+    ``,
+  ].join("\n");
+
+  const rawFiles = {
+    [targetFile]: {
+      path: targetFile,
+      content: fullMd,
+      updatedAt: Date.now(),
+    },
+  };
+  recordAuditStep(runCtx, {
+    actor: "Swarm File Writer",
+    modelKey: "virtual-fs",
+    engine: "virtual-fs",
+    action: "write_file",
+    summary: `Saved ${targetFile} (${fullMd.length} chars) — ready for follow-up Q&A`,
+    outputPreview: fullMd.slice(0, 260),
+    durationMs: 1,
+    ok: true,
+  });
+
+  const { normalized: normalizedFiles } = await mergeSwarmFiles(rawFiles, effectiveThreadId);
+  const fileKeys = Object.keys(normalizedFiles);
+  const runTasks = tasks.filter((t) => t.threadId === effectiveThreadId);
+  const aiParticipants = [
+    ...new Set(
+      runCtx.auditLog
+        .filter((s) => s.engine !== "virtual-fs" && s.engine !== "task-board" && s.engine !== "system")
+        .map((s) => `${s.actor} (${s.engine})`)
+    ),
+  ];
+
+  const finalText = [
+    `**Analyst Nano Summary:**`,
+    nanoSummary,
+    ``,
+    `**Verified Stats:**`,
+    statsBlock,
+    ``,
+    `_Full data saved to \`${targetFile}\` & synced to the Shared AI Bus — you can now ask follow-up questions about this document in chat or \`/swarm\`!_`,
+  ].join("\n");
+
+  const ts = Date.now();
+  const reportRecord = {
+    threadId: effectiveThreadId,
+    prompt: runCtx.prompt,
+    modelKey: "phi-3.5-vision + nano-analyst",
+    text: finalText,
+    stats,
+    fileKeys,
+    files: normalizedFiles,
+    tasks: runTasks,
+    auditLog: runCtx.auditLog,
+    aiParticipants,
+    totalDurationMs: ts - startedAt,
+    ts,
+  };
+  await appendSwarmReport(reportRecord);
+
+  broadcastRuntime({
+    type: "PB_HIGHER_AGENT_RESULT",
+    threadId: effectiveThreadId,
+    prompt: runCtx.prompt,
+    text: finalText,
+    modelKey: "phi-3.5-vision + nano-analyst",
+    fileKeys,
+    taskCount: runTasks.length,
+    auditLog: runCtx.auditLog,
+    aiParticipants,
+    ts,
+  });
+
+  return { ok: true, ...reportRecord, result: finalText, runTasks };
+}
+
 export async function runHigherAgentTask({
   prompt,
   modelKey = null,
@@ -1475,6 +2263,21 @@ export async function runHigherAgentTask({
   systemPrompt,
   sharedContext = "",
 }) {
+  // SMART "ACES IN THEIR PLACES" GUARD:
+  // Phi-3.5 Vision has use_function_calling=false and echoes raw "Available tools:[...]" JSON when pushed
+  // through LangGraph JSON tool prompts. Route text-only swarm goals on Vision models directly into our
+  // real Multi-AI Concert Pipeline so Security Nano + Phi-3.5 Vision (clean tools:[]) + Analyst Nano
+  // collaborate cleanly with ZERO tool-schema echoes!
+  const effectiveKey = modelKey || hostState.modelKey || lastProgressModelKey || "";
+  const effectiveEntry = effectiveKey ? HIGHER_MODELS[effectiveKey] : null;
+  const isVisionCoordinator = Boolean(effectiveEntry && (effectiveEntry.role === "Vision" || /vision/i.test(effectiveEntry.id || "")));
+  if (isVisionCoordinator && typeof prompt === "string") {
+    return await runMultiAiConcert({
+      prompt,
+      targetFile: extractRequestedFilePath(prompt) || "/swarm_report.md",
+      modelKey: effectiveKey,
+    });
+  }
   // Only switch WebLLM worker if an explicit WebLLM model key was requested AND Higher AI is enabled (not userDisabled)
   if (
     !hostState.userDisabled &&
@@ -1565,66 +2368,49 @@ export async function runHigherAgentTask({
   };
 
   // Auto-save requested markdown/text artifact if the coordinator/sub-AIs produced content but skipped write_file
-  const looksLikeLeakedToolJson =
-    !finalText ||
-    /^\s*\{[\s\S]*"tool_calls"\s*:/.test(finalText) ||
-    /^\s*<tool_call>/i.test(finalText);
+  const looksLikeLeakedToolJson = looksLikePromptOrToolEcho(finalText);
   let cleanProse = looksLikeLeakedToolJson ? "" : finalText;
 
-  // Check if any real substantive file content was already written by the agent
+  // Check if any real substantive non-echoed file content was already written by the agent
   const existingTargetText = runCtx.requestedFilePath && rawFiles[runCtx.requestedFilePath]
     ? extractVirtualFileText(rawFiles[runCtx.requestedFilePath]).trim()
     : "";
+  const validExistingTarget = existingTargetText.length >= 60 && !looksLikePromptOrToolEcho(existingTargetText);
   const hasRealContent =
     cleanProse.length >= 60 ||
-    runCtx.subAiOutputs.some((o) => String(o.output || "").trim().length >= 60) ||
-    existingTargetText.length >= 60;
+    runCtx.subAiOutputs.some((o) => String(o.output || "").trim().length >= 60 && !looksLikePromptOrToolEcho(o.output)) ||
+    validExistingTarget;
 
-  // REAL CONTENT GUARANTEE: If the tool loop ended early or produced no real draft text yet,
-  // run ONE clean direct plain-text generation pass (tools: []) so the user ALWAYS receives
-  // actual completed content + a real useful /notes.md (never just "Swarm run completed." or an error log!).
+  // REAL CONTENT GUARANTEE: If the tool loop ended early or echoed tool schemas,
+  // run ONE clean direct plain-text generation pass (tools: []) with automatic Nano fallback!
   if (!hasRealContent) {
-    const synthStart = Date.now();
     const cleanGoal = String(runCtx.prompt || "")
       .replace(/\b(create one task with manage_swarm_tasks|mark the task complete|using write_file|call list_registered_models)\b/gi, "")
       .trim() || runCtx.prompt;
-    const directRes = await invokeModelUnified({
-      modelKey: modelKey || hostState.modelKey || lastProgressModelKey || "nano-planner",
-      messages: [
-        {
-          role: "user",
-          content:
-            `You are AI Overmind Prime inside PulseBrowser OS (PulseWorld.net). Complete this request directly in clear, well-structured Markdown with helpful sections and concrete details (no raw JSON or tool calls):\n\n${cleanGoal}`,
-        },
-      ],
-      tools: [],
+    const directStep = await runCleanSpecialistStep({
+      modelKey: modelKey || hostState.modelKey || lastProgressModelKey || "nano-prime",
+      userPrompt: `You are AI Overmind Prime inside PulseBrowser OS (PulseWorld.net). Complete this request directly in clear, well-structured Markdown with helpful sections and concrete details (no raw JSON or tool calls):\n\n${cleanGoal}`,
       temperature: 0.45,
       max_tokens: 1400,
+      fallbackKeys: ["nano-summarizer", "nano-prime"],
     });
-    const synthMs = Date.now() - synthStart;
-    if (directRes && directRes.ok !== false) {
-      const rawDraft = String(directRes.message?.content ?? directRes.text ?? "").trim();
-      const cleanedDraft = extractThinkAndText(rawDraft).cleanedText.trim();
-      if (cleanedDraft.length > 20) {
-        cleanProse = cleanedDraft;
-        finalText = cleanedDraft;
-        const dKey = directRes.modelKey || modelKey || "auto";
-        const dLabel = directRes.modelLabel || HIGHER_MODELS[dKey]?.label || dKey;
-        recordAuditStep(runCtx, {
-          actor: dLabel,
-          modelKey: dKey,
-          engine: directRes.engine || "webllm",
-          action: "draft_report",
-          summary: `Generated full response (${cleanedDraft.length} chars)`,
-          outputPreview: cleanedDraft.slice(0, 320),
-          durationMs: synthMs,
-          ok: true,
-        });
-      }
+    if (directStep.ok) {
+      cleanProse = directStep.text;
+      finalText = directStep.text;
+      recordAuditStep(runCtx, {
+        actor: directStep.modelLabel,
+        modelKey: directStep.modelKey,
+        engine: directStep.engine,
+        action: "draft_report",
+        summary: `Generated full response (${directStep.text.length} chars)`,
+        outputPreview: directStep.text.slice(0, 320),
+        durationMs: directStep.durationMs,
+        ok: true,
+      });
     }
   }
 
-  if (runCtx.requestedFilePath && (!rawFiles[runCtx.requestedFilePath] || existingTargetText.length < 60)) {
+  if (runCtx.requestedFilePath && !validExistingTarget) {
     const synthesizedMd = buildAutoSynthesizedMarkdown(runCtx, cleanProse);
     rawFiles[runCtx.requestedFilePath] = {
       path: runCtx.requestedFilePath,
@@ -2023,6 +2809,82 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
         });
         sendResponse(res);
+        return;
+      }
+
+      if (msg.op === "roster") {
+        const nanoStatus = await checkChromeNanoAvailable();
+        const activeHigherKey = hostState.modelKey || lastProgressModelKey || null;
+        const activeHigherEntry = activeHigherKey ? HIGHER_MODELS[activeHigherKey] : null;
+        const extensionNanos = Object.entries(NANO_PROFILE_CONFIGS)
+          .filter(([, cfg]) => cfg.category === "extension")
+          .map(([id, cfg]) => ({
+            id,
+            label: cfg.label,
+            location: cfg.location,
+            role: cfg.role,
+            available: nanoStatus.available,
+            state: nanoStatus.state,
+            connectedToBus: true,
+          }));
+        const specialistNanos = Object.entries(NANO_PROFILE_CONFIGS)
+          .filter(([, cfg]) => cfg.category === "swarm")
+          .map(([id, cfg]) => ({
+            id,
+            label: cfg.label,
+            location: cfg.location,
+            role: cfg.role,
+            available: nanoStatus.available,
+            state: nanoStatus.state,
+            connectedToBus: true,
+          }));
+        sendResponse({
+          ok: true,
+          nano: nanoStatus,
+          extensionNanos,
+          specialistNanos,
+          higherAI: {
+            enabled: Boolean(hostState.enabled && !hostState.userDisabled),
+            userDisabled: Boolean(hostState.userDisabled),
+            modelKey: activeHigherKey,
+            modelLabel: activeHigherEntry ? activeHigherEntry.label : null,
+            role: activeHigherEntry ? activeHigherEntry.role : null,
+            stage: lastProgressStage,
+            webllmCatalogCount: Object.keys(HIGHER_MODELS).length,
+          },
+          isolatedAgents: [
+            {
+              id: "external-web-chat",
+              label: "External Website Chat (PulseWorld.net)",
+              location: "PULSE-MULTIVERSE/index.html",
+              role: "Intentionally isolated public website Nano chat (does not share private extension memory)",
+              connectedToBus: false,
+            },
+          ],
+        });
+        return;
+      }
+
+      if (msg.op === "concert") {
+        const concertRes = await runMultiAiConcert({
+          prompt: msg.prompt || "",
+          targetFile: msg.targetFile || "/swarm_report.md",
+          modelKey: msg.modelKey || null,
+          securityData: msg.securityData || null,
+        });
+        sendResponse(concertRes);
+        return;
+      }
+
+      if (msg.op === "receipt_swarm") {
+        const receiptRes = await runReceiptAnalysisSwarm({
+          imageDataUrl: msg.imageDataUrl || "",
+          userNote: msg.userNote || "",
+          fileName: msg.fileName || "receipt",
+          targetFile: msg.targetFile || "/receipt_analysis.md",
+          modelKey: msg.modelKey || "phi-3.5-vision",
+        });
+        sendResponse(receiptRes);
         return;
       }
 

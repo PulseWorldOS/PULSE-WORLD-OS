@@ -342,11 +342,59 @@ function loadOrders(aiPopupSize) {
   OvermindCrossTabSync(OvermindPopupOrders);
 }
 
+let lastPopupSyncedContextTs = 0;
+
+function fetchPopupSharedContext() {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage(
+        { type: "PB_SHARED_CONTEXT_GET", sinceTs: lastPopupSyncedContextTs, excludeSource: "nano-popup", maxChars: 900 },
+        (res) => {
+          if (chrome.runtime.lastError || !res || !res.ok) {
+            resolve({ text: "", latestTs: lastPopupSyncedContextTs });
+            return;
+          }
+          if (res.latestTs && res.latestTs > lastPopupSyncedContextTs) {
+            lastPopupSyncedContextTs = res.latestTs;
+          }
+          resolve({ text: res.formatted || res.text || "", latestTs: res.latestTs || lastPopupSyncedContextTs });
+        }
+      );
+    } catch (_) {
+      resolve({ text: "", latestTs: lastPopupSyncedContextTs });
+    }
+  });
+}
+
+function pushPopupSharedContext(userText, assistantText) {
+  try {
+    chrome.runtime.sendMessage(
+      {
+        type: "PB_SHARED_CONTEXT_APPEND",
+        source: "nano-popup",
+        modelLabel: "Popup Nano (Toolbar Pal)",
+        userText,
+        assistantText,
+      },
+      () => { void chrome.runtime.lastError; }
+    );
+  } catch (_) {}
+}
+
 async function initializeExoskeleton() {
+  if (typeof LanguageModel === "undefined" || typeof LanguageModel.availability !== "function") {
+    return null;
+  }
+  const avail = await LanguageModel.availability();
+  if (avail === "unavailable") {
+    console.info("Popup Nano unavailable on this hardware.");
+    return null;
+  }
   aiPopupSession = await LanguageModel.create({
-    systemPrompt: "You are a local, cybernetic cognitive assistant with access to the PulseWorld multiverse and Chrome's browser",
+    systemPrompt: "You are Popup Nano (Toolbar Pulse Pal), a local cybernetic cognitive assistant inside PulseBrowser OS connected to Prime Nano, Security Nano, Settings Nano, Higher AI, and DeepAgents.",
     expectedOutputs: [{ type: "text", languages: ["en"] }]
   });
+  return aiPopupSession;
 }
 
 async function appendPopupCompanionMessage(area, role, text) {
@@ -387,6 +435,14 @@ if (location.href.includes("PBPopup.html")) {
         // 1. Initialize the session using the modern nested outputs architecture
         await initializeExoskeleton();
       }
+      if (!aiPopupSession) {
+        appendPopupCompanionMessage(CompanionPopupDetailsMessage, "🧠 AI Overmind", "⚠️ Chrome Gemini Nano is unavailable on this device hardware. Use AI Overmind (Future) on the main page for local WebLLM models.");
+        return;
+      }
+      const sharedDelta = await fetchPopupSharedContext();
+      const sharedBlock = sharedDelta.text
+        ? `\n      [SHARED PULSEBROWSER AI CONTEXT (Prime Nano + Security Nano + Settings Nano + Higher AI + DeepAgents)]\n      ${sharedDelta.text}\n`
+        : "";
       // 2. Wrap the prompt to strictly enforce identity and character limits at execution time
       let rawPrompt = text;
       const wrappedPrompt = `
@@ -415,6 +471,7 @@ if (location.href.includes("PBPopup.html")) {
         that every digital civilization stands upon. Their symbols, their breakthroughs, and their philosophies echo through every system we evolve today.
       - You must try to keep your response under 2000 characters and add an overall theme on important messages in brackets and stars (BOTH) (example) [*Ambitious Goals*] afterwards like a notation.
 
+      ${sharedBlock}
       [USER QUERY]
       ${rawPrompt}
 
@@ -428,6 +485,7 @@ if (location.href.includes("PBPopup.html")) {
       appendPopupCompanionMessage(CompanionPopupDetailsMessage, "user", text);
       const response = await PromptMeAI(wrappedPrompt);
       console.log("🧠 AI Overmind: ", response);
+      pushPopupSharedContext(text, response);
       if (((!text.includes("tab request")) && (!text.includes("website request")))) {
         setTimeout(async () => {
           appendPopupCompanionMessage(CompanionPopupDetailsMessage, "🧠 AI Overmind", response);

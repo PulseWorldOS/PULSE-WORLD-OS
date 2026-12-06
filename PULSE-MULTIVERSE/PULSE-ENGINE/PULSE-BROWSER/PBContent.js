@@ -1686,6 +1686,8 @@ let _pbHudRetryArmed = false;
 let _pbHudLifecycleWired = false;
 let _pbInstantRestoreMs = null;
 let _pbLockedFirstDomMs = null;
+let _pbLockedSecondDomMs = null;
+let _pbLockedLoadMs = null;
 let _pbPageHideAt = 0;
 
 function _wireHudLoadEvents() {
@@ -2006,6 +2008,7 @@ function _computeFastNavTiming() {
       domTime: _pbInstantRestoreMs,
       fullDomTime: null,
       loadTime: _pbInstantRestoreMs,
+      moduleTime: null,
       loading: false,
       instantCache: true,
     };
@@ -2013,60 +2016,109 @@ function _computeFastNavTiming() {
   const nav = performance.getEntriesByType("navigation")[0];
   const start = nav ? (nav.startTime || 0) : 0;
   let domTime = _pbLockedFirstDomMs || 0;
-  let fullDomTime = null;
-  let loadTime = 0;
+  let fullDomTime = _pbLockedSecondDomMs;
+  let loadTime = _pbLockedLoadMs || 0;
+  let moduleTime = null;
   let loading = document.readyState !== "complete";
 
+  // Measure late deferred/async ES module scripts separately so heavy modules
+  // (e.g. PBHigherAI.js, OvermindPrimes.js, port.*.net) show on their own "Modules:" line
+  // and NEVER inflate PageInit (2nd DOM) or blip PageLoad to 2200/3200ms!
+  let maxLateModuleEnd = 0;
+  try {
+    const resEntries = performance.getEntriesByType("resource") || [];
+    for (const r of resEntries) {
+      if (!r || !r.responseEnd) continue;
+      const isScriptOrModule =
+        r.initiatorType === "script" ||
+        /\.m?js(\?|$)|\/port\.|PBHigherAI|PBDeepAgent|OvermindPrimes/i.test(r.name || "");
+      if (isScriptOrModule) {
+        const endMs = Math.round(r.responseEnd - start);
+        if (endMs > maxLateModuleEnd) maxLateModuleEnd = endMs;
+      }
+    }
+  } catch (_) {}
+
   if (nav) {
-    // Lock PageReady onto the FIRST DOM (domInteractive) so multi-DOM / late module loads
-    // never overwrite a 300-400ms First DOM time with a later 1300ms second DOM load.
+    // 1. Lock PageReady ONCE on FIRST DOM (domInteractive) — never overwritten later
     if (_pbLockedFirstDomMs === null) {
       if (nav.domInteractive > 0) {
         _pbLockedFirstDomMs = Math.max(1, Math.round(nav.domInteractive - start));
-      } else if (nav.domContentLoadedEventEnd > 0) {
-        _pbLockedFirstDomMs = Math.max(1, Math.round(nav.domContentLoadedEventEnd - start));
+      } else if (nav.domContentLoadedEventStart > 0) {
+        _pbLockedFirstDomMs = Math.max(1, Math.round(nav.domContentLoadedEventStart - start));
       }
     }
     domTime = _pbLockedFirstDomMs !== null ? _pbLockedFirstDomMs : Math.max(1, Math.round(performance.now()));
 
-    if (nav.domContentLoadedEventEnd > 0) {
-      const dclMs = Math.max(domTime, Math.round(nav.domContentLoadedEventEnd - start));
-      if (dclMs - domTime >= 100) {
-        fullDomTime = dclMs;
+    // 2. Lock PageInit (2nd DOM) ONCE on domContentLoadedEventStart (before late async module listeners)
+    if (_pbLockedSecondDomMs === null) {
+      const dclRaw = nav.domContentLoadedEventStart > 0
+        ? nav.domContentLoadedEventStart
+        : nav.domContentLoadedEventEnd;
+      if (dclRaw > 0) {
+        const dclMs = Math.max(domTime, Math.round(dclRaw - start));
+        if (dclMs - domTime >= 40) {
+          _pbLockedSecondDomMs = dclMs;
+        }
       }
     }
+    fullDomTime = _pbLockedSecondDomMs;
 
-    if (nav.loadEventEnd > 0) {
-      loadTime = Math.max(domTime, Math.round(nav.loadEventEnd - start));
-      loading = false;
-    } else if (nav.domComplete > 0 && document.readyState === "complete") {
-      loadTime = Math.max(domTime, Math.round(nav.domComplete - start));
-      loading = false;
+    // 3. Lock PageLoad ONCE when page load completes — NEVER use live performance.now()
+    //    (which caused 600ms -> 1200ms -> 2200ms -> 3200ms blips when returning to tab or while async modules ran!)
+    if (_pbLockedLoadMs === null) {
+      if (nav.domComplete > 0 && document.readyState === "complete") {
+        _pbLockedLoadMs = Math.max(fullDomTime || domTime, Math.round(nav.domComplete - start));
+        loading = false;
+      } else if (nav.loadEventEnd > 0) {
+        _pbLockedLoadMs = Math.max(fullDomTime || domTime, Math.round(nav.loadEventEnd - start));
+        loading = false;
+      }
     } else {
-      loadTime = Math.max(fullDomTime || domTime, Math.round(performance.now()));
+      loading = false;
     }
+    loadTime = _pbLockedLoadMs !== null
+      ? _pbLockedLoadMs
+      : (fullDomTime || (nav.domContentLoadedEventEnd > 0 ? Math.max(domTime, Math.round(nav.domContentLoadedEventEnd - start)) : domTime));
   } else {
     const t = performance.timing || {};
     const base = t.navigationStart || 0;
     if (_pbLockedFirstDomMs === null) {
       if (t.domInteractive > base) _pbLockedFirstDomMs = Math.max(1, Math.round(t.domInteractive - base));
-      else if (t.domContentLoadedEventEnd > base) _pbLockedFirstDomMs = Math.max(1, Math.round(t.domContentLoadedEventEnd - base));
+      else if (t.domContentLoadedEventStart > base) _pbLockedFirstDomMs = Math.max(1, Math.round(t.domContentLoadedEventStart - base));
     }
     domTime = _pbLockedFirstDomMs !== null ? _pbLockedFirstDomMs : Math.max(1, Math.round(performance.now()));
-    if (t.domContentLoadedEventEnd > base) {
-      const dclMs = Math.max(domTime, Math.round(t.domContentLoadedEventEnd - base));
-      if (dclMs - domTime >= 100) fullDomTime = dclMs;
+    if (_pbLockedSecondDomMs === null && t.domContentLoadedEventStart > base) {
+      const dclMs = Math.max(domTime, Math.round(t.domContentLoadedEventStart - base));
+      if (dclMs - domTime >= 40) _pbLockedSecondDomMs = dclMs;
     }
-    loadTime = t.loadEventEnd > base ? Math.round(t.loadEventEnd - base) : Math.max(fullDomTime || domTime, Math.round(performance.now()));
-    if (t.loadEventEnd > base) loading = false;
+    fullDomTime = _pbLockedSecondDomMs;
+    if (_pbLockedLoadMs === null) {
+      if (t.domComplete > base && document.readyState === "complete") {
+        _pbLockedLoadMs = Math.max(fullDomTime || domTime, Math.round(t.domComplete - base));
+        loading = false;
+      } else if (t.loadEventEnd > base) {
+        _pbLockedLoadMs = Math.max(fullDomTime || domTime, Math.round(t.loadEventEnd - base));
+        loading = false;
+      }
+    } else {
+      loading = false;
+    }
+    loadTime = _pbLockedLoadMs !== null ? _pbLockedLoadMs : (fullDomTime || domTime);
   }
 
-  return { domTime, fullDomTime, loadTime, loading, instantCache: false };
+  // 4. Separate "Modules:" readout whenever deferred/async ES modules finished noticeably after DOM ready
+  const domAnchor = fullDomTime || domTime;
+  if (maxLateModuleEnd > 0 && maxLateModuleEnd - domAnchor >= 120) {
+    moduleTime = maxLateModuleEnd;
+  }
+
+  return { domTime, fullDomTime, loadTime, moduleTime, loading, instantCache: false };
 }
 
 function _renderHUDInto(body) {
   if (!body) return;
-  const { domTime, fullDomTime, loadTime, loading, instantCache } = _computeFastNavTiming();
+  const { domTime, fullDomTime, loadTime, moduleTime, loading, instantCache } = _computeFastNavTiming();
 
   // ---------------------------------------------
   // ⭐ WORKLOAD CALCULATION (KB)
@@ -2205,13 +2257,12 @@ function _renderHUDInto(body) {
   addDivider("Local PulseBrowser Tab Stats");
   addLine("PageReady:", `${domTime}ms`, null, "(Where We Help!)", "gold");
   if (fullDomTime !== null) {
-    addLine("PageInit:", `${fullDomTime}ms`, "#7fdfff", "(Page Enhancements)", "white");
+    addLine("PageInit:", `${fullDomTime}ms`, "#7fdfff", "(2nd DOM Ready)", "white");
   }
-  if (fullDomTime !== null) {
-    PageLoad = loadTime;
-    addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
-  } else {
-    addLine("PageLoad:", loading ? `${loadTime}ms…` : `${loadTime}ms`, null, "(Where We Can't!)", "white");
+  PageLoad = loadTime;
+  addLine("PageLoad:", loading ? `${PageLoad}ms…` : `${PageLoad}ms`, null, "(Where We Can't!)", "white");
+  if (moduleTime !== null) {
+    addLine("Modules:", `${moduleTime}ms`, "#a78bfa", "(Async ES Modules)", "white");
   }
   addLine("Type:", refreshType);
   addLine("GPUWarm:", String(PulseRealm.gpuEnabled ?? false));
@@ -2290,6 +2341,8 @@ mutationObserver.observe(document.documentElement, {
 // ---------------------------------------------------------------------------
 // 4. PERFORMANCE PHYSICS
 // ---------------------------------------------------------------------------
+let _pbModuleHudRefreshTimer = null;
+
 const perfObserver = new PerformanceObserver((list) => {
   if (
       location.protocol === "chrome:" ||
@@ -2300,6 +2353,23 @@ const perfObserver = new PerformanceObserver((list) => {
   }
 
   const entries = list.getEntries();
+
+  // When a deferred/async ES module finishes loading after initial DOM ready,
+  // refresh the HUD once so the separate "Modules:" line updates while PageReady/PageLoad stay locked!
+  const hasLateScriptOrModule = entries.some(
+    (e) =>
+      e &&
+      e.entryType === "resource" &&
+      (e.initiatorType === "script" || /\.m?js(\?|$)|\/port\.|PBHigherAI|PBDeepAgent|OvermindPrimes/i.test(e.name || ""))
+  );
+  if (hasLateScriptOrModule) {
+    clearTimeout(_pbModuleHudRefreshTimer);
+    _pbModuleHudRefreshTimer = setTimeout(() => {
+      const b = document.getElementById("pb-hud-body");
+      if (b) _renderHUDInto(b);
+    }, 80);
+  }
+
   const now = performance.now();
   if (now - lastSendPerf > 1000) {
     chrome.runtime.sendMessage({

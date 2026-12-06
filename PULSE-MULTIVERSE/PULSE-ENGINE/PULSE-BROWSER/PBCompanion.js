@@ -1863,11 +1863,17 @@ function formatSharedAIContext(entries = sharedAIContextEntries, { sinceTs = 0, 
   // Build from most recent backwards so latest context is never truncated
   for (let i = filtered.length - 1; i >= 0; i--) {
     const e = filtered[i];
-    const tag = e.source === "nano"
-      ? "Prime Nano"
-      : e.source === "deepagent"
-        ? "DeepAgent Swarm"
-        : `Higher AI (${e.modelLabel || "WebLLM"})`;
+    const tag = e.source === "nano" || e.source === "nano-prime"
+      ? "Prime Nano (Front Page)"
+      : e.source === "nano-security"
+        ? "Security Nano (WebSocket Scanner)"
+        : e.source === "nano-popup"
+          ? "Popup Nano (Toolbar Pal)"
+          : e.source === "nano-settings"
+            ? "Settings Nano (Multiverse)"
+            : e.source === "deepagent"
+              ? "DeepAgent Swarm"
+              : `Higher AI (${e.modelLabel || "WebLLM"})`;
     const metaSuffix = e.meta?.fileKeys?.length ? ` [Files: ${e.meta.fileKeys.join(", ")}]` : "";
     const line = `- [${tag}] User: "${e.userText || "(task)"}" -> Reply: "${e.assistantText}"${metaSuffix}`;
     if (total + line.length + 1 > maxChars && lines.length > 0) break;
@@ -3636,6 +3642,32 @@ async function runLocalAI() {
     // if (aiLogBox) aiLogBox.appendChild(response);
     ActiveWebSocketsAIResponse = response;
     console.log("AI Security Pulse Pal: " + response);
+
+    // Connect Security Nano (WebSocket Scanner) into the Shared AI Context Bus & Snapshot Store
+    try {
+      const socketArr = Array.isArray(ActiveWebSockets)
+        ? ActiveWebSockets
+        : (ActiveWebSockets && typeof ActiveWebSockets === "object"
+          ? Object.entries(ActiveWebSockets).map(([port, info]) => ({ port, ...(typeof info === "object" && info ? info : { status: String(info) }) }))
+          : []);
+      const openCount = socketArr.filter((s) => s && /open|in_use|listening/i.test(String(s.status || s.state || ""))).length;
+      safeStorageSet({
+        pulseSecurityScanSnapshot_v1: {
+          ts: Date.now(),
+          openCount,
+          sockets: socketArr,
+          aiSummary: String(response || "").trim(),
+        },
+      });
+      await sharedAIContextInitPromise;
+      appendSharedAIContext({
+        source: "nano-security",
+        modelLabel: "Security Nano (WebSocket Scanner)",
+        userText: "Active WebSocket & Local Port Security Scan",
+        assistantText: String(response || "").trim(),
+        meta: { openCount },
+      });
+    } catch (_) {}
     RunningAI = false;
 
   } catch (error) {
@@ -4049,6 +4081,134 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true, enabled: false, userDisabled: true, modelKey: higherActiveModelKey });
       })();
       return true;
+
+    case "PB_GET_SECURITY_SCAN": {
+      (async () => {
+        try {
+          if (!ActiveWebSockets && typeof testLocalWebSockets === "function") {
+            ActiveWebSockets = await testLocalWebSockets();
+            ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
+          }
+          const socketArr = Array.isArray(ActiveWebSockets)
+            ? ActiveWebSockets
+            : (ActiveWebSockets && typeof ActiveWebSockets === "object"
+              ? Object.entries(ActiveWebSockets).map(([port, info]) => ({ port, ...(typeof info === "object" && info ? info : { status: String(info) }) }))
+              : []);
+          const openPorts = socketArr.filter((s) => s && /open|in_use|listening/i.test(String(s.status || s.state || "")));
+          sendResponse({
+            ok: true,
+            sockets: socketArr,
+            openCount: openPorts.length,
+            aiSummary: ActiveWebSocketsAIResponse || "",
+            ts: Date.now(),
+          });
+        } catch (err) {
+          sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_ROSTER": {
+      (async () => {
+        try {
+          await higherInitStoragePromise;
+          await sharedAIContextInitPromise;
+          const offRes = await sendToOffscreenAI("roster", {
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+            },
+          });
+          const recentBySource = {};
+          for (const e of sharedAIContextEntries) {
+            if (e && e.source) {
+              recentBySource[e.source] = {
+                ts: e.ts || 0,
+                preview: String(e.assistantText || "").slice(0, 110),
+              };
+            }
+          }
+          const socketArr = Array.isArray(ActiveWebSockets)
+            ? ActiveWebSockets
+            : (ActiveWebSockets && typeof ActiveWebSockets === "object"
+              ? Object.entries(ActiveWebSockets).map(([port, info]) => ({ port, ...(typeof info === "object" && info ? info : { status: String(info) }) }))
+              : []);
+          sendResponse({
+            ...(offRes || { ok: true }),
+            securityScan: {
+              scanned: socketArr.length > 0,
+              openCount: socketArr.filter((s) => s && /open|in_use|listening/i.test(String(s.status || s.state || ""))).length,
+              aiSummary: ActiveWebSocketsAIResponse || "",
+            },
+            recentBySource,
+            busCount: sharedAIContextEntries.length,
+          });
+        } catch (err) {
+          sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_CONCERT": {
+      (async () => {
+        try {
+          await higherInitStoragePromise;
+          await sharedAIContextInitPromise;
+          if (!ActiveWebSockets && typeof testLocalWebSockets === "function") {
+            try {
+              ActiveWebSockets = await testLocalWebSockets();
+              ActiveWebSocketsReadable = JSON.stringify(ActiveWebSockets, null, 2);
+            } catch (_) {}
+          }
+          const offRes = await sendToOffscreenAI("concert", {
+            prompt: msg.prompt || "",
+            targetFile: msg.targetFile || "/swarm_report.md",
+            modelKey: msg.modelKey || null,
+            securityData: {
+              sockets: ActiveWebSockets || [],
+              aiSummary: ActiveWebSocketsAIResponse || "",
+            },
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+            },
+          });
+          sendResponse(offRes || { ok: false, error: "Offscreen DeepAgent host unavailable" });
+        } catch (err) {
+          sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_RECEIPT_SWARM": {
+      (async () => {
+        try {
+          await higherInitStoragePromise;
+          await sharedAIContextInitPromise;
+          const offRes = await sendToOffscreenAI("receipt_swarm", {
+            imageDataUrl: msg.imageDataUrl || "",
+            userNote: msg.userNote || "",
+            fileName: msg.fileName || "receipt",
+            targetFile: msg.targetFile || "/receipt_analysis.md",
+            modelKey: msg.modelKey || "phi-3.5-vision",
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+            },
+          });
+          sendResponse(offRes || { ok: false, error: "Offscreen DeepAgent host unavailable" });
+        } catch (err) {
+          sendResponse({ ok: false, error: err && err.message ? err.message : String(err) });
+        }
+      })();
+      return true;
+    }
 
     case "PB_HIGHER_AGENT": {
       (async () => {

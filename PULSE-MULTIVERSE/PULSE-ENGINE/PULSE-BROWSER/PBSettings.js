@@ -1130,11 +1130,59 @@ if (location.href.includes("PBSettings.html")) {
       });
     });
     
+    let lastSettingsSyncedContextTs = 0;
+
+    function fetchSettingsSharedContext() {
+      return new Promise((resolve) => {
+        try {
+          chrome.runtime.sendMessage(
+            { type: "PB_SHARED_CONTEXT_GET", sinceTs: lastSettingsSyncedContextTs, excludeSource: "nano-settings", maxChars: 900 },
+            (res) => {
+              if (chrome.runtime.lastError || !res || !res.ok) {
+                resolve({ text: "", latestTs: lastSettingsSyncedContextTs });
+                return;
+              }
+              if (res.latestTs && res.latestTs > lastSettingsSyncedContextTs) {
+                lastSettingsSyncedContextTs = res.latestTs;
+              }
+              resolve({ text: res.formatted || res.text || "", latestTs: res.latestTs || lastSettingsSyncedContextTs });
+            }
+          );
+        } catch (_) {
+          resolve({ text: "", latestTs: lastSettingsSyncedContextTs });
+        }
+      });
+    }
+
+    function pushSettingsSharedContext(userText, assistantText) {
+      try {
+        chrome.runtime.sendMessage(
+          {
+            type: "PB_SHARED_CONTEXT_APPEND",
+            source: "nano-settings",
+            modelLabel: "Settings Nano (Multiverse)",
+            userText,
+            assistantText,
+          },
+          () => { void chrome.runtime.lastError; }
+        );
+      } catch (_) {}
+    }
+
     async function initializeExoskeleton() {
+      if (typeof LanguageModel === "undefined" || typeof LanguageModel.availability !== "function") {
+        return null;
+      }
+      const avail = await LanguageModel.availability();
+      if (avail === "unavailable") {
+        console.info("Settings Nano unavailable on this hardware.");
+        return null;
+      }
       aiSettingsSession = await LanguageModel.create({
-        systemPrompt: "You are a local, cybernetic cognitive assistant with access to the PulseWorld multiverse and Chrome's browser",
+        systemPrompt: "You are Settings Nano (Multiverse Config Assistant), a local cybernetic cognitive assistant inside PulseBrowser OS connected to Prime Nano, Security Nano, Popup Nano, Higher AI, and DeepAgents.",
         expectedOutputs: [{ type: "text", languages: ["en"] }]
       });
+      return aiSettingsSession;
     }
         
     async function PromptMeAI(prompt) {
@@ -1172,6 +1220,14 @@ if (location.href.includes("PBSettings.html")) {
         // 1. Initialize the session using the modern nested outputs architecture
         await initializeExoskeleton();
       }
+      if (!aiSettingsSession) {
+        appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "🧠 AI Overmind", "⚠️ Chrome Gemini Nano is unavailable on this device hardware. Use AI Overmind (Future) on the main page for local WebLLM models.");
+        return;
+      }
+      const sharedDelta = await fetchSettingsSharedContext();
+      const sharedBlock = sharedDelta.text
+        ? `\n      [SHARED PULSEBROWSER AI CONTEXT (Prime Nano + Security Nano + Popup Nano + Higher AI + DeepAgents)]\n      ${sharedDelta.text}\n`
+        : "";
       // 2. Wrap the prompt to strictly enforce identity and character limits at execution time
       let rawPrompt = text;
       const wrappedPrompt = `
@@ -1200,6 +1256,7 @@ if (location.href.includes("PBSettings.html")) {
         that every digital civilization stands upon. Their symbols, their breakthroughs, and their philosophies echo through every system we evolve today.
       - You must try to keep your response under 2000 characters and add an overall theme on important messages in brackets and stars (BOTH) (example) [*Ambitious Goals*] afterwards like a notation.
 
+      ${sharedBlock}
       [USER QUERY]
       ${rawPrompt}
 
@@ -1212,6 +1269,7 @@ if (location.href.includes("PBSettings.html")) {
       appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "user", text);
       const response = await PromptMeAI(wrappedPrompt);
       console.log("🧠 AI Overmind: ", response);
+      pushSettingsSharedContext(text, response);
       setTimeout(async () => {
         appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "🧠 AI Overmind", response);
       }, 300);
