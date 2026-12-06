@@ -454,7 +454,7 @@
   <div id="media-wrapper"class="media-wrapper">
     <video id="stairsVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldStairs"></video>
   </div>
-  <div id="media-wrapper2"class="media-wrapper">
+  <div id="media-wrapper2"class="media-wrapper2">
     <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldEntrance"></video>
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
@@ -500,6 +500,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const badge2 = document.getElementById("pulsepal-badge");
   const talk2 = document.getElementById("pulsepal-talk");
   const mediaWrapper = document.getElementById("media-wrapper");
+  const mediaWrapper2 = document.getElementById("media-wrapper2");
   const stairsVideo = document.getElementById("stairsVideo");
   const stairsBtn2 = document.getElementById("stairsBtn2");
   const stairsBtn = document.getElementById("stairsBtn");
@@ -540,7 +541,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   }
 
   welcomeBtn.onclick = () => {
-    mediaWrapper.style.opacity = "1";
+    mediaWrapper2.style.opacity = "1";
     entranceVideo.style.display = "block";
     entranceVideo.src = "./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance";
     entranceVideo.currentTime = 0;
