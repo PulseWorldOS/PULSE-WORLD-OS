@@ -3,7 +3,6 @@
 //  Warm current universe + run inactivity sweep every 2 minutes.
 //  Prevents multiverse hammering, DNS spam, Netlify illusions.
 // ============================================================================
-
 import { createClient } from "@supabase/supabase-js";
 import { startPulseNet } from "./PULSE-WORLD-SERVER";
 
