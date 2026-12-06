@@ -87,7 +87,7 @@
     height: 27.5dvh;
     padding: 0;
     right: 200px;
-    bottom: 300px;
+    bottom: 270px;
     /* TRUE CENTERING WITH NO LEFT/RIGHT */
     inset-inline: 0;
     margin-inline: auto;
@@ -121,7 +121,7 @@
     height: 27.5dvh;
     padding: 0;
     left: 200px;
-    bottom: 300px;
+    bottom: 270px;
     /* TRUE CENTERING WITH NO LEFT/RIGHT */
     inset-inline: 0;
     margin-inline: auto;
