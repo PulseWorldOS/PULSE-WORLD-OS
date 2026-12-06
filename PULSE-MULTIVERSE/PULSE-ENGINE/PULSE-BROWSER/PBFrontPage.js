@@ -232,7 +232,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     {
       id: "PulseEarner2Frame",
       className: "PulseEarner2Frame",
-      src: "https://www.pulseworld.me?Impulse=PulseWorldEmail"
+      src: "https://www.pulseworld.me?Impulse=PULSE-ENGINE-BLOCK"
     },
     {
       id: "PulseEarner3Frame",
