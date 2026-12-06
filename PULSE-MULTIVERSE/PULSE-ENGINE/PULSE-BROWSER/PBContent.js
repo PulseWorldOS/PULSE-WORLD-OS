@@ -3159,13 +3159,22 @@ async function PulseBrowserDomScan() {
     images: previewItems.length
   };
 
-  // Tiny link preview (first 10)
+  // Tiny link preview (first 10 non-Google links)
   const tinyLinks = [...clone.querySelectorAll("a[href]")]
-    .slice(0, 10)
+    .filter(a => {
+      try {
+        const host = new URL(a.href).hostname.toLowerCase();
+        return !host.includes("google.");
+      } catch {
+        return false; // skips invalid or relative non-URL hrefs like "javascript:"
+      }
+    })
+    .slice(0, 30)
     .map(a => ({
       href: a.href,
       text: a.innerText.trim().slice(0, 60)
     }));
+
 
   // Favicon extraction
   let favicon = null;
