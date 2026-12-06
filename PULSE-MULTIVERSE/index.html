@@ -10270,7 +10270,7 @@ async function CheckEarnDetailsState() {
   setTimeout(runLocalAI, 200);
   setTimeout(initWebGPUCompute, 500);
   const Vis = await PulsesafeStorageGet(["EarningDetailsInVisible"]);
-  EarnDetailsHidden = false;
+  EarnDetailsHidden = true;
   console.log("Earn Details State:", EarnDetailsHidden);
   const Aly = await PulsesafeStorageGet(["HigherAuthorityShown"]);
   const identityName = document.getElementById("identityName");
