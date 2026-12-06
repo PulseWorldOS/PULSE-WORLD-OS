@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goal – Croctoberfest Belize | Unlock FREE General Admission</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b131e;
+      --bg-darker: #070c14;
+      --bg-card: #131f30;
+      --bg-card-hover: #192940;
+      --sunset-orange: #ff6b35;
+      --sunset-gold: #f7b538;
+      --tropical-teal: #2ec4b6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --gradient-sunset: linear-gradient(135deg, #ff6b35 0%, #f7b538 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4, .brand-font {
+      font-family: 'Outfit', sans-serif;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      background: var(--bg-darker);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .top-bar a:hover {
+      color: var(--sunset-gold);
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(11, 19, 30, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 5%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 1.25rem;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--gradient-sunset);
+      display: grid;
+      place-items: center;
+      color: #0b131e;
+      font-size: 1.15rem;
+    }
+
+    .logo span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    nav ul {
+      display: flex;
+      list-style: none;
+      gap: 18px;
+      align-items: center;
+    }
+
+    nav a {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-main);
+      transition: color 0.2s;
+    }
+
+    nav a:hover, nav a.active-link {
+      color: var(--sunset-gold);
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gradient-sunset);
+      color: #0b131e;
+      box-shadow: 0 4px 20px rgba(255, 107, 53, 0.32);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-main);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--sunset-gold);
+      color: var(--sunset-gold);
+    }
+
+    /* Hero */
+    .goal-hero {
+      padding: 76px 5% 58px;
+      background:
+        radial-gradient(circle at 80% 22%, rgba(255, 107, 53, 0.2), transparent 45%),
+        radial-gradient(circle at 15% 85%, rgba(46, 196, 182, 0.14), transparent 40%),
+        var(--bg-darker);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      color: var(--sunset-gold);
+      font-weight: 800;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 10px;
+    }
+
+    .goal-hero h1 {
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      line-height: 1.06;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .goal-hero h1 span {
+      background: var(--gradient-sunset);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .goal-hero p {
+      color: #cbd5e1;
+      max-width: 740px;
+      font-size: 1.04rem;
+      margin-bottom: 14px;
+    }
+
+    section {
+      padding: 78px 5%;
+    }
+
+    .section-head {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto 44px;
+    }
+
+    .section-head span {
+      color: var(--sunset-orange);
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      display: block;
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.95rem, 3.5vw, 2.65rem);
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--text-muted);
+    }
+
+    /* Interactive Thermometer Card */
+    .thermometer-card {
+      max-width: 1120px;
+      margin: 0 auto 44px;
+      background: var(--bg-card);
+      border: 1px solid rgba(247, 181, 56, 0.35);
+      border-radius: 22px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .thermo-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .raised-big {
+      font-family: 'Outfit', sans-serif;
+      font-size: clamp(2rem, 4vw, 2.9rem);
+      font-weight: 800;
+      color: var(--sunset-gold);
+      line-height: 1;
+    }
+
+    .target-sub {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      margin-top: 6px;
+    }
+
+    .pct-pill {
+      background: rgba(46, 196, 182, 0.14);
+      border: 1px solid rgba(46, 196, 182, 0.35);
+      color: var(--tropical-teal);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.9rem;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--bg-dark);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--gradient-sunset);
+      transition: width 0.25s ease;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.92rem;
+      color: #cbd5e1;
+      margin-bottom: 22px;
+    }
+
+    .sim-box {
+      background: var(--bg-dark);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .sim-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .sim-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .sim-btn:hover {
+      border-color: var(--sunset-gold);
+      color: var(--sunset-gold);
+    }
+
+    /* Milestones Grid */
+    .milestones-grid {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 18px;
+    }
+
+    .milestone-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 22px;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .milestone-card.unlocked {
+      border-color: rgba(46, 196, 182, 0.55);
+      background: linear-gradient(160deg, rgba(46, 196, 182, 0.12), var(--bg-card) 60%);
+    }
+
+    .pct-label {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--sunset-gold);
+      margin-bottom: 6px;
+    }
+
+    .milestone-card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 6px;
+    }
+
+    .milestone-card p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    /* Sponsor CTA Banner */
+    .cta-box {
+      max-width: 1120px;
+      margin: 44px auto 0;
+      background: linear-gradient(135deg, rgba(255, 107, 53, 0.16), rgba(247, 181, 56, 0.08));
+      border: 1px solid rgba(247, 181, 56, 0.38);
+      border-radius: 20px;
+      padding: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    footer {
+      background: var(--bg-darker);
+      border-top: 1px solid var(--border-subtle);
+      padding: 36px 5%;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 20px;
+      margin-bottom: 12px;
+    }
+
+    .footer-links a:hover {
+      color: var(--sunset-gold);
+    }
+
+    @media (max-width: 900px) {
+      nav ul {
+        display: none;
+      }
+    }
+    #CrocsBarLogo {
+      width: 100px;
+      height: 100px;
+      border-radius: 40px;
+      object-fit: cover;
+      z-index: 9999999999;
+      opacity: 1;
+      filter: brightness(1.25);
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    /* PulsePal Image */
+    .pulsepal-image {
+      border-radius: 20px;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    /* PulsePal Bubble Overlay */
+    #pulsepal-overlay {
+      position: fixed;
+      bottom: 50px;
+      left: 20px;
+      z-index: 9999;
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    /* Main PulsePal Bubble */
+    .pulsepal-button {
+      background: radial-gradient(circle at center, 
+        #00e6c3 0%,   /* bright teal */
+        #009f8a 40%,  /* deep teal */
+        #cfa300 100%  /* warm gold */
+      );
+
+      border: 2px solid #4db8ff;
+      border-radius: 50%;
+      width: clamp(100px, 32vw, 160px);
+      height: clamp(100px, 32vw, 160px);
+      cursor: pointer;
+
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      overflow: hidden;
+      padding: 0;
+
+      box-shadow: 0 0 15px rgba(77,184,255,0.6);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .pulsepal-button:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 28px rgba(77,184,255,0.9);
+    }
+
+    .pulsepal-talk {
+      position: absolute;
+      bottom: 190px;
+      left: 10px;
+      max-width: 280px;
+      width: 280px;
+      /* ⭐ FULLY OPAQUE SOLID GRADIENT */
+      background: linear-gradient(135deg, #00e6c3 0%, #cfa300 100%);
+
+      color: #000000;
+      font-weight: 700;
+      font-size: 14px;
+      line-height: 1.4;
+      letter-spacing: 0.5px;
+
+      padding: 8px 10px;
+      border-radius: 16px;
+      z-index: 999999;
+      /* ⭐ REMOVE ALL FADING / GLOW / TRANSPARENCY */
+      box-shadow: none;
+
+      opacity: 1;
+      transform: scale(0.9);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* ⭐ SOLID TAIL — NO TRANSPARENCY */
+    .pulsepal-talk::after {
+      content: "";
+      position: absolute;
+      bottom: -14px;
+      left: 35px;
+      width: 0;
+      height: 0;
+
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+
+      /* FULLY OPAQUE */
+      border-top: 14px solid #00e6c3;
+    }
+
+    /* Show Bubble When Active */
+    .pulsepal-button.talking + .pulsepal-talk {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+
+    /* Focus Accessibility */
+    .pulsepal-button:focus {
+      outline: 2px solid #6bff6b;
+      outline-offset: 4px;
+    }
+
+    #CrocsyAI {
+      width: 100%;
+      height: 100%;
+      border-radius: 40px;
+      object-fit: cover;
+      z-index: 9999999999;
+      opacity: 1;
+      filter: brightness(1.25);
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <span>🌴 Croctoberfest Belize • Powered with <strong>Crocs Sunset Sports Bar</strong> • San Pedro, Belize</span>
+    <div>
+      <a href="https://croctoberfestbelize.com/become-a-sponsor/">Become a Sponsor</a>
+      &nbsp;•&nbsp;
+      <a href="https://crocsbar.com/">Crocs Bar</a>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <a href="https://www.pulseworld.net/test#home" class="logo">
+      <video id="CrocsBarLogo" src="./_EXPRESSIONS/_VIDEOS/CrocsBarLogo.mp4" autoplay muted loop playsinline style="display:block;" aria-label="CrocsBarLogo"></video>
+      <!-- <img src="./_EXPRESSIONS/_PICTURES/Crocs.webp" style="border-radius: 40px;" alt="Cocktails at Crocs Sunset Sports Bar"> -->
+      <div>Croctoberfest GOAL</span></div>
+    </a>
+
+    <nav>
+      <ul>
+        <li><a href="https://www.pulseworld.net/test#home">Home</a></li>
+        <li><a href="https://www.pulseworld.net/test3">Get Ticket</a></li>
+        <li><a href="https://croctoberfestbelize.com/event-schedule/">Event Schedule</a></li>
+        <li><a href="https://croctoberfestbelize.com/our-goal/">Goal</a></li>
+        <li><a href="https://www.pulseworld.net/test7">Venue</a></li>
+        <li><a href="https://www.pulseworld.net/test5">Artists</a></li>
+        <li><a href="https://www.pulseworld.net/test6">Contact Us</a></li>
+        <li><a href="https://www.pulseworld.net/test8" class="active-link">Become a Sponsor</a></li>
+      </ul>
+    </nav>
+
+    <a href="https://croctoberfestbelize.com/become-a-sponsor/" class="btn btn-primary">Sponsor Croctoberfest →</a>
+  </header>
+
+  <!-- Hero -->
+  <section class="goal-hero">
+    <div class="hero-inner">
+      <span class="eyebrow">OUR GOAL • COMMUNITY FIRST</span>
+      <h1>Help Unlock <span>FREE General Admission</span></h1>
+      <p>
+        Croctoberfest 2026 was created to be a festival for the entire community — a celebration of music, culture, art, food, and family that everyone can enjoy.
+      </p>
+      <p style="color: var(--text-muted); font-size: 0.96rem;">
+        Our goal is to raise <strong style="color: var(--sunset-gold);">$125,000 BZD</strong> in sponsorship support so every milestone drops the price of admission — all the way to <strong style="color: var(--tropical-teal);">FREE General Admission</strong> for residents and visitors while still backing Belizean artists, cultural performers, family fun, and local growth.
+      </p>
+
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px;">
+        <a href="#progress" class="btn btn-primary">Watch the Goal Rise</a>
+        <a href="https://croctoberfestbelize.com/become-a-sponsor/" class="btn btn-outline">Become a Sponsor</a>
+        <a href="https://croctoberfestbelize.com/buy-ticket/" class="btn btn-outline">Get Tickets</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Thermometer & Milestones -->
+  <section id="progress">
+    <div class="section-head">
+      <span>OUR PROGRESS</span>
+      <h2>Every Milestone Lowers Admission</h2>
+      <p>Sponsorship support moves the goal closer to $125,000 BZD so the whole island can celebrate together.</p>
+    </div>
+
+    <div class="thermometer-card">
+      <div class="thermo-top">
+        <div>
+          <div class="raised-big" id="raisedDisplay">$0 BZD</div>
+          <div class="target-sub">raised of <strong style="color: var(--text-main);">$125,000 BZD</strong> sponsorship goal</div>
+        </div>
+        <div class="pct-pill" id="pctBadge">0% OF THE WAY</div>
+      </div>
+
+      <div class="bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="125000" aria-valuenow="0">
+        <div class="bar-fill" id="barFill"></div>
+      </div>
+
+      <div class="status-line">
+        <span id="statusText">We're <strong>0%</strong> of the way to FREE General Admission. Help us get there.</span>
+        <span id="admissionStatus" style="color: var(--sunset-gold); font-weight: 700;">Current Tier: Sponsorship Drive Active</span>
+      </div>
+
+      <div class="sim-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:0.88rem;color:var(--sunset-gold);">Preview Sponsorship Impact:</strong>
+          <span style="font-size:0.8rem;color:var(--text-muted);">Test how milestone totals unlock admission drops</span>
+        </div>
+        <div class="sim-controls">
+          <button class="sim-btn" onclick="setRaised(0)">Reset ($0)</button>
+          <button class="sim-btn" onclick="setRaised(31250)">25% ($31,250)</button>
+          <button class="sim-btn" onclick="setRaised(62500)">50% ($62,500)</button>
+          <button class="sim-btn" onclick="setRaised(93750)">75% ($93,750)</button>
+          <button class="sim-btn" onclick="setRaised(125000)">100% FREE ($125,000)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="milestones-grid" id="milestonesGrid"></div>
+
+    <!-- Community Gratitude & Sponsor CTA -->
+    <div class="cta-box">
+      <div style="max-width: 720px;">
+        <span class="eyebrow">BECOME A SPONSOR</span>
+        <h3 style="font-size: 1.75rem; margin-bottom: 8px;">🐊 🎶 🌴 🍻 Make Admission Free for Everyone</h3>
+        <p style="color: #cbd5e1; font-size: 0.94rem; margin: 0;">
+          Thank you to every sponsor, supporter, and community member helping make this vision a reality. Without our sponsors, General Admission couldn't drop — or unlock completely FREE entry for the community.
+        </p>
+      </div>
+      <a href="https://croctoberfestbelize.com/become-a-sponsor/" class="btn btn-primary" style="padding: 13px 22px;">Sponsor Croctoberfest →</a>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer>
+    <p style="font-weight: 700; color: var(--text-main); margin-bottom: 6px;">Croctoberfest Belize</p>
+    <p style="margin-bottom: 12px;">© 2026 Croctoberfest Belize · Ambergris Caye · All rights reserved</p>
+    <div class="footer-links">
+      <a href="https://croctoberfestbelize.com/event-schedule/">Schedule</a>
+      <a href="https://www.pulseworld.net/test5">About Artists</a>
+      <a href="https://www.pulseworld.net/test3">Booking</a>
+      <a href="https://croctoberfestbelize.com/terms-and-conditions/">Terms &amp; Conditions</a>
+      <a href="https://croctoberfestbelize.com/privacy-policy/">Privacy Policy</a>
+      <a href="https://www.facebook.com/share/1GWTQAQwye/">Facebook</a>
+      <a href="https://www.instagram.com/croctoberfestbelize/">Instagram</a>
+    </div>
+  </footer>
+
+  <script>
+    const GOAL = 125000;
+    const milestones = [
+      { pct: 25, amount: 31250, title: "Tickets Reduced", desc: "$31,250 BZD raised · first price drop unlocked" },
+      { pct: 50, amount: 62500, title: "Halfway There", desc: "$62,500 BZD raised · admission lowered again" },
+      { pct: 75, amount: 93750, title: "Almost Free", desc: "$93,750 BZD raised · lowest ticket price yet" },
+      { pct: 100, amount: 125000, title: "🎉 FREE General Admission", desc: "$125,000 BZD raised · open to everyone, free of charge" }
+    ];
+
+    function setRaised(val) {
+      const clamped = Math.max(0, Math.min(GOAL, Number(val) || 0));
+      const pct = Math.round((clamped / GOAL) * 100);
+
+      document.getElementById("raisedDisplay").textContent = `$${clamped.toLocaleString()} BZD`;
+      document.getElementById("pctBadge").textContent = `${pct}% OF THE WAY`;
+      document.getElementById("barFill").style.width = `${pct}%`;
+
+      const bar = document.querySelector(".bar-track");
+      if (bar) bar.setAttribute("aria-valuenow", String(clamped));
+
+      document.getElementById("statusText").innerHTML =
+        `We're <strong>${pct}%</strong> of the way to FREE General Admission. Help us get there.`;
+
+      let tierMsg = "Sponsorship Drive Active";
+      if (pct >= 100) tierMsg = "🎉 100% Unlocked: FREE General Admission!";
+      else if (pct >= 75) tierMsg = "75% Unlocked: Lowest Ticket Price Yet";
+      else if (pct >= 50) tierMsg = "50% Unlocked: Admission Lowered Again";
+      else if (pct >= 25) tierMsg = "25% Unlocked: First Price Drop Live";
+      document.getElementById("admissionStatus").textContent = tierMsg;
+
+      renderMilestones(clamped);
+    }
+
+    function renderMilestones(currentAmount) {
+      const grid = document.getElementById("milestonesGrid");
+      grid.innerHTML = milestones.map(m => {
+        const unlocked = currentAmount >= m.amount;
+        return `
+          <article class="milestone-card ${unlocked ? "unlocked" : ""}">
+            <div class="pct-label">${m.pct}%</div>
+            <h3>${m.title}</h3>
+            <p>${m.desc}</p>
+            <div style="margin-top:12px;font-size:0.78rem;font-weight:700;color:${unlocked ? "var(--tropical-teal)" : "var(--text-muted)"};">
+              ${unlocked ? "✓ MILESTONE UNLOCKED" : "UPCOMING MILESTONE"}
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    setRaised(0);
+  </script>
+</body>
+</html>
