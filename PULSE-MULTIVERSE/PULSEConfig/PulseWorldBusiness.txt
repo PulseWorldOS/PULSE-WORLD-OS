@@ -479,8 +479,11 @@
   <div id="media-wrapper2"class="media-wrapper2">
     <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldEntrance"></video>
   </div>
+  <div id="media-wrapper4"class="media-wrapper4">
+    <video id="realm2Video" src="./_EXPRESSIONS/_VIDEOS/PulseWorldRealm" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldRealm"></video>
+  </div>
   <div id="media-wrapper3"class="media-wrapper3">
-    <video id="realmVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldRealm" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldRealm"></video>
+    <video id="realmVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldRealmChange" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldRealm2"></video>
   </div>
   <button id="stairsBtn" aria-label="Pulse Stairs" role="button">Pulse Stairs Left</button>
   <button id="stairsBtn2" aria-label="Pulse Stairs" role="button">Pulse Stairs Right</button>
@@ -526,8 +529,11 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const talk2 = document.getElementById("pulsepal-talk");
   const mediaWrapper = document.getElementById("media-wrapper");
   const mediaWrapper2 = document.getElementById("media-wrapper2");
+  const mediaWrapper3 = document.getElementById("media-wrapper3");
+  const mediaWrapper4 = document.getElementById("media-wrapper4");
   const stairsVideo = document.getElementById("stairsVideo");
   const realmVideo = document.getElementById("realmVideo");
+  const realmVideo2 = document.getElementById("realmVideo2");
   const stairsBtn2 = document.getElementById("stairsBtn2");
   const realmBtn = document.getElementById("realmBtn");
   const stairsBtn = document.getElementById("stairsBtn");
@@ -614,6 +620,13 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     realmVideo.style.display = "block";
     realmVideo.currentTime = 0;
     realmVideo.play();
+    setTimeout(() => {
+      mediaWrapper4.style.opacity = "1";
+      realmVideo2.style.opacity = "1";
+      realmVideo2.style.display = "block";
+      realmVideo2.currentTime = 0;
+      realmVideo2.play();
+    }, 5200);
   };
 
   function pulsepalSpeak(message) {
