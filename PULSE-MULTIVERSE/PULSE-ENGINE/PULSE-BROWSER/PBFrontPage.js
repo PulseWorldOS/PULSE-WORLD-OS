@@ -6618,7 +6618,7 @@ async function pbRenderCacheList2() {
     if (!ServiceWorkerOnline) {
       pausedoffline = `(<font color="#FF8844">In Statis</font>)`;
     } else {
-      pausedoffline = `(CPU)`;
+      pausedoffline = `(P-CPU)`;
     }
 
     li.innerHTML = `
@@ -6704,7 +6704,7 @@ async function pbRenderCacheList2() {
         <div style="margin-left: -5px;margin-right: 10px; padding:8px; border-radius:8px;
                   background:rgba(0,255,255,0.08); color:#0FF; font-size:12px;">
 
-        <strong><font color="#FFF">PulseWorld Realms (RAM) [<font color=${percentColor3}>${WeLocalMemoryLayerMB} MB</font>]</font></strong><br><br>
+        <strong><font color="#FFF">PulseWorld Realms (P-RAM) [<font color=${percentColor3}>${WeLocalMemoryLayerMB} MB</font>]</font></strong><br><br>
         
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
@@ -7110,7 +7110,7 @@ async function pbRenderStorageStats2(history) {
     <div style="margin: 8px 20px; padding:8px; border-radius:8px;
                 background:rgba(0,255,255,0.08); color:#0FF; font-size:12px;">
 
-      <strong><font color="#FF8844">PulseBrowser OS (RAM)</font> [<font color=${percentColor3}>${MyLocalMemoryLayerMB} MB</font>]</strong><br><br>
+      <strong><font color="#FF8844">PulseBrowser OS (P-RAM)</font> [<font color=${percentColor3}>${MyLocalMemoryLayerMB} MB</font>]</strong><br><br>
 
       <div style="display:flex; gap:10px;">
 
