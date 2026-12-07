@@ -12039,11 +12039,11 @@ if (CompanionConsoleSend) {
           texturl = match[0];
         }
         console.log(texturl);
-        await askLocalModelWithLiveWeb(texturl);
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
+        await askLocalModelWithLiveWeb(texturl);
       } else if (text.includes("bunker scan")) {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-        askLocalModelWithLiveWeb();
+        await askLocalModelWithLiveWeb();
       } else {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       }

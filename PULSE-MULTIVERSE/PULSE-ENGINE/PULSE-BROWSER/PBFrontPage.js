@@ -4733,8 +4733,8 @@ if (CompanionConsoleSend) {
           texturl = match[0];
         }
         console.log(texturl);
-        await askLocalModelWithLiveWeb(texturl);
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
+        await askLocalModelWithLiveWeb(texturl);
       } else if (text.includes("bunker scan")) {
         // Run ONLY askLocalModelWithLiveWeb() and return immediately so execution NEVER falls through
         // into aiSession.prompt(bridgedOrder) (which lacked page stats and only echoed Security Nano's ports!)
