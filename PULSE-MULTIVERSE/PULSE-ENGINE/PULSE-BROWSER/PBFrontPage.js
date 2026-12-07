@@ -11473,8 +11473,8 @@ function CheckBackTab() {
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
-  if (PulseFrame) {
-    PulseFrame.addEventListener("load", () => {
+  if (PulseFrameB) {
+    PulseFrameB.addEventListener("load", () => {
       FillRealms();
     });
   }
