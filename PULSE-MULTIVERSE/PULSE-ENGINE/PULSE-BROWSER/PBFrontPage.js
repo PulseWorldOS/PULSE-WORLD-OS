@@ -6415,11 +6415,7 @@ async function CheckEarnState() {
 
   earnerwalletpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-    if (PulseBrowserOSFrame.style.display === "none") {
-      PulseBrowserOSFrame.style.display = "block";
-    } else {
-      PulseBrowserOSFrame.style.display = "none";
-    }
+    PulseBrowserOSFrame.style.display = "block";
   };
 
   pbPulseEarn.onclick = async () => {
