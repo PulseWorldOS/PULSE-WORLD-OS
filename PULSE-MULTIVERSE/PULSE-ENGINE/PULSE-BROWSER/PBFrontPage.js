@@ -2362,8 +2362,8 @@ async function runLocalAI() {
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     swSize = await getSWSize();
     aiswSize = await getSWAISize();
-    aisw2Size = await getSWAI2Size();
-    aisw3Size = await getSWAI3Size();
+    // aisw2Size = await getSWAI2Size();
+    // aisw3Size = await getSWAI3Size();
     aisw4Size = await getSWAI4Size();
     aiSize = await getAISize();
     higherAISize = await getHigherAISize();
@@ -4787,8 +4787,8 @@ if (CompanionConsoleSend) {
       }, 300);
       swSize = await getSWSize();
       aiswSize = await getSWAISize();
-      aisw2Size = await getSWAI2Size();
-      aisw3Size = await getSWAI3Size();
+      // aisw2Size = await getSWAI2Size();
+      // aisw3Size = await getSWAI3Size();
       aisw4Size = await getSWAI4Size();
       aiSize = await getAISize();
       higherAISize = await getHigherAISize();
@@ -6874,8 +6874,8 @@ async function pbRenderStorageStats2(history) {
   const localQuota = estimate.quota || 1;
   swSize = await getSWSize();
   aiswSize = await getSWAISize();
-  aisw2Size = await getSWAI2Size();
-  aisw3Size = await getSWAI3Size();
+  // aisw2Size = await getSWAI2Size();
+  // aisw3Size = await getSWAI3Size();
   aisw4Size = await getSWAI4Size();
   aiSize = await getAISize();
   higherAISize = await getHigherAISize();
