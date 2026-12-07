@@ -283,7 +283,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     }
     return null;
   }
-  
+
   // Create dynamic Pulse iframes cleanly and keep global references synced
   spawnPulseFrames("pulse-frame-container", 500);
 
