@@ -11022,8 +11022,8 @@ function startHigherThinkingWatch() {
 
     // 1. Check durable reply mailbox in case PB_HIGHER_REPLY push arrived while hidden/reloading
     try {
-      const reply = chrome.storage.local.get(["higherLastReply"]);
-      const deliver = chrome.storage.local.get(["higherLastDeliveredReplyId"]);
+      const reply = PulsesafeStorageGet(["higherLastReply"]);
+      const deliver = PulsesafeStorageGet(["higherLastDeliveredReplyId"]);
       const last = reply.higherLastReply;
       if (last && last.id != null && last.id !== deliver.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
         if (!last.ts || last.ts >= higherThinkingStartedAt - 5000) {
