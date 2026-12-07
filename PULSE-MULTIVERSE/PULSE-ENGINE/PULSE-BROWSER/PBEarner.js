@@ -2,20 +2,21 @@
  * Neurolov API + WebGPU Example
  */
 
+// TEST ONLY
+const JWT =
+  "eyJhbGciOiJFUzI1NiIsImtpZCI6Ijc5NTM0YTUyLTdmM2EtNDQ0Ni1hMWZmLWZjMzllZWIzNzgxNyIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2prdXBzb3Jkbm1mdHNoeGR6bWRlLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiI2MjIxMGI0My1iNTg2LTQ5Y2QtYWJhMy05MGMxNTMzYzRiZjYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzk2Njc0NDcwLCJpYXQiOjE3OTY2NzA4NzAsImVtYWlsIjoiYWxkd3luZm94MTAxQGdtYWlsLmNvbSIsInBob25lIjoiIiwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiZW1haWwiLCJwcm92aWRlcnMiOlsiZW1haWwiXX0sInVzZXJfbWV0YWRhdGEiOnsiZW1haWwiOiJhbGR3eW5mb3gxMDFAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInBob25lX3ZlcmlmaWVkIjpmYWxzZSwic3ViIjoiNjIyMTBiNDMtYjU4Ni00OWNkLWFiYTMtOTBjMTUzM2M0YmY2In0sInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoicGFzc3dvcmQiLCJ0aW1lc3RhbXAiOjE3OTY2NzA4NzB9XSwic2Vzc2lvbl9pZCI6ImU0MTRiZGRjLWQ4YmMtNDlmYS04ZjQ2LTg2ZjI2ZGY5ZDA4YyIsImlzX2Fub255bW91cyI6ZmFsc2V9.VZ1lazS0NvSZFKazHCBIn_zDLZxolKo7FXXNkKivpiezCM2BiW7CKzPWu2asknd3ke-yJswxT2zJOyWhhmnD6A";
+
 const NEUROLOV_API_URL =
   "https://neurolov.com/profile-dashboard";
 
-/**
- * Fetch user dashboard
- */
-async function fetchProfileDashboard(jwt) {
+async function fetchProfileDashboard() {
   try {
     const response = await fetch(
       NEUROLOV_API_URL,
       {
         method: "GET",
         headers: {
-          Authorization: `Bearer ${jwt}`,
+          Authorization: `Bearer ${JWT}`,
           "Content-Type": "application/json"
         }
       }
@@ -45,9 +46,6 @@ async function fetchProfileDashboard(jwt) {
   }
 }
 
-/**
- * Convert user data into GPU-friendly format
- */
 function prepareUserData(data) {
   const user = data?.user || {};
 
@@ -59,31 +57,10 @@ function prepareUserData(data) {
   ]);
 }
 
-/**
- * Upload data to GPU
- */
-async function runWebGPUCompute(inputData) {
-  if (!navigator.gpu) {
-    throw new Error(
-      "WebGPU is not supported."
-    );
-  }
-
-  const adapter =
-    await navigator.gpu.requestAdapter();
-
-  if (!adapter) {
-    throw new Error(
-      "GPU adapter unavailable."
-    );
-  }
-
-  const device =
-    await adapter.requestDevice();
-
-  const gpuBuffer =
+async function createGPUBuffer(device, data) {
+  const buffer =
     device.createBuffer({
-      size: inputData.byteLength,
+      size: data.byteLength,
       usage:
         GPUBufferUsage.STORAGE |
         GPUBufferUsage.COPY_DST |
@@ -92,36 +69,47 @@ async function runWebGPUCompute(inputData) {
     });
 
   new Float32Array(
-    gpuBuffer.getMappedRange()
-  ).set(inputData);
+    buffer.getMappedRange()
+  ).set(data);
 
-  gpuBuffer.unmap();
+  buffer.unmap();
 
-  console.log(
-    "Data uploaded to GPU:",
-    inputData
-  );
-
-  return {
-    device,
-    gpuBuffer
-  };
+  return buffer;
 }
 
-/**
- * Example compute shader
- */
+async function initializeWebGPU() {
+  if (!navigator.gpu) {
+    throw new Error(
+      "WebGPU not supported."
+    );
+  }
+
+  const adapter =
+    await navigator.gpu.requestAdapter();
+
+  if (!adapter) {
+    throw new Error(
+      "No GPU adapter available."
+    );
+  }
+
+  const device =
+    await adapter.requestDevice();
+
+  return device;
+}
+
 function createComputePipeline(device) {
   const shaderModule =
     device.createShaderModule({
       code: `
         @group(0) @binding(0)
-        var<storage, read_write> data : array<f32>;
+        var<storage, read_write> data: array<f32>;
 
         @compute @workgroup_size(64)
         fn processData(
           @builtin(global_invocation_id)
-          id : vec3<u32>
+          id: vec3<u32>
         ) {
           let index = id.x;
 
@@ -141,9 +129,6 @@ function createComputePipeline(device) {
   });
 }
 
-/**
- * Run compute workload
- */
 async function executeCompute(
   device,
   pipeline,
@@ -163,11 +148,11 @@ async function executeCompute(
       ]
     });
 
-  const commandEncoder =
+  const encoder =
     device.createCommandEncoder();
 
   const pass =
-    commandEncoder.beginComputePass();
+    encoder.beginComputePass();
 
   pass.setPipeline(pipeline);
   pass.setBindGroup(0, bindGroup);
@@ -177,40 +162,41 @@ async function executeCompute(
   pass.end();
 
   device.queue.submit([
-    commandEncoder.finish()
+    encoder.finish()
   ]);
+
+  await device.queue.onSubmittedWorkDone();
+
+  console.log(
+    "GPU compute completed."
+  );
 }
 
-/**
- * Main
- */
-(async () => {
+async function main() {
   try {
-    const jwt =
-      localStorage.getItem(
-        "neurolov_token"
-      );
-
-    if (!jwt) {
-      throw new Error(
-        "Missing Neurolov JWT token."
-      );
-    }
-
     const dashboard =
-      await fetchProfileDashboard(jwt);
+      await fetchProfileDashboard();
 
-    if (!dashboard) return;
+    if (!dashboard) {
+      return;
+    }
 
     const gpuData =
       prepareUserData(dashboard);
 
-    const {
-      device,
-      gpuBuffer
-    } = await runWebGPUCompute(
+    console.log(
+      "Prepared GPU Data:",
       gpuData
     );
+
+    const device =
+      await initializeWebGPU();
+
+    const gpuBuffer =
+      await createGPUBuffer(
+        device,
+        gpuData
+      );
 
     const pipeline =
       createComputePipeline(device);
@@ -222,9 +208,14 @@ async function executeCompute(
     );
 
     console.log(
-      "WebGPU compute completed."
+      "Neurolov processing complete."
     );
-  } catch (err) {
-    console.error(err);
+  } catch (error) {
+    console.error(
+      "Application error:",
+      error
+    );
   }
-})();
+}
+
+main();
