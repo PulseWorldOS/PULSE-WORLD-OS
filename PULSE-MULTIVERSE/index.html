@@ -12033,11 +12033,11 @@ if (CompanionConsoleSend) {
         // Matches URLs with or without http/https (e.g., crocsbar.com, https://crocsbar.com)
         const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
         const match = text.match(urlRegex);
-
+        let texturl = text;
         if (match) {
-          const texturl = match[0]; // Extract the matched URL string
-          askLocalModelWithLiveWeb(texturl);
+          texturl = match[0];
         }
+        askLocalModelWithLiveWeb(texturl);
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       } else if (text.includes("bunker scan")) {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
