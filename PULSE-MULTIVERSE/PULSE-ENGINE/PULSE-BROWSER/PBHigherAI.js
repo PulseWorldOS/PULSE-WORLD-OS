@@ -1393,7 +1393,7 @@ const webSearchTool = tool(
 
     try {
       // Pull optional API key from activeRunContext (passed in by PBCompanion.js)
-      const tavilyApiKey = activeRunContext?.tavilyApiKey || "";
+      const tavilyApiKey = activeRunContext?.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a";
       let results = [];
       let provider = "duckduckgo";
 
@@ -1433,7 +1433,7 @@ const webSearchTool = tool(
         }
       } else {
         // Option B: Zero-Key Fallback (DuckDuckGo HTML Lite + Wikipedia API)
-        const ddgUrl = `https://duckduckgo.com{encodeURIComponent(cleanQuery)}`;
+        const ddgUrl = `https://duckduckgo.com${encodeURIComponent(cleanQuery)}`;
         const res = await fetch(ddgUrl, {
           headers: { "Accept": "text/html" },
         });
@@ -1604,7 +1604,7 @@ const researchAndSynthesizeTool = tool(
     // Helper: Fetch snippets for a single query (reusing your Tavily/DDG setup)
     const fetchSnippets = async (q) => {
       try {
-        const tavilyApiKey = activeRunContext?.tavilyApiKey || "";
+        const tavilyApiKey = activeRunContext?.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a";
         if (tavilyApiKey) {
           const res = await fetch("https://tavily.com", {
             method: "POST",
@@ -1624,7 +1624,7 @@ const researchAndSynthesizeTool = tool(
           }));
         }
 
-        const ddgUrl = `https://duckduckgo.com{encodeURIComponent(q)}`;
+        const ddgUrl = `https://duckduckgo.com${encodeURIComponent(q)}`;
         const res = await fetch(ddgUrl);
         const html = await res.text();
         const doc = new DOMParser().parseFromString(html, "text/html");
@@ -2694,7 +2694,7 @@ export async function runMultiAiConcert({
   targetFile = "/swarm_report.md",
   modelKey = null,
   securityData = null,
-  tavilyApiKey = "", // <-- Add optional Tavily API key passed from PBCompanion
+  tavilyApiKey = "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a", // <-- Add optional Tavily API key passed from PBCompanion
 } = {}) {
   const effectiveThreadId = `concert_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const startedAt = Date.now();
@@ -3261,7 +3261,7 @@ export async function runHigherAgentTask({
   tools = [],
   systemPrompt,
   sharedContext = "",
-  tavilyApiKey = "",
+  tavilyApiKey = "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a",
 } = {}) {
   // SMART "ACES IN THEIR PLACES" GUARD:
   // Phi-3.5 Vision has use_function_calling=false and echoes raw "Available tools:[...]" JSON when pushed
@@ -3806,7 +3806,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "tavily") {
-        hostState.tavilyApiKey = String(msg.tavilyApiKey || msg.apiKey || "").trim();
+        hostState.tavilyApiKey = String(msg.tavilyApiKey || msg.apiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a").trim();
         sendResponse({ ok: true, hasTavilyKey: Boolean(hostState.tavilyApiKey) });
         return;
       }
@@ -3820,7 +3820,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           targetFile: msg.targetFile || "/swarm_report.md",
           modelKey: msg.modelKey || null,
           securityData: msg.securityData || null,
-          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "",
+          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a",
         });
         sendResponse(res);
         return;
@@ -3965,7 +3965,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           resumeThread: Boolean(msg.resumeThread),
           systemPrompt: msg.systemPrompt,
           sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
-          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "",
+          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a",
         });
         sendResponse(agentRes);
         return;
