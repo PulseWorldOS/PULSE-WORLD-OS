@@ -6294,6 +6294,11 @@ async function CheckEarnState() {
   EarnHidden = Vis.EarningInVisible ?? false;
   console.log("Earn State:", EarnHidden);
   if (!EarnHidden) {
+    setTimeout(() => {
+      PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+      PulseBrowserOSFrame.style.display = "block";
+      PulseBrowserOSFrame.style.opacity = "1";
+    }, 10000);
     securityinnerpanel = document.getElementById("security-inner-panel");
     if (securityinnerpanel) {
       securityinnerpanel.style.opacity = "0";
@@ -6360,6 +6365,11 @@ async function CheckEarnState() {
     }, 1000);
     
   } else {
+    setTimeout(() => {
+      PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+      PulseBrowserOSFrame.style.display = "block";
+      PulseBrowserOSFrame.style.opacity = "1";
+    }, 10000);
     setTimeout(showDynamicEarnerFrames, 2000);
     if (earnerenginepanel) earnerenginepanel.style.opacity = "0.35";
     // ——— Turn OFF (restore original) ———
@@ -6413,12 +6423,6 @@ async function CheckEarnState() {
       }
     };
   }
-
-  setTimeout(() => {
-    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-    PulseBrowserOSFrame.style.display = "block";
-    PulseBrowserOSFrame.style.opacity = "1";
-  }, 10000);
 
   earnerwalletpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
