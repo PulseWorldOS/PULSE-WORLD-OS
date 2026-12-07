@@ -6456,7 +6456,7 @@ async function CheckEarnState() {
         PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
         PulseBrowserOSFrame.style.display = "block";
         PulseBrowserOSFrame.style.opacity = "1";
-      }, 5000);
+      }, 7000);
       securityinnerpanel = document.getElementById("security-inner-panel");
       if (securityinnerpanel) {
         securityinnerpanel.style.opacity = "0";
