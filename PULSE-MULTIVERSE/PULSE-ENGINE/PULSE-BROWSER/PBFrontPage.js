@@ -11374,110 +11374,200 @@ function CheckBackTab() {
     }
   });
 
-  function FillRealms() {
-    PulseFrame = document.getElementById("PulseEarnerFrame");
-    let frameUrl;
-    try {
-      frameUrl = new URL(PulseFrame.src);
-    } catch (e) {
-      console.warn("Invalid PulseFrame src:", PulseFrame.src);
-      return;
-    }
+  // function FillRealms() {
+  //   PulseFrame = document.getElementById("PulseEarnerFrame");
+  //   let frameUrl;
+  //   try {
+  //     frameUrl = new URL(PulseFrame.src);
+  //   } catch (e) {
+  //     console.warn("Invalid PulseFrame src:", PulseFrame.src);
+  //     return;
+  //   }
 
-    let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+  //   let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
-    PulseBrowserRealm ??= {};
-    let targetRealm = PulseBrowserRealm[realmKey] ??= {};
-    PulseFrame = document.getElementById("PulseEarnerFrame");
+  //   PulseBrowserRealm ??= {};
+  //   let targetRealm = PulseBrowserRealm[realmKey] ??= {};
+  //   PulseFrame = document.getElementById("PulseEarnerFrame");
 
-    PulseFrame.contentWindow.postMessage(
-      {
-        type: "FILL_PULSE_REALM",
-        realm: targetRealm
-      },
-      frameUrl.origin
-    );
+  //   PulseFrame.contentWindow.postMessage(
+  //     {
+  //       type: "FILL_PULSE_REALM",
+  //       realm: targetRealm
+  //     },
+  //     frameUrl.origin
+  //   );
 
-    PulseFrameA = document.getElementById("PulseEarner2Frame");
+  //   PulseFrameA = document.getElementById("PulseEarner2Frame");
 
-    try {
-      frameUrl = new URL(PulseFrameA.src);
-    } catch (e) {
-      console.warn("Invalid PulseFrameA src:", PulseFrameA.src);
-      return;
-    }
+  //   try {
+  //     frameUrl = new URL(PulseFrameA.src);
+  //   } catch (e) {
+  //     console.warn("Invalid PulseFrameA src:", PulseFrameA.src);
+  //     return;
+  //   }
 
-    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+  //   realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
-    PulseIdentityRealm ??= {};
-    targetRealm = PulseIdentityRealm[realmKey] ??= {};
-    PulseFrameA = document.getElementById("PulseEarner2Frame");
+  //   PulseIdentityRealm ??= {};
+  //   targetRealm = PulseIdentityRealm[realmKey] ??= {};
+  //   PulseFrameA = document.getElementById("PulseEarner2Frame");
 
-    PulseFrameA.contentWindow.postMessage(
-      {
-        type: "FILL_PULSE_REALM",
-        realm: targetRealm
-      },
-      frameUrl.origin
-    );
+  //   PulseFrameA.contentWindow.postMessage(
+  //     {
+  //       type: "FILL_PULSE_REALM",
+  //       realm: targetRealm
+  //     },
+  //     frameUrl.origin
+  //   );
 
-    PulseFrameB = document.getElementById("PulseEarner3Frame");
+  //   PulseFrameB = document.getElementById("PulseEarner3Frame");
 
-    try {
-      frameUrl = new URL(PulseFrameB.src);
-    } catch (e) {
-      console.warn("Invalid PulseFrameB src:", PulseFrameB.src);
-      return;
-    }
+  //   try {
+  //     frameUrl = new URL(PulseFrameB.src);
+  //   } catch (e) {
+  //     console.warn("Invalid PulseFrameB src:", PulseFrameB.src);
+  //     return;
+  //   }
 
-    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+  //   realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
 
-    PulseBusinessRealm ??= {};
-    targetRealm = PulseBusinessRealm[realmKey] ??= {};
-    PulseFrameB = document.getElementById("PulseEarner3Frame");
+  //   PulseBusinessRealm ??= {};
+  //   targetRealm = PulseBusinessRealm[realmKey] ??= {};
+  //   PulseFrameB = document.getElementById("PulseEarner3Frame");
 
-    PulseFrameB.contentWindow.postMessage(
-      {
-        type: "FILL_PULSE_REALM",
-        realm: targetRealm
-      },
-      frameUrl.origin
-    );
-
-    // realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-    // PulseBrowserRealm ??= {};
-    // targetRealm = PulseBrowserRealm[realmKey] ??= {};
-    // PulseFrame = document.getElementById("PulseEarnerFrame");
-
-    // PulseFrame.contentWindow.postMessage(
-    //   {
-    //     type: "FILL_PULSE_REALM",
-    //     realm: targetRealm
-    //   },
-    //   frameUrl.origin
-    // );
-
-    // Clone DOM safely
-    const clone = document.documentElement.cloneNode(true);
-    ["audio", "iframe"].forEach(tag =>
-      clone.querySelectorAll(tag).forEach(el => el.remove())
-    );
+  //   PulseFrameB.contentWindow.postMessage(
+  //     {
+  //       type: "FILL_PULSE_REALM",
+  //       realm: targetRealm
+  //     },
+  //     frameUrl.origin
+  //   );
+  //   // Clone DOM safely
+  //   const clone = document.documentElement.cloneNode(true);
+  //   ["audio", "iframe"].forEach(tag =>
+  //     clone.querySelectorAll(tag).forEach(el => el.remove())
+  //   );
     
-    // 4. Send the safely cloned domain slice back to the exact extension that asked
-    PulseFrame.contentWindow.postMessage(
-      {
-        type: "PULSE_PROJECTION_DISPLAY",
-        realm: clone.innerHTML
-      },
-      frameUrl.origin
-    );
+  //   // 4. Send the safely cloned domain slice back to the exact extension that asked
+  //   PulseFrame.contentWindow.postMessage(
+  //     {
+  //       type: "PULSE_PROJECTION_DISPLAY",
+  //       realm: clone.innerHTML
+  //     },
+  //     frameUrl.origin
+  //   );
+  // }
+
+  async function syncAllPulseRealmsAndProjection(maxRetries = 5, delayMs = 300) {
+    // Ensure global realm containers exist
+    PulseBrowserRealm ??= {};
+    PulseIdentityRealm ??= {};
+    PulseBusinessRealm ??= {};
+
+    // Reusable helper that retries independently for a single frame
+    async function sendRealmToFrame(frameId, realmContainer) {
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const frame = document.getElementById(frameId);
+          if (!frame || !frame.src) {
+            throw new Error(`${frameId} not ready or missing src`);
+          }
+
+          const frameUrl = new URL(frame.src);
+          const realmKey =
+            REALM_MAP[frameUrl.hostname] ||
+            frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+          const targetRealm = (realmContainer[realmKey] ??= {});
+
+          if (!frame.contentWindow) {
+            throw new Error(`${frameId} contentWindow is not available`);
+          }
+
+          frame.contentWindow.postMessage(
+            {
+              type: "FILL_PULSE_REALM",
+              realm: targetRealm,
+            },
+            frameUrl.origin
+          );
+
+          // Return frame & URL on success so they can be reused if needed
+          return { frame, frameUrl };
+        } catch (err) {
+          console.warn(
+            `[${frameId}] Attempt ${attempt}/${maxRetries} failed:`,
+            err.message
+          );
+
+          if (attempt === maxRetries) {
+            console.error(`[${frameId}] Max retries reached. Giving up.`);
+            return null;
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+    }
+
+    // 1. Send all 3 realms in parallel (each retries independently on its own src/URL errors)
+    const [primaryFrameResult] = await Promise.all([
+      sendRealmToFrame("PulseEarnerFrame", PulseBrowserRealm),
+      sendRealmToFrame("PulseEarner2Frame", PulseIdentityRealm),
+      sendRealmToFrame("PulseEarner3Frame", PulseBusinessRealm),
+    ]);
+
+    // 2. Send DOM Projection to PulseEarnerFrame (with its own retry loop)
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const target =
+          primaryFrameResult ||
+          (() => {
+            const frame = document.getElementById("PulseEarnerFrame");
+            if (!frame || !frame.src) throw new Error("PulseEarnerFrame missing src");
+            return { frame, frameUrl: new URL(frame.src) };
+          })();
+
+        if (!target.frame.contentWindow) {
+          throw new Error("PulseEarnerFrame contentWindow not available");
+        }
+
+        // Clone DOM safely
+        const clone = document.documentElement.cloneNode(true);
+        ["audio", "iframe"].forEach((tag) =>
+          clone.querySelectorAll(tag).forEach((el) => el.remove())
+        );
+
+        target.frame.contentWindow.postMessage(
+          {
+            type: "PULSE_PROJECTION_DISPLAY",
+            realm: clone.innerHTML,
+          },
+          target.frameUrl.origin // Uses PulseEarnerFrame's own origin
+        );
+
+        break; // Success
+      } catch (err) {
+        console.warn(
+          `[PULSE_PROJECTION_DISPLAY] Attempt ${attempt}/${maxRetries} failed:`,
+          err.message
+        );
+
+        if (attempt === maxRetries) {
+          console.error("[PULSE_PROJECTION_DISPLAY] Max retries reached.");
+          break;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
   if (PulseFrame) {
     PulseFrame.addEventListener("load", () => {
-      FillRealms();
+      syncAllPulseRealmsAndProjection();
     });
   }
 
