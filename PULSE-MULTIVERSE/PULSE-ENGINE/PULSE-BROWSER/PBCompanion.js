@@ -2045,36 +2045,38 @@ function getHigherEngine() {
   return higherEnginePromise;
 }
 
-const higherInitStoragePromise = new Promise((resolve) => {
+const higherInitStoragePromise = (async () => {
   try {
     if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      const enabled = chrome.storage.local.get(["higherEnabled"]);
-      const disabled = chrome.storage.local.get(["higherUserDisabled"]);
-      const active = chrome.storage.local.get(["higherActiveModelKey"]);
-      if (!chrome.runtime?.lastError && res) {
-        if (enabled.higherEnabled) higherEnabled = true;
-        if (disabled.higherUserDisabled) higherUserDisabled = true;
-        if (active.higherActiveModelKey && HIGHER_MODELS[active.higherActiveModelKey]) {
-          higherActiveModelKey = active.higherActiveModelKey;
+      const res = await chrome.storage.local.get([
+        "higherEnabled",
+        "higherUserDisabled",
+        "higherActiveModelKey"
+      ]);
+
+      if (res) {
+        if (res.higherEnabled) higherEnabled = true;
+        if (res.higherUserDisabled) higherUserDisabled = true;
+        if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
+          higherActiveModelKey = res.higherActiveModelKey;
         }
       }
-      resolve();
-    } else {
-      // Prevents the promise from hanging if running on a normal web page or offscreen doc
-      resolve();
     }
   } catch (ex) {
-    // Prevents the promise from hanging if running on a normal web page or offscreen doc
-    resolve();
+    // Prevents unhandled rejection and lets the promise resolve cleanly
+    console.warn("Storage init fallback:", ex);
   }
-});
+})();
 
 
 // Keep Higher AI offscreen host persistently alive during active sessions
-// so toggling back to Prime Nano on the front page never tears down Higher AI.
 async function keepHigherOffscreenWarm(autoResume = false) {
+  await higherInitStoragePromise;
   if (!higherEnabled || higherUserDisabled) return;
+
   try {
+    // Ensure your sendToOffscreenAI helper calls chrome.offscreen.createDocument()
+    // if chrome.offscreen.hasDocument() is false!
     await sendToOffscreenAI(autoResume ? "status" : "ping", {
       autoResume,
       hydrateState: {
@@ -2083,24 +2085,60 @@ async function keepHigherOffscreenWarm(autoResume = false) {
         modelKey: higherActiveModelKey,
       },
     });
-  } catch (_) {}
+  } catch (err) {
+    console.warn("Offscreen keep-alive failed:", err);
+  }
 }
 
-// Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
-higherInitStoragePromise.then(() => {
-  if (higherEnabled && !higherUserDisabled) {
-    keepHigherOffscreenWarm(true);
+// 1. Wake offscreen host once on SW boot (with autoResume = true)
+keepHigherOffscreenWarm(true);
+
+// Only create the alarm if it doesn't already exist
+chrome.alarms.get("higher-ai-keepalive", (existing) => {
+  if (!existing) {
+    chrome.alarms.create("higher-ai-keepalive", { periodInMinutes: 0.5 });
   }
 });
 
-setInterval(() => {
-  // Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
-  higherInitStoragePromise.then(() => {
-    if (higherEnabled && !higherUserDisabled) {
-      keepHigherOffscreenWarm(true);
-    }
-  });
-}, 45000);
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "higher-ai-keepalive") {
+    // Pass false for a lightweight "ping" instead of a heavy "status" autoResume
+    keepHigherOffscreenWarm(false);
+  }
+});
+
+// // Keep Higher AI offscreen host persistently alive during active sessions
+// // so toggling back to Prime Nano on the front page never tears down Higher AI.
+// async function keepHigherOffscreenWarm(autoResume = false) {
+//   if (!higherEnabled || higherUserDisabled) return;
+//   try {
+//     await sendToOffscreenAI(autoResume ? "status" : "ping", {
+//       autoResume,
+//       hydrateState: {
+//         enabled: higherEnabled,
+//         userDisabled: higherUserDisabled,
+//         modelKey: higherActiveModelKey,
+//       },
+//     });
+//   } catch (_) {}
+// }
+
+// // Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
+// higherInitStoragePromise.then(() => {
+//   if (higherEnabled && !higherUserDisabled) {
+//     keepHigherOffscreenWarm(true);
+//   }
+// });
+
+// setInterval(() => {
+//   // Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
+//   higherInitStoragePromise.then(() => {
+//     if (higherEnabled && !higherUserDisabled) {
+//       keepHigherOffscreenWarm(true);
+//     }
+//   });
+// }, 45000);
 
 
 

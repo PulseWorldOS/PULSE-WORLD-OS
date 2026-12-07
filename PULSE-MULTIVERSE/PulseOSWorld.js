@@ -251,29 +251,29 @@ function deliverHigherReply(payload) {
   } catch (e) {}
 }
 
-const higherInitStoragePromise = new Promise((resolve) => {
+const higherInitStoragePromise = (async () => {
   try {
     if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      const enabled = chrome.storage.local.get(["higherEnabled"]);
-      const disabled = chrome.storage.local.get(["higherUserDisabled"]);
-      const active = chrome.storage.local.get(["higherActiveModelKey"]);
-      if (!chrome.runtime?.lastError && res) {
-        if (enabled.higherEnabled) higherEnabled = true;
-        if (disabled.higherUserDisabled) higherUserDisabled = true;
-        if (active.higherActiveModelKey && HIGHER_MODELS[active.higherActiveModelKey]) {
-          higherActiveModelKey = active.higherActiveModelKey;
+      const res = await chrome.storage.local.get([
+        "higherEnabled",
+        "higherUserDisabled",
+        "higherActiveModelKey"
+      ]);
+
+      if (res) {
+        if (res.higherEnabled) higherEnabled = true;
+        if (res.higherUserDisabled) higherUserDisabled = true;
+        if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
+          higherActiveModelKey = res.higherActiveModelKey;
         }
       }
-      resolve();
-    } else {
-      // Prevents the promise from hanging if running on a normal web page or offscreen doc
-      resolve();
     }
   } catch (ex) {
-    // Prevents the promise from hanging if running on a normal web page or offscreen doc
-    resolve();
+    // Prevents unhandled rejection and lets the promise resolve cleanly
+    console.warn("Storage init fallback:", ex);
   }
-});
+})();
+
 
 async function callHigherAI(MyLowerIntellect, explicitId) {
   await higherInitStoragePromise;
