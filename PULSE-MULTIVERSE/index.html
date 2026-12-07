@@ -11375,7 +11375,11 @@ function getCleanPageText(maxLength = 6000) {
 async function askLocalModelWithLiveWeb(websiteURL) {
   try {
     let cleanText = "";
-
+    websiteURL = websiteURL.trim();
+    const urlRegex = /^https?:\/\//i;
+    if (!urlRegex.test(websiteURL)) {
+        websiteURL = "https://" + websiteURL;
+    }
     if (!websiteURL) {
       // Ensure local page text is also sliced to a safe limit
       cleanText = getCleanPageText().slice(0, 6000);
