@@ -1,9 +1,5 @@
 /**
  * Neurolov + Supabase + WebGPU
- *
- * NOTE:
- * Replace SUPABASE_ANON_KEY with the key found
- * in the Network tab if the request requires it.
  */
 
 // TEST ONLY
@@ -17,108 +13,103 @@ const SUPABASE_URL =
 const NODE_ID =
   "b74ce3e0-d3a2-4668-8734-bddef8bb618b";
 
+const USER_ID =
+  "62210b43-b586-49cd-aba3-90c1533c4bf6";
+
 /**
- * Optional:
- * Look in DevTools -> Network -> Request Headers
- * for the actual anon/public key.
+ * Node Identity
  */
-const SUPABASE_ANON_KEY = "";
-
 async function fetchNode() {
-  try {
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/nodes?id=eq.${NODE_ID}`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${JWT}`,
-          apikey: SUPABASE_ANON_KEY,
-          Accept: "application/json"
-        }
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/nodes?id=eq.${NODE_ID}`,
+    {
+      headers: {
+        Authorization: `Bearer ${JWT}`,
+        Accept: "application/json"
       }
-    );
-
-    console.log(
-      "Status:",
-      response.status
-    );
-
-    const text =
-      await response.text();
-
-    console.log(
-      "Raw Response:",
-      text
-    );
-
-    if (!response.ok) {
-      throw new Error(
-        `HTTP ${response.status}`
-      );
     }
-
-    const data = JSON.parse(text);
-
-    console.log(
-      "Node Data:",
-      data
-    );
-
-    return data;
-  } catch (err) {
-    console.error(
-      "Fetch failed:",
-      err
-    );
-
-    return null;
-  }
-}
-
-function prepareGPUData(data) {
-  const node =
-    Array.isArray(data)
-      ? data[0]
-      : data;
-
-  if (!node) {
-    return new Float32Array([0]);
-  }
-
-  console.log(
-    "Node Fields:",
-    Object.keys(node)
   );
 
+  const text = await response.text();
+
+  console.log("NODE STATUS:", response.status);
+  console.log("NODE RESPONSE:", text);
+
+  if (!response.ok) {
+    throw new Error(text);
+  }
+
+  return JSON.parse(text);
+}
+
+/**
+ * Points Ledger
+ */
+async function fetchPointsLedger() {
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/points_ledger?user_id=eq.${USER_ID}&node_id=eq.${NODE_ID}`,
+    {
+      headers: {
+        Authorization: `Bearer ${JWT}`,
+        Accept: "application/json"
+      }
+    }
+  );
+
+  const text = await response.text();
+
+  console.log("LEDGER STATUS:", response.status);
+  console.log("LEDGER RESPONSE:", text);
+
+  if (!response.ok) {
+    throw new Error(text);
+  }
+
+  return JSON.parse(text);
+}
+
+function prepareGPUData(
+  nodeData,
+  ledgerData
+) {
+  const node =
+    Array.isArray(nodeData)
+      ? nodeData[0]
+      : nodeData;
+
+  const totalPoints =
+    ledgerData.reduce(
+      (sum, row) =>
+        sum + Number(row.pts || 0),
+      0
+    );
+
   return new Float32Array([
-    Number(node.compute_power || 0),
-    Number(node.points || 0),
-    Number(node.rank || 0),
-    Number(node.reward || 0)
+    Number(node?.compute_power || 0),
+    totalPoints,
+    ledgerData.length,
+    Number(node?.rank || 0)
   ]);
 }
 
 async function initializeWebGPU() {
-  if (!navigator.gpu) {
-    throw new Error(
-      "WebGPU unavailable"
-    );
-  }
-
   const adapter =
     await navigator.gpu.requestAdapter();
 
-  const device =
-    await adapter.requestDevice();
+  if (!adapter) {
+    throw new Error(
+      "No GPU adapter available"
+    );
+  }
 
-  return device;
+  return adapter.requestDevice();
 }
 
 async function createGPUBuffer(
   device,
   data
 ) {
-  const gpuBuffer =
+  const buffer =
     device.createBuffer({
       size: data.byteLength,
       usage:
@@ -129,12 +120,12 @@ async function createGPUBuffer(
     });
 
   new Float32Array(
-    gpuBuffer.getMappedRange()
+    buffer.getMappedRange()
   ).set(data);
 
-  gpuBuffer.unmap();
+  buffer.unmap();
 
-  return gpuBuffer;
+  return buffer;
 }
 
 function createComputePipeline(device) {
@@ -207,42 +198,61 @@ async function executeCompute(
 }
 
 async function main() {
-  const nodeData =
-    await fetchNode();
+  try {
+    const [nodeData, ledgerData] =
+      await Promise.all([
+        fetchNode(),
+        fetchPointsLedger()
+      ]);
 
-  if (!nodeData) {
-    return;
-  }
+    console.log(
+      "NODE:",
+      nodeData
+    );
 
-  const gpuData =
-    prepareGPUData(nodeData);
+    console.log(
+      "LEDGER:",
+      ledgerData
+    );
 
-  console.log(
-    "GPU Input:",
-    gpuData
-  );
+    const gpuData =
+      prepareGPUData(
+        nodeData,
+        ledgerData
+      );
 
-  const device =
-    await initializeWebGPU();
-
-  const gpuBuffer =
-    await createGPUBuffer(
-      device,
+    console.log(
+      "GPU DATA:",
       gpuData
     );
 
-  const pipeline =
-    createComputePipeline(device);
+    const device =
+      await initializeWebGPU();
 
-  await executeCompute(
-    device,
-    pipeline,
-    gpuBuffer
-  );
+    const gpuBuffer =
+      await createGPUBuffer(
+        device,
+        gpuData
+      );
 
-  console.log(
-    "Completed"
-  );
+    const pipeline =
+      createComputePipeline(device);
+
+    await executeCompute(
+      device,
+      pipeline,
+      gpuBuffer
+    );
+
+    console.log(
+      "Neurolov processing complete"
+    );
+  } catch (err) {
+    console.error(
+      "ERROR:",
+      err
+    );
+  }
 }
 
 main();
