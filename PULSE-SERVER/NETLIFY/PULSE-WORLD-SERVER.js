@@ -82,7 +82,7 @@ import { handler as prewarm } from "./PULSEWORLDNET-PREWARM.js";
 import {createPulseRouter} from "../../PULSE-MULTIVERSE/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-INTERNET-ROUTER.js";
 
 prewarm();
-
+//i should start a tickFamily?
 
 PulseRealm.__PULSE_MEM__ = PulseRealm.__PULSE_MEM__ || {};
 const MEM = PulseRealm.__PULSE_MEM__;
