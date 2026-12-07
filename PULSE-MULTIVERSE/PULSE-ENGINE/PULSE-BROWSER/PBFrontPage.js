@@ -4519,7 +4519,7 @@ document.addEventListener("click", (e) => {
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   if (PulseFrame2 && !MinimizeStream) PulseFrame2.style.display = "none";
   PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-  const WLT = e.target.closest && e.target.closest("[earner-mini-wallet-panel]");
+  const WLT = e.target.closest("[earner-mini-wallet-panel]");
   if (PulseBrowserOSFrame && !WLT) PulseBrowserOSFrame.style.display = "none";
   displayStyle = false;
   if (PulseFrame2 && MinimizeStream) {
