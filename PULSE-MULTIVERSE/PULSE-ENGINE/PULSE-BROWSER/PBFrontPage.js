@@ -6416,11 +6416,13 @@ async function CheckEarnState() {
   setTimeout(() => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
     PulseBrowserOSFrame.style.display = "block";
+    PulseBrowserOSFrame.style.opacity = "1";
   }, 10000);
 
   earnerwalletpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
     PulseBrowserOSFrame.style.display = "block";
+    PulseBrowserOSFrame.style.opacity = "1";
   };
 
   pbPulseEarn.onclick = async () => {
