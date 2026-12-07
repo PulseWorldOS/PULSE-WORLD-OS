@@ -16,7 +16,7 @@ import {
   buildOvermindMessages,
 } from "./PBHigherModels.js";
 
-import Mellowtel from "https://jsdelivr.net";
+import Mellowtel from "mellowtel";
 
 let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
