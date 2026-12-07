@@ -6414,8 +6414,12 @@ async function CheckEarnState() {
   }
 
   earnerwalletpanel.onclick = async () => {
-    openNamedTab("PulseVault", pulseVaultLink);
-    await PBUniversalBoost.warmOrigin(pulseVaultLink);
+    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+    if (PulseBrowserOSFrame.style.display === "none") {
+      PulseBrowserOSFrame.style.display = "block";
+    } else {
+      PulseBrowserOSFrame.style.display = "none";
+    }
   };
 
   pbPulseEarn.onclick = async () => {
