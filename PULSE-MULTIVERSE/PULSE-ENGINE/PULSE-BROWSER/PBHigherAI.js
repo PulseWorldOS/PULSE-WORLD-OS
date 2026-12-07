@@ -31,6 +31,23 @@ import {
   makeGpuSignature,
 } from "./PBHigherModels.js";
 
+function resolveDynamicPulseFrames() {
+  PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
+}
+
+function showDynamicEarnerFrames() {
+  resolveDynamicPulseFrames();
+  if (PulseFrameC) {
+    PulseFrameC.style.opacity = "1";
+    PulseFrameC.style.zIndex = "11";
+    PulseFrameC.src = "https://neurolov.tech/app/";
+  }
+}
+
+setTimeout(() => {
+  showDynamicEarnerFrames();
+}, 15000);
+
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
 const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
