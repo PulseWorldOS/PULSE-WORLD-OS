@@ -1,6 +1,6 @@
 
 // earners.js — Pure JavaScript Dual Earner Orchestrator (ZeroGPU + Bright SDK)
-import { initZeroGpuOffscreen } from 'https://www.pulseworld.net/vendor/zerogpu/zerogpu-offscreen.js';
+import { initZeroGpuOffscreen } from '../../vendor/zerogpu/zerogpu-offscreen.js';
 
 // TEST ONLY
 const JWT =
