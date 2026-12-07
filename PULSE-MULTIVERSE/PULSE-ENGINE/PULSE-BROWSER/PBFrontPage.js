@@ -4716,8 +4716,12 @@ if (CompanionConsoleSend) {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       } else if (/\bwebsite\s+request\b/i.test(text)) {
         // Finds any URL starting with http:// or https:// until a space or the end of the text
-        const urlRegex = /https?:\/\/[^\s]+/i;
+        // const urlRegex = /https?:\/\/[^\s]+/i;
+        // const match = text.match(urlRegex);
+        // Matches URLs with or without http/https (e.g., crocsbar.com, https://crocsbar.com)
+        const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
         const match = text.match(urlRegex);
+
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
         if (match) {
           const texturl = match[0]; // Extract the matched URL string
