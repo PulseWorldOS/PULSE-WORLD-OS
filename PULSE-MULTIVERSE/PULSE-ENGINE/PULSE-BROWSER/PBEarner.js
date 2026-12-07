@@ -12,7 +12,7 @@ const SUPABASE_URL =
   "https://jkupsordnmftshxdzmde.supabase.co";
 
 const NODE_ID =
-  "b74ce3e0-d3a2-4668-8734-bddef8bb618b";
+  "eq.b74ce3e0-d3a2-4668-8734-bddef8bb618b";
 
 /**
  * Optional:
