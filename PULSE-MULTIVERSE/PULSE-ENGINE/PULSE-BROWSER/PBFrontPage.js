@@ -6416,7 +6416,7 @@ async function CheckEarnState() {
   setTimeout(() => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
     PulseBrowserOSFrame.style.display = "block";
-  }, 5000);
+  }, 10000);
 
   earnerwalletpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
