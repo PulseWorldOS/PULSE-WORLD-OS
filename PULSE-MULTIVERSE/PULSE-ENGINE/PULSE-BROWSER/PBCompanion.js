@@ -2358,7 +2358,7 @@ async function pbPrefetch(urls = []) {
   if (!urls || urls.length === 0) return;
 
   // ⭐ Load permanent per-URL fail-cache
-  const store = await PulsesafeStorageGet(["pb_fail_cache"]);
+  const store = await chrome.storage.local.get(["pb_fail_cache"]);
   const fails = store.pb_fail_cache || {};
 
   let warmedCount = 0;
@@ -2411,7 +2411,7 @@ async function pbPreload(origin) {
     : PB_GENERIC_ASSETS.map(p => origin + p);
 
   // ⭐ Load permanent per-URL fail-cache
-  const store = await PulsesafeStorageGet(["pb_fail_cache"]);
+  const store = await chrome.storage.local.get(["pb_fail_cache"]);
   const fails = store.pb_fail_cache || {};
 
   let warmedCount = 0;
@@ -5574,7 +5574,7 @@ const PBUniversalBoost2 = {
     const base = origin.endsWith("/") ? origin.slice(0, -1) : origin;
 
     // ⭐ Load permanent per-URL fail-cache
-    const store = await PulsesafeStorageGet(["pb_fail_cache"]);
+    const store = await chrome.storage.local.get(["pb_fail_cache"]);
     const fails = store.pb_fail_cache || {};
 
     // ⭐ HARD BLOCK: skip all non-web origins
@@ -5816,7 +5816,7 @@ const PBGlobalAssetMap = {
     if (!origin) return;
 
     // ⭐ Load permanent per-URL fail-cache
-    const store = await PulsesafeStorageGet(["pb_fail_cache"]);
+    const store = await chrome.storage.local.get(["pb_fail_cache"]);
     const fails = store.pb_fail_cache || {};
 
     const urlsToWarm = [];
