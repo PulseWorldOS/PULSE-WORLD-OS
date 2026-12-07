@@ -6365,11 +6365,6 @@ async function CheckEarnState() {
     }, 1000);
     
   } else {
-    setTimeout(() => {
-      PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-      PulseBrowserOSFrame.style.display = "block";
-      PulseBrowserOSFrame.style.opacity = "1";
-    }, 10000);
     setTimeout(showDynamicEarnerFrames, 2000);
     if (earnerenginepanel) earnerenginepanel.style.opacity = "0.35";
     // ——— Turn OFF (restore original) ———
@@ -6457,6 +6452,11 @@ async function CheckEarnState() {
         pbPulseEarn.play();
       }, 1000);
     } else {
+      setTimeout(() => {
+        PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+        PulseBrowserOSFrame.style.display = "block";
+        PulseBrowserOSFrame.style.opacity = "1";
+      }, 5000);
       securityinnerpanel = document.getElementById("security-inner-panel");
       if (securityinnerpanel) {
         securityinnerpanel.style.opacity = "0";
