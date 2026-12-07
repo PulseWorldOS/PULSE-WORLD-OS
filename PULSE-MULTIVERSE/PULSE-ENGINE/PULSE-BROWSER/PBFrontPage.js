@@ -5939,28 +5939,16 @@ let socketsRunOnce = false;
     
     if (!MyPulseIdentity) {
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
-      // 1. Safely parse if PulsesafeStorageGet returns a JSON string
-      let storedIdentity = PulseTech?.MyPulseIdentity;
-      if (typeof storedIdentity === "string") {
-          try {
-              storedIdentity = JSON.parse(storedIdentity);
-          } catch (e) {
-              storedIdentity = null; // Clears out corrupted "[object Object]" strings
-          }
-      }
-      // 2. Prioritize live PulseRealm data, fallback to valid stored data, then empty object
-      MyPulseIdentity = PulseRealm?.PulseIdentity || storedIdentity || {};
+      MyPulseIdentity = PulseTech.MyPulseIdentity ?? {};
       console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
-      // 3. Wrap the fallback in parentheses so '??' evaluates before '+'
-      identityName.textContent = "🧑 " + (MyPulseIdentity.name ?? "Fellow Multiversal Drifter");
-      const identityLogin = document.getElementById("identityLogin");
-      if (identityLogin && MyPulseIdentity.name) {
-          identityLogin.textContent = MyPulseIdentity.name;
-      }
-      // 4. Only save to storage if MyPulseIdentity actually has data
-      if (MyPulseIdentity && Object.keys(MyPulseIdentity).length > 0) {
-          await PulsesafeStorageSet({ MyPulseIdentity });
-      }
+      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityLogin = document.getElementById("identityLogin");
+      if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;
+      if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+      // // 4. Only save to storage if MyPulseIdentity actually has data
+      // if (MyPulseIdentity && Object.keys(MyPulseIdentity).length > 0) {
+      //     await PulsesafeStorageSet({ MyPulseIdentity });
+      // }
     }
     
     if (HigherAuthority) {
