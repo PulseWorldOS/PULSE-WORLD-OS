@@ -295,7 +295,7 @@ class StorageQueue {
 
     try {
       // Executes the native Chrome write sequentially
-      await chrome.storage.local.set(dataObject);
+      await PulsesafeStorageSet(dataObject);
     } catch (error) {
       console.error("[STORAGE GOVERNOR] Quota write blocked:", error);
     }
@@ -1162,7 +1162,7 @@ async function getUserConformity() {
         console.log("Match: Same Google account.");
       } else {
         console.log("Mismatch: Different Google account (or first run).");
-        chrome.storage.local.set({ savedUserId: currentId });
+        PulsesafeStorageSet({ savedUserId: currentId });
       }
     });
   });
@@ -1692,7 +1692,7 @@ async function hasLiveHigherOffscreen() {
 function persistHigherState(patch) {
   return new Promise((resolve) => {
     try {
-      chrome.storage.local.set(patch, () => {
+      PulsesafeStorageSet(patch, () => {
         void chrome.runtime.lastError;
         resolve();
       });
