@@ -11286,7 +11286,7 @@ function CheckBackTab() {
 
   PulseFrame = document.getElementById("PulseEarnerFrame");
 
-  // 1. Define how each hostname maps to a property name on PulseBrowserRealm
+  // 1. Define how each hostname maps to a property name on the realm objects
   const REALM_MAP = {
     "pulseworld.biz": "PulseBusiness",
     "www.pulseworld.biz": "PulseBusiness",
@@ -11295,84 +11295,204 @@ function CheckBackTab() {
     "pulseworld.me": "PulseIdentity",
     "www.pulseworld.me": "PulseIdentity",
     "pulseworld.money": "PulseBanking",
-    "www.pulseworld.money": "PulseBanking"
+    "www.pulseworld.money": "PulseBanking",
   };
 
-  // 2. Listen for filled realm data returned from the iframe
-  window.addEventListener("message", (event) => {
-    if (event.data?.type === "PULSE_REALM_FILLED") {
-      let hostname = "";
-      try {
-        hostname = new URL(event.origin).hostname;
-      } catch (e) {
-        console.warn("Invalid origin:", event.origin);
-        return;
-      }
-      const current = hostname ?? "pulseworld.net";
-      const isMoney = current.includes("pulseworld.money");
-      const isBiz = current.includes("pulseworld.biz");
-      const isSettings = current.includes("pulseworld.me");
-
-      if (isSettings) {
-        // Ensure PulseBrowserRealm is a clean object
-        if (!PulseIdentityRealm || PulseIdentityRealm === globalThis) {
-          PulseIdentityRealm = {};
-        }
-
-        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-        // Merge the incoming data into the specific realm sub-object
-        PulseIdentityRealm[realmKey] = {
-          ...(PulseIdentityRealm[realmKey] || {}),
-          ...event.data.realm
-        };
-      } else if (isBiz) {
-        // Ensure PulseBrowserRealm is a clean object
-        if (!PulseBusinessRealm || PulseBusinessRealm === globalThis) {
-          PulseBusinessRealm = {};
-        }
-
-        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-        // Merge the incoming data into the specific realm sub-object
-        PulseBusinessRealm[realmKey] = {
-          ...(PulseBusinessRealm[realmKey] || {}),
-          ...event.data.realm
-        };
-      } else if (isMoney) {
-        // Ensure PulseBrowserRealm is a clean object
-        if (!PulseBankingRealm || PulseBankingRealm === globalThis) {
-          PulseBankingRealm = {};
-        }
-
-        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-        // Merge the incoming data into the specific realm sub-object
-        PulseBankingRealm[realmKey] = {
-          ...(PulseBankingRealm[realmKey] || {}),
-          ...event.data.realm
-        };
-      }
-
-      // Ensure PulseBrowserRealm is a clean object
-      if (!PulseBrowserRealm || PulseBrowserRealm === globalThis) {
-        PulseBrowserRealm = {};
-      }
-
-      const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-      // Merge the incoming data into the specific realm sub-object
-      PulseBrowserRealm[realmKey] = {
-        ...(PulseBrowserRealm[realmKey] || {}),
-        ...event.data.realm
-      };
-
-      console.log(
-        `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
-        PulseBrowserRealm[realmKey]
-      );
+  // Helper to safely initialize or retrieve a clean realm container
+  function ensureCleanRealm(globalVarName) {
+    if (!globalThis[globalVarName] || globalThis[globalVarName] === globalThis) {
+      globalThis[globalVarName] = {};
     }
+    return globalThis[globalVarName];
+  }
+
+  // Helper to resolve which dedicated realm variable matches a hostname
+  function getDedicatedRealmForHost(hostname) {
+    if (hostname.includes("pulseworld.me")) return ensureCleanRealm("PulseIdentityRealm");
+    if (hostname.includes("pulseworld.biz")) return ensureCleanRealm("PulseBusinessRealm");
+    if (hostname.includes("pulseworld.money")) return ensureCleanRealm("PulseBankingRealm");
+    return null;
+  }
+
+  // 2. Retry-enabled sender for a single iframe
+  async function sendRealmToFrame(frameId, realmContainer, maxRetries = 5, delayMs = 300) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const frame = document.getElementById(frameId);
+        if (!frame || !frame.src || frame.src === "about:blank") {
+          throw new Error(`${frameId} not ready or missing src`);
+        }
+
+        const frameUrl = new URL(frame.src);
+        const realmKey =
+          REALM_MAP[frameUrl.hostname] ||
+          frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+        const targetRealm = (realmContainer[realmKey] ??= {});
+
+        if (!frame.contentWindow) {
+          throw new Error(`${frameId} contentWindow is not available`);
+        }
+
+        frame.contentWindow.postMessage(
+          {
+            type: "FILL_PULSE_REALM",
+            realmKey,
+            realm: targetRealm,
+          },
+          frameUrl.origin
+        );
+
+        return { frame, frameUrl };
+      } catch (err) {
+        console.warn(
+          `[${frameId}] Attempt ${attempt}/${maxRetries} failed:`,
+          err.message
+        );
+
+        if (attempt === maxRetries) {
+          console.error(`[${frameId}] Max retries reached. Giving up.`);
+          return null;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+
+  // 3. Retry-enabled DOM projection sender for the primary frame
+  async function sendProjectionToPrimaryFrame(maxRetries = 5, delayMs = 300) {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const frame = document.getElementById("PulseEarnerFrame");
+        if (!frame || !frame.src || frame.src === "about:blank") {
+          throw new Error("PulseEarnerFrame missing src");
+        }
+
+        const frameUrl = new URL(frame.src);
+        if (!frame.contentWindow) {
+          throw new Error("PulseEarnerFrame contentWindow not available");
+        }
+
+        const clone = document.documentElement.cloneNode(true);
+        ["audio", "iframe"].forEach((tag) =>
+          clone.querySelectorAll(tag).forEach((el) => el.remove())
+        );
+
+        frame.contentWindow.postMessage(
+          {
+            type: "PULSE_PROJECTION_DISPLAY",
+            realm: clone.innerHTML,
+          },
+          frameUrl.origin
+        );
+
+        return true;
+      } catch (err) {
+        console.warn(
+          `[PULSE_PROJECTION_DISPLAY] Attempt ${attempt}/${maxRetries} failed:`,
+          err.message
+        );
+
+        if (attempt === maxRetries) {
+          console.error("[PULSE_PROJECTION_DISPLAY] Max retries reached.");
+          return false;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+
+  // 4. Sync all realms + projection in parallel
+  async function syncAllPulseRealmsAndProjection(maxRetries = 5, delayMs = 300) {
+    const browserRealm = ensureCleanRealm("PulseBrowserRealm");
+    const identityRealm = ensureCleanRealm("PulseIdentityRealm");
+    const businessRealm = ensureCleanRealm("PulseBusinessRealm");
+    const bankingRealm = ensureCleanRealm("PulseBankingRealm");
+
+    await Promise.all([
+      sendRealmToFrame("PulseEarnerFrame", browserRealm, maxRetries, delayMs),
+      sendRealmToFrame("PulseEarner2Frame", identityRealm, maxRetries, delayMs),
+      sendRealmToFrame("PulseEarner3Frame", businessRealm, maxRetries, delayMs),
+      sendRealmToFrame("PulseEarner4Frame", bankingRealm, maxRetries, delayMs),
+    ]);
+
+    await sendProjectionToPrimaryFrame(maxRetries, delayMs);
+  }
+
+  // 5. Listen for filled realm data returned from any iframe
+  window.addEventListener("message", (event) => {
+    if (event.data?.type !== "PULSE_REALM_FILLED") return;
+
+    let hostname = "";
+    try {
+      hostname = new URL(event.origin).hostname;
+    } catch (e) {
+      console.warn("Invalid origin:", event.origin);
+      return;
+    }
+
+    // Reject messages from unrecognized domains
+    if (!REALM_MAP[hostname]) {
+      console.warn("Ignored PULSE_REALM_FILLED from unmapped host:", hostname);
+      return;
+    }
+
+    const realmKey = REALM_MAP[hostname];
+    const incomingData = event.data.realm || {};
+
+    // Update the dedicated realm object (Identity, Business, or Banking)
+    const dedicatedRealm = getDedicatedRealmForHost(hostname);
+    if (dedicatedRealm) {
+      dedicatedRealm[realmKey] = {
+        ...(dedicatedRealm[realmKey] || {}),
+        ...incomingData,
+      };
+    }
+
+    // Always update the master PulseBrowserRealm
+    const browserRealm = ensureCleanRealm("PulseBrowserRealm");
+    browserRealm[realmKey] = {
+      ...(browserRealm[realmKey] || {}),
+      ...incomingData,
+    };
+
+    console.log(
+      `PULSE_REALM_FILLED: ${realmKey} updated from ${hostname}:`,
+      browserRealm[realmKey]
+    );
+
+    // Immediately push the merged realm back to the primary PulseEarnerFrame so UI stays in sync
+    sendRealmToFrame("PulseEarnerFrame", browserRealm);
   });
+
+  // 6. Bind independent load listeners to every earner iframe
+  function bindPulseFrameListeners() {
+    const frameConfigs = [
+      { id: "PulseEarnerFrame", getRealm: () => ensureCleanRealm("PulseBrowserRealm"), sendProjection: true },
+      { id: "PulseEarner2Frame", getRealm: () => ensureCleanRealm("PulseIdentityRealm"), sendProjection: false },
+      { id: "PulseEarner3Frame", getRealm: () => ensureCleanRealm("PulseBusinessRealm"), sendProjection: false },
+      { id: "PulseEarner4Frame", getRealm: () => ensureCleanRealm("PulseBankingRealm"), sendProjection: false },
+    ];
+
+    frameConfigs.forEach(({ id, getRealm, sendProjection }) => {
+      const frame = document.getElementById(id);
+      if (!frame) return;
+
+      frame.addEventListener("load", async () => {
+        await sendRealmToFrame(id, getRealm());
+        if (sendProjection) {
+          await sendProjectionToPrimaryFrame();
+        }
+      });
+    });
+
+    // Run initial sync immediately for frames already mounted
+    syncAllPulseRealmsAndProjection();
+  }
+
+  bindPulseFrameListeners();
 
   // function FillRealms() {
   //   PulseFrame = document.getElementById("PulseEarnerFrame");
@@ -11459,77 +11579,95 @@ function CheckBackTab() {
   //   );
   // }
 
-  async function sendRealmToFrame(frameId, realmContainer, maxRetries = 5, delayMs = 300) {
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      try {
-        const frame = document.getElementById(frameId);
-        if (!frame || !frame.src || frame.src === "about:blank") {
-          throw new Error(`${frameId} not ready or missing src`);
+  async function syncAllPulseRealmsAndProjection(maxRetries = 5, delayMs = 300) {
+    // Ensure global realm containers exist
+    PulseBrowserRealm ??= {};
+    PulseIdentityRealm ??= {};
+    PulseBusinessRealm ??= {};
+
+    // Reusable helper that retries independently for a single frame
+    async function sendRealmToFrame(frameId, realmContainer) {
+      for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+          const frame = document.getElementById(frameId);
+          if (!frame || !frame.src) {
+            throw new Error(`${frameId} not ready or missing src`);
+          }
+
+          const frameUrl = new URL(frame.src);
+          const realmKey =
+            REALM_MAP[frameUrl.hostname] ||
+            frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+          const targetRealm = (realmContainer[realmKey] ??= {});
+
+          if (!frame.contentWindow) {
+            throw new Error(`${frameId} contentWindow is not available`);
+          }
+
+          frame.contentWindow.postMessage(
+            {
+              type: "FILL_PULSE_REALM",
+              realm: targetRealm,
+            },
+            frameUrl.origin
+          );
+
+          // Return frame & URL on success so they can be reused if needed
+          return { frame, frameUrl };
+        } catch (err) {
+          console.warn(
+            `[${frameId}] Attempt ${attempt}/${maxRetries} failed:`,
+            err.message
+          );
+
+          if (attempt === maxRetries) {
+            console.error(`[${frameId}] Max retries reached. Giving up.`);
+            return null;
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
-
-        const frameUrl = new URL(frame.src);
-        const realmKey =
-          REALM_MAP[frameUrl.hostname] ||
-          frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-        const targetRealm = (realmContainer[realmKey] ??= {});
-
-        if (!frame.contentWindow) {
-          throw new Error(`${frameId} contentWindow is not available`);
-        }
-
-        frame.contentWindow.postMessage(
-          {
-            type: "FILL_PULSE_REALM",
-            realm: targetRealm,
-          },
-          frameUrl.origin
-        );
-
-        return { frame, frameUrl };
-      } catch (err) {
-        console.warn(
-          `[${frameId}] Attempt ${attempt}/${maxRetries} failed:`,
-          err.message
-        );
-
-        if (attempt === maxRetries) {
-          console.error(`[${frameId}] Max retries reached. Giving up.`);
-          return null;
-        }
-
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
-  }
 
-  async function sendProjectionToPrimaryFrame(maxRetries = 5, delayMs = 300) {
+    // 1. Send all 3 realms in parallel (each retries independently on its own src/URL errors)
+    const [primaryFrameResult] = await Promise.all([
+      sendRealmToFrame("PulseEarnerFrame", PulseBrowserRealm),
+      sendRealmToFrame("PulseEarner2Frame", PulseIdentityRealm),
+      sendRealmToFrame("PulseEarner3Frame", PulseBusinessRealm),
+    ]);
+
+    // 2. Send DOM Projection to PulseEarnerFrame (with its own retry loop)
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        const frame = document.getElementById("PulseEarnerFrame");
-        if (!frame || !frame.src || frame.src === "about:blank") {
-          throw new Error("PulseEarnerFrame missing src");
-        }
+        const target =
+          primaryFrameResult ||
+          (() => {
+            const frame = document.getElementById("PulseEarnerFrame");
+            if (!frame || !frame.src) throw new Error("PulseEarnerFrame missing src");
+            return { frame, frameUrl: new URL(frame.src) };
+          })();
 
-        const frameUrl = new URL(frame.src);
-        if (!frame.contentWindow) {
+        if (!target.frame.contentWindow) {
           throw new Error("PulseEarnerFrame contentWindow not available");
         }
 
+        // Clone DOM safely
         const clone = document.documentElement.cloneNode(true);
         ["audio", "iframe"].forEach((tag) =>
           clone.querySelectorAll(tag).forEach((el) => el.remove())
         );
 
-        frame.contentWindow.postMessage(
+        target.frame.contentWindow.postMessage(
           {
             type: "PULSE_PROJECTION_DISPLAY",
             realm: clone.innerHTML,
           },
-          frameUrl.origin
+          target.frameUrl.origin // Uses PulseEarnerFrame's own origin
         );
 
-        return true;
+        break; // Success
       } catch (err) {
         console.warn(
           `[PULSE_PROJECTION_DISPLAY] Attempt ${attempt}/${maxRetries} failed:`,
@@ -11538,7 +11676,7 @@ function CheckBackTab() {
 
         if (attempt === maxRetries) {
           console.error("[PULSE_PROJECTION_DISPLAY] Max retries reached.");
-          return false;
+          break;
         }
 
         await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -11546,50 +11684,12 @@ function CheckBackTab() {
     }
   }
 
-  async function syncAllPulseRealmsAndProjection(maxRetries = 5, delayMs = 300) {
-    PulseBrowserRealm ??= {};
-    PulseIdentityRealm ??= {};
-    PulseBusinessRealm ??= {};
-
-    await Promise.all([
-      sendRealmToFrame("PulseEarnerFrame", PulseBrowserRealm, maxRetries, delayMs),
-      sendRealmToFrame("PulseEarner2Frame", PulseIdentityRealm, maxRetries, delayMs),
-      sendRealmToFrame("PulseEarner3Frame", PulseBusinessRealm, maxRetries, delayMs),
-    ]);
-
-    await sendProjectionToPrimaryFrame(maxRetries, delayMs);
-  }
-
-  // Bind a dedicated load listener to EACH iframe so slow frames never get missed
-  function bindPulseFrameListeners() {
-    PulseBrowserRealm ??= {};
-    PulseIdentityRealm ??= {};
-    PulseBusinessRealm ??= {};
-
-    const frameConfigs = [
-      { id: "PulseEarnerFrame", getRealm: () => PulseBrowserRealm, sendProjection: true },
-      { id: "PulseEarner2Frame", getRealm: () => PulseIdentityRealm, sendProjection: false },
-      { id: "PulseEarner3Frame", getRealm: () => PulseBusinessRealm, sendProjection: false },
-    ];
-
-    frameConfigs.forEach(({ id, getRealm, sendProjection }) => {
-      const frame = document.getElementById(id);
-      if (!frame) return;
-
-      frame.addEventListener("load", async () => {
-        await sendRealmToFrame(id, getRealm());
-        if (sendProjection) {
-          await sendProjectionToPrimaryFrame();
-        }
-      });
+  // 3. Send the matching realm slice once the iframe finishes loading
+  if (PulseFrame) {
+    PulseFrame.addEventListener("load", () => {
+      syncAllPulseRealmsAndProjection();
     });
-
-    // Also run once immediately for any frames already loaded before listeners attached
-    syncAllPulseRealmsAndProjection();
   }
-
-  bindPulseFrameListeners();
-
 
   // // 3. Send the matching realm slice once the iframe finishes loading
   // if (PulseFrameB) {
