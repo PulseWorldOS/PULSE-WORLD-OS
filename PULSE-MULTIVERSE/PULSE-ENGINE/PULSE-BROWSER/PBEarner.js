@@ -1,64 +1,121 @@
 /**
- * Neurolov API + WebGPU Example
+ * Neurolov + Supabase + WebGPU
+ *
+ * NOTE:
+ * Replace SUPABASE_ANON_KEY with the key found
+ * in the Network tab if the request requires it.
  */
 
-// TEST ONLY
-const JWT =
-  "eyJhbGciOiJFUzI1NiIsImtpZCI6Ijc5NTM0YTUyLTdmM2EtNDQ0Ni1hMWZmLWZjMzllZWIzNzgxNyIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2prdXBzb3Jkbm1mdHNoeGR6bWRlLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiI2MjIxMGI0My1iNTg2LTQ5Y2QtYWJhMy05MGMxNTMzYzRiZjYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzk2Njc0NDcwLCJpYXQiOjE3OTY2NzA4NzAsImVtYWlsIjoiYWxkd3luZm94MTAxQGdtYWlsLmNvbSIsInBob25lIjoiIiwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiZW1haWwiLCJwcm92aWRlcnMiOlsiZW1haWwiXX0sInVzZXJfbWV0YWRhdGEiOnsiZW1haWwiOiJhbGR3eW5mb3gxMDFAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInBob25lX3ZlcmlmaWVkIjpmYWxzZSwic3ViIjoiNjIyMTBiNDMtYjU4Ni00OWNkLWFiYTMtOTBjMTUzM2M0YmY2In0sInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoicGFzc3dvcmQiLCJ0aW1lc3RhbXAiOjE3OTY2NzA4NzB9XSwic2Vzc2lvbl9pZCI6ImU0MTRiZGRjLWQ4YmMtNDlmYS04ZjQ2LTg2ZjI2ZGY5ZDA4YyIsImlzX2Fub255bW91cyI6ZmFsc2V9.VZ1lazS0NvSZFKazHCBIn_zDLZxolKo7FXXNkKivpiezCM2BiW7CKzPWu2asknd3ke-yJswxT2zJOyWhhmnD6A";
+const JWT = "YOUR_JWT_HERE";
 
-const NEUROLOV_API_URL =
-  "https://neurolov.com/profile-dashboard";
+const SUPABASE_URL =
+  "https://jkupsordnmftshxdzmde.supabase.co";
 
-async function fetchProfileDashboard() {
+const NODE_ID =
+  "b74ce3e0-d3a2-4668-8734-bddef8bb618b";
+
+/**
+ * Optional:
+ * Look in DevTools -> Network -> Request Headers
+ * for the actual anon/public key.
+ */
+const SUPABASE_ANON_KEY = "";
+
+async function fetchNode() {
   try {
     const response = await fetch(
-      NEUROLOV_API_URL,
+      `${SUPABASE_URL}/rest/v1/nodes?id=eq.${NODE_ID}`,
       {
         method: "GET",
         headers: {
           Authorization: `Bearer ${JWT}`,
-          "Content-Type": "application/json"
+          apikey: SUPABASE_ANON_KEY,
+          Accept: "application/json"
         }
       }
     );
 
+    console.log(
+      "Status:",
+      response.status
+    );
+
+    const text =
+      await response.text();
+
+    console.log(
+      "Raw Response:",
+      text
+    );
+
     if (!response.ok) {
       throw new Error(
-        `HTTP ${response.status}: ${response.statusText}`
+        `HTTP ${response.status}`
       );
     }
 
-    const data = await response.json();
+    const data = JSON.parse(text);
 
     console.log(
-      "Neurolov dashboard loaded:",
+      "Node Data:",
       data
     );
 
     return data;
-  } catch (error) {
+  } catch (err) {
     console.error(
-      "Failed to load dashboard:",
-      error
+      "Fetch failed:",
+      err
     );
 
     return null;
   }
 }
 
-function prepareUserData(data) {
-  const user = data?.user || {};
+function prepareGPUData(data) {
+  const node =
+    Array.isArray(data)
+      ? data[0]
+      : data;
+
+  if (!node) {
+    return new Float32Array([0]);
+  }
+
+  console.log(
+    "Node Fields:",
+    Object.keys(node)
+  );
 
   return new Float32Array([
-    Number(user.computePower || 0),
-    Number(user.xp || 0),
-    Number(user.level || 0),
-    Number(user.referrals || 0)
+    Number(node.compute_power || 0),
+    Number(node.points || 0),
+    Number(node.rank || 0),
+    Number(node.reward || 0)
   ]);
 }
 
-async function createGPUBuffer(device, data) {
-  const buffer =
+async function initializeWebGPU() {
+  if (!navigator.gpu) {
+    throw new Error(
+      "WebGPU unavailable"
+    );
+  }
+
+  const adapter =
+    await navigator.gpu.requestAdapter();
+
+  const device =
+    await adapter.requestDevice();
+
+  return device;
+}
+
+async function createGPUBuffer(
+  device,
+  data
+) {
+  const gpuBuffer =
     device.createBuffer({
       size: data.byteLength,
       usage:
@@ -69,38 +126,16 @@ async function createGPUBuffer(device, data) {
     });
 
   new Float32Array(
-    buffer.getMappedRange()
+    gpuBuffer.getMappedRange()
   ).set(data);
 
-  buffer.unmap();
+  gpuBuffer.unmap();
 
-  return buffer;
-}
-
-async function initializeWebGPU() {
-  if (!navigator.gpu) {
-    throw new Error(
-      "WebGPU not supported."
-    );
-  }
-
-  const adapter =
-    await navigator.gpu.requestAdapter();
-
-  if (!adapter) {
-    throw new Error(
-      "No GPU adapter available."
-    );
-  }
-
-  const device =
-    await adapter.requestDevice();
-
-  return device;
+  return gpuBuffer;
 }
 
 function createComputePipeline(device) {
-  const shaderModule =
+  const shader =
     device.createShaderModule({
       code: `
         @group(0) @binding(0)
@@ -109,12 +144,12 @@ function createComputePipeline(device) {
         @compute @workgroup_size(64)
         fn processData(
           @builtin(global_invocation_id)
-          id: vec3<u32>
+          gid: vec3<u32>
         ) {
-          let index = id.x;
+          let i = gid.x;
 
-          if (index < arrayLength(&data)) {
-            data[index] = data[index] * 2.0;
+          if (i < arrayLength(&data)) {
+            data[i] = data[i] * 2.0;
           }
         }
       `
@@ -123,7 +158,7 @@ function createComputePipeline(device) {
   return device.createComputePipeline({
     layout: "auto",
     compute: {
-      module: shaderModule,
+      module: shader,
       entryPoint: "processData"
     }
   });
@@ -166,56 +201,45 @@ async function executeCompute(
   ]);
 
   await device.queue.onSubmittedWorkDone();
-
-  console.log(
-    "GPU compute completed."
-  );
 }
 
 async function main() {
-  try {
-    const dashboard =
-      await fetchProfileDashboard();
+  const nodeData =
+    await fetchNode();
 
-    if (!dashboard) {
-      return;
-    }
+  if (!nodeData) {
+    return;
+  }
 
-    const gpuData =
-      prepareUserData(dashboard);
+  const gpuData =
+    prepareGPUData(nodeData);
 
-    console.log(
-      "Prepared GPU Data:",
+  console.log(
+    "GPU Input:",
+    gpuData
+  );
+
+  const device =
+    await initializeWebGPU();
+
+  const gpuBuffer =
+    await createGPUBuffer(
+      device,
       gpuData
     );
 
-    const device =
-      await initializeWebGPU();
+  const pipeline =
+    createComputePipeline(device);
 
-    const gpuBuffer =
-      await createGPUBuffer(
-        device,
-        gpuData
-      );
+  await executeCompute(
+    device,
+    pipeline,
+    gpuBuffer
+  );
 
-    const pipeline =
-      createComputePipeline(device);
-
-    await executeCompute(
-      device,
-      pipeline,
-      gpuBuffer
-    );
-
-    console.log(
-      "Neurolov processing complete."
-    );
-  } catch (error) {
-    console.error(
-      "Application error:",
-      error
-    );
-  }
+  console.log(
+    "Completed"
+  );
 }
 
 main();
