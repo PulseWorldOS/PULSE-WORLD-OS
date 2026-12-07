@@ -250,7 +250,32 @@ function deliverHigherReply(payload) {
   } catch (e) {}
 }
 
+const higherInitStoragePromise = new Promise((resolve) => {
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const enabled = chrome.storage.local.get(["higherEnabled"]);
+      const disabled = chrome.storage.local.get(["higherUserDisabled"]);
+      const active = chrome.storage.local.get(["higherActiveModelKey"]);
+      if (!chrome.runtime?.lastError && res) {
+        if (enabled.higherEnabled) higherEnabled = true;
+        if (disabled.higherUserDisabled) higherUserDisabled = true;
+        if (active.higherActiveModelKey && HIGHER_MODELS[active.higherActiveModelKey]) {
+          higherActiveModelKey = active.higherActiveModelKey;
+        }
+      }
+      resolve();
+    } else {
+      // Prevents the promise from hanging if running on a normal web page or offscreen doc
+      resolve();
+    }
+  } catch (ex) {
+    // Prevents the promise from hanging if running on a normal web page or offscreen doc
+    resolve();
+  }
+});
+
 async function callHigherAI(MyLowerIntellect, explicitId) {
+  await higherInitStoragePromise;
   const id = explicitId || (++higherReqCounter);
   if (!higherEnabled) {
     deliverHigherReply({
@@ -288,6 +313,40 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
   higherQueue = run.catch(() => {});
   return run;
 }
+
+
+// Keep Higher AI offscreen host persistently alive during active sessions
+// so toggling back to Prime Nano on the front page never tears down Higher AI.
+async function keepHigherOffscreenWarm(autoResume = false) {
+  if (!higherEnabled || higherUserDisabled) return;
+  try {
+    await sendToOffscreenAI(autoResume ? "status" : "ping", {
+      autoResume,
+      hydrateState: {
+        enabled: higherEnabled,
+        userDisabled: higherUserDisabled,
+        modelKey: higherActiveModelKey,
+      },
+    });
+  } catch (_) {}
+}
+
+// Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
+higherInitStoragePromise.then(() => {
+  if (higherEnabled && !higherUserDisabled) {
+    keepHigherOffscreenWarm(true);
+  }
+});
+
+setInterval(() => {
+  // Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
+  higherInitStoragePromise.then(() => {
+    if (higherEnabled && !higherUserDisabled) {
+      keepHigherOffscreenWarm(true);
+    }
+  });
+}, 45000);
+
 
 async function runHigherAI(MyLowerIntellect, id) {
   try {
@@ -353,6 +412,9 @@ async function runHigherAI(MyLowerIntellect, id) {
     });
   }
 }
+
+// [Phase 2] REMOVED auto-start — model now loads only when user enables it
+setTimeout(callHigherAI, 5000);
 
 // ============================================================================
 // ⭐ SERVICE WORKER BOOT — UPGRADED WITH TIMING + SIGNATURE

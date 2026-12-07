@@ -2073,7 +2073,6 @@ const higherInitStoragePromise = new Promise((resolve) => {
 // Keep Higher AI offscreen host persistently alive during active sessions
 // so toggling back to Prime Nano on the front page never tears down Higher AI.
 async function keepHigherOffscreenWarm(autoResume = false) {
-  await higherInitStoragePromise;
   if (!higherEnabled || higherUserDisabled) return;
   try {
     await sendToOffscreenAI(autoResume ? "status" : "ping", {
@@ -2093,11 +2092,17 @@ higherInitStoragePromise.then(() => {
     keepHigherOffscreenWarm(true);
   }
 });
+
 setInterval(() => {
-  if (higherEnabled && !higherUserDisabled) {
-    keepHigherOffscreenWarm(false);
-  }
+  // Wake offscreen host once on SW boot if user had Higher AI enabled, then gentle keep-alive ping
+  higherInitStoragePromise.then(() => {
+    if (higherEnabled && !higherUserDisabled) {
+      keepHigherOffscreenWarm(true);
+    }
+  });
 }, 45000);
+
+
 
 function deliverHigherReply(payload) {
   HigherIntellect = payload.text;
