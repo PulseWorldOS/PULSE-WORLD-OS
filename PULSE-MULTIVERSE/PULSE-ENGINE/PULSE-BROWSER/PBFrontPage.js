@@ -5938,7 +5938,7 @@ let socketsRunOnce = false;
     initHigherAIConsoleOnTabStart(false);
     
     if (!MyPulseIdentity) {
-      const PulseTech = await PulsesafeStorageGet(["MyPulseIdentity"]);
+      const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
       // 1. Safely parse if PulsesafeStorageGet returns a JSON string
       let storedIdentity = PulseTech?.MyPulseIdentity;
       if (typeof storedIdentity === "string") {
