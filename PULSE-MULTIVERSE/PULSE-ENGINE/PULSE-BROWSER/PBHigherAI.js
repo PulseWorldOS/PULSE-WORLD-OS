@@ -910,22 +910,34 @@ export class PBHigherChatModel extends BaseChatModel {
     return m.content;
   }
 
-  _compactToolParams(params) {
-    if (!params || typeof params !== "object") return {};
-    const props = params.properties && typeof params.properties === "object" ? params.properties : {};
-    const compactProps = {};
-    for (const [k, v] of Object.entries(props)) {
-      if (!v || typeof v !== "object") continue;
-      compactProps[k] = v.enum
-        ? { type: v.type || "string", enum: v.enum }
-        : { type: v.type || "string" };
+    _compactToolParams(params) {
+      if (!params || typeof params !== "object") return {};
+      const props = params.properties && typeof params.properties === "object" ? params.properties : {};
+      const compactProps = {};
+      for (const [k, v] of Object.entries(props)) {
+        if (!v || typeof v !== "object") continue;
+        if (v.enum) {
+          compactProps[k] = { type: v.type || "string", enum: v.enum };
+        } else if (v.type === "array" && v.items) {
+          if (v.items.type === "object" && v.items.properties) {
+            compactProps[k] = {
+              type: "array",
+              items: { type: "object", keys: Object.keys(v.items.properties) },
+            };
+          } else {
+            compactProps[k] = { type: "array", items: v.items.type || "string" };
+          }
+        } else {
+          compactProps[k] = { type: v.type || "string" };
+        }
+      }
+      const out = { properties: compactProps };
+      if (Array.isArray(params.required) && params.required.length > 0) {
+        out.required = params.required;
+      }
+      return out;
     }
-    const out = { properties: compactProps };
-    if (Array.isArray(params.required) && params.required.length > 0) {
-      out.required = params.required;
-    }
-    return out;
-  }
+
 
   _serializeMessages(messages, activeTools = [], trailingUserNote = "") {
     const systemBlocks = [];
@@ -948,7 +960,7 @@ export class PBHigherChatModel extends BaseChatModel {
         [
           "You have access to tools.",
           'To call a tool, respond ONLY with valid single-line JSON: {"tool_calls":[{"name":"tool_name","args":{...}}]}',
-          "Use ONLY the tool names listed below (use dispatch_model_task or run_parallel_model_crew to delegate to Nano or WebLLM models; use write_file to save files like /notes.md).",
+          "Use ONLY the tool names listed below (use web_search/fetch_and_read_page for live web data, read_active_browser_tab for the open page, swarm_scratchpad_memory to save notes, and dispatch/crew/plan tools to delegate to Nano or WebLLM models).",
           "Escape newlines inside JSON strings as \\n. Do not add markdown fences or extra text around a tool call.",
           "When all tool calls are finished, reply with a concise plain-text final answer (NEVER raw JSON).",
           `Available tools:\n${JSON.stringify(toolSpecs)}`,
@@ -1066,14 +1078,23 @@ export class PBHigherChatModel extends BaseChatModel {
     }
 
     // Loop-breaker & deduplication for small local models (prevents GraphRecursionError)
+        // Loop-breaker & deduplication for small local models (prevents GraphRecursionError)
     const ctx = this.runContext || activeRunContext;
     if (proposedCalls.length > 0 && ctx) {
       const freshCalls = [];
       for (const tc of proposedCalls) {
         const sig = `${tc.name}:${JSON.stringify(tc.args)}`;
-        // Prevent repeating identical tool call OR creating >2 tasks on a simple run
-        if (ctx.seenSignatures.has(sig)) continue;
-        if (tc.name === "manage_swarm_tasks" && tc.args?.action === "create" && ctx.runTaskIds.length >= 3) continue;
+        const isReadList =
+          (tc.name === "manage_swarm_tasks" || tc.name === "swarm_scratchpad_memory") &&
+          tc.args?.action === "list";
+
+        // Prevent repeating identical tool calls (except read-only list inspections)
+        if (!isReadList && ctx.seenSignatures.has(sig)) continue;
+
+        // Prevent creating >4 tasks on a single run across both task tools
+        if (tc.name === "manage_swarm_tasks" && tc.args?.action === "create" && ctx.runTaskIds.length >= 4) continue;
+        if (tc.name === "execute_swarm_plan" && ctx.runTaskIds.length >= 4 && !tc.args?.runExistingPending) continue;
+
         // Prevent write_file overwrite error on same path in same thread
         if (tc.name === "write_file" && tc.args?.file_path) {
           ctx.writtenFiles[tc.args.file_path] = {
@@ -1086,6 +1107,7 @@ export class PBHigherChatModel extends BaseChatModel {
           }
           ctx.seenWrittenPaths.add(tc.args.file_path);
         }
+
         ctx.seenSignatures.add(sig);
         freshCalls.push(tc);
       }
@@ -1097,6 +1119,7 @@ export class PBHigherChatModel extends BaseChatModel {
       // All proposed calls were duplicates -> break the loop immediately!
       return new AIMessage({ content: "", additional_kwargs: { ...meta, loopBroken: true } });
     }
+
 
     if (proposedCalls.length > 0) {
       return new AIMessage({ content: "", tool_calls: proposedCalls, additional_kwargs: meta });
@@ -1310,6 +1333,150 @@ const dispatchModelTaskTool = tool(
   }
 );
 
+const webSearchTool = tool(
+  async ({ query, maxResults = 5 }) => {
+    const t0 = Date.now();
+    const cleanQuery = String(query || "").trim();
+    const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
+
+    if (!cleanQuery) {
+      return JSON.stringify({ ok: false, error: "Empty search query." });
+    }
+
+    try {
+      // Pull optional API key from activeRunContext (passed in by PBCompanion.js)
+      const tavilyApiKey = activeRunContext?.tavilyApiKey || "";
+      let results = [];
+      let provider = "duckduckgo";
+
+      if (tavilyApiKey) {
+        // Option A: Tavily AI Search (Best for LLM agents, returns clean snippets)
+        provider = "tavily";
+        const res = await fetch("https://tavily.com", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            api_key: tavilyApiKey,
+            query: cleanQuery,
+            search_depth: "basic",
+            max_results: limit,
+            include_answer: true,
+          }),
+        });
+
+        if (!res.ok) {
+          throw new Error(`Tavily HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        if (data.answer) {
+          results.push({
+            title: "Direct Summary",
+            url: "tavily://answer",
+            snippet: String(data.answer).slice(0, 600),
+          });
+        }
+        for (const item of data.results || []) {
+          results.push({
+            title: item.title || "Untitled",
+            url: item.url || "",
+            snippet: String(item.content || "").slice(0, 450),
+          });
+        }
+      } else {
+        // Option B: Zero-Key Fallback (DuckDuckGo HTML Lite + Wikipedia API)
+        const ddgUrl = `https://duckduckgo.com{encodeURIComponent(cleanQuery)}`;
+        const res = await fetch(ddgUrl, {
+          headers: { "Accept": "text/html" },
+        });
+
+        if (!res.ok) {
+          throw new Error(`DDG HTTP ${res.status}`);
+        }
+
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit);
+
+        results = nodes.map((node) => {
+          const a = node.querySelector(".result__a");
+          const snippetEl = node.querySelector(".result__snippet");
+          return {
+            title: a?.textContent?.trim() || "Result",
+            url: a?.getAttribute("href") || "",
+            snippet: snippetEl?.textContent?.trim().slice(0, 450) || "",
+          };
+        }).filter((r) => r.snippet);
+      }
+
+      const dur = Date.now() - t0;
+      const summaryPreview = results
+        .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}`)
+        .join("\n")
+        .slice(0, 1200);
+
+      recordAuditStep(activeRunContext, {
+        actor: "WebSearch",
+        modelKey: provider,
+        engine: "network",
+        action: `web_search (${provider})`,
+        summary: cleanQuery,
+        outputPreview: summaryPreview || "No results found.",
+        durationMs: dur,
+        ok: true,
+      });
+
+      if (activeRunContext) {
+        activeRunContext.subAiOutputs.push({
+          role: "web_search",
+          actor: `WebSearch (${provider})`,
+          modelKey: provider,
+          engine: "network",
+          instruction: cleanQuery,
+          output: summaryPreview,
+        });
+      }
+
+      return JSON.stringify({
+        ok: true,
+        provider,
+        query: cleanQuery,
+        count: results.length,
+        results,
+      });
+    } catch (err) {
+      const dur = Date.now() - t0;
+      const errMsg = err?.message || String(err);
+
+      recordAuditStep(activeRunContext, {
+        actor: "WebSearch",
+        modelKey: "search-error",
+        engine: "network",
+        action: "web_search",
+        summary: cleanQuery,
+        outputPreview: errMsg,
+        durationMs: dur,
+        ok: false,
+      });
+
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+  {
+    name: "web_search",
+    description:
+      "Search the live web for current events, up-to-date facts, documentation, or topics not known offline. Call this only when real-time or external information is needed.",
+    schema: z.object({
+      query: z.string().describe("Concise keyword search query."),
+      maxResults: z
+        .number()
+        .optional()
+        .describe("Number of results to return (default 5, max 8)."),
+    }),
+  }
+);
+
+
 const runParallelModelCrewTool = tool(
   async ({ jobs }) => {
     const results = await Promise.all(
@@ -1373,6 +1540,195 @@ const runParallelModelCrewTool = tool(
     }),
   }
 );
+
+const researchAndSynthesizeTool = tool(
+  async ({ topic, queries, workerModelKey, criticModelKey }) => {
+    const t0 = Date.now();
+    const cleanQueries = (queries || [])
+      .map((q) => String(q || "").trim())
+      .filter(Boolean)
+      .slice(0, 4);
+
+    if (!cleanQueries.length) {
+      return JSON.stringify({ ok: false, error: "Provide at least one search query." });
+    }
+
+    // Helper: Fetch snippets for a single query (reusing your Tavily/DDG setup)
+    const fetchSnippets = async (q) => {
+      try {
+        const tavilyApiKey = activeRunContext?.tavilyApiKey || "";
+        if (tavilyApiKey) {
+          const res = await fetch("https://tavily.com", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              api_key: tavilyApiKey,
+              query: q,
+              search_depth: "basic",
+              max_results: 3,
+            }),
+          });
+          const data = await res.json();
+          return (data.results || []).map((r) => ({
+            title: r.title || "Untitled",
+            url: r.url || "",
+            snippet: String(r.content || "").slice(0, 400),
+          }));
+        }
+
+        const ddgUrl = `https://duckduckgo.com{encodeURIComponent(q)}`;
+        const res = await fetch(ddgUrl);
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        return Array.from(doc.querySelectorAll(".result"))
+          .slice(0, 3)
+          .map((node) => ({
+            title: node.querySelector(".result__a")?.textContent?.trim() || "Result",
+            url: node.querySelector(".result__a")?.getAttribute("href") || "",
+            snippet: node.querySelector(".result__snippet")?.textContent?.trim().slice(0, 400) || "",
+          }))
+          .filter((r) => r.snippet);
+      } catch (err) {
+        return [{ title: "Search Error", url: "", snippet: err?.message || String(err) }];
+      }
+    };
+
+    // Step 1: Run all web searches in parallel
+    const searchBatches = await Promise.all(
+      cleanQueries.map(async (q) => ({
+        query: q,
+        hits: await fetchSnippets(q),
+      }))
+    );
+
+    // Step 2: Dispatch a parallel local model worker for each query angle (Map phase)
+    const workerBriefs = await Promise.all(
+      searchBatches.map(async (batch, idx) => {
+        const jobT0 = Date.now();
+        const role = `Researcher_${idx + 1}`;
+        const evidenceText = batch.hits
+          .map((h, i) => `[${i + 1}] ${h.title} (${h.url}): ${h.snippet}`)
+          .join("\n");
+
+        const workerPrompt = [
+          `Main Topic: ${topic}`,
+          `Search Angle: ${batch.query}`,
+          `Web Evidence:\n${evidenceText || "No results found."}`,
+          `Extract only verified facts, numbers, and source URLs relevant to the topic. Keep it under 120 words.`,
+        ].join("\n\n");
+
+        const res = await invokeModelUnified({
+          modelKey: workerModelKey,
+          messages: [{ role: "user", content: workerPrompt }],
+          temperature: 0.1,
+        });
+
+        const dur = Date.now() - jobT0;
+        const actualKey = res?.modelKey || workerModelKey;
+        const actualLabel = res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+        const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
+        const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+        const ok = res?.ok !== false;
+
+        recordAuditStep(activeRunContext, {
+          actor: `${role} (${actualLabel})`,
+          modelKey: actualKey,
+          engine: res?.engine || "webllm",
+          action: "research_and_synthesize:worker",
+          summary: batch.query,
+          outputPreview: cleanOut,
+          durationMs: dur,
+          ok,
+        });
+
+        if (activeRunContext && ok) {
+          activeRunContext.subAiOutputs.push({
+            role,
+            actor: actualLabel,
+            modelKey: actualKey,
+            engine: res?.engine || "webllm",
+            instruction: batch.query,
+            output: cleanOut,
+          });
+        }
+
+        return {
+          role,
+          query: batch.query,
+          modelKey: actualKey,
+          ok,
+          brief: cleanOut,
+          sources: batch.hits.map((h) => h.url).filter(Boolean),
+        };
+      })
+    );
+
+    // Step 3: Optional Fact-Checker / Critic pass across all worker briefs (Reduce phase)
+    let consensusReport = null;
+    if (criticModelKey) {
+      const criticT0 = Date.now();
+      const combinedBriefs = workerBriefs
+        .map((w) => `### ${w.role} (${w.query})\n${w.brief}`)
+        .join("\n\n");
+
+      const criticPrompt = [
+        `Topic: ${topic}`,
+        `Review these parallel research briefs from the swarm:\n\n${combinedBriefs}`,
+        `Resolve any contradictions, flag weak claims, and produce a clean final synthesis with source URLs.`,
+      ].join("\n\n");
+
+      const criticRes = await invokeModelUnified({
+        modelKey: criticModelKey,
+        messages: [{ role: "user", content: criticPrompt }],
+        temperature: 0.2,
+      });
+
+      const dur = Date.now() - criticT0;
+      const actualKey = criticRes?.modelKey || criticModelKey;
+      const actualLabel = criticRes?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+      const rawOut = String(criticRes?.message?.content ?? criticRes?.text ?? "");
+      consensusReport = extractThinkAndText(rawOut).cleanedText || rawOut;
+
+      recordAuditStep(activeRunContext, {
+        actor: `FactChecker (${actualLabel})`,
+        modelKey: actualKey,
+        engine: criticRes?.engine || "webllm",
+        action: "research_and_synthesize:critic",
+        summary: `Synthesize ${workerBriefs.length} web briefs`,
+        outputPreview: consensusReport,
+        durationMs: dur,
+        ok: criticRes?.ok !== false,
+      });
+    }
+
+    return JSON.stringify({
+      ok: true,
+      topic,
+      totalDurationMs: Date.now() - t0,
+      workerBriefs,
+      consensusReport,
+    });
+  },
+  {
+    name: "research_and_synthesize",
+    description:
+      "Runs multiple web searches in parallel, assigns each query's results to a parallel local model worker to extract facts, and optionally runs a critic model to merge them into a verified report.",
+    schema: z.object({
+      topic: z.string().describe("Overall research question or goal"),
+      queries: z
+        .array(z.string())
+        .describe("2 to 4 distinct search queries covering different angles of the topic"),
+      workerModelKey: z
+        .string()
+        .describe("Fast Nano or lightweight WebLLM modelKey to summarize each search batch"),
+      criticModelKey: z
+        .string()
+        .optional()
+        .describe("Optional stronger modelKey to cross-check and merge all worker briefs"),
+    }),
+  }
+);
+
 
 const manageSwarmTasksTool = tool(
   async ({ action, taskId, title, assignedModel, status, resultNote }) => {
@@ -1465,11 +1821,589 @@ const manageSwarmTasksTool = tool(
   }
 );
 
+const executeSwarmPlanTool = tool(
+  async ({ tasksToRun, runExistingPending = false }) => {
+    const t0 = Date.now();
+    const tasks = await loadSwarmTasks();
+    const currentThread = activeRunContext?.threadId || null;
+    const queue = [];
+
+    // 1. Register any newly supplied tasks onto the persistent board
+    for (const item of tasksToRun || []) {
+      const cleanTitle = String(item.title || "").trim();
+      if (!cleanTitle) continue;
+
+      let entry = currentThread
+        ? tasks.find(
+            (t) =>
+              t.threadId === currentThread &&
+              String(t.title || "").toLowerCase() === cleanTitle.toLowerCase()
+          )
+        : null;
+
+      if (!entry) {
+        const id = `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        entry = {
+          id,
+          threadId: currentThread,
+          title: cleanTitle,
+          assignedModel: item.assignedModel || "auto",
+          status: "in_progress",
+          resultNote: "",
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        tasks.push(entry);
+        if (activeRunContext) activeRunContext.runTaskIds.push(id);
+      } else {
+        entry.status = "in_progress";
+        entry.assignedModel = item.assignedModel || entry.assignedModel;
+        entry.updatedAt = Date.now();
+      }
+
+      queue.push({
+        taskEntry: entry,
+        prompt: item.prompt || cleanTitle,
+      });
+    }
+
+    // 2. Optionally sweep up existing "pending" tasks already sitting on the board
+    if (runExistingPending) {
+      for (const existing of tasks) {
+        const alreadyQueued = queue.some((q) => q.taskEntry.id === existing.id);
+        const matchesThread = !currentThread || existing.threadId === currentThread;
+        if (!alreadyQueued && matchesThread && existing.status === "pending") {
+          existing.status = "in_progress";
+          existing.updatedAt = Date.now();
+          queue.push({
+            taskEntry: existing,
+            prompt: existing.resultNote
+              ? `${existing.title}\nContext: ${existing.resultNote}`
+              : existing.title,
+          });
+        }
+      }
+    }
+
+    if (!queue.length) {
+      return JSON.stringify({
+        ok: false,
+        error: "No new tasks provided and no pending tasks found on the board.",
+      });
+    }
+
+    // Save "in_progress" states immediately so the UI task board reflects active work
+    await saveSwarmTasks(tasks);
+
+    // 3. Execute all queued tasks in parallel across assigned Nano / WebLLM models
+    const executionResults = await Promise.all(
+      queue.map(async ({ taskEntry, prompt }) => {
+        const jobT0 = Date.now();
+        const res = await invokeModelUnified({
+          modelKey: taskEntry.assignedModel,
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.2,
+        });
+
+        const dur = Date.now() - jobT0;
+        const actualKey = res?.modelKey || taskEntry.assignedModel;
+        const actualLabel = res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+        const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
+        const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+        const ok = res?.ok !== false;
+
+        // Mutate the persistent task board entry with the outcome
+        taskEntry.assignedModel = actualKey;
+        taskEntry.status = ok ? "completed" : "blocked";
+        taskEntry.resultNote = cleanOut.slice(0, 1500);
+        taskEntry.updatedAt = Date.now();
+
+        recordAuditStep(activeRunContext, {
+          actor: `${actualLabel} [${taskEntry.id}]`,
+          modelKey: actualKey,
+          engine: res?.engine || "webllm",
+          action: `execute_swarm_plan:${taskEntry.status}`,
+          summary: taskEntry.title,
+          outputPreview: cleanOut,
+          durationMs: dur,
+          ok,
+        });
+
+        if (activeRunContext && ok) {
+          activeRunContext.subAiOutputs.push({
+            role: taskEntry.title,
+            actor: actualLabel,
+            modelKey: actualKey,
+            engine: res?.engine || "webllm",
+            instruction: prompt,
+            output: cleanOut,
+          });
+        }
+
+        return {
+          taskId: taskEntry.id,
+          title: taskEntry.title,
+          assignedModel: actualKey,
+          status: taskEntry.status,
+          output: cleanOut,
+        };
+      })
+    );
+
+    // 4. Persist final completed/blocked states and resultNotes to storage
+    await saveSwarmTasks(tasks);
+
+    return JSON.stringify({
+      ok: true,
+      executedCount: executionResults.length,
+      totalDurationMs: Date.now() - t0,
+      results: executionResults,
+    });
+  },
+  {
+    name: "execute_swarm_plan",
+    description:
+      "Creates tasks on the persistent PulseBrowser swarm board, dispatches each task to its assigned Nano or WebLLM model in parallel, and automatically saves each model's output into resultNote with completed/blocked status.",
+    schema: z.object({
+      tasksToRun: z
+        .array(
+          z.object({
+            title: z.string().describe("Short task title shown on the swarm task board"),
+            assignedModel: z.string().describe("Exact Nano profile or WebLLM modelKey"),
+            prompt: z.string().describe("Detailed execution prompt for the assigned model"),
+          })
+        )
+        .optional()
+        .describe("Batch of tasks to create and run immediately"),
+      runExistingPending: z
+        .boolean()
+        .optional()
+        .describe("Set true to also execute any existing 'pending' tasks on the board"),
+    }),
+  }
+);
+
+const fetchAndReadPageTool = tool(
+  async ({ url, focusQuestion, summarizerModelKey }) => {
+    const t0 = Date.now();
+    const cleanUrl = String(url || "").trim();
+    if (!cleanUrl.startsWith("http")) {
+      return JSON.stringify({ ok: false, error: "Invalid HTTP/HTTPS URL." });
+    }
+
+    try {
+      const res = await fetch(cleanUrl, {
+        headers: { Accept: "text/html,application/xhtml+xml,text/plain" },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+
+      // Strip noisy layout and script tags
+      doc
+        .querySelectorAll("script, style, nav, footer, header, aside, iframe, noscript")
+        .forEach((el) => el.remove());
+
+      const mainEl = doc.querySelector("article, main, [role='main']") || doc.body;
+      const rawText = (mainEl?.textContent || "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      // Cap text to protect local model context windows
+      const clippedText = rawText.slice(0, 6000);
+      let finalContent = clippedText;
+      let actor = "PageReader";
+      let modelKey = "dom-parser";
+      let engine = "network";
+
+      // Optional: Route through a fast Nano/WebLLM reader model to extract only relevant facts
+      if (summarizerModelKey && focusQuestion) {
+        const readPrompt = [
+          `Source URL: ${cleanUrl}`,
+          `Focus Question: ${focusQuestion}`,
+          `Page Text:\n${clippedText}`,
+          `Extract only the exact facts, steps, or code needed to answer the Focus Question. Keep it concise.`,
+        ].join("\n\n");
+
+        const llmRes = await invokeModelUnified({
+          modelKey: summarizerModelKey,
+          messages: [{ role: "user", content: readPrompt }],
+          temperature: 0.1,
+        });
+
+        if (llmRes?.ok !== false) {
+          const rawOut = String(llmRes.message?.content ?? llmRes.text ?? "");
+          finalContent = extractThinkAndText(rawOut).cleanedText || rawOut;
+          modelKey = llmRes.modelKey || summarizerModelKey;
+          actor = `PageReader (${llmRes.modelLabel || modelKey})`;
+          engine = llmRes.engine || "webllm";
+        }
+      }
+
+      const dur = Date.now() - t0;
+      recordAuditStep(activeRunContext, {
+        actor,
+        modelKey,
+        engine,
+        action: "fetch_and_read_page",
+        summary: cleanUrl,
+        outputPreview: finalContent.slice(0, 1000),
+        durationMs: dur,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        url: cleanUrl,
+        charLength: rawText.length,
+        content: finalContent,
+      });
+    } catch (err) {
+      const errMsg = err?.message || String(err);
+      recordAuditStep(activeRunContext, {
+        actor: "PageReader",
+        modelKey: "fetch-error",
+        engine: "network",
+        action: "fetch_and_read_page",
+        summary: cleanUrl,
+        outputPreview: errMsg,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+  {
+    name: "fetch_and_read_page",
+    description:
+      "Fetches a specific webpage URL, strips HTML clutter, and optionally uses a fast local model to extract answers to a specific question.",
+    schema: z.object({
+      url: z.string().describe("Full HTTP/HTTPS URL to read"),
+      focusQuestion: z
+        .string()
+        .optional()
+        .describe("Specific question or data to extract from the page"),
+      summarizerModelKey: z
+        .string()
+        .optional()
+        .describe("Optional fast Nano or WebLLM modelKey to distill the page text"),
+    }),
+  }
+);
+
+const judgeAndMergeOutputsTool = tool(
+  async ({ taskPrompt, candidateModelKeys, judgeModelKey, useRecentSwarmOutputs = false }) => {
+    const t0 = Date.now();
+    let candidates = [];
+
+    // Option A: Reuse outputs already generated earlier in this run
+    if (useRecentSwarmOutputs && activeRunContext?.subAiOutputs?.length) {
+      candidates = activeRunContext.subAiOutputs.slice(-4).map((item, idx) => ({
+        label: `${item.actor || item.role || "Worker"} #${idx + 1}`,
+        modelKey: item.modelKey || "unknown",
+        output: String(item.output || "").slice(0, 2000),
+      }));
+    }
+
+    // Option B: Run fresh candidate models in parallel
+    const keys = (candidateModelKeys || []).map((k) => String(k || "").trim()).filter(Boolean).slice(0, 4);
+    if (keys.length) {
+      const freshRuns = await Promise.all(
+        keys.map(async (modelKey, idx) => {
+          const jobT0 = Date.now();
+          const res = await invokeModelUnified({
+            modelKey,
+            messages: [{ role: "user", content: taskPrompt }],
+            temperature: 0.35,
+          });
+          const dur = Date.now() - jobT0;
+          const actualKey = res?.modelKey || modelKey;
+          const actualLabel = res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+          const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
+          const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+          const ok = res?.ok !== false;
+
+          recordAuditStep(activeRunContext, {
+            actor: `Candidate_${idx + 1} (${actualLabel})`,
+            modelKey: actualKey,
+            engine: res?.engine || "webllm",
+            action: "judge_and_merge:candidate",
+            summary: taskPrompt,
+            outputPreview: cleanOut,
+            durationMs: dur,
+            ok,
+          });
+
+          return ok ? { label: `${actualLabel} (#${idx + 1})`, modelKey: actualKey, output: cleanOut } : null;
+        })
+      );
+      candidates.push(...freshRuns.filter(Boolean));
+    }
+
+    if (!candidates.length) {
+      return JSON.stringify({ ok: false, error: "No valid candidate outputs available to judge." });
+    }
+
+    // Judge / Synthesis pass
+    const judgeT0 = Date.now();
+    const formattedCandidates = candidates
+      .map((c) => `=== ${c.label} ===\n${c.output}`)
+      .join("\n\n");
+
+    const judgePrompt = [
+      `Original Task:\n${taskPrompt}`,
+      `Candidate Responses:\n\n${formattedCandidates}`,
+      `Act as an impartial technical judge. Compare the candidates, discard hallucinations or errors, merge the strongest parts, and output the single best final response.`,
+    ].join("\n\n");
+
+    const judgeRes = await invokeModelUnified({
+      modelKey: judgeModelKey,
+      messages: [{ role: "user", content: judgePrompt }],
+      temperature: 0.1,
+    });
+
+    const judgeDur = Date.now() - judgeT0;
+    const judgeActualKey = judgeRes?.modelKey || judgeModelKey;
+    const judgeLabel = judgeRes?.modelLabel || HIGHER_MODELS[judgeActualKey]?.label || judgeActualKey;
+    const rawJudgeOut = String(judgeRes?.message?.content ?? judgeRes?.text ?? judgeRes?.error ?? "");
+    const cleanJudgeOut = extractThinkAndText(rawJudgeOut).cleanedText || rawJudgeOut;
+    const judgeOk = judgeRes?.ok !== false;
+
+    recordAuditStep(activeRunContext, {
+      actor: `Judge (${judgeLabel})`,
+      modelKey: judgeActualKey,
+      engine: judgeRes?.engine || "webllm",
+      action: "judge_and_merge:verdict",
+      summary: `Judged ${candidates.length} candidate outputs`,
+      outputPreview: cleanJudgeOut,
+      durationMs: judgeDur,
+      ok: judgeOk,
+    });
+
+    if (activeRunContext && judgeOk) {
+      activeRunContext.subAiOutputs.push({
+        role: "JudgeVerdict",
+        actor: judgeLabel,
+        modelKey: judgeActualKey,
+        engine: judgeRes?.engine || "webllm",
+        instruction: taskPrompt,
+        output: cleanJudgeOut,
+      });
+    }
+
+    return JSON.stringify({
+      ok: judgeOk,
+      candidateCount: candidates.length,
+      judgeModel: judgeActualKey,
+      totalDurationMs: Date.now() - t0,
+      verdict: cleanJudgeOut,
+    });
+  },
+  {
+    name: "judge_and_merge_outputs",
+    description:
+      "Runs multiple candidate models in parallel (or reviews recent swarm outputs) and uses a judge model to catch errors and merge the best final answer.",
+    schema: z.object({
+      taskPrompt: z.string().describe("The question or problem being evaluated"),
+      candidateModelKeys: z
+        .array(z.string())
+        .optional()
+        .describe("2 to 4 Nano or WebLLM modelKeys to generate competing answers"),
+      judgeModelKey: z.string().describe("ModelKey that evaluates all candidates and merges the final verdict"),
+      useRecentSwarmOutputs: z
+        .boolean()
+        .optional()
+        .describe("Set true to judge outputs already collected in activeRunContext.subAiOutputs"),
+    }),
+  }
+);
+
+const readActiveBrowserTabTool = tool(
+  async ({ mode = "summary", maxChars = 5000 }) => {
+    const t0 = Date.now();
+    const limit = Math.min(Math.max(Number(maxChars) || 5000, 500), 12000);
+
+    try {
+      // Request active tab snapshot from background service worker (PBCompanion)
+      const tabRes = await new Promise((resolve) => {
+        if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) {
+          resolve({ ok: false, error: "chrome.runtime messaging unavailable in this context." });
+          return;
+        }
+        chrome.runtime.sendMessage(
+          {
+            type: "PB_GET_ACTIVE_TAB_CONTEXT",
+            mode,
+            maxChars: limit,
+          },
+          (response) => {
+            if (chrome.runtime.lastError) {
+              resolve({ ok: false, error: chrome.runtime.lastError.message });
+            } else {
+              resolve(response || { ok: false, error: "No response from background tab bridge." });
+            }
+          }
+        );
+      });
+
+      const dur = Date.now() - t0;
+      if (!tabRes?.ok) {
+        recordAuditStep(activeRunContext, {
+          actor: "TabBridge",
+          modelKey: "browser-tab",
+          engine: "extension-rpc",
+          action: `read_active_browser_tab:${mode}`,
+          summary: "Read active browser tab",
+          outputPreview: tabRes?.error || "Tab read failed",
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({ ok: false, error: tabRes?.error || "Unable to read active tab." });
+      }
+
+      const content = String(tabRes.content || tabRes.selection || "").slice(0, limit);
+      recordAuditStep(activeRunContext, {
+        actor: "TabBridge",
+        modelKey: "browser-tab",
+        engine: "extension-rpc",
+        action: `read_active_browser_tab:${mode}`,
+        summary: tabRes.title || tabRes.url || "Active tab",
+        outputPreview: content.slice(0, 800),
+        durationMs: dur,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        url: tabRes.url || "",
+        title: tabRes.title || "",
+        mode,
+        content,
+      });
+    } catch (err) {
+      const errMsg = err?.message || String(err);
+      recordAuditStep(activeRunContext, {
+        actor: "TabBridge",
+        modelKey: "browser-tab",
+        engine: "extension-rpc",
+        action: "read_active_browser_tab",
+        summary: "Tab bridge error",
+        outputPreview: errMsg,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+  {
+    name: "read_active_browser_tab",
+    description:
+      "Reads the URL, page title, highlighted selection, or visible text of the user's currently active browser tab.",
+    schema: z.object({
+      mode: z
+        .enum(["summary", "selection", "full_text"])
+        .optional()
+        .describe("Whether to read highlighted selection, compact summary, or full visible text"),
+      maxChars: z
+        .number()
+        .optional()
+        .describe("Maximum characters to return (default 5000, max 12000)"),
+    }),
+  }
+);
+
+const swarmScratchpadMemoryTool = tool(
+  async ({ action, key, value }) => {
+    if (!activeRunContext) {
+      return JSON.stringify({ ok: false, error: "No activeRunContext available." });
+    }
+    if (!activeRunContext.scratchpad) {
+      activeRunContext.scratchpad = {};
+    }
+
+    const cleanKey = String(key || "").trim();
+
+    if (action === "list") {
+      const keys = Object.keys(activeRunContext.scratchpad);
+      const index = keys.map((k) => ({
+        key: k,
+        chars: String(activeRunContext.scratchpad[k] || "").length,
+        preview: String(activeRunContext.scratchpad[k] || "").slice(0, 120),
+      }));
+      return JSON.stringify({ ok: true, count: keys.length, entries: index });
+    }
+
+    if (action === "clear") {
+      activeRunContext.scratchpad = {};
+      return JSON.stringify({ ok: true, cleared: true });
+    }
+
+    if (!cleanKey) {
+      return JSON.stringify({ ok: false, error: "A non-empty key is required for set/get/delete." });
+    }
+
+    if (action === "set") {
+      const textVal = String(value ?? "").slice(0, 16000);
+      activeRunContext.scratchpad[cleanKey] = textVal;
+      recordAuditStep(activeRunContext, {
+        actor: "Scratchpad",
+        modelKey: "memory",
+        engine: "scratchpad",
+        action: "swarm_scratchpad:set",
+        summary: `Saved key "${cleanKey}" (${textVal.length} chars)`,
+        outputPreview: textVal.slice(0, 400),
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, key: cleanKey, chars: textVal.length });
+    }
+
+    if (action === "get") {
+      if (!(cleanKey in activeRunContext.scratchpad)) {
+        return JSON.stringify({ ok: false, error: `Key not found: ${cleanKey}` });
+      }
+      return JSON.stringify({
+        ok: true,
+        key: cleanKey,
+        value: activeRunContext.scratchpad[cleanKey],
+      });
+    }
+
+    if (action === "delete") {
+      delete activeRunContext.scratchpad[cleanKey];
+      return JSON.stringify({ ok: true, deleted: cleanKey });
+    }
+
+    return JSON.stringify({ ok: false, error: `Unsupported scratchpad action: ${action}` });
+  },
+  {
+    name: "swarm_scratchpad_memory",
+    description:
+      "Stores, retrieves, lists, or deletes shared key-value notes, code drafts, or extracted data during the current swarm run to save prompt tokens.",
+    schema: z.object({
+      action: z.enum(["set", "get", "list", "delete", "clear"]).describe("Scratchpad operation"),
+      key: z.string().optional().describe("Unique identifier for the stored note or artifact"),
+      value: z.string().optional().describe("Text, JSON, or code content to store when action is 'set'"),
+    }),
+  }
+);
+
+
 export const DEFAULT_SWARM_TOOLS = [
   listRegisteredModelsTool,
   dispatchModelTaskTool,
   runParallelModelCrewTool,
   manageSwarmTasksTool,
+  webSearchTool,
+  researchAndSynthesizeTool,
+  executeSwarmPlanTool,
+  fetchAndReadPageTool,
+  judgeAndMergeOutputsTool,
+  readActiveBrowserTabTool,
+  swarmScratchpadMemoryTool
 ];
 
 // ============================================================================
@@ -1482,9 +2416,14 @@ export function buildHigherAgent({
     "You are PBHigherAI, the PulseWorld DeepAgent Swarm Director.",
     "Rules:",
     "1. Keep runs concise and finish within 2 to 4 tool calls. Do NOT repeat the same tool call twice.",
-    "2. If the user asks to draft or save a file (such as /notes.md), call write_file with file_path and full markdown content.",
-    "3. If you create a task with manage_swarm_tasks, complete it with action:'complete' after finishing the work.",
-    "4. Once tasks and files are saved, respond with a concise plain-text summary (never output raw tool_calls JSON as your final answer).",
+    "2. Tool Routing:",
+    "   - Use read_active_browser_tab when the user asks about the current page or highlighted text.",
+    "   - Use web_search or fetch_and_read_page for live web facts; use research_and_synthesize for multi-angle research.",
+    "   - Use execute_swarm_plan to create and run multiple sub-model tasks in parallel in one step (or manage_swarm_tasks for single task updates).",
+    "   - Use judge_and_merge_outputs to compare competing answers and produce a verified verdict.",
+    "   - Use swarm_scratchpad_memory to store large drafts or data between steps.",
+    "   - Use write_file with file_path and full markdown content if asked to save a file (such as /notes.md).",
+    "3. Once tasks and files are saved, respond with a concise plain-text summary (never output raw tool_calls JSON as your final answer).",
   ].join("\n"),
   sharedContext = "",
   runContext = null,
@@ -1508,6 +2447,7 @@ export function buildHigherAgent({
     systemPrompt: fullSystemPrompt,
   });
 }
+
 
 function serializeAgentMessages(rawMessages = []) {
   return (rawMessages || []).map((m) => ({
@@ -1560,9 +2500,16 @@ export function looksLikePromptOrToolEcho(text) {
   if (/Available tools:\s*\[\s*\{/i.test(s)) return true;
   if (/\[SHARED DUAL-AI SESSION CONTEXT\]/i.test(s)) return true;
   if (/You have access to tools\.\s*To call a tool, respond ONLY/i.test(s)) return true;
-  if (/"name"\s*:\s*"list_registered_models"|"name"\s*:\s*"manage_swarm_tasks"/i.test(s)) return true;
+  if (
+    /"name"\s*:\s*"(list_registered_models|manage_swarm_tasks|dispatch_model_task|run_parallel_model_crew|web_search|research_and_synthesize|execute_swarm_plan|fetch_and_read_page|judge_and_merge_outputs|read_active_browser_tab|swarm_scratchpad_memory)"/i.test(
+      s
+    )
+  ) {
+    return true;
+  }
   return false;
 }
+
 
 // Deterministic receipt / shipping-list number & stats extractor ("Aces in their places": exact JS math!)
 export function parseReceiptNumbersAndStats(rawText = "") {
@@ -1699,6 +2646,7 @@ export async function runMultiAiConcert({
   targetFile = "/swarm_report.md",
   modelKey = null,
   securityData = null,
+  tavilyApiKey = "", // <-- Add optional Tavily API key passed from PBCompanion
 } = {}) {
   const effectiveThreadId = `concert_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const startedAt = Date.now();
@@ -1715,8 +2663,11 @@ export async function runMultiAiConcert({
     subAiOutputs: [],
     writtenFiles: {},
     runTaskIds: [],
+    scratchpad: {}, // <-- Shared key-value memory for swarm_scratchpad_memory
+    tavilyApiKey: String(tavilyApiKey || hostState?.tavilyApiKey || "").trim(), // <-- Optional search key
     requestedFilePath: resolvedTargetFile,
   };
+
 
   // Load any previously saved document (e.g. /receipt_analysis.md) if user is asking questions about a scanned document
   const existingStore = await loadSwarmFiles();
@@ -2262,7 +3213,8 @@ export async function runHigherAgentTask({
   tools = [],
   systemPrompt,
   sharedContext = "",
-}) {
+  tavilyApiKey = "",
+} = {}) {
   // SMART "ACES IN THEIR PLACES" GUARD:
   // Phi-3.5 Vision has use_function_calling=false and echoes raw "Available tools:[...]" JSON when pushed
   // through LangGraph JSON tool prompts. Route text-only swarm goals on Vision models directly into our
@@ -2270,14 +3222,18 @@ export async function runHigherAgentTask({
   // collaborate cleanly with ZERO tool-schema echoes!
   const effectiveKey = modelKey || hostState.modelKey || lastProgressModelKey || "";
   const effectiveEntry = effectiveKey ? HIGHER_MODELS[effectiveKey] : null;
-  const isVisionCoordinator = Boolean(effectiveEntry && (effectiveEntry.role === "Vision" || /vision/i.test(effectiveEntry.id || "")));
+  const isVisionCoordinator = Boolean(
+    effectiveEntry && (effectiveEntry.role === "Vision" || /vision/i.test(effectiveEntry.id || ""))
+  );
   if (isVisionCoordinator && typeof prompt === "string") {
     return await runMultiAiConcert({
       prompt,
       targetFile: extractRequestedFilePath(prompt) || "/swarm_report.md",
       modelKey: effectiveKey,
+      tavilyApiKey,
     });
   }
+
   // Only switch WebLLM worker if an explicit WebLLM model key was requested AND Higher AI is enabled (not userDisabled)
   if (
     !hostState.userDisabled &&
@@ -2312,6 +3268,8 @@ export async function runHigherAgentTask({
     subAiOutputs: [],
     writtenFiles: {},
     runTaskIds: [],
+    scratchpad: {},
+    tavilyApiKey: String(tavilyApiKey || hostState?.tavilyApiKey || "").trim(),
     requestedFilePath: extractRequestedFilePath(prompt),
   };
 
@@ -2331,7 +3289,11 @@ export async function runHigherAgentTask({
   } catch (invokeErr) {
     invokeWarning = invokeErr?.message || String(invokeErr);
     // Only rethrow if zero AI steps ever ran (e.g. Higher AI is turned Off & Nano is unavailable)
-    if (runCtx.auditLog.length === 0 && runCtx.subAiOutputs.length === 0 && Object.keys(runCtx.writtenFiles).length === 0) {
+    if (
+      runCtx.auditLog.length === 0 &&
+      runCtx.subAiOutputs.length === 0 &&
+      Object.keys(runCtx.writtenFiles).length === 0
+    ) {
       activeRunContext = prevRunContext;
       throw invokeErr;
     }
@@ -2372,21 +3334,28 @@ export async function runHigherAgentTask({
   let cleanProse = looksLikeLeakedToolJson ? "" : finalText;
 
   // Check if any real substantive non-echoed file content was already written by the agent
-  const existingTargetText = runCtx.requestedFilePath && rawFiles[runCtx.requestedFilePath]
-    ? extractVirtualFileText(rawFiles[runCtx.requestedFilePath]).trim()
-    : "";
+  const existingTargetText =
+    runCtx.requestedFilePath && rawFiles[runCtx.requestedFilePath]
+      ? extractVirtualFileText(rawFiles[runCtx.requestedFilePath]).trim()
+      : "";
   const validExistingTarget = existingTargetText.length >= 60 && !looksLikePromptOrToolEcho(existingTargetText);
   const hasRealContent =
     cleanProse.length >= 60 ||
-    runCtx.subAiOutputs.some((o) => String(o.output || "").trim().length >= 60 && !looksLikePromptOrToolEcho(o.output)) ||
+    runCtx.subAiOutputs.some(
+      (o) => String(o.output || "").trim().length >= 60 && !looksLikePromptOrToolEcho(o.output)
+    ) ||
     validExistingTarget;
 
   // REAL CONTENT GUARANTEE: If the tool loop ended early or echoed tool schemas,
   // run ONE clean direct plain-text generation pass (tools: []) with automatic Nano fallback!
   if (!hasRealContent) {
-    const cleanGoal = String(runCtx.prompt || "")
-      .replace(/\b(create one task with manage_swarm_tasks|mark the task complete|using write_file|call list_registered_models)\b/gi, "")
-      .trim() || runCtx.prompt;
+    const cleanGoal =
+      String(runCtx.prompt || "")
+        .replace(
+          /\b(create one task with manage_swarm_tasks|mark the task complete|using write_file|call list_registered_models|use web_search|use execute_swarm_plan|use fetch_and_read_page|use read_active_browser_tab)\b/gi,
+          ""
+        )
+        .trim() || runCtx.prompt;
     const directStep = await runCleanSpecialistStep({
       modelKey: modelKey || hostState.modelKey || lastProgressModelKey || "nano-prime",
       userPrompt: `You are AI Overmind Prime inside PulseBrowser OS (PulseWorld.net). Complete this request directly in clear, well-structured Markdown with helpful sections and concrete details (no raw JSON or tool calls):\n\n${cleanGoal}`,
@@ -2433,14 +3402,16 @@ export async function runHigherAgentTask({
   const fileKeys = Object.keys(normalizedFiles);
 
   // Auto-complete tasks created during THIS run once outputs/files are produced so tasks never stick at pending
+  // (Preserves "blocked" status on failed execute_swarm_plan tasks)
   let tasks = await loadSwarmTasks();
   if (runCtx.runTaskIds.length > 0 && (fileKeys.length > 0 || cleanProse || runCtx.subAiOutputs.length > 0)) {
     let changed = false;
-    const note = fileKeys.length > 0
-      ? `Saved ${fileKeys.join(", ")}`
-      : (cleanProse.slice(0, 120) || "Completed during swarm run");
+    const note =
+      fileKeys.length > 0
+        ? `Saved ${fileKeys.join(", ")}`
+        : cleanProse.slice(0, 120) || "Completed during swarm run";
     for (const t of tasks) {
-      if (runCtx.runTaskIds.includes(t.id) && t.status !== "completed") {
+      if (runCtx.runTaskIds.includes(t.id) && t.status !== "completed" && t.status !== "blocked") {
         t.status = "completed";
         t.resultNote = t.resultNote || note;
         t.updatedAt = Date.now();
@@ -2465,7 +3436,9 @@ export async function runHigherAgentTask({
     if (fileKeys.length > 0) {
       summaryParts.push(`Saved virtual file(s): ${fileKeys.join(", ")}.`);
     }
-    const runTasksCompleted = tasks.filter((t) => runCtx.runTaskIds.includes(t.id) && t.status === "completed").length;
+    const runTasksCompleted = tasks.filter(
+      (t) => runCtx.runTaskIds.includes(t.id) && t.status === "completed"
+    ).length;
     if (runCtx.runTaskIds.length > 0) {
       summaryParts.push(`Completed ${runTasksCompleted}/${runCtx.runTaskIds.length} swarm task(s) in this run.`);
     }
@@ -2478,7 +3451,19 @@ export async function runHigherAgentTask({
   }
 
   const runTasks = tasks.filter((t) => t.threadId === effectiveThreadId);
-  const aiParticipants = [...new Set(runCtx.auditLog.filter((s) => s.engine !== "task-board" && s.engine !== "system").map((s) => `${s.actor} (${s.engine})`))];
+  const aiParticipants = [
+    ...new Set(
+      runCtx.auditLog
+        .filter(
+          (s) =>
+            s.engine !== "task-board" &&
+            s.engine !== "system" &&
+            s.engine !== "scratchpad" &&
+            s.engine !== "virtual-fs"
+        )
+        .map((s) => `${s.actor} (${s.engine})`)
+    ),
+  ];
   const resolvedModelKey = modelKey || hostState.modelKey || lastProgressModelKey || "auto";
   const ts = Date.now();
 
@@ -2494,10 +3479,9 @@ export async function runHigherAgentTask({
     aiParticipants,
     totalDurationMs: ts - runCtx.startedAt,
     ts,
-  };
-  await appendSwarmReport(reportRecord);
-
-  const responsePayload = {
+    };
+    await appendSwarmReport(reportRecord);
+    const responsePayload = {
     ok: true,
     threadId: effectiveThreadId,
     modelKey: resolvedModelKey,
@@ -2512,9 +3496,8 @@ export async function runHigherAgentTask({
     aiParticipants,
     totalDurationMs: ts - runCtx.startedAt,
     ts,
-  };
-
-  broadcastRuntime({
+    };
+    broadcastRuntime({
     type: "PB_HIGHER_AGENT_RESULT",
     threadId: effectiveThreadId,
     prompt,
@@ -2529,10 +3512,9 @@ export async function runHigherAgentTask({
     totalDurationMs: ts - runCtx.startedAt,
     taskCount: runTasks.length > 0 ? runTasks.length : tasks.length,
     ts,
-  });
-
-  return responsePayload;
-}
+    });
+    return responsePayload;
+    }
 
 // Re-export bundled LangChain/DeepAgents symbols for clean inspection/debugging
 export {
@@ -2775,6 +3757,27 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return;
       }
 
+      if (msg.op === "tavily") {
+        hostState.tavilyApiKey = String(msg.tavilyApiKey || msg.apiKey || "").trim();
+        sendResponse({ ok: true, hasTavilyKey: Boolean(hostState.tavilyApiKey) });
+        return;
+      }
+
+      if (msg.op === "concert") {
+        if (msg.tavilyApiKey) {
+          hostState.tavilyApiKey = String(msg.tavilyApiKey).trim();
+        }
+        const res = await runMultiAiConcert({
+          prompt: msg.prompt || "",
+          targetFile: msg.targetFile || "/swarm_report.md",
+          modelKey: msg.modelKey || null,
+          securityData: msg.securityData || null,
+          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "",
+        });
+        sendResponse(res);
+        return;
+      }
+
       if (msg.op === "disable") {
         // HARD PREEMPTIVE CANCEL — NEVER wait behind enqueueControl or a busy downloading worker!
         hostState.enabled = false;
@@ -2889,6 +3892,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "agent") {
+        if (msg.tavilyApiKey) {
+          hostState.tavilyApiKey = String(msg.tavilyApiKey).trim();
+        }
         const agentRes = await runHigherAgentTask({
           prompt: msg.prompt || "Plan and draft a summary file in /notes.md",
           modelKey: msg.modelKey || null,
@@ -2896,10 +3902,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           resumeThread: Boolean(msg.resumeThread),
           systemPrompt: msg.systemPrompt,
           sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
+          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "",
         });
         sendResponse(agentRes);
         return;
       }
+
 
       if (msg.op === "swarm_tasks") {
         const tasks = await loadSwarmTasks();
