@@ -11375,15 +11375,16 @@ function getCleanPageText(maxLength = 6000) {
 async function askLocalModelWithLiveWeb(websiteURL) {
   try {
     let cleanText = "";
-    websiteURL = websiteURL.trim();
-    const urlRegex = /^https?:\/\//i;
-    if (!urlRegex.test(websiteURL)) {
-        websiteURL = "https://" + websiteURL;
-    }
+    
     if (!websiteURL) {
       // Ensure local page text is also sliced to a safe limit
       cleanText = getCleanPageText().slice(0, 6000);
     } else {
+      websiteURL = websiteURL.trim();
+      const urlRegex = /^https?:\/\//i;
+      if (!urlRegex.test(websiteURL)) {
+          websiteURL = "https://" + websiteURL;
+      }
       const webResponse = await fetch(websiteURL);
       const rawHtml = await webResponse.text();
 
@@ -12037,7 +12038,8 @@ if (CompanionConsoleSend) {
         if (match) {
           texturl = match[0];
         }
-        askLocalModelWithLiveWeb(texturl);
+        console.log(texturl);
+        await askLocalModelWithLiveWeb(texturl);
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       } else if (text.includes("bunker scan")) {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);

@@ -2218,6 +2218,11 @@ async function askLocalModelWithLiveWeb(websiteURL) {
       cleanText = getCleanPageText(6000);
       console.log("Bunker Realm Data: ", cleanText);
     } else {
+      websiteURL = websiteURL.trim();
+      const urlRegex = /^https?:\/\//i;
+      if (!urlRegex.test(websiteURL)) {
+          websiteURL = "https://" + websiteURL;
+      }
       const webResponse = await fetch(websiteURL);
       const rawHtml = await webResponse.text();
 
@@ -4708,27 +4713,29 @@ if (CompanionConsoleSend) {
     }
 
     let order = text;
+    const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
+    const match = text.match(urlRegex);
     CompanionConsoleInput.value = "";
     if (!HigherAuthorityShown) {
       // 3. Fire the wrapped prompt
       if (text.includes("overmind orders")) {
         order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      } else if (/\bwebsite\s+request\b/i.test(text)) {
+      } else if (text.includes("website request") || match) {
         // Finds any URL starting with http:// or https:// until a space or the end of the text
         // const urlRegex = /https?:\/\/[^\s]+/i;
         // const match = text.match(urlRegex);
         // Matches URLs with or without http/https (e.g., crocsbar.com, https://crocsbar.com)
-        const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
+         const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
         const match = text.match(urlRegex);
-
-        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+        let texturl = text;
         if (match) {
-          const texturl = match[0]; // Extract the matched URL string
-          await askLocalModelWithLiveWeb(texturl);
-          return;
+          texturl = match[0];
         }
-      } else if (/\bbunker\s*scan\b/i.test(text)) {
+        console.log(texturl);
+        await askLocalModelWithLiveWeb(texturl);
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      } else if (text.includes("bunker scan")) {
         // Run ONLY askLocalModelWithLiveWeb() and return immediately so execution NEVER falls through
         // into aiSession.prompt(bridgedOrder) (which lacked page stats and only echoed Security Nano's ports!)
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
