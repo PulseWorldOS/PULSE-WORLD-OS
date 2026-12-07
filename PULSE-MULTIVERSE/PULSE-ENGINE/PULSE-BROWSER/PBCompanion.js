@@ -2048,9 +2048,9 @@ function getHigherEngine() {
 const higherInitStoragePromise = new Promise((resolve) => {
   try {
     if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      const enabled = PulsesafeStorageGet(["higherEnabled"]);
-      const disabled = PulsesafeStorageGet(["higherUserDisabled"]);
-      const active = PulsesafeStorageGet(["higherActiveModelKey"]);
+      const enabled = chrome.storage.local.get(["higherEnabled"]);
+      const disabled = chrome.storage.local.get(["higherUserDisabled"]);
+      const active = chrome.storage.local.get(["higherActiveModelKey"]);
       if (!chrome.runtime?.lastError && res) {
         if (enabled.higherEnabled) higherEnabled = true;
         if (disabled.higherUserDisabled) higherUserDisabled = true;
