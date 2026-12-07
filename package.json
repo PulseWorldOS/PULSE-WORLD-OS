@@ -6,6 +6,7 @@
   },
   "dependencies": {
     "@fluencelabs/js-client": "^0.9.0",
+    "@herogpu/browser-extension-sdk": "^0.6.1",
     "@langchain/core": "^1.5.1",
     "@langchain/langgraph": "^1.7.6",
     "@langchain/langgraph-checkpoint": "^1.2.3",
