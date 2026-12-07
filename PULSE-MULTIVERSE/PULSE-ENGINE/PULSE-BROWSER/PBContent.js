@@ -3069,6 +3069,9 @@ async function PulseBrowserDomScan() {
   ) {
     return;
   }
+  
+  // Clone DOM safely
+  const clone = document.documentElement.cloneNode(true);
 
   // Tiny link preview (first 10 non-Google links)
   const tinyLinks = [...clone.querySelectorAll("a[href]")]
@@ -3101,8 +3104,6 @@ async function PulseBrowserDomScan() {
   })();
 
   
-  // Clone DOM safely
-  const clone = document.documentElement.cloneNode(true);
   valueDiv = document.getElementById("assumedValue");
   identitySQL = document.getElementById("identitySQL");
   identitySQLBiz = document.getElementById("identitySQLBiz");
