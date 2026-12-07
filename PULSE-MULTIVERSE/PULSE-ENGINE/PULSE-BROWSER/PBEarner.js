@@ -1,6 +1,6 @@
 
-// earners.js — Pure JavaScript Dual Earner Orchestrator (ZeroGPU + Bright SDK)
-import { initZeroGpuOffscreen } from '../../vendor/zerogpu/zerogpu-offscreen.js';
+// // earners.js — Pure JavaScript Dual Earner Orchestrator (ZeroGPU + Bright SDK)
+// import { initZeroGpuOffscreen } from '../../vendor/zerogpu/zerogpu-offscreen.js';
 
 // TEST ONLY
 const JWT =
@@ -255,192 +255,192 @@ async function main() {
   }
 }
 
-export class DualEarnerController {
-  constructor({
-    zgpuOperatorKey,
-    appUserId = localStorage.getItem('pulse_earner_uid') || crypto.randomUUID(),
-    brightScriptPath = './vendor/bright/brd_api.js',
-    brightAppName = 'PulseWorld Compute',
-    brightLogoUrl = './icon.png',
-    autoOptInBright = false,
-    enableLogs = true
-  } = {}) {
-    this.zgpuOperatorKey = zgpuOperatorKey;
-    this.appUserId = appUserId;
-    this.brightScriptPath = brightScriptPath;
-    this.brightAppName = brightAppName;
-    this.brightLogoUrl = brightLogoUrl;
-    this.autoOptInBright = autoOptInBright;
-    this.enableLogs = enableLogs;
+// export class DualEarnerController {
+//   constructor({
+//     zgpuOperatorKey,
+//     appUserId = localStorage.getItem('pulse_earner_uid') || crypto.randomUUID(),
+//     brightScriptPath = './vendor/bright/brd_api.js',
+//     brightAppName = 'PulseWorld Compute',
+//     brightLogoUrl = './icon.png',
+//     autoOptInBright = false,
+//     enableLogs = true
+//   } = {}) {
+//     this.zgpuOperatorKey = zgpuOperatorKey;
+//     this.appUserId = appUserId;
+//     this.brightScriptPath = brightScriptPath;
+//     this.brightAppName = brightAppName;
+//     this.brightLogoUrl = brightLogoUrl;
+//     this.autoOptInBright = autoOptInBright;
+//     this.enableLogs = enableLogs;
 
-    this.zgpuController = null;
-    this.status = {
-      zerogpu: 'idle',
-      bright: 'uninitialized'
-    };
+//     this.zgpuController = null;
+//     this.status = {
+//       zerogpu: 'idle',
+//       bright: 'uninitialized'
+//     };
 
-    localStorage.setItem('pulse_earner_uid', this.appUserId);
-    this._bindParentListener();
-  }
+//     localStorage.setItem('pulse_earner_uid', this.appUserId);
+//     this._bindParentListener();
+//   }
 
-  async startAll() {
-    const results = await Promise.allSettled([
-      this.startZeroGPU(),
-      this.startBrightSDK()
-    ]);
-    return results;
-  }
+//   async startAll() {
+//     const results = await Promise.allSettled([
+//       this.startZeroGPU(),
+//       this.startBrightSDK()
+//     ]);
+//     return results;
+//   }
 
-  async stopAll() {
-    await this.stopZeroGPU();
-    this.stopBrightSDK();
-  }
+//   async stopAll() {
+//     await this.stopZeroGPU();
+//     this.stopBrightSDK();
+//   }
 
-  // ===========================================================================
-  // 1. ZEROGPU (WebGPU AI Inference)
-  // ===========================================================================
-  async startZeroGPU() {
-    if (!this.zgpuOperatorKey) {
-      this._updateStatus('zerogpu', 'missing_key');
-      throw new Error('ZeroGPU operator key is required.');
-    }
+//   // ===========================================================================
+//   // 1. ZEROGPU (WebGPU AI Inference)
+//   // ===========================================================================
+//   async startZeroGPU() {
+//     if (!this.zgpuOperatorKey) {
+//       this._updateStatus('zerogpu', 'missing_key');
+//       throw new Error('ZeroGPU operator key is required.');
+//     }
 
-    if (!navigator.gpu) {
-      this._updateStatus('zerogpu', 'unsupported');
-      throw new Error('WebGPU is not supported in this browser.');
-    }
+//     if (!navigator.gpu) {
+//       this._updateStatus('zerogpu', 'unsupported');
+//       throw new Error('WebGPU is not supported in this browser.');
+//     }
 
-    this._updateStatus('zerogpu', 'starting');
+//     this._updateStatus('zerogpu', 'starting');
 
-    try {
-      this.zgpuController = await initZeroGpuOffscreen({
-        edgeOperatorKey: this.zgpuOperatorKey,
-        appUserId: this.appUserId,
-        inferenceWorker: true,
-        enableConsoleLogs: this.enableLogs
-      });
+//     try {
+//       this.zgpuController = await initZeroGpuOffscreen({
+//         edgeOperatorKey: this.zgpuOperatorKey,
+//         appUserId: this.appUserId,
+//         inferenceWorker: true,
+//         enableConsoleLogs: this.enableLogs
+//       });
 
-      this._updateStatus('zerogpu', 'running', { appUserId: this.appUserId });
-      return this.zgpuController;
-    } catch (err) {
-      this._updateStatus('zerogpu', 'error', { error: err.message });
-      throw err;
-    }
-  }
+//       this._updateStatus('zerogpu', 'running', { appUserId: this.appUserId });
+//       return this.zgpuController;
+//     } catch (err) {
+//       this._updateStatus('zerogpu', 'error', { error: err.message });
+//       throw err;
+//     }
+//   }
 
-  async stopZeroGPU() {
-    if (this.zgpuController && typeof this.zgpuController.stop === 'function') {
-      await this.zgpuController.stop();
-    }
-    this.zgpuController = null;
-    this._updateStatus('zerogpu', 'stopped');
-  }
+//   async stopZeroGPU() {
+//     if (this.zgpuController && typeof this.zgpuController.stop === 'function') {
+//       await this.zgpuController.stop();
+//     }
+//     this.zgpuController = null;
+//     this._updateStatus('zerogpu', 'stopped');
+//   }
 
-  // ===========================================================================
-  // 2. BRIGHT SDK (Bandwidth Sharing)
-  // ===========================================================================
-  async startBrightSDK() {
-    if (!window.BrightSDK) {
-      await this._loadScript(this.brightScriptPath);
-    }
+//   // ===========================================================================
+//   // 2. BRIGHT SDK (Bandwidth Sharing)
+//   // ===========================================================================
+//   async startBrightSDK() {
+//     if (!window.BrightSDK) {
+//       await this._loadScript(this.brightScriptPath);
+//     }
 
-    if (!window.BrightSDK) {
-      this._updateStatus('bright', 'missing_bundle');
-      throw new Error(`BrightSDK failed to load from ${this.brightScriptPath}`);
-    }
+//     if (!window.BrightSDK) {
+//       this._updateStatus('bright', 'missing_bundle');
+//       throw new Error(`BrightSDK failed to load from ${this.brightScriptPath}`);
+//     }
 
-    window.BrightSDK.init({
-      app_name: this.brightAppName,
-      logo_url: this.brightLogoUrl,
-      on_status_change: (state) => {
-        // States: 'opt_in', 'opt_out', 'na'
-        this._updateStatus('bright', state);
-      }
-    });
+//     window.BrightSDK.init({
+//       app_name: this.brightAppName,
+//       logo_url: this.brightLogoUrl,
+//       on_status_change: (state) => {
+//         // States: 'opt_in', 'opt_out', 'na'
+//         this._updateStatus('bright', state);
+//       }
+//     });
 
-    if (this.autoOptInBright) {
-      window.BrightSDK.enable(true);
-    }
-  }
+//     if (this.autoOptInBright) {
+//       window.BrightSDK.enable(true);
+//     }
+//   }
 
-  promptBrightConsent() {
-    window.BrightSDK?.showConsent();
-  }
+//   promptBrightConsent() {
+//     window.BrightSDK?.showConsent();
+//   }
 
-  optInBright() {
-    window.BrightSDK?.enable(true);
-  }
+//   optInBright() {
+//     window.BrightSDK?.enable(true);
+//   }
 
-  stopBrightSDK() {
-    window.BrightSDK?.disable();
-    this._updateStatus('bright', 'opt_out');
-  }
+//   stopBrightSDK() {
+//     window.BrightSDK?.disable();
+//     this._updateStatus('bright', 'opt_out');
+//   }
 
-  // ===========================================================================
-  // INTERNAL HELPERS & POSTMESSAGE SYNC
-  // ===========================================================================
-  _loadScript(src) {
-    return new Promise((resolve, reject) => {
-      if (document.querySelector(`script[src="${src}"]`)) return resolve();
-      const s = document.createElement('script');
-      s.src = src;
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error(`Failed to load script: ${src}`));
-      document.head.appendChild(s);
-    });
-  }
+//   // ===========================================================================
+//   // INTERNAL HELPERS & POSTMESSAGE SYNC
+//   // ===========================================================================
+//   _loadScript(src) {
+//     return new Promise((resolve, reject) => {
+//       if (document.querySelector(`script[src="${src}"]`)) return resolve();
+//       const s = document.createElement('script');
+//       s.src = src;
+//       s.async = true;
+//       s.onload = () => resolve();
+//       s.onerror = () => reject(new Error(`Failed to load script: ${src}`));
+//       document.head.appendChild(s);
+//     });
+//   }
 
-  _updateStatus(realmKey, state, extra = {}) {
-    this.status[realmKey] = state;
-    const realmName = realmKey === 'zerogpu' ? 'ZeroGPURealm' : 'BrightBandwidthRealm';
+//   _updateStatus(realmKey, state, extra = {}) {
+//     this.status[realmKey] = state;
+//     const realmName = realmKey === 'zerogpu' ? 'ZeroGPURealm' : 'BrightBandwidthRealm';
 
-    if (this.enableLogs) {
-      console.log(`[${realmName}] -> ${state}`, extra);
-    }
+//     if (this.enableLogs) {
+//       console.log(`[${realmName}] -> ${state}`, extra);
+//     }
 
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({
-        type: 'PULSE_REALM_STATUS',
-        realm: realmName,
-        status: state,
-        timestamp: Date.now(),
-        ...extra
-      }, '*');
-    }
-  }
+//     if (window.parent && window.parent !== window) {
+//       window.parent.postMessage({
+//         type: 'PULSE_REALM_STATUS',
+//         realm: realmName,
+//         status: state,
+//         timestamp: Date.now(),
+//         ...extra
+//       }, '*');
+//     }
+//   }
 
-  _bindParentListener() {
-    window.addEventListener('message', async (event) => {
-      const msg = event.data;
-      if (!msg || typeof msg !== 'object') return;
+//   _bindParentListener() {
+//     window.addEventListener('message', async (event) => {
+//       const msg = event.data;
+//       if (!msg || typeof msg !== 'object') return;
 
-      if (msg.type === 'PULSE_EARNER_COMMAND') {
-        if (msg.action === 'START_ALL') await this.startAll();
-        if (msg.action === 'STOP_ALL') await this.stopAll();
-        if (msg.action === 'START_ZEROGPU') await this.startZeroGPU();
-        if (msg.action === 'STOP_ZEROGPU') await this.stopZeroGPU();
-        if (msg.action === 'OPT_IN_BRIGHT') this.optInBright();
-        if (msg.action === 'OPT_OUT_BRIGHT') this.stopBrightSDK();
-        if (msg.action === 'PING_STATUS') {
-          this._updateStatus('zerogpu', this.status.zerogpu);
-          this._updateStatus('bright', this.status.bright);
-        }
-      }
-    });
-  }
-}
+//       if (msg.type === 'PULSE_EARNER_COMMAND') {
+//         if (msg.action === 'START_ALL') await this.startAll();
+//         if (msg.action === 'STOP_ALL') await this.stopAll();
+//         if (msg.action === 'START_ZEROGPU') await this.startZeroGPU();
+//         if (msg.action === 'STOP_ZEROGPU') await this.stopZeroGPU();
+//         if (msg.action === 'OPT_IN_BRIGHT') this.optInBright();
+//         if (msg.action === 'OPT_OUT_BRIGHT') this.stopBrightSDK();
+//         if (msg.action === 'PING_STATUS') {
+//           this._updateStatus('zerogpu', this.status.zerogpu);
+//           this._updateStatus('bright', this.status.bright);
+//         }
+//       }
+//     });
+//   }
+// }
 
-// =============================================================================
-// DIRECT EXECUTION ENTRYPOINT
-// =============================================================================
-export const earners = new DualEarnerController({
-  zgpuOperatorKey: 'zgpu-sdk-YOUR-OPERATOR-KEY',
-  brightAppName: 'PulseWorld Compute',
-  brightLogoUrl: './icon.png',
-  autoOptInBright: false // Set true only after obtaining user consent
-});
+// // =============================================================================
+// // DIRECT EXECUTION ENTRYPOINT
+// // =============================================================================
+// export const earners = new DualEarnerController({
+//   zgpuOperatorKey: 'zgpu-sdk-YOUR-OPERATOR-KEY',
+//   brightAppName: 'PulseWorld Compute',
+//   brightLogoUrl: './icon.png',
+//   autoOptInBright: false // Set true only after obtaining user consent
+// });
 
 main();
 
-earners.startAll();
+// earners.startAll();
