@@ -566,20 +566,18 @@ function extractRequestedFilePath(promptText) {
   return null;
 }
 
+// Rewrite DeepAgents' built-in `task` tool (which only permits subagent_type:"general-purpose" and throws
+// "invoked agent of type nano-critic, the only allowed types are 'general-purpose'") directly into our
+// multi-model `dispatch_model_task` tool so specialist Nano & WebLLM models actually execute!
 function normalizeToolCall(rawName, rawArgs) {
   let name = String(rawName || "").trim();
   const args = { ...safeParseArgs(rawArgs) };
 
-  // Rewrite DeepAgents' built-in `task` tool (which only permits subagent_type:"general-purpose" and throws
-  // "invoked agent of type nano-critic, the only allowed types are 'general-purpose'") directly into our
-  // multi-model `dispatch_model_task` tool so specialist Nano & WebLLM models actually execute!
+  // Rewrite DeepAgents' built-in `task` tool into `dispatch_model_task`
   if (name === "task" || name === "delegate_task" || name === "subagent") {
     name = "dispatch_model_task";
     const rawSub = String(args.subagent_type || args.agent_type || args.modelKey || args.model || "").trim();
-    const targetModelKey =
-      rawSub && rawSub !== "general-purpose"
-        ? rawSub
-        : "nano-planner";
+    const targetModelKey = rawSub && rawSub !== "general-purpose" ? rawSub : "nano-planner";
     const instruction = String(args.description || args.instruction || args.prompt || args.task || "Complete the assigned subtask.");
     return { name, args: { targetModelKey, instruction } };
   }
@@ -618,9 +616,59 @@ function normalizeToolCall(rawName, rawArgs) {
     if (!args.taskId && (args.task_id || args.id)) args.taskId = String(args.task_id || args.id);
     if (!args.title && (args.name || args.description)) args.title = String(args.name || args.description);
     if (!args.assignedModel && (args.assigned_model || args.model)) args.assignedModel = String(args.assigned_model || args.model);
+  } else if (name === "web_search" || name === "search_web") {
+    name = "web_search";
+    args.query = String(args.query || args.q || args.search || args.topic || args.prompt || "").trim();
+    if (args.max_results && !args.maxResults) args.maxResults = Number(args.max_results);
+  } else if (name === "research_and_synthesize") {
+    args.topic = String(args.topic || args.query || args.goal || args.prompt || "").trim();
+    if (!Array.isArray(args.queries)) {
+      const singleQ = args.query || args.topic;
+      args.queries = singleQ ? [String(singleQ)] : [];
+    }
+    args.workerModelKey = String(args.workerModelKey || args.worker_model || args.modelKey || "nano-summarizer");
+    if (args.critic_model && !args.criticModelKey) args.criticModelKey = String(args.critic_model);
+  } else if (name === "execute_swarm_plan") {
+    const rawList = Array.isArray(args.tasksToRun) ? args.tasksToRun : (Array.isArray(args.tasks) ? args.tasks : []);
+    args.tasksToRun = rawList.map((t, i) => ({
+      title: String(t?.title || t?.role || `Subtask ${i + 1}`),
+      assignedModel: String(t?.assignedModel || t?.modelKey || t?.model || "auto"),
+      prompt: String(t?.prompt || t?.instruction || t?.title || ""),
+    }));
+    if (args.run_existing_pending !== undefined && args.runExistingPending === undefined) {
+      args.runExistingPending = Boolean(args.run_existing_pending);
+    }
+  } else if (name === "fetch_and_read_page" || name === "read_url") {
+    name = "fetch_and_read_page";
+    args.url = String(args.url || args.link || args.href || "").trim();
+    if (args.question && !args.focusQuestion) args.focusQuestion = String(args.question);
+    if (args.modelKey && !args.summarizerModelKey) args.summarizerModelKey = String(args.modelKey);
+  } else if (name === "judge_and_merge_outputs") {
+    args.taskPrompt = String(args.taskPrompt || args.prompt || args.task || args.topic || "").trim();
+    if (!Array.isArray(args.candidateModelKeys) && Array.isArray(args.models)) {
+      args.candidateModelKeys = args.models.map(String);
+    }
+    args.judgeModelKey = String(args.judgeModelKey || args.judge || args.modelKey || "nano-analyst");
+    if (args.use_recent !== undefined && args.useRecentSwarmOutputs === undefined) {
+      args.useRecentSwarmOutputs = Boolean(args.use_recent);
+    }
+  } else if (name === "read_active_browser_tab" || name === "read_tab") {
+    name = "read_active_browser_tab";
+    const m = String(args.mode || "summary").toLowerCase().trim();
+    args.mode = ["summary", "selection", "full_text"].includes(m) ? m : "summary";
+  } else if (name === "swarm_scratchpad_memory" || name === "scratchpad") {
+    name = "swarm_scratchpad_memory";
+    const act = String(args.action || (args.value !== undefined ? "set" : "get")).toLowerCase().trim();
+    args.action = ["set", "get", "list", "delete", "clear"].includes(act) ? act : "list";
+    if (!args.key && args.name) args.key = String(args.name);
+    if (args.value !== undefined && typeof args.value !== "string") {
+      args.value = JSON.stringify(args.value, null, 2);
+    }
   }
+
   return { name, args };
 }
+
 
 // ============================================================================
 //  WORKER LIFECYCLE & UNIFIED RPC
