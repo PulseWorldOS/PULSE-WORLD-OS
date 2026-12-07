@@ -1,6 +1,6 @@
-/**
- * Neurolov + Supabase + WebGPU
- */
+
+// earners.js — Pure JavaScript Dual Earner Orchestrator (ZeroGPU + Bright SDK)
+import { initZeroGpuOffscreen } from './vendor/zerogpu/zerogpu-offscreen.js';
 
 // TEST ONLY
 const JWT =
@@ -254,9 +254,6 @@ async function main() {
     );
   }
 }
-
-// earners.js — Pure JavaScript Dual Earner Orchestrator (ZeroGPU + Bright SDK)
-import { initZeroGpuOffscreen } from './vendor/zerogpu/zerogpu-offscreen.js';
 
 export class DualEarnerController {
   constructor({
