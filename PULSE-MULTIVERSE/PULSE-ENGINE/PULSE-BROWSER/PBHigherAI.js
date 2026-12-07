@@ -3805,6 +3805,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "ask") {
+        const needsTools = /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of)\b/i.test(
+          String(msg.prompt || "")
+        );
+        if (needsTools) {
+          const agentRes = await runHigherAgentTask({
+            prompt: msg.prompt,
+            modelKey: msg.modelKey || hostState.modelKey || "nano-prime",
+            sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
+            tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "",
+          });
+          sendResponse(agentRes);
+          return;
+        }
+
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
@@ -3814,6 +3828,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse(res);
         return;
       }
+
 
       if (msg.op === "roster") {
         const nanoStatus = await checkChromeNanoAvailable();
