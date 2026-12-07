@@ -54,6 +54,7 @@ let higherLastProgress = null;
 let higherEngineEpoch = 0;
 let higherQueue = Promise.resolve();
 let higherReqCounter = 0;
+let HigherIntellect = null;
 let HigherIntellectId = null;
 let HigherIntellectPrompt = null;
 let higherEnabled = false;
