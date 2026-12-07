@@ -50,19 +50,19 @@ export async function handler() {
   const igniteOnce = async () => {
     await warm(CURRENT, "/");
     await warm("/", null);
-    await warm("../pulse-multiverse/DriftCompanion.js", null);
+    await warm("../pulse-multiverse/driftcompanion.js", null);
     await warm("../pulse-multiverse/pulse-multiversal-touch.js", null);
     await warm("../pulse-multiverse/index.html", null);
     await warm("../pulse-multiverse/_creation_barrier/pulse-boot-barrier.js", null);
     await warm("../pulse-multiverse/_creation_barrier/pulse-boot-world.js", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldReality.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PULSE-ENGINE-BLOCK.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldInventory.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldBusiness.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldRewards.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldVault.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldEmail.txt", null);
-    await warm("../pulse-multiverse/PULSEConfig/PulseWorldHistory.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldreality.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulse-engine-block.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldinventory.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldbusiness.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldrewards.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldvault.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldemail.txt", null);
+    await warm("../pulse-multiverse/pulseconfig/pulseworldhistory.txt", null);
   };
 
   // ==========================================================================
