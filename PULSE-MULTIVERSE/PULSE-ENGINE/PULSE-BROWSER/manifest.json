@@ -64,7 +64,8 @@
     "system.storage",
     "webRequest",
     "offscreen",
-    "power"
+    "power",
+    "alarms"
   ],
 
   "host_permissions": [
