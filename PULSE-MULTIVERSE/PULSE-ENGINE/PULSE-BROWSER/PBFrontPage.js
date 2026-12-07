@@ -245,7 +245,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   const SHARED_ALLOW = "accelerometer *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; sync-xhr *; usb *; web-share *; xr-spatial-tracking *";
   const SHARED_SANDBOX = "allow-scripts allow-presentation allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
-  function spawnPulseFrames(containerId, intervalMs = 2000) {
+  function spawnPulseFrames(containerId, intervalMs = 500) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
@@ -285,7 +285,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
   
   // Create dynamic Pulse iframes cleanly and keep global references synced
-  spawnPulseFrames("pulse-frame-container", 2000);
+  spawnPulseFrames("pulse-frame-container", 500);
 
   // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
   const lockViewportScroll = () => {
@@ -6677,11 +6677,11 @@ async function pbRenderCacheList2() {
     if (!isPulseWorld(lastFailURL)) errorcolor = "#FF8844";
     PulseFrame = document.getElementById("PulseEarnerFrame");
     let frameUrl;
-    try { frameUrl = new URL(PulseFrame?.src || "https://www.pulseworld.net"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
+    try { frameUrl = new URL(PulseFrame?.src || "https://www.pulseworld.net/?Impulse=PULSE-ENGINE-BLOCK"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
     let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetRealm = PulseBrowserRealm[realmKey] ??= {};
     PulseFrameA = document.getElementById("PulseEarner2Frame");
-    try { frameUrl = new URL(PulseFrameA?.src || "https://www.pulseworld.me"); } catch (_) { frameUrl = new URL("https://www.pulseworld.me"); }
+    try { frameUrl = new URL(PulseFrameA?.src || "https://www.pulseworld.me?Impulse=PulseWorldInventory"); } catch (_) { frameUrl = new URL("https://www.pulseworld.me"); }
     realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetIDRealm = PulseIdentityRealm[realmKey] ??= {};
     PulseFrameB = document.getElementById("PulseEarner3Frame");
