@@ -2048,19 +2048,17 @@ function getHigherEngine() {
 const higherInitStoragePromise = new Promise((resolve) => {
   try {
     if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      chrome.storage.local.get(
-        ["higherEnabled", "higherUserDisabled", "higherActiveModelKey"],
-        (res) => {
-          if (!chrome.runtime?.lastError && res) {
-            if (res.higherEnabled) higherEnabled = true;
-            if (res.higherUserDisabled) higherUserDisabled = true;
-            if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
-              higherActiveModelKey = res.higherActiveModelKey;
-            }
-          }
-          resolve();
+      const enabled = chrome.storage.local.get(["higherEnabled"]);
+      const disabled = chrome.storage.local.get(["higherUserDisabled"]);
+      const active = chrome.storage.local.get(["higherActiveModelKey"]);
+      if (!chrome.runtime?.lastError && res) {
+        if (enabled.higherEnabled) higherEnabled = true;
+        if (disabled.higherUserDisabled) higherUserDisabled = true;
+        if (active.higherActiveModelKey && HIGHER_MODELS[active.higherActiveModelKey]) {
+          higherActiveModelKey = res.higherActiveModelKey;
         }
-      );
+      }
+      resolve();
     } else {
       // Prevents the promise from hanging if running on a normal web page or offscreen doc
       resolve();
