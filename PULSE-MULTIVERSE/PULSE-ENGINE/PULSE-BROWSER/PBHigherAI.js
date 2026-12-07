@@ -31,6 +31,25 @@ import {
   makeGpuSignature,
 } from "./PBHigherModels.js";
 
+const WORKER_RPC_TIMEOUT_MS = 120000;
+const STATUS_RPC_TIMEOUT_MS = 3000;
+const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
+const SWARM_FILES_STORAGE_KEY = "pulseSwarmFiles_v1";
+const SWARM_REPORTS_STORAGE_KEY = "pulseSwarmReports_v1";
+const checkpointer = new MemorySaver();
+
+let activeRunContext = null;
+let PulseFrameC = document.getElementById("PulseBrowserOSFrame");
+let worker = null;
+let rpcSeq = 0;
+let lastProgressStage = null;
+let lastProgressModelKey = null;
+let lastProgressPayload = null;
+let lastGpuInfo = null;
+let hostState = { enabled: false, userDisabled: false, modelKey: null };
+let controlChain = Promise.resolve();
+const pendingRpcs = new Map();
+
 function resolveDynamicPulseFrames() {
   PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
 }
@@ -47,25 +66,6 @@ function showDynamicEarnerFrames() {
 setTimeout(() => {
   showDynamicEarnerFrames();
 }, 15000);
-
-const WORKER_RPC_TIMEOUT_MS = 120000;
-const STATUS_RPC_TIMEOUT_MS = 3000;
-const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
-const SWARM_FILES_STORAGE_KEY = "pulseSwarmFiles_v1";
-const SWARM_REPORTS_STORAGE_KEY = "pulseSwarmReports_v1";
-const checkpointer = new MemorySaver();
-
-let activeRunContext = null;
-
-let worker = null;
-let rpcSeq = 0;
-let lastProgressStage = null;
-let lastProgressModelKey = null;
-let lastProgressPayload = null;
-let lastGpuInfo = null;
-let hostState = { enabled: false, userDisabled: false, modelKey: null };
-let controlChain = Promise.resolve();
-const pendingRpcs = new Map();
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
