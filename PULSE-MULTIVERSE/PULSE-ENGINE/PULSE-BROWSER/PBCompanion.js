@@ -15,6 +15,9 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
+
+import Mellowtel from "mellowtel";
+
 let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;
@@ -89,6 +92,18 @@ let GLOBALSTART = Date.now();
 let totalUsed = 0;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
+
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-CxPYRSJjKe",
+  disableLogs: false
+});
+
+(async () => {
+  try {
+    
+    await PulseMellowEarner.initBackground();
+  } catch {}
+})();
 
 
 async function PulsesafeStorageSet(name, payload) {
