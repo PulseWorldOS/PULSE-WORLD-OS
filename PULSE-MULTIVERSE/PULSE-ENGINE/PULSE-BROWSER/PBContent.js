@@ -135,7 +135,7 @@ const PB_LOG4 = {
 };
 
 
-if (isPulseWorld(SiteName) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
+if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
   document.addEventListener("click", e => {
     const vid = e.target.closest("video");
     if (!vid) return;
@@ -1360,8 +1360,8 @@ function warmAllImages() {
 let gpuEnabled = "GPU Driver Error";
 
 async function createPulseScreen() {
-  const vid = document.createElement("video");
   if (window.innerHeight < 200 || window.innerWidth < 200) return;
+  const vid = document.createElement("video");
   loadLastSavedVideo(entry => {
     if (!entry) {
       vid.src = chrome.runtime.getURL("PulseWorldOS.mp4");
