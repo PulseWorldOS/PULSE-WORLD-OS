@@ -1727,7 +1727,6 @@ function _wireHudLoadEvents() {
 }
 
 async function injectHUD() {
-  if (isInIframe()) return;
   if (document.getElementById("pulsebrowser-dev-overlay")) return;
   if (!document.body) {
     setTimeout(() => {
