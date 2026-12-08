@@ -12,7 +12,6 @@ import "./_PROOF/PULSE-PROOF.js";
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-BAND/PULSE-BAND.js";
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/PULSE-AI-ORGANISM.js";
 import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-OS/PulseOS-v30.js";
-import "./MellowEarner.js";
 
 console.groupCollapsed(
   "%c[PULSEWORLD::OS] Importing PulseOSWorld.js...",
@@ -98,6 +97,8 @@ if (typeof navigator !== "undefined" && navigator.serviceWorker) {
     })
     .catch(() => {});
 }
+
+import "./MellowEarner.js";
 
 // ---------------------------------------------------------------------------
 // REALM INITIALIZATION (SAFE / IDEMPOTENT)
