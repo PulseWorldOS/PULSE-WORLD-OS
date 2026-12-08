@@ -48,6 +48,7 @@
     Access-Control-Allow-Headers = "*"
     Cross-Origin-Resource-Policy = "cross-origin"
     Content-Type                 = "application/javascript; charset=utf-8"
+    Cache-Control                = "public, max-age=60, must-revalidate"
 
 # ============================================================================
 # ⚡ PULSE-PORT: Open CORS for PulseOSWorld.js  (port.pulseworld.net)
@@ -73,6 +74,7 @@
     Access-Control-Allow-Headers = "*"
     Cross-Origin-Resource-Policy = "cross-origin"
     Content-Type                 = "application/javascript; charset=utf-8"
+    Cache-Control                = "public, max-age=60, must-revalidate"
 
 
 # ============================================================================
@@ -86,6 +88,7 @@
     Access-Control-Allow-Headers = "*"
     Cross-Origin-Resource-Policy = "cross-origin"
     Content-Type                 = "application/javascript; charset=utf-8"
+    Cache-Control                = "public, max-age=60, must-revalidate"
 
     # ============================================================================
 # ⚡ PULSE-PORT: Open CORS for PulseOSSenses.js (satellites)
@@ -98,6 +101,7 @@
     Access-Control-Allow-Headers = "*"
     Cross-Origin-Resource-Policy = "cross-origin"
     Content-Type                 = "application/javascript; charset=utf-8"
+    Cache-Control                = "public, max-age=60, must-revalidate"
 
 # ============================================================================
 # ⚡ PULSE-PORT: Open CORS for PulseOSEvolution.js (evolution)
@@ -110,6 +114,7 @@
     Access-Control-Allow-Headers = "*"
     Cross-Origin-Resource-Policy = "cross-origin"
     Content-Type                 = "application/javascript; charset=utf-8"
+    Cache-Control                = "public, max-age=60, must-revalidate"
 
 # ============================================================================
 # ⚡ MULTI-DOMAIN ASSET & CONFIG OPEN CORS (for failover & mirrors)
