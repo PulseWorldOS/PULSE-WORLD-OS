@@ -2694,7 +2694,7 @@ function injectPulseFlag() {
     setTimeout(injectPulseFlag, 50);
     return;
   }
-  if (window.innerHeight < 200 || window.innerWidth < 200) return;
+  if (window.innerHeight < 200 || window.innerWidth < 200) fadeHUD();
 
   const flag = document.createElement("div");
   flag.id = "pulseworld-flag";
