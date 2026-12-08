@@ -452,7 +452,7 @@ async function worldStorageScan() {
   return out;
 }
 
-
+worldStorageScan();
 
 PulseRealm.PulseTouchStorage = PulseTouchStorageV32;
 
