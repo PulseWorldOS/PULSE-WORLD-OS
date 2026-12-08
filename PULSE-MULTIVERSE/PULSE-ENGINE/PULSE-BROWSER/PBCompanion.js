@@ -900,6 +900,19 @@ self.addEventListener('message', event => {
     sendPulseHeartbeat();
   }
 
+  if (msg && msg.type === 'PULSE_WARM_BOOT') {
+    self.pulseDeviceActive = true;
+    sendPulseHeartbeat();
+
+    // Send response back to the specific tab/client
+    if (event.source) {
+      event.source.postMessage({
+        type: 'PULSE_DEVICE_ACK',
+        status: 'ACTIVE'
+      });
+    }
+  }
+
   // Store memory per tab/origin outside the message listener so it persists across infrequent messages
   const tabMemoryMap = {};
   let WeLocalMemoryLayerMB = 0;

@@ -445,6 +445,19 @@ self.addEventListener('message', event => {
       });
     }
   }
+
+  if (msg === 'PULSE_WARM_BOOT') {
+    self.pulseDeviceActive = true;
+    sendPulseHeartbeat();
+
+    // Send response back to the specific tab/client
+    if (event.source) {
+      event.source.postMessage({
+        type: 'PULSE_DEVICE_ACK',
+        status: 'ACTIVE'
+      });
+    }
+  }
   
   if (msg === 'PULSE_ASSUMED_VALUE') {
     WeassumedValue = assumedValue + options;
