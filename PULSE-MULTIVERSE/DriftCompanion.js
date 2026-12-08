@@ -411,6 +411,8 @@ const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 // // [Phase 2] REMOVED auto-start — model now loads only when user enables it
 // setTimeout(callHigherAI, 5000);
 
+import "./MellowEarner.js";
+
 const Mellowtel = globalThis.Mellowtel;
 
 const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
