@@ -921,7 +921,7 @@ self.addEventListener('fetch', event => {
 
   if (req.method !== 'GET' || url.pathname.startsWith('/.netlify/functions/')) return;
    // 🚀 FIX: Skip WebAssembly files completely so they never get turned into HTML fallbacks
-  if (req.url.endsWith('.wasm') || req.url.includes('.wasm')) {
+  if (req.url.endsWith('.wasm') || req.url.includes('.wasm') || req.url.includes('neurolov') || req.url.includes('supabase') || req.url.includes('speed.cloudflare.com')) {
      return; // Bypasses service worker caching entirely
   }
   
