@@ -15,6 +15,7 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
+import "./MellowEarner.js";
 
 let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
@@ -91,7 +92,6 @@ let totalUsed = 0;
 let MyPulseIdentity = null;
 let MyPulseBusiness = null;
 
-import "./MellowEarner.js";
 
 const Mellowtel = globalThis.Mellowtel;
 

