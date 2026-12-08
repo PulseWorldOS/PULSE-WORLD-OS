@@ -1742,6 +1742,9 @@ async function injectHUD() {
     return;
   }
   const vid = document.getElementById("video");
+  setTimeout(() => {
+    fadeHUD(vid);
+  }, 4000);
   // If tab opened in background / before layout, wait for visibility or resize instead of giving up permanently
   if (window.innerHeight < 200 || window.innerWidth < 200) {
     if (!_pbHudRetryArmed) {
@@ -1757,8 +1760,6 @@ async function injectHUD() {
       };
       window.addEventListener("resize", retry, { passive: true });
       document.addEventListener("visibilitychange", retry);
-      const vid = document.getElementById("video");
-      fadeHUD(vid);
     }
     return;
   }
