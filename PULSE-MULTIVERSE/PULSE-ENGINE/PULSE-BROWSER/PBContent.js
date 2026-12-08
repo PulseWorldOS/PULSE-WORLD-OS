@@ -147,6 +147,7 @@ console.log("SiteOrigin before PIP: ", SiteOrigin);
 if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
   document.addEventListener("click", e => {
     const vid = e.target.closest("video");
+    console.log("PIP Vid Required to PIP: ", vid);
     if (!vid) return;
 
     // ⭐ Calculate aspect ratio
