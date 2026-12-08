@@ -15,7 +15,7 @@ import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-OS/PulseOS
 // ---------------------------------------------------------------------------
 // IMPORT DRIFT COMPANION
 // ---------------------------------------------------------------------------
-import "./MellowEarner.js";
+
 import "./DriftCompanion.js";
 console.log("🔧 ServiceWorker.Net's DriftCompanion Imported!");
 
