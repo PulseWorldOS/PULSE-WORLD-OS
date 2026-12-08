@@ -1263,7 +1263,7 @@ export function error(...args) {
   const signature = `error::${activeSubsystem}::${identity?.version || "v?"}::${safeMessage}`;
   if (dedupe(signature, rest)) return;
 
-  console.error(
+  PulseConsole.error(
     `%c${prefix} 🟥 [ERROR] — ${safeMessage}`,
     `color:${color}; font-weight:bold;`,
     ...rest
@@ -1300,7 +1300,7 @@ export function critical(...args) {
     "color:#D32F2F; font-weight:bold; font-size:14px;"
   );
 
-  console.error(
+  PulseConsole.error(
     `%c${safeMessage}`,
     "color:#D32F2F; font-weight:bold;",
     ...rest
