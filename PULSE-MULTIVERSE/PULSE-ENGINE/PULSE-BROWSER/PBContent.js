@@ -2689,7 +2689,6 @@ document.addEventListener("click", e => {
 });
 
 function injectPulseFlag() {
-  if (isInIframe()) return;
   if (document.getElementById("pulseworld-flag")) return;
   if (!document.body) {
     setTimeout(injectPulseFlag, 50);
