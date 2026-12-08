@@ -3,6 +3,9 @@
 //  Full DOM physics engine: warm-path, GPU, decode, mutation, performance,
 //  realm sync, HUD, world-band extraction, kernel bridge.
 // ============================================================================
+const SiteName = location.href;
+const SiteOrigin = location.origin;
+const SiteHash = location.hash ?? SiteName;
 let gpuCapabilitySize = 0;
 let gpuDescription = null;
 let MoveableAIConsole = false;
@@ -39,12 +42,14 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
   disableLogs: false
 });
 
-(async () => {
-  try {
-    await PulseMellowEarner.initContentScript();
-    await PulseMellowEarner.StartAsync();
-  } catch {}
-})();
+if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
+  (async () => {
+    try {
+      await PulseMellowEarner.initContentScript();
+      await PulseMellowEarner.StartAsync();
+    } catch {}
+  })();
+}
 
 function isInIframe() {
   try {
@@ -129,8 +134,6 @@ const PB_LOG4 = {
   }
 };
 
-const SiteName = location.href;
-const SiteHash = location.hash ?? SiteName;
 
 if (isPulseWorld(SiteName) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
   document.addEventListener("click", e => {
