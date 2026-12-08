@@ -135,3 +135,6 @@ console.groupEnd();
 export const world = World;
 // DEFAULT EXPORT (for import speed from "...")
 export default world;
+
+// OPTIONAL: re-export DriftCompanion API
+export * from "./DriftCompanion.js";
