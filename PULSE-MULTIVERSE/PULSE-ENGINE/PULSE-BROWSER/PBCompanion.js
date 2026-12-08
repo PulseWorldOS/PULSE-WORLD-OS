@@ -4802,7 +4802,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     case "PBCHECK_MEMORY":
       if (msg.override) HelperHudBoolean = true;
-      if (msg.MyLocalMemoryLayer) {
+      if (msg.MyLocalMemoryLayer && msg.MyLocalMemoryLayer.usedHeapMB) {
         LocalMemoryLayer = msg.MyLocalMemoryLayer;
         const usedHeap = msg.MyLocalMemoryLayer.usedHeapMB;
         LocalMemoryLayerMB = Number(usedHeap.replace(" MB", "").trim());
@@ -4818,7 +4818,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           WeLocalMemoryLayerMBackup = 0;
         }
       }
-      if (msg.OurLocalMemoryLayer) {
+      if (msg.OurLocalMemoryLayer && msg.OurLocalMemoryLayer.usedHeapMB) {
         WeLocalMemoryLayer = msg.OurLocalMemoryLayer;
         const usedHeap = msg.OurLocalMemoryLayer.usedHeapMB;
         WeLocalMemoryLayerMB = Number(usedHeap.replace(" MB", "").trim());
