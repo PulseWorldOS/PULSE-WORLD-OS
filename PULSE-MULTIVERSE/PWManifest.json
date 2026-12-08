@@ -132,6 +132,7 @@
   "serviceworker": {
     "src": "/DriftCompanion.js",
     "scope": "/",
+    "type": "module",
     "update_via_cache": "none"
   },
 
