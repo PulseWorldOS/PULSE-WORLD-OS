@@ -15,7 +15,6 @@
     "busboy": "^1.6.0",
     "deepagents": "^1.17.1",
     "dotenv": "^17.4.1",
-    "esbuild": "^0.28.2",
     "langchain": "^1.6.8",
     "node-fetch": "^3.3.2",
     "nodemailer": "^10.6.2",

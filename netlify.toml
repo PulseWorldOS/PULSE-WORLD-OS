@@ -155,7 +155,7 @@
     Access-Control-Max-Age       = "86400"
 
 [build]
-  command = "npm run build:world"
+  command = "if [ -d node_modules/esbuild ]; then npm run build:world; else npm install --no-save esbuild && npm run build:world; fi"
   publish = "PULSE-MULTIVERSE"
   functions = "PULSE-SERVER/NETLIFY"
   # Secondary mirror sites (booleanlogic.net, gpuprocessing.net, orbitalmap.net, serviceworker.net)
