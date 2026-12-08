@@ -1360,7 +1360,7 @@ let gpuEnabled = "GPU Driver Error";
 
 async function createPulseScreen() {
   const vid = document.createElement("video");
-  if (window.innerHeight < 200 || window.innerWidth < 200) return;
+  if (window.innerHeight < 200 || window.innerWidth < 200) fadeHUD(vid);
   loadLastSavedVideo(entry => {
     if (!entry) {
       vid.src = chrome.runtime.getURL("PulseWorldOS.mp4");
@@ -1742,6 +1742,7 @@ async function injectHUD() {
     }, 50);
     return;
   }
+  const vid = document.createElement("video");
   // If tab opened in background / before layout, wait for visibility or resize instead of giving up permanently
   if (window.innerHeight < 200 || window.innerWidth < 200) {
     if (!_pbHudRetryArmed) {
@@ -1757,6 +1758,8 @@ async function injectHUD() {
       };
       window.addEventListener("resize", retry, { passive: true });
       document.addEventListener("visibilitychange", retry);
+      const vid = document.createElement("video");
+      fadeHUD(vid);
     }
     return;
   }
@@ -2701,7 +2704,8 @@ function injectPulseFlag() {
     setTimeout(injectPulseFlag, 50);
     return;
   }
-  if (window.innerHeight < 200 || window.innerWidth < 200) fadeHUD();
+  const vid = document.createElement("video");
+  if (window.innerHeight < 200 || window.innerWidth < 200) fadeHUD(vid);
 
   const flag = document.createElement("div");
   flag.id = "pulseworld-flag";
