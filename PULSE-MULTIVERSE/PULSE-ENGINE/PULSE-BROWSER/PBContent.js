@@ -1384,7 +1384,9 @@ async function createPulseScreen() {
       if (gpuEnabled === "GPU Driver Error") {
         vid.src = chrome.runtime.getURL("PulseWorldOS-Older.mp4");
       } else {
-        vid.src = chrome.runtime.getURL("PulseWorldOS.mp4");
+        if (vid.src === chrome.runtime.getURL("PulseWorldOS-Older.mp4")) {
+          vid.src = chrome.runtime.getURL("PulseWorldOS.mp4");
+        }
       }
     });
 
