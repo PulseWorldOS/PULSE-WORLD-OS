@@ -2705,7 +2705,7 @@ async function runLocalAI() {
     consoleOvermindCognition.style.fontSize = BubbleSize;
     consoleOvermindCognition.scrollTop = consoleOvermindCognition.scrollHeight;
     swSize = await getSWSize();
-    aiswSize = await getSWAISize();
+    // aiswSize = await getSWAISize();
     aisw2Size = await getSWAI2Size();
     aisw3Size = await getSWAI3Size();
     aisw4Size = await getSWAI4Size();
@@ -5244,7 +5244,7 @@ if (CompanionConsoleSend) {
         if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       }, 300);
       swSize = await getSWSize();
-      aiswSize = await getSWAISize();
+      // aiswSize = await getSWAISize();
       aisw2Size = await getSWAI2Size();
       aisw3Size = await getSWAI3Size();
       aisw4Size = await getSWAI4Size();
@@ -7346,7 +7346,7 @@ async function pbRenderStorageStats2(history) {
   const localUsed = estimate.usage || 0;
   const localQuota = estimate.quota || 1;
   swSize = await getSWSize();
-  aiswSize = await getSWAISize();
+  // aiswSize = await getSWAISize();
   aisw2Size = await getSWAI2Size();
   aisw3Size = await getSWAI3Size();
   aisw4Size = await getSWAI4Size();
