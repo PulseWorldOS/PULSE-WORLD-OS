@@ -73,6 +73,8 @@ let LocalMemoryLayer = {};
 let MyLocalMemoryLayer = {};
 let WeLocalMemoryLayer = {};
 let LocalMemoryLayerMB = 0;
+// Store memory per tab/origin outside the message listener so it persists across infrequent messages
+const tabMemoryMap = {};
 let WeLocalMemoryLayerMB = 0;
 let WeLocalMemoryLayerMBackup = 0;
 let warmTargets = [];
@@ -912,10 +914,6 @@ self.addEventListener('message', event => {
       });
     }
   }
-
-  // Store memory per tab/origin outside the message listener so it persists across infrequent messages
-  const tabMemoryMap = {};
-  let WeLocalMemoryLayerMB = 0;
 
   // Inside your message listener (e.g., chrome.runtime.onMessage.addListener((msg, sender) => { ... }))
   if (msg && msg.type === 'PULSE_MEMORY_TAB') {
@@ -4824,7 +4822,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           LocalMemoryLayerMB = Number(LocalMemoryLayerMB) + Number(WeLocalMemoryLayerMB);
           LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
           sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB, MoveableAIConsole });
-          WeLocalMemoryLayerMB = 0;
         } else {
           WeLocalMemoryLayerMB = WeLocalMemoryLayerMBackup;
           sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMBackup, MoveableAIConsole });
