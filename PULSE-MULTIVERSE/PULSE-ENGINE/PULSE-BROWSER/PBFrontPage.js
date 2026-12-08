@@ -65,6 +65,7 @@ let higherGPUAIDisplay = null;
 let higherAIBytes = 0;
 let higherAIGpuMB = 0;
 
+const gravity = new Gravity({ production: true });
 // ============================================================================
 //  FULL window.PulseRealm FRONT-TAB BRIDGE (BinaryOS + SendEmail + Long-Term Memory + WebSearch)
 //  Exposes window.PulseRealm directly in PBFrontPage.js so users & AIs can call

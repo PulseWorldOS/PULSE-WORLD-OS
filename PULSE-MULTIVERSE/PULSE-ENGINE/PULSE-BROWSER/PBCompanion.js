@@ -18,6 +18,28 @@ import {
 
 import "./MellowEarner.js";
 
+import { gravityContext } from '@gravity-ai/api';
+
+const gravity_context = gravityContext({
+  sessionId: chatSession.id,        // your conversation ID
+  user: { userId: currentUser.id }, // your user ID (required)
+});
+
+fetch('/api/chat', {
+  method: 'POST',
+  body: JSON.stringify({ messages, gravity_context }),
+});
+
+import { GravityAd } from '@gravity-ai/react';
+
+function ChatResponse({ response, ads }) {
+  return (
+    <div>
+      <p>{response}</p>
+      {ads[0] && <GravityAd ad={ads[0]} />}
+    </div>
+  );
+}
 let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;

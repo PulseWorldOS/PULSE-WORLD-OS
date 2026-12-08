@@ -82,6 +82,26 @@ import { PulseForward as createForwardEngine} from "../../PULSE-MULTIVERSE/PULSE
 import { PulseBackward as createBackwardEngine} from "../../PULSE-MULTIVERSE/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-ENGINE/PulseEngineBackwardProcess-v31.js";
 import { handler as prewarm } from "./PULSEWORLDNET-PREWARM.js";
 import {createPulseRouter} from "../../PULSE-MULTIVERSE/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-INTERNET-ROUTER.js";
+import { Gravity } from '@gravity-ai/api';
+
+const gravity = new Gravity();  // reads GRAVITY_API_KEY from env
+
+app.post('/api/chat', async (req, res) => {
+  const { messages } = req.body;
+
+  const adPromise = gravity.getAds(req, messages, [
+    { placement: 'below_response', placement_id: 'YOUR_PLACEMENT_ID' },
+  ]);
+
+  // Stream your LLM response in parallel...
+  for await (const token of streamYourLLM(messages)) {
+    res.write(`data: ${JSON.stringify({ type: 'chunk', content: token })}\n\n`);
+  }
+
+  const { ads } = await adPromise;
+  res.write(`data: ${JSON.stringify({ type: 'done', ads })}\n\n`);
+  res.end();
+});
 
 // Avoid circular boot invocation in serverless Node cold-starts; prewarm runs via its own Netlify schedule
 if (typeof window !== "undefined") {
