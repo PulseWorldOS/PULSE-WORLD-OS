@@ -1167,9 +1167,9 @@ export function log(...args) {
 
   // ⭐ Actual console output
   if (raw) {
-    PulseConsole.log(safeMessage, ...rest);
+    console.log(safeMessage, ...rest);
   } else {
-    PulseConsole.log(
+    console.log(
       `%c${prefix} — ${safeMessage}`,
       `color:${color}; font-weight:bold;`,
       ...rest
@@ -1217,7 +1217,7 @@ export function warn(...args) {
   const signature = `warn::${activeSubsystem}::${identity?.version || "v?"}::${safeMessage}`;
   if (dedupe(signature, rest)) return;
 
-  PulseConsole.warn(
+  console.warn(
     `%c${prefix} ⚠️ [WARN] — ${safeMessage}`,
     `color:${color}; font-weight:bold;`,
     ...rest
@@ -1263,7 +1263,7 @@ export function error(...args) {
   const signature = `error::${activeSubsystem}::${identity?.version || "v?"}::${safeMessage}`;
   if (dedupe(signature, rest)) return;
 
-  PulseConsole.error(
+  console.error(
     `%c${prefix} 🟥 [ERROR] — ${safeMessage}`,
     `color:${color}; font-weight:bold;`,
     ...rest
@@ -1295,18 +1295,18 @@ export function critical(...args) {
   const signature = `critical::${subsystem}::${safeMessage}`;
   if (dedupe(signature, rest)) return;
 
-  PulseConsole.groupCollapsed(
+  console.groupCollapsed(
     `%c${prefix} 💀 [CRITICAL] — ${safeMessage}`,
     "color:#D32F2F; font-weight:bold; font-size:14px;"
   );
 
-  PulseConsole.error(
+  console.error(
     `%c${safeMessage}`,
     "color:#D32F2F; font-weight:bold;",
     ...rest
   );
 
-  PulseConsole.groupEnd();
+  console.groupEnd();
 
   pulseLog({ level: "critical", subsystem, message: safeMessage, rest });
 }
@@ -1326,8 +1326,8 @@ export function groupStart(...args) {
   // Deduping groupStart causes orphan groupEnd calls that break the console
   // group stack depth, especially in the compiled bundle.
 
-  // SAFETY: ensure PulseConsole.groupCollapsed exists
-  const groupFn = PulseConsole.groupCollapsed || _native.groupCollapsed;
+  // SAFETY: ensure console.groupCollapsed exists
+  const groupFn = console.groupCollapsed || _native.groupCollapsed;
 
   groupFn(
     `%c${prefix} — ${safeMessage}`,
@@ -1354,7 +1354,7 @@ export function group(...args) {
   const safeMessage = `${fatePacket.fate.toUpperCase()}: ${fatePacket.raw}`;
 
   // Groups must NEVER be deduped — always open to keep group stack balanced
-  const groupFn = PulseConsole.group || _native.group;
+  const groupFn = console.group || _native.group;
 
   groupFn(
     `%c${prefix} — ${safeMessage}`,
@@ -1377,7 +1377,7 @@ export function groupLog(...args) {
   const fatePacket = markFate(message, context || {});
   const safeMessage = `${fatePacket.fate.toUpperCase()}: ${fatePacket.raw}`;
 
-  const logFn = PulseConsole.log || console.log;
+  const logFn = console.log || console.log;
 
   logFn(
     `%c${prefix} — ${safeMessage}`,
@@ -1393,13 +1393,13 @@ export function groupLog(...args) {
 //  GROUP END
 // ============================================================
 export function groupEnd() {
-  const endFn = PulseConsole.groupEnd || console.groupEnd;
+  const endFn = console.groupEnd || console.groupEnd;
 
   try {
     endFn();
   } catch (e) {
     // SAFETY: compiled mode sometimes misaligns group stacks
-    console.warn("PulseConsole.groupEnd failed:", e);
+    console.warn("console.groupEnd failed:", e);
   }
 }
 
