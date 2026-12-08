@@ -44,7 +44,7 @@ PulseRealm._nativeConsole = _native;
 let LogCount = 0;
 let LogOverflow = false;
 let ErrorCount = 0;
-const MAX_LOGS = 5000;
+const MAX_LOGS = 7500;
 const MAX_ERRORS = 200;
 
 // Wrap each console method with a safety buffer
@@ -53,7 +53,7 @@ function makeBuffered(fn) {
       if (LogCount >= MAX_LOGS) {
           if (!LogOverflow) {
               LogOverflow = true;
-              fn("⚠ LOG buffer overflow — further logs suppressed");
+              fn(`⚠ LOG buffer overflow [${LogCount}] — further logs suppressed`);
           }
           return;
       }
