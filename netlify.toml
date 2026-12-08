@@ -227,7 +227,7 @@
 # ⚡ PORT.PULSEWORLD.NET → PulseOSWorld.js  (import world from "https://port.binaryos.net")
 [[redirects]]
   from   = "https://port.binaryos.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSWorld.js"
+  to     = "https://www.binaryos.net/PULSE-PORT/PulseOSWorld.js"
   status = 200
   force  = true
   headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin"}
