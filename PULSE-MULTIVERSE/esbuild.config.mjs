@@ -146,7 +146,61 @@ const externalUrlPlugin = {
 // ============================================================================
 // BUILD CONFIGURATION
 // ============================================================================
-import { existsSync } from "fs";
+import { existsSync, readdirSync } from "fs";
+import { sep } from "path";
+
+// ============================================================================
+// PLUGIN: Linux Case-Insensitive Relative Resolver (Windows/macOS → Netlify Linux)
+// Fixes case-mismatched imports like `../Pulse-Coordinator/...` vs `PULSE-COORDINATOR`
+// so Netlify's case-sensitive Linux build environment never fails on Windows-authored paths!
+// ============================================================================
+const dirEntriesCache = new Map();
+function getDirEntries(dir) {
+  if (!dirEntriesCache.has(dir)) {
+    try {
+      dirEntriesCache.set(dir, readdirSync(dir));
+    } catch {
+      dirEntriesCache.set(dir, null);
+    }
+  }
+  return dirEntriesCache.get(dir);
+}
+
+function resolveCaseInsensitivePath(absPath) {
+  const normalized = resolve(absPath);
+  const parts = normalized.split(sep).filter(Boolean);
+  let cur = sep;
+  for (const part of parts) {
+    const entries = getDirEntries(cur);
+    if (!entries) return null;
+    if (entries.includes(part)) {
+      cur = cur === sep ? sep + part : cur + sep + part;
+      continue;
+    }
+    const lower = part.toLowerCase();
+    const match = entries.find((e) => e.toLowerCase() === lower);
+    if (!match) return null;
+    cur = cur === sep ? sep + match : cur + sep + match;
+  }
+  return existsSync(cur) ? cur : null;
+}
+
+const linuxCaseInsensitiveResolvePlugin = {
+  name: "linux-case-insensitive-resolve",
+  setup(build) {
+    build.onResolve({ filter: /^\.\.?\// }, (args) => {
+      if (!args.resolveDir) return null;
+      const candidate = resolve(args.resolveDir, args.path);
+      const exact = resolveCaseInsensitivePath(candidate) ||
+        resolveCaseInsensitivePath(candidate + ".js") ||
+        resolveCaseInsensitivePath(candidate + ".mjs");
+      if (exact) {
+        return { path: exact };
+      }
+      return null;
+    });
+  },
+};
 
 const BUILD_TIMESTAMP = new Date().toISOString();
 
@@ -155,7 +209,7 @@ const sharedConfig = {
   minify:      true,
   format:      "esm",
   platform:    "browser",
-  plugins:     [externalUrlPlugin, nodeBuiltinsStubPlugin],
+  plugins:     [externalUrlPlugin, nodeBuiltinsStubPlugin, linuxCaseInsensitiveResolvePlugin],
   define:      { __PULSE_BUILD_TS__: JSON.stringify(BUILD_TIMESTAMP) },
   treeShaking: true,
   sourcemap:   false,
