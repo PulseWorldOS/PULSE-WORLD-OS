@@ -11,7 +11,8 @@
         { "header": "content-security-policy-report-only", "operation": "remove" },
         { "header": "cross-origin-embedder-policy", "operation": "remove" },
         { "header": "cross-origin-opener-policy", "operation": "remove" },
-        { "header": "cross-origin-resource-policy", "operation": "remove" }
+        { "header": "cross-origin-resource-policy", "operation": "remove" },
+        { "header": "access-control-allow-origin", "operation": "set", "value": "*" }
       ]
     },
     "condition": {
