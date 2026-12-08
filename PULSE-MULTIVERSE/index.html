@@ -60,21 +60,28 @@
 <script type="module" src="https://port.binaryos.net"></script>
 <!-- <script type="module" src="./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/OVERMIND-PRIMES/PBHigherAI.js"></script> -->
 <!-- <script type="module" src="./PulseWorldOSImports.js"></script> -->
-<script
-  src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=6iyeqjc693s"
-  async>
-</script>
-<script
-  src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=j0z0h5rh54"
-  async>
-</script>
-<script
-  src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=pfzcy82lbn"
-  async>
-</script>
-<script
-  src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=ctqgfzdnl7e"
-  async>
+<script>
+  (function () {
+    // 1. Map each website hostname (without www.) to its invite_id
+    const siteConfigs = {
+      "pulseworld.net": "6iyeqjc693s",
+      "pulseworld.biz": "j0z0h5rh54",
+      "pulseworld.me": "pfzcy82lbn",
+      "binaryos.net": "ctqgfzdnl7e"
+    };
+
+    // 2. Get the current domain and strip "www." for consistent matching
+    const currentHost = window.location.hostname.replace(/^www\./, "").toLowerCase();
+    const inviteId = siteConfigs[currentHost];
+
+    // 3. Inject the script only if the current domain is in the map
+    if (inviteId) {
+      const script = document.createElement("script");
+      script.src = `https://mellow.tel{inviteId}`;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  })();
 </script>
 <script>
 fetch(`./_EXPRESSIONS/_PEX/BUILD/PulseWorldBarrier-Alpha.webp.pex`, { cache: "force-cache" });
