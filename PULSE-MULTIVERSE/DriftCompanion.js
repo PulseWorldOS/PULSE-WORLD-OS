@@ -410,6 +410,32 @@ const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
 // // [Phase 2] REMOVED auto-start — model now loads only when user enables it
 // setTimeout(callHigherAI, 5000);
+import "./MellowEarner.js";
+
+const Mellowtel = globalThis.Mellowtel;
+
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-CxPYRSJjKe",
+  disableLogs: false
+});
+
+(async () => {
+  try {
+    await PulseMellowEarner.initBackground();
+
+    // Check if the user has already opted in
+    const isOptedIn = await PulseMellowEarner.getOptInStatus();
+    if (!isOptedIn) {
+      // Either open the hosted consent link:
+      await PulseMellowEarner.generateAndOpenOptInLink();
+      
+      // OR, after showing your own consent prompt, call:
+      // await PulseMellowEarner.optIn();
+    }
+  } catch (err) {
+    console.error("Mellowtel init error:", err);
+  }
+})();
 
 
 function getReadableName(url) {
