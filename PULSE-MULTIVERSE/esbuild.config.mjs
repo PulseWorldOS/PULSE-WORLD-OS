@@ -148,12 +148,15 @@ const externalUrlPlugin = {
 // ============================================================================
 import { existsSync } from "fs";
 
+const BUILD_TIMESTAMP = new Date().toISOString();
+
 const sharedConfig = {
   bundle:      true,
   minify:      true,
   format:      "esm",
   platform:    "browser",
   plugins:     [externalUrlPlugin, nodeBuiltinsStubPlugin],
+  define:      { __PULSE_BUILD_TS__: JSON.stringify(BUILD_TIMESTAMP) },
   treeShaking: true,
   sourcemap:   false,
   logLevel:    "info",

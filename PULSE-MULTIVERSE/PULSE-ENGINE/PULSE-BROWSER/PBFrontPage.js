@@ -58,10 +58,302 @@ let bootVideoRun1 = false;
 let CompanionMessage = null;
 let realmSummary = null;
 let realmIntelligence = null;
+let lastBunkerScanTelemetry = "";
+let lastBunkerScanReport = "";
 let higherAIDisplay = null;
 let higherGPUAIDisplay = null;
 let higherAIBytes = 0;
 let higherAIGpuMB = 0;
+
+// ============================================================================
+//  FULL window.PulseRealm FRONT-TAB BRIDGE (BinaryOS + SendEmail + Long-Term Memory + WebSearch)
+//  Exposes window.PulseRealm directly in PBFrontPage.js so users & AIs can call
+//  PulseRealm.SendEmail(...), PulseRealm.QueryBelizeMemory(...), PulseRealm.SearchWeb(...)
+// ============================================================================
+const PULSE_FRONT_API_BASE = "https://www.pulseworld.net/.netlify/functions";
+PulseRealm = globalThis.PulseRealm = Object.assign(globalThis.PulseRealm || {}, PulseRealm || {});
+if (typeof window !== "undefined") window.PulseRealm = PulseRealm;
+
+function syncFrontTabPulseRealm(extra = {}) {
+  try {
+    const shared = (typeof window !== "undefined" && window.PulseRealm && typeof window.PulseRealm === "object")
+      ? window.PulseRealm
+      : (globalThis.PulseRealm && typeof globalThis.PulseRealm === "object" ? globalThis.PulseRealm : {});
+    if (PulseRealm && PulseRealm !== shared && typeof PulseRealm === "object") {
+      Object.assign(shared, PulseRealm);
+    }
+    PulseRealm = globalThis.PulseRealm = shared;
+    if (typeof window !== "undefined") window.PulseRealm = shared;
+
+    PulseRealm.origin = "https://www.pulseworld.net";
+    PulseRealm.binaryOSReady = true;
+    if (typeof PulseRealm.SendEmail !== "function") {
+      PulseRealm.SendEmail = frontTabPulseRealmSendEmail;
+      PulseRealm.sendEmail = frontTabPulseRealmSendEmail;
+      PulseRealm.PulseWorldSendAlertEmail = (templateId, payload = {}) =>
+        frontTabPulseRealmSendEmail({ ...payload, templateId, mode: "admin" });
+      PulseRealm.SendAdminAlertEmail = PulseRealm.PulseWorldSendAlertEmail;
+      PulseRealm.QueryBelizeMemory = frontTabQueryBelizeMemory;
+      PulseRealm.QueryLongTermMemory = frontTabQueryBelizeMemory;
+      PulseRealm.SaveLongTermMemory = frontTabSaveLongTermMemory;
+      PulseRealm.GetBelizeFindings = frontTabGetBelizeFindings;
+      PulseRealm.SearchWeb = frontTabSearchWeb;
+      PulseRealm.sync = syncFrontTabPulseRealm;
+    }
+    if (typeof MyPulseIdentity !== "undefined" && MyPulseIdentity) {
+      PulseRealm.MyPulseIdentity = MyPulseIdentity;
+      PulseRealm.PulseIdentity = MyPulseIdentity;
+      PulseRealm.PulseName = MyPulseIdentity.name || PulseRealm.PulseName || null;
+      PulseRealm.PulseEmail = MyPulseIdentity.email || PulseRealm.PulseEmail || null;
+      PulseRealm.PulseBankID = MyPulseIdentity.tokenID || MyPulseIdentity.stripeID || PulseRealm.PulseBankID || null;
+    }
+    if (typeof MyPulseBusiness !== "undefined" && MyPulseBusiness) {
+      PulseRealm.MyPulseBusiness = MyPulseBusiness;
+      PulseRealm.PulseBusiness = MyPulseBusiness;
+    }
+    if (realmSummary) PulseRealm.realmSummary = realmSummary;
+    if (Array.isArray(realmIntelligence)) PulseRealm.realmIntelligence = realmIntelligence;
+    if (lastBunkerScanTelemetry) {
+      PulseRealm.bunkerScan = {
+        telemetry: lastBunkerScanTelemetry,
+        report: lastBunkerScanReport || "",
+        updatedAt: new Date().toISOString()
+      };
+    }
+    if (extra && typeof extra === "object") {
+      Object.assign(PulseRealm, extra);
+    }
+  } catch (_) {}
+  return PulseRealm;
+}
+
+function renderPulseEmailConfirmationCard(draft, targetContainer) {
+  const rawContainer =
+    targetContainer ||
+    (HigherAuthorityShown
+      ? document.getElementById("consoleOvermindCognition")
+      : document.getElementById("consoleOvermindCompanion")) ||
+    document.getElementById("consoleOvermindCompanion");
+
+  if (!rawContainer) return null;
+  const container =
+    rawContainer.id === "consoleOvermindCognition" && typeof ensureHigherConsoleContainers === "function"
+      ? (ensureHigherConsoleContainers().history || rawContainer)
+      : rawContainer;
+
+  const identity = PulseRealm.MyPulseIdentity || (typeof MyPulseIdentity !== "undefined" ? MyPulseIdentity : null) || {};
+  const fromPreview =
+    draft.fromAlias
+      ? `${draft.fromAlias}@${draft.fromDomain || "pulseworld.net"}`
+      : identity.aliasHandle
+        ? `${identity.aliasHandle}@${identity.emailDomain || "pulseworld.net"}`
+        : identity.name
+          ? `${String(identity.name).replace(/\s+/g, "-")}@pulseworld.net`
+          : "PulseUser@pulseworld.net";
+
+  const card = document.createElement("div");
+  card.className = "pulse-email-confirm-card";
+  card.dataset.draftId = draft.id || `email_${Date.now()}`;
+  card.style.cssText =
+    "margin:8px 0;padding:10px 12px;border-radius:10px;border:1px solid #00ffc8;background:rgba(8,22,38,0.92);color:#e6f7ff;font-size:12px;line-height:1.45;text-align:left;";
+
+  const esc = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  card.innerHTML = `
+    <div style="font-weight:bold;color:#00ffc8;margin-bottom:6px;">📧 PulseRealm.SendEmail — Confirm Before Sending</div>
+    <div><strong>To:</strong> ${esc(draft.to)}</div>
+    ${draft.cc ? `<div><strong>CC:</strong> ${esc(draft.cc)}</div>` : ""}
+    <div><strong>From Alias:</strong> ${esc(fromPreview)}</div>
+    <div><strong>Subject:</strong> ${esc(draft.subject)}</div>
+    <div style="margin:6px 0;padding:6px 8px;background:rgba(0,0,0,0.35);border-radius:6px;white-space:pre-wrap;max-height:140px;overflow:auto;">${esc(draft.text)}</div>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button type="button" class="pw-email-confirm-btn" style="cursor:pointer;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:6px;padding:4px 10px;font-weight:bold;">✅ Confirm & Send Email</button>
+      <button type="button" class="pw-email-cancel-btn" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:6px;padding:4px 10px;">Cancel</button>
+    </div>
+    <div class="pw-email-status" style="margin-top:6px;font-size:11px;color:#9be7ff;"></div>
+  `;
+
+  const confirmBtn = card.querySelector(".pw-email-confirm-btn");
+  const cancelBtn = card.querySelector(".pw-email-cancel-btn");
+  const statusEl = card.querySelector(".pw-email-status");
+
+  confirmBtn.onclick = async () => {
+    confirmBtn.disabled = true;
+    cancelBtn.disabled = true;
+    statusEl.textContent = "⏳ Sending via PulseRealm.SendEmail (Brevo relay)…";
+    const result = await PulseRealm.SendEmail({ ...draft, requireConfirmation: false, confirmed: true });
+    if (result && result.ok) {
+      statusEl.style.color = "#5dff9e";
+      statusEl.textContent = `✅ Sent from ${result.from || fromPreview} to ${(result.to || [draft.to]).join(", ")} (Reply-To: ${result.replyTo || result.from || "alias"})`;
+    } else {
+      statusEl.style.color = "#ff7b7b";
+      statusEl.textContent = `❌ Send failed: ${result?.error || "Unknown error"}`;
+      confirmBtn.disabled = false;
+      cancelBtn.disabled = false;
+    }
+  };
+
+  cancelBtn.onclick = () => {
+    confirmBtn.disabled = true;
+    cancelBtn.disabled = true;
+    statusEl.style.color = "#ffd166";
+    statusEl.textContent = "🚫 Cancelled — email was not sent.";
+  };
+
+  container.appendChild(card);
+  container.scrollTop = container.scrollHeight;
+  return card;
+}
+
+async function frontTabPulseRealmSendEmail(argsOrTo, subjectArg, bodyArg, extraOpts = {}) {
+  syncFrontTabPulseRealm();
+  const opts =
+    argsOrTo && typeof argsOrTo === "object" && !Array.isArray(argsOrTo)
+      ? { ...argsOrTo }
+      : { to: argsOrTo, subject: subjectArg, text: bodyArg, ...extraOpts };
+
+  const to = String(opts.to || opts.email || "").trim();
+  const subject = String(opts.subject || "Message from PulseWorld OS").trim();
+  const html = opts.html ? String(opts.html) : "";
+  const text = String(opts.text || opts.body || opts.message || "").trim();
+
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    return { ok: false, success: false, error: "Valid recipient email ('to') is required." };
+  }
+  if (!html && !text) {
+    return { ok: false, success: false, error: "Email body ('text' or 'html') cannot be empty." };
+  }
+
+  // Safe confirmation gate for AI-initiated sends (programmatic direct calls skip unless requireConfirmation: true)
+  if (opts.requireConfirmation && !opts.confirmed) {
+    const draft = {
+      id: opts.id || `email_${Date.now()}`,
+      to,
+      cc: opts.cc || "",
+      subject,
+      text: text || html.replace(/<[^>]+>/g, " ").trim(),
+      html,
+      fromAlias: opts.fromAlias,
+      fromDomain: opts.fromDomain,
+      fromName: opts.fromName,
+      templateId: opts.templateId,
+      mode: opts.mode || "user"
+    };
+    renderPulseEmailConfirmationCard(draft, opts.targetContainer || null);
+    return { ok: true, pendingConfirmation: true, draft };
+  }
+
+  const identity = PulseRealm.MyPulseIdentity || (typeof MyPulseIdentity !== "undefined" ? MyPulseIdentity : null) || {};
+  const payload = {
+    mode: opts.mode || "user",
+    templateId: opts.templateId || "PulseCustomMessage",
+    to,
+    email: to,
+    ...(opts.cc ? { cc: opts.cc } : {}),
+    subject,
+    ...(html ? { html } : {}),
+    text: text || subject,
+    fromAlias: opts.fromAlias || identity.aliasHandle || identity.name || undefined,
+    fromDomain: opts.fromDomain || identity.emailDomain || undefined,
+    fromName: opts.fromName || identity.name || undefined,
+    replyTo: opts.replyTo || undefined,
+    localId: opts.localId || identity.id || identity.localId || undefined,
+    stripeID: opts.stripeID || identity.stripeID || identity.tokenID || PulseRealm.PulseBankID || undefined
+  };
+
+  try {
+    const res = await fetch(opts.endpoint || `${PULSE_FRONT_API_BASE}/PULSE-SERVER-EMAIL`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    return { ...data, ok: Boolean(res.ok && data?.ok !== false), status: res.status };
+  } catch (err) {
+    return { ok: false, success: false, error: err?.message || String(err) };
+  }
+}
+
+async function frontTabQueryBelizeMemory(query = "", opts = {}) {
+  try {
+    const params = new URLSearchParams({
+      action: opts.action || "search",
+      namespace: opts.namespace || "belize",
+      ...(query ? { q: String(query) } : {}),
+      ...(opts.limit ? { limit: String(opts.limit) } : {})
+    });
+    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`);
+    return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+async function frontTabSaveLongTermMemory(entry = {}) {
+  try {
+    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save", ...entry })
+    });
+    return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+async function frontTabGetBelizeFindings(refresh = false) {
+  try {
+    const url = `${PULSE_FRONT_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=belize${refresh ? "&refresh=1" : ""}`;
+    const res = await fetch(url);
+    return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+async function frontTabSearchWeb(query = "", opts = {}) {
+  const cleanQ = String(query || "").trim();
+  if (!cleanQ) return { ok: false, results: [], error: "Query is required." };
+  const links = Array.isArray(opts.realmLinks)
+    ? opts.realmLinks
+    : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 20) : []);
+  try {
+    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-WEBSEARCH`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: cleanQ,
+        mode: opts.mode || "auto",
+        maxResults: opts.maxResults || 5,
+        realmLinks: links,
+        saveToMemory: Boolean(opts.saveToMemory),
+        namespace: opts.namespace || "pulseworld"
+      })
+    });
+    return await res.json().catch(() => ({ ok: false, results: [], error: `HTTP ${res.status}` }));
+  } catch (err) {
+    return { ok: false, results: [], error: err?.message || String(err) };
+  }
+}
+
+PulseRealm.SendEmail = frontTabPulseRealmSendEmail;
+PulseRealm.sendEmail = frontTabPulseRealmSendEmail;
+PulseRealm.PulseWorldSendAlertEmail = (templateId, payload = {}) =>
+  frontTabPulseRealmSendEmail({ ...payload, templateId, mode: "admin" });
+PulseRealm.SendAdminAlertEmail = PulseRealm.PulseWorldSendAlertEmail;
+PulseRealm.QueryBelizeMemory = frontTabQueryBelizeMemory;
+PulseRealm.QueryLongTermMemory = frontTabQueryBelizeMemory;
+PulseRealm.SaveLongTermMemory = frontTabSaveLongTermMemory;
+PulseRealm.GetBelizeFindings = frontTabGetBelizeFindings;
+PulseRealm.SearchWeb = frontTabSearchWeb;
+PulseRealm.sync = syncFrontTabPulseRealm;
+syncFrontTabPulseRealm();
 let assumedValue = 0;
 let ALLassumedValue = 0;
 let OurassumedValue = 0;
@@ -2210,12 +2502,24 @@ function getCleanPageText(maxLength = 6000) {
 
 async function askLocalModelWithLiveWeb(websiteURL) {
   let activeSession = null;
+  const activeHigherMode = Boolean(HigherAuthorityShown);
+  const higherArea = document.getElementById("consoleOvermindCognition");
+  const companionArea = CompanionDetailsMessage || document.getElementById("consoleOvermindCompanion");
+  const postScanMessage = (sender, msg) => {
+    if (activeHigherMode && higherArea && typeof appendHigherMessage === "function") {
+      appendHigherMessage(higherArea, sender, msg);
+    } else if (companionArea) {
+      appendCompanionMessage(companionArea, sender, msg);
+    }
+  };
   try {
     let cleanText = "";
 
     if (!websiteURL) {
       // Ensure local page text captures all live system stats, storage MB, warm paths, ratios, rates, and brief security summary
       cleanText = getCleanPageText(6000);
+      lastBunkerScanTelemetry = cleanText;
+      syncFrontTabPulseRealm();
       console.log("Bunker Realm Data: ", cleanText);
     } else {
       websiteURL = websiteURL.trim();
@@ -2223,21 +2527,43 @@ async function askLocalModelWithLiveWeb(websiteURL) {
       if (!urlRegex.test(websiteURL)) {
           websiteURL = "https://" + websiteURL;
       }
-      const webResponse = await fetch(websiteURL);
-      const rawHtml = await webResponse.text();
+      try {
+        const webResponse = await fetch(websiteURL);
+        if (webResponse.ok) {
+          const rawHtml = await webResponse.text();
+          // 1. Strip HTML tags/scripts so you don't waste tokens on markup
+          const doc = new DOMParser().parseFromString(rawHtml, "text/html");
+          doc.querySelectorAll("script, style, nav, footer").forEach(el => el.remove());
+          cleanText = (doc.body.innerText || "").replace(/\s+/g, " ").trim().slice(0, 6000);
+        }
+      } catch (_) {
+        cleanText = "";
+      }
 
-      // 1. Strip HTML tags/scripts so you don't waste tokens on markup
-      const doc = new DOMParser().parseFromString(rawHtml, "text/html");
-      doc.querySelectorAll("script, style, nav, footer").forEach(el => el.remove());
-      cleanText = (doc.body.innerText || "").replace(/\s+/g, " ").trim().slice(0, 6000);
+      // If direct fetch failed or returned empty (e.g. Cloudflare/JS-only site), fall back cleanly
+      // to our Free-First + realmIntelligence + Netlify web search proxy so Nano NEVER guesses!
+      if (!cleanText || cleanText.length < 40) {
+        const webSearchRes = await PulseRealm.SearchWeb(websiteURL, {
+          mode: "auto",
+          maxResults: 5,
+          realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : []
+        });
+        if (webSearchRes?.ok && Array.isArray(webSearchRes.results) && webSearchRes.results.length > 0) {
+          cleanText = webSearchRes.results
+            .map((r, i) => `[${i + 1}] ${r.title} (${r.url}): ${r.snippet}`)
+            .join("\n")
+            .slice(0, 5000);
+        }
+      }
 
       // 2. Summarize safely if needed
       if (cleanText && typeof Summarizer !== "undefined" && typeof Summarizer.create === "function") {
-        const summarizer = await Summarizer.create({ type: "tldr", format: "markdown" });
-        const summary = await summarizer.summarize(cleanText);
-        appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", summary);
-        realmSummary = summary; // Store the compact summary, not the raw 7k text
-        summarizer.destroy();
+        try {
+          const summarizer = await Summarizer.create({ type: "tldr", format: "markdown" });
+          const summary = await summarizer.summarize(cleanText);
+          realmSummary = summary; // Store the compact summary, not the raw 7k text
+          summarizer.destroy();
+        } catch (_) {}
       }
     }
 
@@ -2276,8 +2602,22 @@ async function askLocalModelWithLiveWeb(websiteURL) {
         loadOrders();
         return true;
       }
-      appendCompanionMessage(
-        CompanionDetailsMessage,
+      if (!websiteURL && cleanText) {
+        // Always post the structured live telemetry summary even when both Nano and Higher AI are off!
+        const directReport =
+          `📊 Live PulseBrowser OS Bunker Scan (Direct Telemetry Readout — turn Higher AI On or enable Chrome Nano for AI commentary):\n\n${cleanText.slice(0, 1800)}`;
+        lastBunkerScanReport = directReport;
+        syncFrontTabPulseRealm();
+        postScanMessage("🧠 AI Overmind", directReport);
+        pushSharedAIContext({
+          source: activeHigherMode ? "higher" : "nano",
+          modelLabel: "PulseBrowser Bunker Scan",
+          userText: "Bunker Scan",
+          assistantText: directReport,
+        });
+        return true;
+      }
+      postScanMessage(
         "🧠 AI Overmind",
         "⚠️ Chrome Gemini Nano is unavailable on this hardware. Turn Higher AI On to run Bunker Scan with WebLLM."
       );
@@ -2287,7 +2627,7 @@ async function askLocalModelWithLiveWeb(websiteURL) {
     let finalAnswer = "";
     if (websiteURL) {
       finalAnswer = await activeSession.prompt(
-        `Use this real-time web data: ${realmSummary || cleanText}. Summarize the latest updates based on the provided text.`
+        `Use ONLY this real-time web data for ${websiteURL}: ${realmSummary || cleanText || "No live text retrieved"}. Summarize clearly what this site/business is and its latest updates based strictly on the provided data.`
       );
     } else {
       finalAnswer = await activeSession.prompt(
@@ -2299,20 +2639,24 @@ async function askLocalModelWithLiveWeb(websiteURL) {
         `4) Security Ports (1 short sentence only)\n\n` +
         `Live Telemetry:\n${cleanText}`
       );
+      lastBunkerScanReport = finalAnswer;
+      syncFrontTabPulseRealm();
     }
 
-    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", finalAnswer);
+    postScanMessage("🧠 AI Overmind", finalAnswer);
     pushSharedAIContext({
-      source: "nano",
+      source: activeHigherMode ? "higher" : "nano",
       modelLabel: "Gemini Nano Prime (Bunker Scan)",
       userText: websiteURL ? `Website Request: ${websiteURL}` : "Bunker Scan",
-      assistantText: finalAnswer,
+      assistantText: websiteURL
+        ? finalAnswer
+        : `${finalAnswer}\n\n[RAW TELEMETRY SNAPSHOT]: ${cleanText.slice(0, 1200)}`,
     });
     return true;
 
   } catch (error) {
     console.error("Failed to fetch live data or run the local model:", error);
-    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", `⚠️ Bunker Scan hit an error: ${error?.message || error}`);
+    postScanMessage("🧠 AI Overmind", `⚠️ Bunker Scan hit an error: ${error?.message || error}`);
     return false;
   } finally {
     try {
@@ -3244,6 +3588,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     window.__lastSharedAIContext = msg.entry || null;
     sendResponse({ ok: true });
   }
+  if (msg && msg.type === "PB_EMAIL_CONFIRM_REQUEST" && msg.draft) {
+    try {
+      renderPulseEmailConfirmationCard(msg.draft);
+    } catch (_) {}
+    sendResponse({ ok: true });
+  }
   if (msg && msg.type === "PB_HIGHER_AGENT_RESULT") {
     try {
       const area = document.getElementById("consoleOvermindCognition");
@@ -3368,7 +3718,8 @@ function renderHigherStatusPanel(status, checkingText) {
     stateColor = "#ffbe76";
   } else {
     const pickedLabel = status.modelLabel || status.recommendedLabel;
-    const labelKind = status.modelKey && status.modelKey !== status.recommendedKey ? "Selected" : "Recommended";
+    const isLockedChoice = Boolean(status.userChosen || (status.modelKey && status.modelKey !== status.recommendedKey));
+    const labelKind = isLockedChoice ? "🔒 Your Choice" : "Recommended";
     stateText = `⏸️ AI Off • ${labelKind}: <b>${escapeHTML(
       pickedLabel
     )}</b>`;
@@ -3511,7 +3862,9 @@ function renderHigherStatusPanel(status, checkingText) {
   const initialTip = getRoleTipText(activeEntry);
   const initialWarn = getEnhancedWarningText(activeEntry);
 
-  const nextBiggerKey = getNextBiggerModelKey(status.modelKey);
+  // Only suggest a bigger model if the user has NOT explicitly locked their own model choice (e.g. OLMo 7B)
+  const hasLockedChoice = Boolean(status.userChosen || (status.modelKey && status.modelKey !== status.recommendedKey));
+  const nextBiggerKey = hasLockedChoice ? null : getNextBiggerModelKey(status.modelKey);
   const nextBiggerEntry = nextBiggerKey
     ? models.find((m) => m.key === nextBiggerKey)
     : null;
@@ -3591,8 +3944,15 @@ function renderHigherStatusPanel(status, checkingText) {
         warnEl.style.color = isExtreme ? "#ff6b81" : "#ffbe76";
         warnEl.style.display = warnMsg ? "block" : "none";
       }
-      // Remember user's preferred dropdown choice without triggering any background download
-      if (picked && !higherAIEnabled) {
+      // Always remember user's hand-picked dropdown choice immediately (even if AI is On or Off!)
+      if (picked) {
+        if (higherLastStatus) {
+          higherLastStatus.userChosen = true;
+          if (!higherAIEnabled) {
+            higherLastStatus.modelKey = picked.key;
+            higherLastStatus.modelLabel = picked.label;
+          }
+        }
         chrome.runtime.sendMessage({ type: "PB_HIGHER_SELECT_MODEL", modelKey: picked.key }, () => {
           void chrome.runtime.lastError;
         });
@@ -3668,6 +4028,7 @@ function showHigherProgress(info) {
       if (info.modelKey) higherLastStatus.modelKey = info.modelKey;
       if (info.modelLabel) higherLastStatus.modelLabel = info.modelLabel;
       renderHigherStatusPanel(higherLastStatus);
+      pbRenderCacheList2().catch(() => {});
     }
     return;
   }
@@ -3695,6 +4056,7 @@ function showHigherProgress(info) {
       stateEl.style.color = "#ffd166";
       stateEl.innerHTML = `⏳ Loading: <b>${escapeHTML(info.modelLabel || higherLastStatus.modelLabel)}</b>…`;
     }
+    pbRenderCacheList2().catch(() => {});
   }
 
   let bar = document.getElementById("higherProgressBar");
@@ -3823,6 +4185,7 @@ async function disableHigherAI() {
   });
   const area = document.getElementById("consoleOvermindCognition");
   if (area) appendHigherMessage(area, "🌐 Overmind", "AI disabled. Model unloaded to free memory.", { persist: false });
+  pbRenderCacheList2().catch(() => {});
 }
 
 // Run a LangChain + DeepAgents multi-step swarm task via the persistent MV3 offscreen host
@@ -4391,20 +4754,84 @@ async function ensureNanoSessionHealthy() {
 }
 
 async function buildNanoPromptWithSharedContext(userOrder) {
+  const cleanOrder = String(userOrder || "");
   const delta = await fetchSharedAIContext({
     sinceTs: lastNanoSyncedContextTs,
     excludeSource: "nano",
-    maxChars: 1400,
+    maxChars: 1100,
   });
   if (delta.latestTs && delta.latestTs > lastNanoSyncedContextTs) {
     lastNanoSyncedContextTs = delta.latestTs;
   }
-  if (!delta.formatted) return userOrder;
-  return (
-    `[LIVE DUAL-AI SYNC FROM HIGHER AI & DEEPAGENT SWARM — use this knowledge naturally if relevant]\n` +
-    `${delta.formatted}\n\n` +
-    `[CURRENT USER MESSAGE]\n${userOrder}`
-  );
+
+  const contextBlocks = [];
+
+  // 1) Always provide live PulseBrowser OS telemetry whenever the user asks about MB/GB/RAM/Storage/Warm Paths/GPU/Bunker/Stats
+  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|data|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
+  if (wantsTelemetry || lastBunkerScanTelemetry) {
+    const liveTelemetry = wantsTelemetry ? getCleanPageText(2400) : lastBunkerScanTelemetry.slice(0, 1400);
+    if (liveTelemetry) {
+      lastBunkerScanTelemetry = liveTelemetry;
+      syncFrontTabPulseRealm();
+      contextBlocks.push(
+        `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page (RAM MB, Storage MB, GPU, Warm Paths, Ratios, Earner Rates)]\n${liveTelemetry}`
+      );
+    }
+  }
+
+  // 2) Inject Google-ranked realmIntelligence links captured by PBContent.js if available
+  if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0) {
+    const qTerms = cleanOrder.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+    const rankedLinks = realmIntelligence
+      .filter((l) => l && l.href)
+      .map((l, idx) => {
+        const hay = `${l.href} ${l.text || ""}`.toLowerCase();
+        let score = Math.max(1, 15 - idx);
+        for (const t of qTerms) if (hay.includes(t)) score += 10;
+        return { ...l, rank: l.rank || idx + 1, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
+    if (rankedLinks.length > 0) {
+      contextBlocks.push(
+        `[REALM INTELLIGENCE — Google-Ranked Links]\n` +
+        rankedLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
+      );
+    }
+  }
+
+  // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize / San Pedro / Crocs Bar / weather / waves / sargassum / wildlife / storms / power
+  if (/\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife)\b/i.test(cleanOrder)) {
+    try {
+      const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, { namespace: "belize", limit: 5 });
+      if (bz?.ok && bz.aiContext) {
+        contextBlocks.push(bz.aiContext.slice(0, 1400));
+      }
+    } catch (_) {}
+  }
+
+  // 4) Free-first web lookup if user asks to search/look up something factual
+  if (/\b(search|look up|what is|who is|tell me about|find info|latest news)\b/i.test(cleanOrder) && !wantsTelemetry) {
+    try {
+      const ws = await PulseRealm.SearchWeb(cleanOrder, { mode: "free", maxResults: 3 });
+      if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+        contextBlocks.push(
+          `[FREE-FIRST WEB CONTEXT (${ws.provider || "web"})]\n` +
+          ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1100)
+        );
+      }
+    } catch (_) {}
+  }
+
+  // 5) Dual-AI Shared Bus (keep Security Nano clearly labeled as secondary port info so it never dominates Master Nano!)
+  if (delta.formatted) {
+    contextBlocks.push(
+      `[SHARED DUAL-AI CONTEXT (includes Higher AI & Secondary Security Port Checks — do not let port checks override telemetry or user questions)]\n${delta.formatted}`
+    );
+  }
+
+  if (contextBlocks.length === 0) return cleanOrder;
+  return `${contextBlocks.join("\n\n")}\n\n[CURRENT USER MESSAGE]\n${cleanOrder}`;
 }
 
 window.getPulseSharedContext = fetchSharedAIContext;
@@ -4474,9 +4901,10 @@ async function initHigherAIConsoleOnTabStart(autoEnableIfSupported = false) {
 
     renderHigherStatusPanel(status);
 
-    // Only auto-enable if caller explicitly opted in AND user did NOT turn AI off;
-    // always preserve user's hand-picked modelKey over recommendedKey!
-    if (!status.enabled && !status.userDisabled && status.gpuInfo?.supported && autoEnableIfSupported) {
+    // Auto-resume ONLY when the user explicitly locked their own chosen model (e.g. OLMo 7B) and did NOT turn AI Off,
+    // or when caller explicitly opted in. Never auto-load an unchosen random recommended model!
+    const shouldResumeUserChoice = Boolean(status.userChosen && status.modelKey && status.enabled && !status.userDisabled && !status.ready && !status.loading);
+    if ((shouldResumeUserChoice || (!status.enabled && !status.userDisabled && autoEnableIfSupported)) && status.gpuInfo?.supported) {
       await enableHigherAI(status.modelKey || status.recommendedKey);
       return;
     }
@@ -4620,6 +5048,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
         if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
         }     
         PulsesafeStorageSet({ MyPulseBusiness }); 
+        syncFrontTabPulseRealm();
       }
       if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
         PulseFrame2 = document.getElementById("PulseStreamFrame");
@@ -4714,34 +5143,62 @@ if (CompanionConsoleSend) {
     }
 
     let order = text;
-    const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
-    const match = text.match(urlRegex);
+    // Strict domain/URL matcher — requires http(s):// or a genuine TLD (never matches "2.59 GB" or filenames!)
+    const strictUrlRegex = /(?:https?:\/\/[^\s]+|\b(?:www\.)?[a-zA-Z0-9-]+\.(?:com|net|org|bz|io|me|biz|ai|dev|app|co|gov|edu|tv|tech|money|info|us|uk|ca)(?:\/[^\s,!?]*)?)/i;
+    const match = text.match(strictUrlRegex);
+    const isBunkerScanIntent = /\bbunker\s*scan\b/i.test(text);
+    const emailMatch = text.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+
     CompanionConsoleInput.value = "";
+
+    // 1. Bunker Scan ALWAYS runs cleanly from EITHER console (Master Nano OR Higher AI!), case-insensitively!
+    if (isBunkerScanIntent) {
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await askLocalModelWithLiveWeb();
+      return;
+    }
+
+    // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
+    if (emailMatch) {
+      const toAddr = emailMatch[1].trim();
+      const rest = (emailMatch[2] || "").trim();
+      const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
+      const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
+      const body = subjMatch && subjMatch[2]
+        ? subjMatch[2].trim()
+        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await PulseRealm.SendEmail({
+        to: toAddr,
+        subject,
+        text: body,
+        requireConfirmation: true,
+        targetContainer: activeContainer
+      });
+      return;
+    }
+
     if (!HigherAuthorityShown) {
       // 3. Fire the wrapped prompt
-      if (text.includes("overmind orders")) {
+      if (/overmind orders/i.test(text)) {
         order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      } else if (text.includes("website request") || match) {
-        // Finds any URL starting with http:// or https:// until a space or the end of the text
-        // const urlRegex = /https?:\/\/[^\s]+/i;
-        // const match = text.match(urlRegex);
-        // Matches URLs with or without http/https (e.g., crocsbar.com, https://crocsbar.com)
-         const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
-        const match = text.match(urlRegex);
-        let texturl = text;
-        if (match) {
-          texturl = match[0];
-        }
-        console.log(texturl);
+      } else if (/website request/i.test(text) || match) {
+        let texturl = match ? match[0] : text.replace(/website request/i, "").trim();
+        console.log("🌐 Live Website Request:", texturl);
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
         await askLocalModelWithLiveWeb(texturl);
-        return;
-      } else if (text.includes("bunker scan")) {
-        // Run ONLY askLocalModelWithLiveWeb() and return immediately so execution NEVER falls through
-        // into aiSession.prompt(bridgedOrder) (which lacked page stats and only echoed Security Nano's ports!)
-        appendCompanionMessage(CompanionDetailsMessage, "user", order);
-        await askLocalModelWithLiveWeb();
         return;
       } else {
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
@@ -5238,7 +5695,7 @@ async function initializeExoskeleton(seedContext = "") {
     return null;
   }
   const basePrompt =
-    "You are AI Overmind Prime, a fast local cybernetic cognitive assistant inside PulseBrowser OS working side-by-side with Higher AI (WebLLM) and the DeepAgent Swarm across the PulseWorld multiverse.";
+    "You are AI Overmind Prime, the all-knowing lead assistant inside PulseBrowser OS. You help users with EVERYTHING: live PulseBrowser OS telemetry (RAM MB, Local Storage MB, Quota, GPU GB, Warm Paths, Accelerator/Router ratios, Earner rates), live website/web lookups and Google-ranked realmIntelligence links, Belize Long-Term Memory findings, PulseRealm.SendEmail requests, and general questions. Treat Security Nano's port scan strictly as a secondary sub-report — never talk only about ports when asked about telemetry, websites, Belize, or general topics, and never invent facts about unknown websites.";
   const fullSystemPrompt = seedContext && seedContext.trim()
     ? `${basePrompt}\n\n[RECENT SHARED DUAL-AI SESSION CONTEXT]\n${seedContext.trim()}`
     : basePrompt;
@@ -6999,31 +7456,62 @@ async function pbRenderStorageStats2(history) {
   const quotaGB = (localQuota / (1024 * 1024 * 1024)).toFixed(2);
   const swKB = (swSize / 1024).toFixed(2);
   const syncKB = (aiSize / 1024).toFixed(2);
-  const higherAIGpuGB = (higherAIGpuMB / (1024)).toFixed(0);
-  const gpuCapabilitySizeGB = (gpuCapabilitySize/1024).toFixed(0);
-  let GpuBuffer = "0.00";
+  const higherAIGpuGB = (higherAIGpuMB / 1024).toFixed(0);
+  const gpuCapabilitySizeGB = (gpuCapabilitySize / 1024).toFixed(0);
   let GpuSize = gpuCapabilitySizeGB ?? "0";
-  const ratio = GpuBuffer/GpuSize;
-  let ColorA = "#7fdfff";
-  if (ratio >= .40) ColorA = "gold";
-  if (ratio >= .70) ColorA = "orange";
-  if (ratio >= .90) ColorA = "red";
   // ⭐ Sync display formatting
-  
   higherAIDisplay = higherAIMB + " MB";
   if (higherAIBytes < (1024 * 1024 * 1024)) {
     higherAIDisplay = higherAIMB + " MB";
   } else {
     higherAIDisplay = higherAIGB + " GB";
   }
-  let FullGPUBuffer = 0;
-  let NanoModelGB = 2;
-  if (higherAIBytes > 0) {
-    GpuBuffer = higherAIGpuGB;
+
+  // Swarm Mind GPU readout:
+  // • Base 2 GB ALWAYS for the Nano Swarm
+  // • Add Higher AI's active GPU VRAM size ONLY when Higher AI is ACTUALLY enabled & loaded/loading in GPU memory!
+  // • When Higher AI is Off / unloaded from GPU, remove Higher AI GPU size so Swarm Mind returns to ~2 / XX GB GPU.
+  const NanoModelGB = 2;
+  const higherIsInGpuMemory = Boolean(
+    higherAIEnabled &&
+    higherLastStatus &&
+    higherLastStatus.enabled !== false &&
+    !higherLastStatus.userDisabled &&
+    (higherLastStatus.ready || higherLastStatus.loading)
+  );
+
+  let activeModelGpuGB = 0;
+  if (higherIsInGpuMemory) {
+    const activeKey = higherLastStatus?.modelKey || null;
+    const activeEntry =
+      (Array.isArray(higherLastStatus?.models) && activeKey
+        ? higherLastStatus.models.find((m) => m.key === activeKey)
+        : null) ||
+      (typeof HIGHER_MODELS !== "undefined" && activeKey ? HIGHER_MODELS[activeKey] : null);
+    const activeVramMB = Number(activeEntry?.vramMinMB || higherAIGpuMB || 0);
+    if (activeVramMB > 0) {
+      activeModelGpuGB = Number((activeVramMB / 1024).toFixed(activeVramMB < 1024 ? 1 : 0));
+    } else if (Number(higherAIGpuGB) > 0) {
+      activeModelGpuGB = Number(higherAIGpuGB);
+    }
   }
-  FullGPUBuffer = Number(NanoModelGB) + Number(GpuBuffer);
+
+  const GpuBuffer = higherIsInGpuMemory ? activeModelGpuGB : 0;
+  const FullGPUBuffer = Number((Number(NanoModelGB) + Number(GpuBuffer)).toFixed(1));
+  const gpuCapNum = Math.max(1, Number(GpuSize) || 1);
+  const ratio = FullGPUBuffer / gpuCapNum;
+  let ColorA = "#7fdfff";
+  if (ratio >= 0.40) ColorA = "gold";
+  if (ratio >= 0.70) ColorA = "orange";
+  if (ratio >= 0.90) ColorA = "red";
 
   higherGPUAIDisplay = `<span style="color:${ColorA}">~${FullGPUBuffer}<strong><font color="#0FF"> /</font></strong>${GpuSize} GB GPU</span>`;
+  syncFrontTabPulseRealm({
+    gpuSwarmGB: FullGPUBuffer,
+    gpuTotalGB: Number(GpuSize) || 0,
+    higherAIInGpuMemory: higherIsInGpuMemory,
+    higherActiveModelKey: higherLastStatus?.modelKey || null
+  });
 
   // ⭐ Dynamic color zones
   let percentColor = "lightgreen";
@@ -7556,6 +8044,7 @@ setInterval(async () => {
         if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
         }     
         PulsesafeStorageSet({ MyPulseBusiness }); 
+        syncFrontTabPulseRealm();
       }
       if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
         PulseFrame2 = document.getElementById("PulseStreamFrame");
@@ -7671,6 +8160,7 @@ setInterval(async () => {
         if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
         }     
         PulsesafeStorageSet({ MyPulseBusiness }); 
+        syncFrontTabPulseRealm();
       }
       if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
         PulseFrame2 = document.getElementById("PulseStreamFrame");
@@ -9553,6 +10043,7 @@ async function updateModuleIcons(settings, browser) {
         if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
         }     
         PulsesafeStorageSet({ MyPulseBusiness }); 
+        syncFrontTabPulseRealm();
       }
       if (response.MinimizeStream && PulseStreamingLive && !MinimizeStream && !MinimizeOverride) {
         PulseFrame2 = document.getElementById("PulseStreamFrame");
@@ -11378,6 +11869,18 @@ function CheckBackTab() {
         ...(PulseBrowserRealm[realmKey] || {}),
         ...event.data.realm
       };
+
+      // Also mirror live non-function BinaryOS state onto window.PulseRealm without clobbering front-tab bridge methods!
+      if (event.data.realm && typeof event.data.realm === "object") {
+        const safeSlice = {};
+        for (const [k, v] of Object.entries(event.data.realm)) {
+          if (typeof PulseRealm[k] !== "function") safeSlice[k] = v;
+        }
+        syncFrontTabPulseRealm({
+          ...safeSlice,
+          realms: { ...(PulseRealm.realms || {}), [realmKey]: PulseBrowserRealm[realmKey] }
+        });
+      }
 
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,

@@ -56,7 +56,9 @@ const PulseRealm = globalThis.PulseRealm ?? (globalThis.PulseRealm = {});
 
 // console.log("[SERVER] Job dispatcher listening on ws://localhost:8080");
 
-navigator.serviceWorker.register('../DriftServerCoordinator.js');
+if (typeof navigator !== "undefined" && navigator.serviceWorker && typeof navigator.serviceWorker.register === "function") {
+  navigator.serviceWorker.register('../DriftServerCoordinator.js').catch(() => {});
+}
 
 // ============================================================================
 // UNIVERSAL TIMESTAMP / ADMIN / DB (shadow-first)
@@ -81,7 +83,10 @@ import { PulseBackward as createBackwardEngine} from "../../PULSE-MULTIVERSE/PUL
 import { handler as prewarm } from "./PULSEWORLDNET-PREWARM.js";
 import {createPulseRouter} from "../../PULSE-MULTIVERSE/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-INTERNET-ROUTER.js";
 
-prewarm();
+// Avoid circular boot invocation in serverless Node cold-starts; prewarm runs via its own Netlify schedule
+if (typeof window !== "undefined") {
+  Promise.resolve().then(() => prewarm()).catch(() => {});
+}
 //i should start a tickFamily?
 
 PulseRealm.__PULSE_MEM__ = PulseRealm.__PULSE_MEM__ || {};

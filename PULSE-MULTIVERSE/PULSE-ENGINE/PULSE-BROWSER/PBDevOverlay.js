@@ -34,9 +34,21 @@ function getSyncInterval() {
 // ---------------------------------------------------------------------------
 async function updateOverlay() {
   chrome.runtime.sendMessage({ type: "PBREALM_GET" }, (realmRes) => {
+    if (chrome.runtime.lastError) return;
     chrome.runtime.sendMessage({ type: "PBSETTINGS_GET" }, (settingsRes) => {
-      PulseRealm = realmRes.state || PulseRealm || {};
-      PulseBrowserSettings = settingsRes.settings || PulseBrowserSettings || {};
+      if (chrome.runtime.lastError) return;
+      // Merge live realm state IN-PLACE so window.PulseRealm methods (SendEmail, QueryBelizeMemory, SearchWeb, bunkerScan)
+      // are NEVER clobbered by periodic HUD refreshes!
+      if (!PulseRealm || typeof PulseRealm !== "object") {
+        PulseRealm = globalThis.PulseRealm || (globalThis.PulseRealm = {});
+      }
+      if (realmRes && realmRes.state && typeof realmRes.state === "object") {
+        Object.assign(PulseRealm, realmRes.state);
+      }
+      if (typeof window !== "undefined") {
+        window.PulseRealm = PulseRealm;
+      }
+      PulseBrowserSettings = (settingsRes && settingsRes.settings) || PulseBrowserSettings || {};
       
       updateKernel(PulseRealm, PulseRealm.sessionStart);
       updateWarm(PulseRealm);

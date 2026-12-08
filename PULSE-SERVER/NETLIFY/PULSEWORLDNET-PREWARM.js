@@ -1,95 +1,90 @@
 // ============================================================================
-//  PULSE-PREWARM-v9 — SELF-ORIGIN IGNITION + PRESENCE DAEMON
-//  Warm current universe + run inactivity sweep every 2 minutes.
-//  Prevents multiverse hammering, DNS spam, Netlify illusions.
+//  PULSE-PREWARM-v10 — SELF-ORIGIN IGNITION + PRESENCE SWEEP (Node 20/22 ESM)
+//  Runs as a Netlify Scheduled Function (* * * * *) and supports HTTP GET/POST.
+//  • Single-pass parallel HTTPS warm against the live site origin (never relative paths!)
+//  • Clean Supabase PulseIdentity inactivity/offline presence sweep
+//  • Zero browser-only APIs, zero circular imports, zero 10-second busy-wait loops
 // ============================================================================
-import { createClient } from "@supabase/supabase-js";
-import { startPulseNet } from "./PULSE-WORLD-SERVER";
+import { getSupabaseAdmin, jsonResponse } from "./_shared/pulse-domains.js";
 
-// ⭐ Lazy Supabase client — only created when handler runs, not at module load
-// This prevents crashes during cold starts if env vars are momentarily unavailable
-let _supabase = null;
-function getSupabase() {
-  if (!_supabase) {
-    const url = process.env.SUPABASE_DATABASE_URL;
-    // This function is the server-side boundary for both background sync and
-    // the admin-only read.  It must use the server-only key: the database has
-    // RLS enabled and the browser must never receive this credential.
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!url || !key) throw new Error("Supabase env vars not set (SUPABASE_DATABASE_URL / SUPABASE_SERVICE_ROLE_KEY)");
-    _supabase = createClient(url, key);
-  }  
-  startPulseNet();
-  return _supabase;
+const DEFAULT_ORIGIN = "https://www.pulseworld.net";
+
+const WARM_PATHS = [
+  "/",
+  "/DriftCompanion.js",
+  "/PULSE-PORT/PulseOSWorld.js",
+  "/PULSE-PORT/PulseOSEvolution.js",
+  "/PULSE-PORT/PulseOSSpeed.js",
+  "/PULSEConfig/PulseWorldReality.txt",
+  "/PULSEConfig/PULSE-ENGINE-BLOCK.txt",
+  "/PULSEConfig/PulseWorldInventory.txt",
+  "/PULSEConfig/PulseWorldBusiness.txt",
+  "/PULSEConfig/PulseWorldRewards.txt",
+  "/PULSEConfig/PulseWorldVault.txt",
+  "/PULSEConfig/PulseWorldEmail.txt",
+  "/PULSEConfig/PulseWorldHistory.txt"
+];
+
+function resolveSiteOrigin(event) {
+  const envOrigin = (
+    process.env.PULSE_SITE_ORIGIN ||
+    process.env.URL ||
+    process.env.DEPLOY_PRIME_URL ||
+    ""
+  ).trim();
+
+  if (/^https?:\/\//i.test(envOrigin)) {
+    return envOrigin.replace(/\/+$/, "");
+  }
+
+  const host = event?.headers?.host || event?.headers?.Host || "";
+  if (host && !/localhost|127\.0\.0\.1/i.test(host)) {
+    return `https://${host.replace(/\/+$/, "")}`;
+  }
+
+  return DEFAULT_ORIGIN;
 }
 
+async function warmOne(url, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const t0 = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      headers: { "User-Agent": "PulseWorld-Prewarm/10.0" },
+      signal: controller.signal
+    });
+    // Drain body cleanly to avoid socket leaks in Node undici
+    await res.arrayBuffer().catch(() => {});
+    return { url, ok: res.ok, status: res.status, ms: Date.now() - t0 };
+  } catch (err) {
+    return { url, ok: false, status: 0, ms: Date.now() - t0, error: err?.message || String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-export async function handler() {
+async function runPresenceSweep() {
+  try {
+    const client = getSupabaseAdmin();
 
-  const CURRENT = (globalThis.location?.origin ?? "").toLowerCase();
-
-  // ==========================================================================
-  //  SAFE WARM HELPER — ONLY WARMS CURRENT SITE
-  // ==========================================================================
-  const warm = async (internetURL, localURL) => {
-    try {
-      if (internetURL.toLowerCase().startsWith(CURRENT)) {
-        await fetch(internetURL, { cache: "no-store" });
-      }
-    } catch (_) {
-      if (!localURL) return;
-      try {
-        await fetch(localURL, { cache: "no-store" });
-      } catch (_) {}
-    }
-  };
-
-  // ==========================================================================
-  //  IGNITE CURRENT UNIVERSE
-  // ==========================================================================
-  const igniteOnce = async () => {
-    await warm(CURRENT, "/");
-    await warm("/", null);
-    await warm("../pulse-multiverse/driftcompanion.js", null);
-    await warm("../pulse-multiverse/pulse-multiversal-touch.js", null);
-    await warm("../pulse-multiverse/index.html", null);
-    await warm("../pulse-multiverse/_creation_barrier/pulse-boot-barrier.js", null);
-    await warm("../pulse-multiverse/_creation_barrier/pulse-boot-world.js", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldreality.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulse-engine-block.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldinventory.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldbusiness.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldrewards.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldvault.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldemail.txt", null);
-    await warm("../pulse-multiverse/pulseconfig/pulseworldhistory.txt", null);
-  };
-
-  // ==========================================================================
-  //  PRESENCE DAEMON — RUNS EVERY 2 MINUTES
-  // ==========================================================================
-  const runPresenceSweep = async () => {
-    const client = getSupabase();
-
-    // Correct UTC fallback
-    const corrected = Date.now() - (7 * 60 * 60 * 1000);
+    // Preserve existing PulseIdentity MST/UTC-7 timestamp convention
+    const corrected = Date.now() - 7 * 60 * 60 * 1000;
     const nowISO = new Date(corrected).toISOString();
-
-    // Convert ISO → number BEFORE subtracting minutes
     const nowMs = new Date(nowISO).getTime();
 
     const inactiveCutoff = new Date(nowMs - 3 * 60_000).toISOString();
-    const offlineCutoff  = new Date(nowMs - 10 * 60_000).toISOString();
+    const offlineCutoff = new Date(nowMs - 10 * 60_000).toISOString();
 
-    // INACTIVE
-    await client
+    const { error: inactiveErr } = await client
       .from("PulseIdentity")
       .update({ inactive: true })
       .eq("online", true)
       .lt("lastUpdated", inactiveCutoff);
 
-    // OFFLINE
-    await client
+    const { error: offlineErr } = await client
       .from("PulseIdentity")
       .update({
         online: false,
@@ -98,21 +93,52 @@ export async function handler() {
       })
       .eq("online", true)
       .lt("lastUpdated", offlineCutoff);
-  };
 
+    return {
+      ok: !inactiveErr && !offlineErr,
+      nowISO,
+      inactiveError: inactiveErr?.message || null,
+      offlineError: offlineErr?.message || null
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      skipped: true,
+      error: err?.message || String(err)
+    };
+  }
+}
 
-  // Run presence sweep immediately
-  await runPresenceSweep();
-
-  // Then warm for 5–10 seconds max
-  const start = Date.now();
-  while (Date.now() - start < 10000) {
-    await igniteOnce();
+export async function handler(event = {}) {
+  if (event?.httpMethod === "OPTIONS") {
+    return jsonResponse(200, { ok: true });
   }
 
+  const startedAt = Date.now();
+  const origin = resolveSiteOrigin(event);
+  const skipWarm = event?.queryStringParameters?.dryRun === "1";
 
-  return {
-    statusCode: 200,
-    body: "PULSE PREWARM COMPLETE — IGNITION + PRESENCE DAEMON"
-  };
+  const [presence, warmResults] = await Promise.all([
+    runPresenceSweep(),
+    skipWarm
+      ? Promise.resolve([])
+      : Promise.all(WARM_PATHS.map((p) => warmOne(`${origin}${p}`)))
+  ]);
+
+  const warmedOk = warmResults.filter((r) => r.ok).length;
+  const warmedFailed = warmResults.filter((r) => !r.ok).length;
+
+  return jsonResponse(200, {
+    ok: true,
+    version: "PULSE-PREWARM-v10",
+    origin,
+    elapsedMs: Date.now() - startedAt,
+    presence,
+    warm: {
+      total: warmResults.length,
+      ok: warmedOk,
+      failed: warmedFailed,
+      failures: warmResults.filter((r) => !r.ok).slice(0, 5)
+    }
+  });
 }

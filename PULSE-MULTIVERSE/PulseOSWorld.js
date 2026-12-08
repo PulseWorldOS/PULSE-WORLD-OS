@@ -113,22 +113,121 @@ PulseRealm.__os        ??= [];
 PulseRealm.__osQueue     ??= [];
 PulseRealm.__osSandbox   ??= {};
 
+const PULSE_API_BASE = "https://www.pulseworld.net/.netlify/functions";
+
+/**
+ * Universal PulseRealm.SendEmail(argsOrTo, subject, textOrHtml, extraOpts)
+ * Works on pulseworld.net, binaryos.net, and any page importing port.binaryos.net!
+ */
+async function pulseRealmSendEmail(argsOrTo, subjectArg, bodyArg, extraOpts = {}) {
+  const opts =
+    argsOrTo && typeof argsOrTo === "object" && !Array.isArray(argsOrTo)
+      ? { ...argsOrTo }
+      : { to: argsOrTo, subject: subjectArg, text: bodyArg, ...extraOpts };
+
+  const identity =
+    PulseRealm.MyPulseIdentity ||
+    PulseRealm.PulseIdentity ||
+    PulseRealm.identity ||
+    {};
+
+  const to = String(opts.to || opts.email || "").trim();
+  const subject = String(opts.subject || "Message from PulseWorld OS").trim();
+  const html = opts.html ? String(opts.html) : "";
+  const text = String(opts.text || opts.body || opts.message || "").trim();
+
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+    return { ok: false, success: false, error: "Valid recipient email ('to') is required." };
+  }
+  if (!html && !text) {
+    return { ok: false, success: false, error: "Email body ('text' or 'html') cannot be empty." };
+  }
+
+  const endpoint = opts.endpoint || `${PULSE_API_BASE}/PULSE-SERVER-EMAIL`;
+  const payload = {
+    mode: opts.mode || "user",
+    templateId: opts.templateId || "PulseCustomMessage",
+    to,
+    email: to,
+    ...(opts.cc ? { cc: opts.cc } : {}),
+    subject,
+    ...(html ? { html } : {}),
+    text: text || subject,
+    fromAlias: opts.fromAlias || identity.aliasHandle || identity.name || undefined,
+    fromDomain: opts.fromDomain || identity.emailDomain || undefined,
+    fromName: opts.fromName || identity.name || undefined,
+    replyTo: opts.replyTo || undefined,
+    localId: opts.localId || identity.id || identity.localId || undefined,
+    stripeID: opts.stripeID || identity.stripeID || identity.tokenID || PulseRealm.PulseBankID || undefined
+  };
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  return { ...data, ok: Boolean(res.ok && data?.ok !== false), status: res.status };
+}
+
+async function pulseRealmQueryLongTermMemory(query = "", opts = {}) {
+  const params = new URLSearchParams({
+    action: opts.action || "search",
+    namespace: opts.namespace || "belize",
+    ...(query ? { q: String(query) } : {}),
+    ...(opts.limit ? { limit: String(opts.limit) } : {})
+  });
+  const res = await fetch(`${PULSE_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`);
+  return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+}
+
+async function pulseRealmSaveLongTermMemory(entry = {}) {
+  const res = await fetch(`${PULSE_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "save", ...entry })
+  });
+  return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+}
+
+async function pulseRealmGetBelizeFindings(refresh = false) {
+  const url = `${PULSE_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=belize${refresh ? "&refresh=1" : ""}`;
+  const res = await fetch(url);
+  return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+}
+
+PulseRealm.SendEmail = pulseRealmSendEmail;
+PulseRealm.sendEmail = pulseRealmSendEmail;
+if (typeof PulseRealm.SendAdminAlertEmail !== "function") {
+  PulseRealm.SendAdminAlertEmail = (templateId, payload = {}) =>
+    pulseRealmSendEmail({ ...payload, templateId, mode: "admin" });
+}
+PulseRealm.QueryBelizeMemory = pulseRealmQueryLongTermMemory;
+PulseRealm.QueryLongTermMemory = pulseRealmQueryLongTermMemory;
+PulseRealm.SaveLongTermMemory = pulseRealmSaveLongTermMemory;
+PulseRealm.GetBelizeFindings = pulseRealmGetBelizeFindings;
+PulseRealm.__binaryOSVersion = "v30.1-IMMORTAL-OPT3";
+PulseRealm.__binaryOSBuiltAt = typeof __PULSE_BUILD_TS__ !== "undefined" ? __PULSE_BUILD_TS__ : new Date().toISOString();
 
 export const World = {
-  name:    "Pulse World OS",
-  version: "v30.0-IMMORTAL",
-  realm:   PulseRealm,
-  signature: "PulseMultiverse-OS-Core-v2",
-  ts: Date.now(),
-  log:     (...args) => (PulseRealm.PulseLog   ?? console.log)(...args),
-  warn:    (...args) => (PulseRealm.PulseWarn  ?? console.warn)(...args),
-  error:   (...args) => (PulseRealm.PulseError ?? console.error)(...args),
+  name:      "Pulse World OS",
+  version:   "v30.1-IMMORTAL-OPT3",
+  realm:     PulseRealm,
+  signature: "PulseMultiverse-OS-Core-v3",
+  builtAt:   PulseRealm.__binaryOSBuiltAt,
+  ts:        Date.now(),
+  SendEmail: pulseRealmSendEmail,
+  log:       (...args) => (PulseRealm.PulseLog   ?? console.log)(...args),
+  warn:      (...args) => (PulseRealm.PulseWarn  ?? console.warn)(...args),
+  error:     (...args) => (PulseRealm.PulseError ?? console.error)(...args),
 };
 
 console.log(
   "%c[PULSEWORLD::OS] Binary OS Module ONLINE — Signature:",
   "color:#00FFCC; font-weight:bold; font-family:monospace;",
-  World.signature
+  World.signature,
+  "| Built:",
+  World.builtAt
 );
 console.groupEnd();
 

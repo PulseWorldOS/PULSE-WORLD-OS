@@ -1014,8 +1014,17 @@ self.addEventListener('fetch', event => {
   if (!ServiceWorkerOnline) return;
 
   if (req.method !== 'GET') return;
-   // 🚀 FIX: Skip WebAssembly files completely so they never get turned into HTML fallbacks
-  if (req.url.endsWith('.wasm') || req.url.includes('.wasm') || req.url.includes('neurolov') || req.url.includes('supabase') || req.url.includes('speed.cloudflare.com')) {
+   // 🚀 FIX: Skip WebAssembly, Netlify functions, PULSE-PORT bundles, and live APIs so they never get cached stale
+  if (
+    req.url.endsWith('.wasm') ||
+    req.url.includes('.wasm') ||
+    req.url.includes('/.netlify/functions/') ||
+    req.url.includes('/PULSE-PORT/') ||
+    /^https:\/\/port\./i.test(req.url) ||
+    req.url.includes('neurolov') ||
+    req.url.includes('supabase') ||
+    req.url.includes('speed.cloudflare.com')
+  ) {
      return; // Bypasses service worker caching entirely
   }
   // 🚀 FIX: Only intercept HTTPS requests; let HTTP bypass the SW
@@ -1691,6 +1700,7 @@ let HigherIntellectId = null;
 let HigherIntellectPrompt = null;
 let higherEnabled = false;
 let higherUserDisabled = false;
+let higherUserChosen = false;
 let higherActiveModelKey = null;
 let higherGpuInfo = null;
 let higherOffscreenCreating = null;
@@ -2082,6 +2092,7 @@ const higherInitStoragePromise = (async () => {
       const res = await chrome.storage.local.get([
         "higherEnabled",
         "higherUserDisabled",
+        "higherUserChosen",
         "higherActiveModelKey"
       ]);
 
@@ -2090,6 +2101,8 @@ const higherInitStoragePromise = (async () => {
         if (res.higherUserDisabled) higherUserDisabled = true;
         if (res.higherActiveModelKey && HIGHER_MODELS[res.higherActiveModelKey]) {
           higherActiveModelKey = res.higherActiveModelKey;
+          // Any previously persisted valid model key counts as user-chosen unless explicitly cleared
+          higherUserChosen = res.higherUserChosen !== false;
         }
       }
     }
@@ -2234,6 +2247,7 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
       prompt: MyLowerIntellect || null,
       sharedContext: sharedContextBlock,
       recentTurns,
+      realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : [],
       hydrateState: {
         enabled: higherEnabled,
         userDisabled: higherUserDisabled,
@@ -2241,6 +2255,15 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
       },
     });
     if (offscreenRes && offscreenRes.ok) {
+      // If PBHigherAI routed this prompt through DeepAgents/web-search tools directly, deliver its answer immediately!
+      if (offscreenRes.handledByAgent && (offscreenRes.text || offscreenRes.result)) {
+        deliverHigherReply({
+          id,
+          prompt: MyLowerIntellect || null,
+          text: String(offscreenRes.text || offscreenRes.result),
+          error: false,
+        });
+      }
       return;
     }
     deliverHigherReply({
@@ -3956,22 +3979,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       enqueueHigherControl(async () => {
         await higherInitStoragePromise;
-        // Save user's hand-picked model preference without enabling or starting any download
-        if (!higherEnabled || (!higherEngineLoading && !higherEngineReady)) {
-          higherActiveModelKey = pickedKey;
-          await persistHigherState({ higherActiveModelKey: pickedKey });
-          if (await hasLiveHigherOffscreen()) {
-            await sendToOffscreenAI("select", {
-              modelKey: pickedKey,
-              hydrateState: {
-                enabled: higherEnabled,
-                userDisabled: higherUserDisabled,
-                modelKey: higherActiveModelKey,
-              },
-            });
-          }
+        // Always remember user's hand-picked model choice persistently (never loses OLMo 7B etc.)
+        higherActiveModelKey = pickedKey;
+        higherUserChosen = true;
+        await persistHigherState({ higherActiveModelKey: pickedKey, higherUserChosen: true });
+        if (await hasLiveHigherOffscreen()) {
+          await sendToOffscreenAI("select", {
+            modelKey: pickedKey,
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+            },
+          });
         }
-        sendResponse({ ok: true, modelKey: higherActiveModelKey || pickedKey });
+        sendResponse({ ok: true, modelKey: higherActiveModelKey, userChosen: true });
       });
       return true;
     }
@@ -3987,11 +4009,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
           higherEnabled = true;
           higherUserDisabled = false;
-          if (requestedKey) higherActiveModelKey = requestedKey;
+          if (requestedKey) {
+            higherActiveModelKey = requestedKey;
+            higherUserChosen = true;
+          }
           await persistHigherState({
             higherEnabled: true,
             higherUserDisabled: false,
-            ...(requestedKey ? { higherActiveModelKey: requestedKey } : {}),
+            ...(requestedKey ? { higherActiveModelKey: requestedKey, higherUserChosen: true } : {}),
           });
 
           if (canUseHigherOffscreen()) {
@@ -4008,13 +4033,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
               if (!higherUserDisabled && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
                 higherActiveModelKey = offRes.modelKey;
+                higherUserChosen = true;
                 await persistHigherState({
                   higherEnabled: true,
                   higherUserDisabled: false,
                   higherActiveModelKey: offRes.modelKey,
+                  higherUserChosen: true,
                 });
               }
-              sendResponse(offRes);
+              sendResponse({ ...offRes, userChosen: higherUserChosen });
               return;
             }
             // Offscreen IS supported — never spin up a second duplicate SW engine!
@@ -4032,7 +4059,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             higherEngineError = null;
           }
           higherActiveModelKey = modelKey;
-          await persistHigherState({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: modelKey });
+          higherUserChosen = true;
+          await persistHigherState({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: modelKey, higherUserChosen: true });
           const entry = HIGHER_MODELS[modelKey];
           console.log(`🧠 AI enabled — GPU: ${gpuInfo.vramMB || "?"}MB — Model: ${entry.label}`);
           getHigherEngine().catch((err) => console.error("🧠 Pre-load failed:", err));
@@ -4041,6 +4069,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             gpuInfo,
             modelKey,
             modelLabel: entry.label,
+            userChosen: higherUserChosen,
             ready: higherEngineReady,
             loading: higherEngineLoading,
             lastProgress: higherLastProgress,
@@ -4072,7 +4101,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               enabled: higherEnabled,
               userDisabled: higherUserDisabled,
               modelKey: higherActiveModelKey,
-              force: higherUserDisabled,
+              force: higherUserDisabled || higherUserChosen,
             },
           });
           if (offRes && offRes.ok) {
@@ -4087,6 +4116,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 ...offRes,
                 enabled: false,
                 userDisabled: true,
+                userChosen: higherUserChosen,
                 ready: false,
                 loading: false,
                 modelKey: preferredKey,
@@ -4094,13 +4124,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               });
               return;
             }
-            // Never overwrite a saved hand-picked model with recommendedKey while disabled
+            // Authoritative user-choice lock: never let recommendedKey overwrite user's locked model pick!
+            if (higherUserChosen && higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]) {
+              const lockedEntry = HIGHER_MODELS[higherActiveModelKey];
+              sendResponse({
+                ...offRes,
+                userChosen: true,
+                modelKey: higherActiveModelKey,
+                modelLabel: lockedEntry ? lockedEntry.label : offRes.modelLabel,
+              });
+              return;
+            }
             if (offRes.enabled && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
               higherActiveModelKey = offRes.modelKey;
             } else if (!higherActiveModelKey && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
               higherActiveModelKey = offRes.modelKey;
             }
-            sendResponse(offRes);
+            sendResponse({ ...offRes, userChosen: higherUserChosen });
             return;
           }
         }
@@ -4123,6 +4163,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           ok: true,
           enabled: higherUserDisabled ? false : higherEnabled,
           userDisabled: higherUserDisabled,
+          userChosen: higherUserChosen,
           ready: higherUserDisabled ? false : higherEngineReady,
           loading: higherUserDisabled ? false : higherEngineLoading,
           error: higherUserDisabled ? null : higherEngineError,
@@ -4148,9 +4189,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await higherInitStoragePromise;
         // Persist user's explicit switch IMMEDIATELY before awaiting offscreen so no race can overturn it
         higherActiveModelKey = newKey;
+        higherUserChosen = true;
         higherEnabled = true;
         higherUserDisabled = false;
-        await persistHigherState({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: newKey });
+        await persistHigherState({ higherEnabled: true, higherUserDisabled: false, higherActiveModelKey: newKey, higherUserChosen: true });
 
         if (canUseHigherOffscreen()) {
           const offRes = await sendToOffscreenAI("switch", {
@@ -4304,6 +4346,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             prompt: msg.prompt || "",
             targetFile: msg.targetFile || "/swarm_report.md",
             modelKey: msg.modelKey || null,
+            realmIntelligence: Array.isArray(msg.realmIntelligence)
+              ? msg.realmIntelligence
+              : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : []),
             securityData: {
               sockets: ActiveWebSockets || [],
               aiSummary: ActiveWebSocketsAIResponse || "",
@@ -4360,6 +4405,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             threadId: msg.threadId || "default-thread",
             systemPrompt: msg.systemPrompt,
             sharedContext: mergedSharedContext,
+            realmIntelligence: Array.isArray(msg.realmIntelligence)
+              ? msg.realmIntelligence
+              : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : []),
             hydrateState: {
               enabled: higherEnabled,
               userDisabled: higherUserDisabled,

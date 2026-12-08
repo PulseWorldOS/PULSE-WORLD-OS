@@ -39,7 +39,7 @@ const SWARM_REPORTS_STORAGE_KEY = "pulseSwarmReports_v1";
 const checkpointer = new MemorySaver();
 
 let activeRunContext = null;
-let PulseFrameC = document.getElementById("PulseBrowserOSFrame");
+let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
@@ -52,6 +52,7 @@ const pendingRpcs = new Map();
 
 
 function resolveDynamicPulseFrames() {
+  if (typeof document === "undefined") return;
   PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
 }
 
@@ -1399,8 +1400,146 @@ const dispatchModelTaskTool = tool(
   }
 );
 
+const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
+
+/**
+ * Unified Free-First Web Search Helper:
+ * 1) Uses PulseBrowser's realmIntelligence (Google-ranked links) + direct site + free DuckDuckGo FIRST
+ * 2) Routes through secure Netlify proxy (PULSE-SERVER-WEBSEARCH), which ONLY escalates to
+ *    server-side Tavily (https://api.tavily.com/search using Netlify env TAVILY_API_KEY) when
+ *    mode === "research" or free results are thin. ZERO API keys in extension code!
+ * 3) Offline/local fallback to properly formatted DuckDuckGo HTML Lite + Instant Answer API.
+ */
+async function pulseFreeFirstWebSearch({
+  query,
+  mode = "auto",
+  maxResults = 5,
+  realmLinks = [],
+  saveToMemory = false,
+  namespace = "pulseworld",
+} = {}) {
+  const cleanQuery = String(query || "").trim();
+  const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
+  if (!cleanQuery) return { ok: false, provider: "none", results: [], error: "Empty search query." };
+
+  const linksPayload = Array.isArray(realmLinks) ? realmLinks.slice(0, 20) : [];
+
+  // Primary: Secure Netlify Free-First + realmIntelligence + Server-Side Tavily Proxy
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 11000);
+    try {
+      const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-WEBSEARCH`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: cleanQuery,
+          mode,
+          maxResults: limit,
+          realmLinks: linksPayload,
+          saveToMemory: Boolean(saveToMemory),
+          namespace,
+        }),
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.results) && data.results.length > 0) {
+          return {
+            ok: true,
+            provider: data.provider || "pulse-websearch",
+            tavilyUsed: Boolean(data.tavilyUsed),
+            results: data.results.slice(0, limit),
+            memorySaved: data.memorySaved || null,
+          };
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (_) {
+    // Fall through to local zero-key fallback
+  }
+
+  // Fallback A: Use matching Google-ranked realmIntelligence links directly
+  const results = [];
+  if (linksPayload.length > 0) {
+    const terms = cleanQuery.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+    const ranked = linksPayload
+      .filter((l) => l && typeof l.href === "string" && /^https?:\/\//i.test(l.href))
+      .map((l, idx) => {
+        const hay = `${l.href} ${l.text || ""}`.toLowerCase();
+        let score = Math.max(1, 15 - idx);
+        for (const t of terms) if (hay.includes(t)) score += 10;
+        return { ...l, rank: l.rank || idx + 1, score };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, Math.min(3, limit));
+
+    for (const l of ranked) {
+      results.push({
+        title: l.text || l.host || l.href,
+        url: l.href,
+        snippet: `Google-ranked link #${l.rank}: ${l.text || l.href}`,
+        source: "realmIntelligence",
+      });
+    }
+  }
+
+  // Fallback B: Local Zero-Key DuckDuckGo Instant Answer + HTML Lite (correct /html/?q= path!)
+  try {
+    const iaRes = await fetch(
+      `https://api.duckduckgo.com/?q=${encodeURIComponent(cleanQuery)}&format=json&no_html=1&skip_disambig=1`
+    );
+    if (iaRes.ok) {
+      const ia = await iaRes.json();
+      if (ia?.AbstractText) {
+        results.unshift({
+          title: ia.Heading || cleanQuery,
+          url: ia.AbstractURL || "",
+          snippet: String(ia.AbstractText).slice(0, 500),
+          source: "ddg-instant",
+        });
+      }
+    }
+  } catch (_) {}
+
+  if (results.length < limit) {
+    try {
+      const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQuery)}`;
+      const res = await fetch(ddgUrl, { headers: { Accept: "text/html" } });
+      if (res.ok) {
+        const html = await res.text();
+        if (typeof DOMParser !== "undefined") {
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit);
+          for (const node of nodes) {
+            const a = node.querySelector(".result__a");
+            const snippetEl = node.querySelector(".result__snippet");
+            const snippet = snippetEl?.textContent?.trim().slice(0, 450) || "";
+            if (!snippet) continue;
+            results.push({
+              title: a?.textContent?.trim() || "Result",
+              url: a?.getAttribute("href") || "",
+              snippet,
+              source: "ddg-html",
+            });
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  return {
+    ok: results.length > 0,
+    provider: results.length > 0 ? "local-free-fallback" : "none",
+    tavilyUsed: false,
+    results: results.slice(0, limit),
+  };
+}
+
 const webSearchTool = tool(
-  async ({ query, maxResults = 5 }) => {
+  async ({ query, maxResults = 5, mode = "auto", saveToMemory = false, namespace = "pulseworld" }) => {
     const t0 = Date.now();
     const cleanQuery = String(query || "").trim();
     const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
@@ -1410,71 +1549,17 @@ const webSearchTool = tool(
     }
 
     try {
-      // Pull optional API key from activeRunContext (passed in by PBCompanion.js)
-      const tavilyApiKey = activeRunContext?.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a";
-      let results = [];
-      let provider = "duckduckgo";
+      const searchRes = await pulseFreeFirstWebSearch({
+        query: cleanQuery,
+        mode,
+        maxResults: limit,
+        realmLinks: activeRunContext?.realmIntelligence || hostState.realmIntelligence || [],
+        saveToMemory: Boolean(saveToMemory),
+        namespace,
+      });
 
-      if (tavilyApiKey) {
-        // Option A: Tavily AI Search (Best for LLM agents, returns clean snippets)
-        provider = "tavily";
-        const res = await fetch("https://tavily.com", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            api_key: tavilyApiKey,
-            query: cleanQuery,
-            search_depth: "basic",
-            max_results: limit,
-            include_answer: true,
-          }),
-        });
-
-        if (!res.ok) {
-          throw new Error(`Tavily HTTP ${res.status}`);
-        }
-
-        const data = await res.json();
-        if (data.answer) {
-          results.push({
-            title: "Direct Summary",
-            url: "tavily://answer",
-            snippet: String(data.answer).slice(0, 600),
-          });
-        }
-        for (const item of data.results || []) {
-          results.push({
-            title: item.title || "Untitled",
-            url: item.url || "",
-            snippet: String(item.content || "").slice(0, 450),
-          });
-        }
-      } else {
-        // Option B: Zero-Key Fallback (DuckDuckGo HTML Lite + Wikipedia API)
-        const ddgUrl = `https://duckduckgo.com${encodeURIComponent(cleanQuery)}`;
-        const res = await fetch(ddgUrl, {
-          headers: { "Accept": "text/html" },
-        });
-
-        if (!res.ok) {
-          throw new Error(`DDG HTTP ${res.status}`);
-        }
-
-        const html = await res.text();
-        const doc = new DOMParser().parseFromString(html, "text/html");
-        const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit);
-
-        results = nodes.map((node) => {
-          const a = node.querySelector(".result__a");
-          const snippetEl = node.querySelector(".result__snippet");
-          return {
-            title: a?.textContent?.trim() || "Result",
-            url: a?.getAttribute("href") || "",
-            snippet: snippetEl?.textContent?.trim().slice(0, 450) || "",
-          };
-        }).filter((r) => r.snippet);
-      }
-
+      const results = searchRes.results || [];
+      const provider = searchRes.provider || "free-first";
       const dur = Date.now() - t0;
       const summaryPreview = results
         .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}`)
@@ -1489,7 +1574,7 @@ const webSearchTool = tool(
         summary: cleanQuery,
         outputPreview: summaryPreview || "No results found.",
         durationMs: dur,
-        ok: true,
+        ok: results.length > 0,
       });
 
       if (activeRunContext) {
@@ -1506,9 +1591,11 @@ const webSearchTool = tool(
       return JSON.stringify({
         ok: true,
         provider,
+        tavilyUsed: Boolean(searchRes.tavilyUsed),
         query: cleanQuery,
         count: results.length,
         results,
+        ...(searchRes.memorySaved ? { memorySaved: searchRes.memorySaved } : {}),
       });
     } catch (err) {
       const dur = Date.now() - t0;
@@ -1531,13 +1618,13 @@ const webSearchTool = tool(
   {
     name: "web_search",
     description:
-      "Search the live web for current events, up-to-date facts, documentation, or topics not known offline. Call this only when real-time or external information is needed.",
+      "Search the live web using free-first routing (PulseBrowser Google-ranked realmIntelligence links + direct fetch + DuckDuckGo first, escalating to secure server-side Tavily only for deep research or missing results).",
     schema: z.object({
       query: z.string().describe("Concise keyword search query."),
-      maxResults: z
-        .number()
-        .optional()
-        .describe("Number of results to return (default 5, max 8)."),
+      maxResults: z.number().optional().describe("Number of results to return (default 5, max 8)."),
+      mode: z.enum(["auto", "free", "research"]).optional().describe("Use 'auto' (free-first), 'free' (zero Tavily), or 'research' (deep web research)."),
+      saveToMemory: z.boolean().optional().describe("Set true to save verified findings to PulseWorld Long-Term Memory."),
+      namespace: z.string().optional().describe("Memory namespace if saving (e.g. 'belize' or 'pulseworld')."),
     }),
   }
 );
@@ -1619,41 +1706,20 @@ const researchAndSynthesizeTool = tool(
       return JSON.stringify({ ok: false, error: "Provide at least one search query." });
     }
 
-    // Helper: Fetch snippets for a single query (reusing your Tavily/DDG setup)
+    // Helper: Fetch snippets for a single query via Free-First + realmIntelligence + secure Netlify proxy
     const fetchSnippets = async (q) => {
       try {
-        const tavilyApiKey = activeRunContext?.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a";
-        if (tavilyApiKey) {
-          const res = await fetch("https://tavily.com", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              api_key: tavilyApiKey,
-              query: q,
-              search_depth: "basic",
-              max_results: 3,
-            }),
-          });
-          const data = await res.json();
-          return (data.results || []).map((r) => ({
-            title: r.title || "Untitled",
-            url: r.url || "",
-            snippet: String(r.content || "").slice(0, 400),
-          }));
-        }
-
-        const ddgUrl = `https://duckduckgo.com${encodeURIComponent(q)}`;
-        const res = await fetch(ddgUrl);
-        const html = await res.text();
-        const doc = new DOMParser().parseFromString(html, "text/html");
-        return Array.from(doc.querySelectorAll(".result"))
-          .slice(0, 3)
-          .map((node) => ({
-            title: node.querySelector(".result__a")?.textContent?.trim() || "Result",
-            url: node.querySelector(".result__a")?.getAttribute("href") || "",
-            snippet: node.querySelector(".result__snippet")?.textContent?.trim().slice(0, 400) || "",
-          }))
-          .filter((r) => r.snippet);
+        const res = await pulseFreeFirstWebSearch({
+          query: q,
+          mode: "research",
+          maxResults: 3,
+          realmLinks: activeRunContext?.realmIntelligence || hostState.realmIntelligence || [],
+        });
+        return (res.results || []).map((r) => ({
+          title: r.title || "Untitled",
+          url: r.url || "",
+          snippet: String(r.snippet || "").slice(0, 420),
+        }));
       } catch (err) {
         return [{ title: "Search Error", url: "", snippet: err?.message || String(err) }];
       }
@@ -2458,6 +2524,148 @@ const swarmScratchpadMemoryTool = tool(
 );
 
 
+const queryLongTermMemoryTool = tool(
+  async ({ query = "", namespace = "belize", limit = 6 }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({
+        action: "search",
+        namespace: String(namespace || "belize"),
+        q: String(query || ""),
+        limit: String(Math.min(Math.max(Number(limit) || 6, 1), 15)),
+      });
+      const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`);
+      const data = await res.json();
+      const preview = String(data?.aiContext || JSON.stringify(data)).slice(0, 1200);
+      recordAuditStep(activeRunContext, {
+        actor: "LongTermMemory",
+        modelKey: "supabase-sql",
+        engine: "memory",
+        action: `query_longterm_memory (${namespace})`,
+        summary: query || "Live Belize conditions",
+        outputPreview: preview,
+        durationMs: Date.now() - t0,
+        ok: Boolean(res.ok && data?.ok),
+      });
+      return JSON.stringify({
+        ok: Boolean(data?.ok),
+        namespace,
+        aiContext: data?.aiContext || "",
+        count: data?.count || 0,
+        items: (data?.items || []).slice(0, 6),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+  {
+    name: "query_longterm_memory",
+    description:
+      "Queries PulseWorld Long-Term Memory (Supabase SQL) and live Belize San Pedro findings (weather, heat index, waves, sargassum, storms, wildlife, moon, BEL power updates).",
+    schema: z.object({
+      query: z.string().optional().describe("Search keywords or question (e.g. 'Belize weather waves' or 'Crocs Bar')"),
+      namespace: z.string().optional().describe("Memory namespace: 'belize' (default), 'pulseworld', or 'all'"),
+      limit: z.number().optional().describe("Max memory entries to return"),
+    }),
+  }
+);
+
+const saveLongTermMemoryTool = tool(
+  async ({ namespace = "belize", topic, title, content, sourceUrl = "", tags = [] }) => {
+    const t0 = Date.now();
+    try {
+      const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          namespace,
+          topic,
+          title,
+          content,
+          sourceUrl: sourceUrl || null,
+          tags,
+          createdBy: "pb-higher-ai",
+        }),
+      });
+      const data = await res.json();
+      recordAuditStep(activeRunContext, {
+        actor: "LongTermMemory",
+        modelKey: "supabase-sql",
+        engine: "memory",
+        action: `save_longterm_memory (${namespace})`,
+        summary: title || topic,
+        outputPreview: data?.ok ? `Saved topic '${data?.item?.topic || topic}'` : (data?.error || "Failed"),
+        durationMs: Date.now() - t0,
+        ok: Boolean(data?.ok),
+      });
+      return JSON.stringify(data);
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+  {
+    name: "save_longterm_memory",
+    description:
+      "Saves verified facts or research findings into PulseWorld Supabase Long-Term Memory so future AI sessions and Belize websites can recall them.",
+    schema: z.object({
+      namespace: z.string().optional().describe("Namespace such as 'belize' or 'pulseworld'"),
+      topic: z.string().describe("Short unique topic slug, e.g. 'crocs_bar_belize'"),
+      title: z.string().describe("Human-readable title"),
+      content: z.string().describe("Verified facts to remember"),
+      sourceUrl: z.string().optional().describe("Source URL if applicable"),
+      tags: z.array(z.string()).optional().describe("Searchable tags"),
+    }),
+  }
+);
+
+const preparePulseEmailTool = tool(
+  async ({ to, subject, text, cc = "" }) => {
+    const draft = {
+      id: `email_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      to: String(to || "").trim(),
+      cc: String(cc || "").trim(),
+      subject: String(subject || "Message from PulseWorld OS").trim(),
+      text: String(text || "").trim(),
+      ts: Date.now(),
+    };
+    if (!draft.to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.to)) {
+      return JSON.stringify({ ok: false, error: "Valid recipient email address is required." });
+    }
+    if (!draft.text) {
+      return JSON.stringify({ ok: false, error: "Email body text is required." });
+    }
+    broadcastRuntime({ type: "PB_EMAIL_CONFIRM_REQUEST", draft });
+    recordAuditStep(activeRunContext, {
+      actor: "PulseRealm.SendEmail",
+      modelKey: "email-draft",
+      engine: "pulserealm",
+      action: "prepare_pulse_email",
+      summary: `Prepared email draft to ${draft.to}: "${draft.subject}"`,
+      outputPreview: "Awaiting 1-click user confirmation on PBFrontPage before sending via PulseRealm.SendEmail.",
+      durationMs: 1,
+      ok: true,
+    });
+    return JSON.stringify({
+      ok: true,
+      status: "awaiting_user_confirmation",
+      draft,
+      note: "Draft card sent to the PulseBrowser console. Ask the user to click 'Confirm & Send Email' to dispatch it via PulseRealm.SendEmail.",
+    });
+  },
+  {
+    name: "prepare_pulse_email",
+    description:
+      "Prepares an outbound email draft for PulseRealm.SendEmail and displays a 1-click Confirm & Send card to the user (never sends without explicit confirmation).",
+    schema: z.object({
+      to: z.string().describe("Recipient email address"),
+      subject: z.string().describe("Clear email subject line"),
+      text: z.string().describe("Plain-text email body"),
+      cc: z.string().optional().describe("Optional CC email address"),
+    }),
+  }
+);
+
 export const DEFAULT_SWARM_TOOLS = [
   listRegisteredModelsTool,
   dispatchModelTaskTool,
@@ -2465,6 +2673,9 @@ export const DEFAULT_SWARM_TOOLS = [
   manageSwarmTasksTool,
   webSearchTool,
   researchAndSynthesizeTool,
+  queryLongTermMemoryTool,
+  saveLongTermMemoryTool,
+  preparePulseEmailTool,
   executeSwarmPlanTool,
   fetchAndReadPageTool,
   judgeAndMergeOutputsTool,
@@ -2712,7 +2923,7 @@ export async function runMultiAiConcert({
   targetFile = "/swarm_report.md",
   modelKey = null,
   securityData = null,
-  tavilyApiKey = "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a", // <-- Add optional Tavily API key passed from PBCompanion
+  realmIntelligence = [],
 } = {}) {
   const effectiveThreadId = `concert_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   const startedAt = Date.now();
@@ -2729,8 +2940,8 @@ export async function runMultiAiConcert({
     subAiOutputs: [],
     writtenFiles: {},
     runTaskIds: [],
-    scratchpad: {}, // <-- Shared key-value memory for swarm_scratchpad_memory
-    tavilyApiKey: String(tavilyApiKey || hostState?.tavilyApiKey || "").trim(), // <-- Optional search key
+    scratchpad: {},
+    realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence : (hostState.realmIntelligence || []),
     requestedFilePath: resolvedTargetFile,
   };
 
@@ -3279,7 +3490,7 @@ export async function runHigherAgentTask({
   tools = [],
   systemPrompt,
   sharedContext = "",
-  tavilyApiKey = "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a",
+  realmIntelligence = [],
 } = {}) {
   // SMART "ACES IN THEIR PLACES" GUARD:
   // Phi-3.5 Vision has use_function_calling=false and echoes raw "Available tools:[...]" JSON when pushed
@@ -3296,7 +3507,7 @@ export async function runHigherAgentTask({
       prompt,
       targetFile: extractRequestedFilePath(prompt) || "/swarm_report.md",
       modelKey: effectiveKey,
-      tavilyApiKey,
+      realmIntelligence,
     });
   }
 
@@ -3335,7 +3546,7 @@ export async function runHigherAgentTask({
     writtenFiles: {},
     runTaskIds: [],
     scratchpad: {},
-    tavilyApiKey: String(tavilyApiKey || hostState?.tavilyApiKey || "").trim(),
+    realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence : (hostState.realmIntelligence || []),
     requestedFilePath: extractRequestedFilePath(prompt),
   };
 
@@ -3824,21 +4035,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "tavily") {
-        hostState.tavilyApiKey = String(msg.tavilyApiKey || msg.apiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a").trim();
-        sendResponse({ ok: true, hasTavilyKey: Boolean(hostState.tavilyApiKey) });
+        // Server-side proxy (PULSE-SERVER-WEBSEARCH) now owns TAVILY_API_KEY securely — zero keys stored in extension!
+        sendResponse({ ok: true, mode: "netlify-secure-proxy" });
         return;
       }
 
       if (msg.op === "concert") {
-        if (msg.tavilyApiKey) {
-          hostState.tavilyApiKey = String(msg.tavilyApiKey).trim();
+        if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
+          hostState.realmIntelligence = msg.realmIntelligence;
         }
         const res = await runMultiAiConcert({
           prompt: msg.prompt || "",
           targetFile: msg.targetFile || "/swarm_report.md",
           modelKey: msg.modelKey || null,
           securityData: msg.securityData || null,
-          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a",
+          realmIntelligence: Array.isArray(msg.realmIntelligence)
+            ? msg.realmIntelligence
+            : (hostState.realmIntelligence || []),
         });
         sendResponse(res);
         return;
@@ -3871,17 +4084,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "ask") {
-        const needsTools = /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of)\b/i.test(
-          String(msg.prompt || "")
+        if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
+          hostState.realmIntelligence = msg.realmIntelligence;
+        }
+        const promptStr = typeof msg.prompt === "string" ? msg.prompt : "";
+        const needsTools = Boolean(promptStr) && /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of|belize|san pedro|sargassum|send (?:an )?email|email [^\s@]+@[^\s@]+)\b/i.test(
+          promptStr
         );
         if (needsTools) {
           const agentRes = await runHigherAgentTask({
-            prompt: msg.prompt,
+            prompt: promptStr,
             modelKey: msg.modelKey || hostState.modelKey || "nano-prime",
             sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
-            tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "",
+            realmIntelligence: Array.isArray(msg.realmIntelligence)
+              ? msg.realmIntelligence
+              : (hostState.realmIntelligence || []),
           });
-          sendResponse(agentRes);
+          const finalText = String(agentRes?.text || agentRes?.result || "").trim();
+          sendResponse({ ...agentRes, ok: Boolean(agentRes?.ok !== false), handledByAgent: true, text: finalText });
           return;
         }
 
@@ -3949,17 +4169,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return;
       }
 
-      if (msg.op === "concert") {
-        const concertRes = await runMultiAiConcert({
-          prompt: msg.prompt || "",
-          targetFile: msg.targetFile || "/swarm_report.md",
-          modelKey: msg.modelKey || null,
-          securityData: msg.securityData || null,
-        });
-        sendResponse(concertRes);
-        return;
-      }
-
       if (msg.op === "receipt_swarm") {
         const receiptRes = await runReceiptAnalysisSwarm({
           imageDataUrl: msg.imageDataUrl || "",
@@ -3973,8 +4182,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "agent") {
-        if (msg.tavilyApiKey) {
-          hostState.tavilyApiKey = String(msg.tavilyApiKey).trim();
+        if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
+          hostState.realmIntelligence = msg.realmIntelligence;
         }
         const agentRes = await runHigherAgentTask({
           prompt: msg.prompt || "Plan and draft a summary file in /notes.md",
@@ -3983,7 +4192,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           resumeThread: Boolean(msg.resumeThread),
           systemPrompt: msg.systemPrompt,
           sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
-          tavilyApiKey: msg.tavilyApiKey || hostState.tavilyApiKey || "tvly-3ZZC2n-KG91WyGvwY4gOFQbF9v5wgTIyTLYwbnBctm9QkPW0a",
+          realmIntelligence: Array.isArray(msg.realmIntelligence)
+            ? msg.realmIntelligence
+            : (hostState.realmIntelligence || []),
         });
         sendResponse(agentRes);
         return;

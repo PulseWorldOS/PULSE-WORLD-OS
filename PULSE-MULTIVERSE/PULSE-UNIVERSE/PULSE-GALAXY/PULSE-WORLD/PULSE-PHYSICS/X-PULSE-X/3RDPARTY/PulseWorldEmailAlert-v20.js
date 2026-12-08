@@ -3506,5 +3506,18 @@ PulseRealm.WorldEmailAlert = {
 }
 PulseRealm.PulseWorldEmailAlert = PulseWorldEmailAlert;
 PulseRealm.PulseWorldSendAlertEmail = sendEmailAlert;
-
 PulseRealm.PulseWorldSendAdminAlertEmail = sendAdminAlertEmail;
+if (typeof PulseRealm.SendEmail !== "function") {
+  PulseRealm.SendEmail = async function pulseWorldSendEmailCompat(argsOrTo, subjectArg, bodyArg, extraOpts = {}) {
+    const opts =
+      argsOrTo && typeof argsOrTo === "object" && !Array.isArray(argsOrTo)
+        ? { ...argsOrTo }
+        : { to: argsOrTo, subject: subjectArg, text: bodyArg, ...extraOpts };
+    const templateId = opts.templateId || "PulseCustomMessage";
+    if (typeof sendAdminAlertEmail === "function") {
+      return await sendAdminAlertEmail(templateId, opts);
+    }
+    return await sendEmailAlert(templateId, opts);
+  };
+  PulseRealm.sendEmail = PulseRealm.SendEmail;
+}

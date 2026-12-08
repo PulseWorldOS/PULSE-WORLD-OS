@@ -3083,21 +3083,49 @@ async function PulseBrowserDomScan() {
   // Clone DOM safely
   const clone = document.documentElement.cloneNode(true);
 
-  // Tiny link preview (first 10 non-Google links)
-  const tinyLinks = [...clone.querySelectorAll("a[href]")]
-    .filter(a => {
-      try {
-        const host = new URL(a.href).hostname.toLowerCase();
-        return !host.includes("google.");
-      } catch {
-        return false; // skips invalid or relative non-URL hrefs like "javascript:"
+  // Ranked non-Google link intelligence (unwraps Google /url?q= redirects, dedupes, preserves exact Google rank order!)
+  const seenLinkHrefs = new Set();
+  const tinyLinks = [];
+  for (const a of clone.querySelectorAll("a[href]")) {
+    try {
+      let rawHref = a.getAttribute("href") || a.href || "";
+      if (!rawHref || rawHref.startsWith("#") || rawHref.startsWith("javascript:")) continue;
+      let parsed = new URL(rawHref, location.href);
+      // Unwrap Google search redirect links (/url?q=https://...)
+      if (parsed.hostname.toLowerCase().includes("google.") && (parsed.pathname === "/url" || parsed.pathname === "/imgres")) {
+        const unwrapped = parsed.searchParams.get("q") || parsed.searchParams.get("url") || parsed.searchParams.get("imgrefurl");
+        if (!unwrapped) continue;
+        parsed = new URL(unwrapped);
       }
-    })
-    .slice(0, 100)
-    .map(a => ({
-      href: a.href,
-      text: a.innerText.trim().slice(0, 60)
-    }));
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
+      const host = parsed.hostname.toLowerCase();
+      if (
+        host.includes("google.") ||
+        host.includes("gstatic.") ||
+        host.includes("googleusercontent.") ||
+        host.includes("googleapis.") ||
+        host.includes("youtube-nocookie.") ||
+        host.includes("w3.org") ||
+        host.includes("schema.org")
+      ) {
+        continue;
+      }
+      const cleanHref = parsed.href;
+      const dedupeKey = cleanHref.replace(/\/+$/, "").toLowerCase();
+      if (seenLinkHrefs.has(dedupeKey)) continue;
+      seenLinkHrefs.add(dedupeKey);
+      const label = (a.innerText || a.textContent || a.getAttribute("aria-label") || host).replace(/\s+/g, " ").trim().slice(0, 90);
+      tinyLinks.push({
+        rank: tinyLinks.length + 1,
+        href: cleanHref,
+        text: label || host,
+        host
+      });
+      if (tinyLinks.length >= 100) break;
+    } catch {
+      // skip invalid hrefs
+    }
+  }
 
   (async () => {
     try {
@@ -3257,7 +3285,16 @@ async function PulseBrowserDomScan() {
   cacheit(realm);
   chrome.runtime.sendMessage({ type: "PBCONTENT_REALM_CLAIM", realm });
   const authorityRealm = clone.innerHTML.slice(0, 5000);
-  chrome.runtime.sendMessage({ type: "PBAUTHORITY_REALM", realm: authorityRealm, realmSummary, realmIntelligence, assumedValue: tabValue });
+  chrome.runtime.sendMessage({
+    type: "PBAUTHORITY_REALM",
+    realm: authorityRealm,
+    realmSummary,
+    realmIntelligence,
+    assumedValue: tabValue,
+    sourceOrigin: location.origin,
+    ...(MyPulseIdentity ? { MyPulseIdentity } : {}),
+    ...(MyPulseBusiness ? { MyPulseBusiness } : {})
+  });
   
   safeStorageSet({ [snapshotKey]: snapshot });
 }
