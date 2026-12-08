@@ -64,9 +64,9 @@ function showDynamicEarnerFrames() {
   }
 }
 
-setTimeout(() => {
-  showDynamicEarnerFrames();
-}, 15000);
+// setTimeout(() => {
+//   showDynamicEarnerFrames();
+// }, 15000);
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
