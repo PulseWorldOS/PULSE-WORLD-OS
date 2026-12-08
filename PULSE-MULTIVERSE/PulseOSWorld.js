@@ -98,8 +98,6 @@ if (typeof navigator !== "undefined" && navigator.serviceWorker) {
     .catch(() => {});
 }
 
-import "./MellowEarner.js";
-
 // ---------------------------------------------------------------------------
 // REALM INITIALIZATION (SAFE / IDEMPOTENT)
 // ---------------------------------------------------------------------------
