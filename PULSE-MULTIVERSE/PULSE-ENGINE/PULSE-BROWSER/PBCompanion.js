@@ -4804,7 +4804,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.override) HelperHudBoolean = true;
       if (msg.MyLocalMemoryLayer) {
         LocalMemoryLayer = msg.MyLocalMemoryLayer;
-        LocalMemoryLayerMB = Number(msg.MyLocalMemoryLayer.usedHeapMB.replace(" MB", "").trim());
+        const usedHeap = msg.MyLocalMemoryLayer.usedHeapMB;
+        LocalMemoryLayerMB = Number(usedHeap.replace(" MB", "").trim());
         LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
         if (WeLocalMemoryLayerMB) {
           
@@ -4820,7 +4821,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       if (msg.OurLocalMemoryLayer) {
         WeLocalMemoryLayer = msg.OurLocalMemoryLayer;
-        WeLocalMemoryLayerMB = Number(msg.OurLocalMemoryLayer.usedHeapMB.replace(" MB", "").trim());
+        const usedHeap = msg.OurLocalMemoryLayer.usedHeapMB;
+        WeLocalMemoryLayerMB = Number(usedHeap.replace(" MB", "").trim());
         WeLocalMemoryLayerMBackup = WeLocalMemoryLayerMB;
         sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB, MoveableAIConsole });
       }
