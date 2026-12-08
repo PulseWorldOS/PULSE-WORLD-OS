@@ -29,6 +29,7 @@ console.log("%c🌐 PULSE MULTIVERSAL BOOT v40.0 — [PulseBootBarrier v36] WE A
   " Owner Console Initiated!"
 );
 
+PulseRealm.PulseStorageScan();
 
 function worldPromise(name) {
   // ⭐ Warm global surfaces before lookup
