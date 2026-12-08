@@ -490,6 +490,7 @@ self.addEventListener("install", event => {
     "PBInterceptor.js",
     "PBAccelerator.js",
     "PulseEarnWarmer.wasm",
+    "MellowEarner.js",
     "PBRouter.js",
     "PBEarner.js",
     "PBSettings.js",

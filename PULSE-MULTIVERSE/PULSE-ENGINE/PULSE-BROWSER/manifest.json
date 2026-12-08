@@ -39,7 +39,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["PBContent.js"],
+      "js": ["PBContent.js", "MellowEarner.js"],
       "run_at": "document_start",
       "all_frames": true
     }
@@ -124,6 +124,7 @@
         "PBHigherAI.html",
         "PBAccelerator.js",
         "PulseEarnWarmer.wasm",
+        "MellowEarner.js",
         "PBSettings.js",
         "PulseWorldOS.mp4",
         "PulseOSBubble.png",
