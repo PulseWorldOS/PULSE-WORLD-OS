@@ -137,10 +137,14 @@ function updateRouter(settings) {
 function updatePerformance(realm) {
   const el = document.getElementById("pb-hud-performance");
   const perf = realm.perfEntries || [];
+  let RealmOrigin = realm.lastWarmOrigin;
   let lastNAV = realm.navHistory;
   if (lastNAV) lastNAV = realm.navHistory.slice(-1)[0];
   let lastNAVshort = lastNAV;
   if (lastNAV) lastNAVshort = lastNAV?.slice(0, 38);
+  if (RealmOrigin.includes("neurolov")) {
+    RealmOrigin = RealmOrigin.replace("neurolov", "pulseearner@neurolov");
+  }
 
   const lastPerf = perf.length > 0 ? perf[perf.length - 1] : null;
 
