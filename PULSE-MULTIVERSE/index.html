@@ -12416,7 +12416,7 @@ document.addEventListener("PulseDocumentChanged", () => {
     if (identitySQL) identitySQL.innerHTML = JSON.stringify(PulseIdentityStore.readJSON("PulseIdentity"));
 })();
 </script>
-<!-- <script>
+<script>
   (function () {
     // 1. Map each website hostname (without www.) to its invite_id
     const siteConfigs = {
@@ -12438,13 +12438,13 @@ document.addEventListener("PulseDocumentChanged", () => {
       document.head.appendChild(script);
     }
   })();
-</script> -->
+</script>
+<!-- 
+// IMPORTANT THESE MUST STAY TO SHOW THE SITE WERE REGISTERED //
 <script
   src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=6iyeqjc693s"
   async>
 </script>
-<!-- 
-// IMPORTANT THESE MUST STAY TO SHOW THE SITE WERE REGISTERED //
 <script
   src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=j0z0h5rh54"
   async>
