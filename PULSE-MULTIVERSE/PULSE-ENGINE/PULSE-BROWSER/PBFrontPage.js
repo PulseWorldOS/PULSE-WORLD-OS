@@ -7159,8 +7159,7 @@ async function pbRenderCacheList2() {
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
     let TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
     let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
-    let TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
-    TotalMemoryMB = TotalMemoryMB.toFixed(2);
+    const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
     TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
 
     if (isNaN(TotalCacheUsedMB)) {
@@ -7178,7 +7177,7 @@ async function pbRenderCacheList2() {
         <div style="margin-left: -5px;margin-right: 10px; padding:8px; border-radius:8px;
                   background:rgba(0,255,255,0.08); color:#0FF; font-size:12px;">
 
-        <strong><font color="#FFF">Our Local Realms (P-RAM) [<font color=${percentColor3}>${TotalMemoryMB} MB</font>]</font></strong><br><br>
+        <strong><font color="#FFF">Our Local Realms (P-RAM) [<font color=${percentColor3}>${WeLocalMemoryLayerMB} MB</font>]</font></strong><br><br>
         
         <div style="display:flex; gap:10px;">
           <div style="flex:1;">
