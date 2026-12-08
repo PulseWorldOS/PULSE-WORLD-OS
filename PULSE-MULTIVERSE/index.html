@@ -11395,7 +11395,7 @@ async function askLocalModelWithLiveWeb(websiteURL) {
     
     if (!websiteURL) {
       // Ensure local page text is also sliced to a safe limit
-      cleanText = getCleanPageText().slice(0, 6000);
+      cleanText = getCleanPageText(6000);
     } else {
       websiteURL = websiteURL.trim();
       const urlRegex = /^https?:\/\//i;
