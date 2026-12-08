@@ -589,13 +589,16 @@ async function handlePulseRequest(req) {
     if (fallback) return fallback;
 
     if (req.url.startsWith('chrome-extension://')) {
-      const pulseworldURL = req.url.replace(location.origin, "https://pulseworld.net");
+      let originalUrl = req.url
+      const pulseworldURL = originalUrl.replace(location.origin, "https://pulseworld.net");
       const pulseworldFallback = await cache.match(pulseworldURL);
       if (pulseworldFallback) return pulseworldFallback;
     }
 
     if (req.url.includes("pw=offline")) {
-      const originalUrl = req.url.replace(/[?&]pw=offline/g, "").replace("?&", "?").replace(/\?$/, "");
+      let originalUrl = req.url.replace(/[?&]pw=offline/g, "");
+      originalUrl = originalUrl.replace("?&", "?");
+      originalUrl = originalUrl.replace(/\?$/, "");
       const originalFallback = await cache.match(originalUrl);
       if (originalFallback) return originalFallback;
     }
