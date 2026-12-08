@@ -1211,13 +1211,14 @@ function HelperHud() {
   }
   const body = document.getElementById("pb-hud-body");
   const wrap = document.getElementById("pulsebrowser-dev-overlay");
+  const vid = document.getElementById("video");
       
   if (body) updateHUD(body);
   if (wrap) wrap.style.display = "flex";
   if (body) body.style.display = "block";
 
   setTimeout(async () => {
-    fadeHUD();
+    fadeHUD(vid);
   }, 4000);
 }
 
@@ -1360,7 +1361,7 @@ let gpuEnabled = "GPU Driver Error";
 
 async function createPulseScreen() {
   const vid = document.createElement("video");
-  if (window.innerHeight < 200 || window.innerWidth < 200) fadeHUD(vid);
+  if (window.innerHeight < 200 || window.innerWidth < 200) return;
   loadLastSavedVideo(entry => {
     if (!entry) {
       vid.src = chrome.runtime.getURL("PulseWorldOS.mp4");
@@ -1742,7 +1743,7 @@ async function injectHUD() {
     }, 50);
     return;
   }
-  const vid = document.createElement("video");
+  const vid = document.getElementById("video");
   // If tab opened in background / before layout, wait for visibility or resize instead of giving up permanently
   if (window.innerHeight < 200 || window.innerWidth < 200) {
     if (!_pbHudRetryArmed) {
@@ -1758,7 +1759,7 @@ async function injectHUD() {
       };
       window.addEventListener("resize", retry, { passive: true });
       document.addEventListener("visibilitychange", retry);
-      const vid = document.createElement("video");
+      const vid = document.getElementById("video");
       fadeHUD(vid);
     }
     return;
@@ -2704,8 +2705,8 @@ function injectPulseFlag() {
     setTimeout(injectPulseFlag, 50);
     return;
   }
-  const vid = document.createElement("video");
-  if (window.innerHeight < 200 || window.innerWidth < 200) fadeHUD(vid);
+  const vid = document.getElementById("video");
+  if (window.innerHeight < 200 || window.innerWidth < 200) return;
 
   const flag = document.createElement("div");
   flag.id = "pulseworld-flag";
@@ -2764,7 +2765,7 @@ function injectPulseFlag() {
     flag.style.background = "#00FF9C";
 
     setTimeout(async () => {
-      fadeHUD();
+      fadeHUD(vid);
     }, 6000);
 
     // if (STREAMING_SITES.some(d => location.hostname.includes(d))) {
