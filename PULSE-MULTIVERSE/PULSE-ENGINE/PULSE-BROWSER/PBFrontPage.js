@@ -317,29 +317,205 @@ async function frontTabGetBelizeFindings(refresh = false) {
   }
 }
 
+let pendingTavilyDeepen = null;
+let queuedNanoTavilyOffer = null;
+
 async function frontTabSearchWeb(query = "", opts = {}) {
   const cleanQ = String(query || "").trim();
   if (!cleanQ) return { ok: false, results: [], error: "Query is required." };
   const links = Array.isArray(opts.realmLinks)
     ? opts.realmLinks
-    : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 20) : []);
-  try {
-    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-WEBSEARCH`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        query: cleanQ,
-        mode: opts.mode || "auto",
-        maxResults: opts.maxResults || 5,
-        realmLinks: links,
-        saveToMemory: Boolean(opts.saveToMemory),
-        namespace: opts.namespace || "pulseworld"
-      })
-    });
-    return await res.json().catch(() => ({ ok: false, results: [], error: `HTTP ${res.status}` }));
-  } catch (err) {
-    return { ok: false, results: [], error: err?.message || String(err) };
+    : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : []);
+  const summary = typeof opts.realmSummary === "string"
+    ? opts.realmSummary
+    : (typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : "");
+  const payload = JSON.stringify({
+    query: cleanQ,
+    mode: opts.mode || "free",
+    maxResults: opts.maxResults || 5,
+    realmLinks: links,
+    realmSummary: summary,
+    allowTavilyFallback: Boolean(opts.allowTavilyFallback),
+    saveToMemory: Boolean(opts.saveToMemory),
+    namespace: opts.namespace || "pulseworld"
+  });
+  let lastErr = "Network error";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), opts.timeoutMs || 30000) : null;
+      try {
+        const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-WEBSEARCH`, {
+          method: "POST",
+          priority: "high",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          ...(ctrl ? { signal: ctrl.signal } : {})
+        });
+        const rawText = await res.text();
+        try {
+          return JSON.parse(rawText);
+        } catch (parseErr) {
+          return { ok: false, results: [], error: `HTTP ${res.status} (${parseErr?.message || "invalid JSON"})` };
+        }
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    } catch (err) {
+      lastErr = err?.message || String(err);
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+    }
   }
+  return { ok: false, results: [], error: lastErr };
+}
+
+function renderTavilyDeepenOfferCard(query, opts = {}) {
+  const cleanQ = String(query || "").trim();
+  if (!cleanQ) return null;
+  const isBelize = /\b(belize|san pedro|ambergris|crocs|sargassum|reef|bel\b)\b/i.test(cleanQ);
+  const ns = opts.namespace || (isBelize ? "belize" : "pulseworld");
+  pendingTavilyDeepen = {
+    query: cleanQ,
+    namespace: ns,
+    provider: opts.provider || "free sources",
+    ts: Date.now()
+  };
+
+  const rawContainer =
+    opts.targetContainer ||
+    (HigherAuthorityShown
+      ? document.getElementById("consoleOvermindCognition")
+      : document.getElementById("consoleOvermindCompanion")) ||
+    document.getElementById("consoleOvermindCompanion");
+  if (!rawContainer) return null;
+
+  const container =
+    rawContainer.id === "consoleOvermindCognition" && typeof ensureHigherConsoleContainers === "function"
+      ? (ensureHigherConsoleContainers().history || rawContainer)
+      : rawContainer;
+
+  const esc = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const card = document.createElement("div");
+  card.className = "pulse-tavily-offer-card";
+  card.dataset.query = cleanQ;
+  card.style.cssText =
+    "margin:6px 0;padding:8px 10px;border-radius:8px;border:1px solid rgba(0,200,255,0.45);background:rgba(8,22,38,0.86);color:#cfefff;font-size:11.5px;line-height:1.4;text-align:left;";
+  card.innerHTML = `
+    <div>💡 Answered with <strong>$0 free sources</strong> (${esc(opts.provider || "realmSummary + realmIntelligence + free web")}). Would you like more detail via <strong>Tavily</strong>? Reply <strong>"yes"</strong> or click below:</div>
+    <div style="display:flex;gap:8px;margin-top:6px;align-items:center;">
+      <button type="button" class="pw-tavily-yes-btn" style="cursor:pointer;background:#0c2a3a;border:1px solid #00ffc8;color:#5dff9e;border-radius:6px;padding:3px 9px;font-weight:bold;font-size:11px;">🔍 More Detail (Tavily)</button>
+      <button type="button" class="pw-tavily-no-btn" style="cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.2);color:#9be7ff;border-radius:6px;padding:3px 8px;font-size:11px;">No thanks ($0)</button>
+      <span class="pw-tavily-offer-status" style="font-size:11px;color:#9be7ff;"></span>
+    </div>
+  `;
+
+  const yesBtn = card.querySelector(".pw-tavily-yes-btn");
+  const noBtn = card.querySelector(".pw-tavily-no-btn");
+  const statusEl = card.querySelector(".pw-tavily-offer-status");
+
+  yesBtn.onclick = async () => {
+    yesBtn.disabled = true;
+    noBtn.disabled = true;
+    statusEl.textContent = "⏳ Running deep Tavily research…";
+    const res = await runTavilyDeepResearch(cleanQ, { namespace: ns, targetContainer: rawContainer });
+    statusEl.style.color = res?.ok ? "#5dff9e" : "#ff7b7b";
+    statusEl.textContent = res?.ok ? "✅ Deep research complete!" : `❌ ${res?.error || "Failed"}`;
+  };
+  noBtn.onclick = () => {
+    pendingTavilyDeepen = null;
+    yesBtn.disabled = true;
+    noBtn.disabled = true;
+    statusEl.textContent = "Kept at $0.";
+  };
+
+  container.appendChild(card);
+  container.scrollTop = container.scrollHeight;
+  return card;
+}
+
+async function runTavilyDeepResearch(query, opts = {}) {
+  const cleanQ = String(query || "").trim();
+  if (!cleanQ) return { ok: false, error: "Query is required." };
+  pendingTavilyDeepen = null;
+
+  const isBelize = /\b(belize|san pedro|ambergris|crocs|sargassum|reef|bel\b)\b/i.test(cleanQ);
+  const ns = opts.namespace || (isBelize ? "belize" : "pulseworld");
+  const activeHigherMode = Boolean(HigherAuthorityShown);
+  const higherArea = document.getElementById("consoleOvermindCognition");
+  const companionArea = CompanionDetailsMessage || document.getElementById("consoleOvermindCompanion");
+  const postResearchMsg = (sender, msg) => {
+    if (activeHigherMode && higherArea && typeof appendHigherMessage === "function") {
+      appendHigherMessage(higherArea, sender, msg);
+    } else if (companionArea) {
+      appendCompanionMessage(companionArea, sender, msg);
+    }
+  };
+
+  const targetContainer =
+    activeHigherMode && higherArea && typeof ensureHigherConsoleContainers === "function"
+      ? (ensureHigherConsoleContainers().history || higherArea)
+      : companionArea;
+  let loadingEl = null;
+  if (targetContainer) {
+    loadingEl = document.createElement("div");
+    loadingEl.className = "pw-tavily-loading-bubble";
+    loadingEl.style.cssText = "margin:4px 0;font-size:11.5px;color:#7ce8ff;font-style:italic;text-align:left;";
+    loadingEl.textContent = `🔍 Running Tavily deep research for "${cleanQ.slice(0, 60)}"…`;
+    targetContainer.appendChild(loadingEl);
+    targetContainer.scrollTop = targetContainer.scrollHeight;
+  }
+  let ws;
+  try {
+    ws = await frontTabSearchWeb(cleanQ, {
+      mode: "research",
+      maxResults: 5,
+      saveToMemory: true,
+      namespace: ns,
+      realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : [],
+      realmSummary: typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : ""
+    });
+  } finally {
+    try { loadingEl?.remove(); } catch (_) {}
+  }
+
+  if (!ws?.ok || !Array.isArray(ws.results) || ws.results.length === 0) {
+    const errText = `⚠️ Deep web research returned no results (${ws?.tavilyError || ws?.error || "unavailable"}).`;
+    postResearchMsg("🔍 Tavily Research", errText);
+    return { ok: false, error: ws?.tavilyError || ws?.error || "No results" };
+  }
+
+  const directAnswer = ws.results.find((r) => r.url === "tavily://answer" || r.title === "Tavily Direct Answer");
+  const sources = ws.results.filter((r) => r !== directAnswer).slice(0, 5);
+  const formattedLines = [];
+  if (directAnswer?.snippet) {
+    formattedLines.push(`**Deep Summary (${ws.provider || "tavily"}):**\n${directAnswer.snippet}`);
+  }
+  if (sources.length > 0) {
+    formattedLines.push(
+      `**Verified Sources:**\n` +
+      sources.map((s, i) => `${i + 1}. **${s.title}** (${s.url || "source"}): ${String(s.snippet || "").slice(0, 240)}`).join("\n")
+    );
+  }
+  if (ws.memorySaved?.ok) {
+    formattedLines.push(`🧠 Saved to Long-Term Memory (${ns}) so future lookups stay $0!`);
+  }
+  const finalBrief = formattedLines.join("\n\n");
+
+  postResearchMsg(ws.tavilyUsed ? "🔍 Tavily Deep Research" : "🌐 Deep Web Research", finalBrief);
+  pushSharedAIContext({
+    source: activeHigherMode ? "higher" : "nano",
+    modelLabel: ws.tavilyUsed ? "Tavily Deep Research" : "PulseWeb Research",
+    userText: `Deep Research: ${cleanQ}`,
+    assistantText: finalBrief.slice(0, 1600),
+  });
+  return { ok: true, tavilyUsed: Boolean(ws.tavilyUsed), provider: ws.provider, count: ws.results.length, brief: finalBrief };
 }
 
 PulseRealm.SendEmail = frontTabPulseRealmSendEmail;
@@ -352,6 +528,7 @@ PulseRealm.QueryLongTermMemory = frontTabQueryBelizeMemory;
 PulseRealm.SaveLongTermMemory = frontTabSaveLongTermMemory;
 PulseRealm.GetBelizeFindings = frontTabGetBelizeFindings;
 PulseRealm.SearchWeb = frontTabSearchWeb;
+PulseRealm.DeepResearch = runTavilyDeepResearch;
 PulseRealm.sync = syncFrontTabPulseRealm;
 syncFrontTabPulseRealm();
 let assumedValue = 0;
@@ -2541,12 +2718,13 @@ async function askLocalModelWithLiveWeb(websiteURL) {
       }
 
       // If direct fetch failed or returned empty (e.g. Cloudflare/JS-only site), fall back cleanly
-      // to our Free-First + realmIntelligence + Netlify web search proxy so Nano NEVER guesses!
+      // to our $0 Free-First + realmIntelligence + Netlify web search proxy (NEVER burns Tavily unless user says yes!)
       if (!cleanText || cleanText.length < 40) {
         const webSearchRes = await PulseRealm.SearchWeb(websiteURL, {
-          mode: "auto",
+          mode: "free",
           maxResults: 5,
-          realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : []
+          realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
+          realmSummary: typeof realmSummary === "string" ? realmSummary : ""
         });
         if (webSearchRes?.ok && Array.isArray(webSearchRes.results) && webSearchRes.results.length > 0) {
           cleanText = webSearchRes.results
@@ -2617,6 +2795,18 @@ async function askLocalModelWithLiveWeb(websiteURL) {
         });
         return true;
       }
+      if (websiteURL && cleanText) {
+        const freeSiteSummary = `🌐 Live Website Readout (${websiteURL} — $0 Free Sources):\n\n${cleanText.slice(0, 1400)}`;
+        postScanMessage("🧠 AI Overmind", freeSiteSummary);
+        renderTavilyDeepenOfferCard(websiteURL, { provider: "direct-site + realmIntelligence + free web" });
+        pushSharedAIContext({
+          source: activeHigherMode ? "higher" : "nano",
+          modelLabel: "PulseBrowser Free Web Readout",
+          userText: `Website Request: ${websiteURL}`,
+          assistantText: freeSiteSummary,
+        });
+        return true;
+      }
       postScanMessage(
         "🧠 AI Overmind",
         "⚠️ Chrome Gemini Nano is unavailable on this hardware. Turn Higher AI On to run Bunker Scan with WebLLM."
@@ -2644,6 +2834,9 @@ async function askLocalModelWithLiveWeb(websiteURL) {
     }
 
     postScanMessage("🧠 AI Overmind", finalAnswer);
+    if (websiteURL) {
+      renderTavilyDeepenOfferCard(websiteURL, { provider: "direct-site + realmSummary + realmIntelligence" });
+    }
     pushSharedAIContext({
       source: activeHigherMode ? "higher" : "nano",
       modelLabel: "Gemini Nano Prime (Bunker Scan)",
@@ -3591,6 +3784,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "PB_EMAIL_CONFIRM_REQUEST" && msg.draft) {
     try {
       renderPulseEmailConfirmationCard(msg.draft);
+    } catch (_) {}
+    sendResponse({ ok: true });
+  }
+  if (msg && msg.type === "PB_TAVILY_DEEPEN_OFFER" && msg.query) {
+    try {
+      renderTavilyDeepenOfferCard(msg.query, { provider: msg.provider, namespace: msg.namespace });
     } catch (_) {}
     sendResponse({ ok: true });
   }
@@ -4779,22 +4978,27 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     }
   }
 
-  // 2) Inject Google-ranked realmIntelligence links captured by PBContent.js if available
+  // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence links captured by PBContent.js ($0 local data!)
+  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry) {
+    contextBlocks.push(
+      `[ACTIVE PAGE REALM SUMMARY — $0 Local Page Data]\n${realmSummary.trim().slice(0, 900)}`
+    );
+  }
   if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0) {
     const qTerms = cleanOrder.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
     const rankedLinks = realmIntelligence
       .filter((l) => l && l.href)
       .map((l, idx) => {
         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
-        let score = Math.max(1, 15 - idx);
+        let score = Math.max(1, 20 - idx);
         for (const t of qTerms) if (hay.includes(t)) score += 10;
         return { ...l, rank: l.rank || idx + 1, score };
       })
       .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
+      .slice(0, 8);
     if (rankedLinks.length > 0) {
       contextBlocks.push(
-        `[REALM INTELLIGENCE — Google-Ranked Links]\n` +
+        `[REALM INTELLIGENCE — Non-Google Links Ranked by Google Importance]\n` +
         rankedLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
       );
     }
@@ -4810,15 +5014,26 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     } catch (_) {}
   }
 
-  // 4) Free-first web lookup if user asks to search/look up something factual
-  if (/\b(search|look up|what is|who is|tell me about|find info|latest news)\b/i.test(cleanOrder) && !wantsTelemetry) {
+  // 4) Zero-cost free-first web lookup if user asks to search/look up something factual (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
+  queuedNanoTavilyOffer = null;
+  if (/\b(search|look up|what is|who is|tell me about|find info|latest news|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
     try {
-      const ws = await PulseRealm.SearchWeb(cleanOrder, { mode: "free", maxResults: 3 });
+      const ws = await PulseRealm.SearchWeb(cleanOrder, {
+        mode: "free",
+        maxResults: 3,
+        realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
+        realmSummary: typeof realmSummary === "string" ? realmSummary : ""
+      });
       if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
         contextBlocks.push(
-          `[FREE-FIRST WEB CONTEXT (${ws.provider || "web"})]\n` +
+          `[FREE-FIRST WEB CONTEXT (${ws.provider || "free web"} — $0 cost)]\n` +
           ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1100)
         );
+        if (!ws.tavilyUsed) {
+          queuedNanoTavilyOffer = { query: cleanOrder, provider: ws.provider || "realmIntelligence + free web" };
+        }
+      } else {
+        queuedNanoTavilyOffer = { query: cleanOrder, provider: "realmSummary + realmIntelligence" };
       }
     } catch (_) {}
   }
@@ -5151,6 +5366,23 @@ if (CompanionConsoleSend) {
 
     CompanionConsoleInput.value = "";
 
+    // 0. Zero-Cost-First Escalation: If user replies "yes" / "more detail" to our pending Tavily offer, run Tavily deep research now!
+    const isTavilyYesReply =
+      pendingTavilyDeepen &&
+      (Date.now() - pendingTavilyDeepen.ts) < 10 * 60 * 1000 &&
+      /^(?:yes|yeah|yep|yup|sure|ok|okay|please|go ahead|more detail|more details|go deeper|use tavily|tavily|yes please|tell me more)[!.\s]*$/i.test(text);
+    if (isTavilyYesReply) {
+      const saved = { ...pendingTavilyDeepen };
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await runTavilyDeepResearch(saved.query, { namespace: saved.namespace });
+      return;
+    }
+
     // 1. Bunker Scan ALWAYS runs cleanly from EITHER console (Master Nano OR Higher AI!), case-insensitively!
     if (isBunkerScanIntent) {
       const higherArea = document.getElementById("consoleOvermindCognition");
@@ -5186,6 +5418,34 @@ if (CompanionConsoleSend) {
         requireConfirmation: true,
         targetContainer: activeContainer
       });
+      return;
+    }
+
+    // 2b. Explicit Deep Research / Tavily command works on BOTH consoles!
+    const isExplicitResearch = !/^\/swarm\b/i.test(text) && /\b(?:deep research|tavily\b|deep search|research in detail|^research\s+)\b/i.test(text);
+    if (isExplicitResearch) {
+      const cleanResearchQ = text.replace(/^(?:please\s+)?(?:deep research|tavily|deep search|research(?:\s+in\s+detail)?)\s*[:,-]?\s*/i, "").trim() || text;
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await runTavilyDeepResearch(cleanResearchQ);
+      return;
+    }
+
+    // 2c. Website / Domain lookup works on BOTH consoles at $0 free-first + offers "Reply yes for Tavily details"!
+    if (!/^\/swarm\b/i.test(text) && (/website request/i.test(text) || match)) {
+      let texturl = match ? match[0] : text.replace(/website request/i, "").trim();
+      console.log("🌐 Live Website Request ($0 Free-First):", texturl);
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await askLocalModelWithLiveWeb(texturl);
       return;
     }
 
@@ -5241,6 +5501,11 @@ if (CompanionConsoleSend) {
       });
       setTimeout(async () => {
         appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
+        if (queuedNanoTavilyOffer) {
+          const offer = queuedNanoTavilyOffer;
+          queuedNanoTavilyOffer = null;
+          renderTavilyDeepenOfferCard(offer.query, { provider: offer.provider, targetContainer: CompanionDetailsMessage });
+        }
         if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       }, 300);
       swSize = await getSWSize();
@@ -8094,8 +8359,8 @@ setInterval(async () => {
       return;
     }
     ServiceWorkerOnline = response.ServiceWorkerOnline;
-    if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
-    if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
+    if ((realmSummary !== response.realmSummary) || !realmSummary) { realmSummary = response.realmSummary; syncFrontTabPulseRealm(); }
+    if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) { realmIntelligence = response.realmIntelligence; syncFrontTabPulseRealm(); }
     if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
@@ -10090,8 +10355,8 @@ async function updateModuleIcons(settings, browser) {
       return;
     }
     ServiceWorkerOnline = response.ServiceWorkerOnline;
-    if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
-    if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
+    if ((realmSummary !== response.realmSummary) || !realmSummary) { realmSummary = response.realmSummary; syncFrontTabPulseRealm(); }
+    if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) { realmIntelligence = response.realmIntelligence; syncFrontTabPulseRealm(); }
     if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
@@ -11943,11 +12208,12 @@ function CheckBackTab() {
     }
 
     PulseFrameB = document.getElementById("PulseEarner3Frame");
+    if (!PulseFrameB?.src) return;
 
     try {
       frameUrl = new URL(PulseFrameB.src);
     } catch (e) {
-      console.warn("Invalid PulseFrameB src:", PulseFrameB.src);
+      console.warn("Invalid PulseFrameB src:", PulseFrameB?.src);
       return;
     }
 

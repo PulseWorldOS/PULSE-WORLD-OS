@@ -2261,7 +2261,8 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
       prompt: MyLowerIntellect || null,
       sharedContext: sharedContextBlock,
       recentTurns,
-      realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : [],
+      realmSummary: typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : "",
+      realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 30) : [],
       hydrateState: {
         enabled: higherEnabled,
         userDisabled: higherUserDisabled,
@@ -4360,9 +4361,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             prompt: msg.prompt || "",
             targetFile: msg.targetFile || "/swarm_report.md",
             modelKey: msg.modelKey || null,
+            realmSummary: typeof msg.realmSummary === "string"
+              ? msg.realmSummary.slice(0, 1800)
+              : (typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : ""),
             realmIntelligence: Array.isArray(msg.realmIntelligence)
               ? msg.realmIntelligence
-              : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : []),
+              : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 30) : []),
             securityData: {
               sockets: ActiveWebSockets || [],
               aiSummary: ActiveWebSocketsAIResponse || "",
@@ -4419,9 +4423,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             threadId: msg.threadId || "default-thread",
             systemPrompt: msg.systemPrompt,
             sharedContext: mergedSharedContext,
+            realmSummary: typeof msg.realmSummary === "string"
+              ? msg.realmSummary.slice(0, 1800)
+              : (typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : ""),
             realmIntelligence: Array.isArray(msg.realmIntelligence)
               ? msg.realmIntelligence
-              : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : []),
+              : (Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 30) : []),
             hydrateState: {
               enabled: higherEnabled,
               userDisabled: higherUserDisabled,
@@ -4657,6 +4664,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         console.log("Tether Code Found from PulseWorld Extension Page: " + TetherCode);
       }
       sendResponse({ ok: true, TetherCode });
+      break;
+
+    case "PB_REALM_INTEL_GET":
+      sendResponse({
+        ok: true,
+        realmSummary: typeof realmSummary === "string" ? realmSummary.slice(0, 2500) : "",
+        realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 50) : [],
+      });
       break;
 
     case "PBAUTHORITY_REALM_CLAIM":

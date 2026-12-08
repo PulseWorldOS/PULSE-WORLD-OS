@@ -1412,9 +1412,10 @@ const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
  */
 async function pulseFreeFirstWebSearch({
   query,
-  mode = "auto",
+  mode = "free",
   maxResults = 5,
   realmLinks = [],
+  realmSummary = "",
   saveToMemory = false,
   namespace = "pulseworld",
 } = {}) {
@@ -1422,9 +1423,10 @@ async function pulseFreeFirstWebSearch({
   const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
   if (!cleanQuery) return { ok: false, provider: "none", results: [], error: "Empty search query." };
 
-  const linksPayload = Array.isArray(realmLinks) ? realmLinks.slice(0, 20) : [];
+  const linksPayload = Array.isArray(realmLinks) ? realmLinks.slice(0, 25) : [];
+  const summaryPayload = typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : "";
 
-  // Primary: Secure Netlify Free-First + realmIntelligence + Server-Side Tavily Proxy
+  // Primary: Secure Netlify Zero-Cost-First + realmSummary + realmIntelligence + Server-Side Tavily Proxy
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 11000);
@@ -1437,6 +1439,7 @@ async function pulseFreeFirstWebSearch({
           mode,
           maxResults: limit,
           realmLinks: linksPayload,
+          realmSummary: summaryPayload,
           saveToMemory: Boolean(saveToMemory),
           namespace,
         }),
@@ -1449,6 +1452,7 @@ async function pulseFreeFirstWebSearch({
             ok: true,
             provider: data.provider || "pulse-websearch",
             tavilyUsed: Boolean(data.tavilyUsed),
+            canDeepenWithTavily: Boolean(data.canDeepenWithTavily),
             results: data.results.slice(0, limit),
             memorySaved: data.memorySaved || null,
           };
@@ -1539,7 +1543,7 @@ async function pulseFreeFirstWebSearch({
 }
 
 const webSearchTool = tool(
-  async ({ query, maxResults = 5, mode = "auto", saveToMemory = false, namespace = "pulseworld" }) => {
+  async ({ query, maxResults = 5, mode = "free", saveToMemory = false, namespace = "pulseworld" }) => {
     const t0 = Date.now();
     const cleanQuery = String(query || "").trim();
     const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
@@ -1554,6 +1558,7 @@ const webSearchTool = tool(
         mode,
         maxResults: limit,
         realmLinks: activeRunContext?.realmIntelligence || hostState.realmIntelligence || [],
+        realmSummary: activeRunContext?.realmSummary || hostState.realmSummary || "",
         saveToMemory: Boolean(saveToMemory),
         namespace,
       });
@@ -1565,6 +1570,16 @@ const webSearchTool = tool(
         .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}`)
         .join("\n")
         .slice(0, 1200);
+
+      // Offer the zero-cost-first "Would you like deeper details via Tavily? Reply yes" card when Tavily was NOT burned
+      if (!searchRes.tavilyUsed && searchRes.canDeepenWithTavily) {
+        broadcastRuntime({
+          type: "PB_TAVILY_DEEPEN_OFFER",
+          query: cleanQuery,
+          provider,
+          namespace,
+        });
+      }
 
       recordAuditStep(activeRunContext, {
         actor: "WebSearch",
@@ -1592,9 +1607,13 @@ const webSearchTool = tool(
         ok: true,
         provider,
         tavilyUsed: Boolean(searchRes.tavilyUsed),
+        canDeepenWithTavily: Boolean(searchRes.canDeepenWithTavily),
         query: cleanQuery,
         count: results.length,
         results,
+        note: !searchRes.tavilyUsed
+          ? "Answered using $0 free sources (realmSummary + realmIntelligence + free web). End your response by asking: 'Would you like more detail via deep web research?'"
+          : undefined,
         ...(searchRes.memorySaved ? { memorySaved: searchRes.memorySaved } : {}),
       });
     } catch (err) {
@@ -1618,11 +1637,11 @@ const webSearchTool = tool(
   {
     name: "web_search",
     description:
-      "Search the live web using free-first routing (PulseBrowser Google-ranked realmIntelligence links + direct fetch + DuckDuckGo first, escalating to secure server-side Tavily only for deep research or missing results).",
+      "Search the live web using zero-cost-first routing (realmSummary + Google-ranked realmIntelligence non-Google links + direct fetch + DuckDuckGo first at $0). Only set mode='research' when the user explicitly requests deep research or says yes to deeper Tavily details.",
     schema: z.object({
       query: z.string().describe("Concise keyword search query."),
       maxResults: z.number().optional().describe("Number of results to return (default 5, max 8)."),
-      mode: z.enum(["auto", "free", "research"]).optional().describe("Use 'auto' (free-first), 'free' (zero Tavily), or 'research' (deep web research)."),
+      mode: z.enum(["free", "auto", "research"]).optional().describe("Default 'free' ($0 cost). Use 'research' ONLY when user asks for deep research or confirms Tavily."),
       saveToMemory: z.boolean().optional().describe("Set true to save verified findings to PulseWorld Long-Term Memory."),
       namespace: z.string().optional().describe("Memory namespace if saving (e.g. 'belize' or 'pulseworld')."),
     }),
@@ -2666,11 +2685,97 @@ const preparePulseEmailTool = tool(
   }
 );
 
+const inspectRealmIntelligenceTool = tool(
+  async ({ query = "", fetchTopLink = false, maxLinks = 10 }) => {
+    const t0 = Date.now();
+    let links = activeRunContext?.realmIntelligence || hostState.realmIntelligence || [];
+    let summary = activeRunContext?.realmSummary || hostState.realmSummary || "";
+
+    // Refresh live from PBCompanion SW if local cache is empty
+    if ((!links.length || !summary) && typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+      try {
+        const live = await new Promise((resolve) => {
+          chrome.runtime.sendMessage({ type: "PB_REALM_INTEL_GET" }, (res) => {
+            if (chrome.runtime.lastError) { resolve(null); return; }
+            resolve(res || null);
+          });
+        });
+        if (live?.ok) {
+          if (Array.isArray(live.realmIntelligence) && live.realmIntelligence.length) links = live.realmIntelligence;
+          if (live.realmSummary) summary = live.realmSummary;
+        }
+      } catch (_) {}
+    }
+
+    const cleanQ = String(query || "").trim();
+    const limit = Math.min(Math.max(Number(maxLinks) || 10, 1), 25);
+    const terms = cleanQ.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+    const ranked = links
+      .filter((l) => l && l.href)
+      .map((l, idx) => {
+        const hay = `${l.href} ${l.text || ""}`.toLowerCase();
+        let score = Math.max(1, 25 - idx);
+        for (const term of terms) if (hay.includes(term)) score += 12;
+        return { rank: l.rank || idx + 1, text: l.text || l.host || "", href: l.href, host: l.host || "", score };
+      })
+      .sort((a, b) => (terms.length ? b.score - a.score : a.rank - b.rank))
+      .slice(0, limit);
+
+    let topPageExcerpt = "";
+    if (fetchTopLink && ranked[0]?.href) {
+      try {
+        const res = await fetch(ranked[0].href);
+        if (res.ok) {
+          const raw = (await res.text()).slice(0, 50000);
+          topPageExcerpt = raw
+            .replace(/<script[\s\S]*?<\/script>/gi, " ")
+            .replace(/<style[\s\S]*?<\/style>/gi, " ")
+            .replace(/<[^>]+>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 1600);
+        }
+      } catch (_) {}
+    }
+
+    recordAuditStep(activeRunContext, {
+      actor: "RealmIntelligence",
+      modelKey: "realm-links",
+      engine: "browser",
+      action: "inspect_realm_intelligence",
+      summary: cleanQ || "Inspect active page summary & ranked non-Google links",
+      outputPreview: `${ranked.length} ranked links${topPageExcerpt ? " + fetched #1 page excerpt" : ""}`,
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify({
+      ok: true,
+      hasRealmSummary: Boolean(summary),
+      realmSummary: summary.slice(0, 1500),
+      linkCount: ranked.length,
+      rankedLinks: ranked.map(({ rank, text, href, host }) => ({ rank, text, href, host })),
+      ...(topPageExcerpt ? { topPageExcerpt } : {}),
+    });
+  },
+  {
+    name: "inspect_realm_intelligence",
+    description:
+      "Reads PulseBrowser's free local realmSummary (active tab text) and realmIntelligence (non-Google links in exact Google importance order). Use this FIRST before web_search to answer questions at $0 cost!",
+    schema: z.object({
+      query: z.string().optional().describe("Optional keywords to rank matching links from realmIntelligence"),
+      fetchTopLink: z.boolean().optional().describe("Set true to fetch and read clean text from the top-ranked link"),
+      maxLinks: z.number().optional().describe("Max ranked links to return (default 10)"),
+    }),
+  }
+);
+
 export const DEFAULT_SWARM_TOOLS = [
   listRegisteredModelsTool,
   dispatchModelTaskTool,
   runParallelModelCrewTool,
   manageSwarmTasksTool,
+  inspectRealmIntelligenceTool,
   webSearchTool,
   researchAndSynthesizeTool,
   queryLongTermMemoryTool,
@@ -2923,6 +3028,7 @@ export async function runMultiAiConcert({
   targetFile = "/swarm_report.md",
   modelKey = null,
   securityData = null,
+  realmSummary = "",
   realmIntelligence = [],
 } = {}) {
   const effectiveThreadId = `concert_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -2941,6 +3047,7 @@ export async function runMultiAiConcert({
     writtenFiles: {},
     runTaskIds: [],
     scratchpad: {},
+    realmSummary: typeof realmSummary === "string" && realmSummary ? realmSummary : (hostState.realmSummary || ""),
     realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence : (hostState.realmIntelligence || []),
     requestedFilePath: resolvedTargetFile,
   };
@@ -3490,6 +3597,7 @@ export async function runHigherAgentTask({
   tools = [],
   systemPrompt,
   sharedContext = "",
+  realmSummary = "",
   realmIntelligence = [],
 } = {}) {
   // SMART "ACES IN THEIR PLACES" GUARD:
@@ -3507,6 +3615,7 @@ export async function runHigherAgentTask({
       prompt,
       targetFile: extractRequestedFilePath(prompt) || "/swarm_report.md",
       modelKey: effectiveKey,
+      realmSummary,
       realmIntelligence,
     });
   }
@@ -3546,6 +3655,7 @@ export async function runHigherAgentTask({
     writtenFiles: {},
     runTaskIds: [],
     scratchpad: {},
+    realmSummary: typeof realmSummary === "string" && realmSummary ? realmSummary : (hostState.realmSummary || ""),
     realmIntelligence: Array.isArray(realmIntelligence) ? realmIntelligence : (hostState.realmIntelligence || []),
     requestedFilePath: extractRequestedFilePath(prompt),
   };
@@ -4041,6 +4151,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "concert") {
+        if (typeof msg.realmSummary === "string" && msg.realmSummary) {
+          hostState.realmSummary = msg.realmSummary;
+        }
         if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
           hostState.realmIntelligence = msg.realmIntelligence;
         }
@@ -4049,6 +4162,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           targetFile: msg.targetFile || "/swarm_report.md",
           modelKey: msg.modelKey || null,
           securityData: msg.securityData || null,
+          realmSummary: typeof msg.realmSummary === "string" && msg.realmSummary ? msg.realmSummary : (hostState.realmSummary || ""),
           realmIntelligence: Array.isArray(msg.realmIntelligence)
             ? msg.realmIntelligence
             : (hostState.realmIntelligence || []),
@@ -4084,11 +4198,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "ask") {
+        if (typeof msg.realmSummary === "string" && msg.realmSummary) {
+          hostState.realmSummary = msg.realmSummary;
+        }
         if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
           hostState.realmIntelligence = msg.realmIntelligence;
         }
         const promptStr = typeof msg.prompt === "string" ? msg.prompt : "";
-        const needsTools = Boolean(promptStr) && /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of|belize|san pedro|sargassum|send (?:an )?email|email [^\s@]+@[^\s@]+)\b/i.test(
+        const liveRealmLinks = Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0
+          ? msg.realmIntelligence
+          : (hostState.realmIntelligence || []);
+        const liveRealmSummary = (typeof msg.realmSummary === "string" && msg.realmSummary)
+          ? msg.realmSummary
+          : (hostState.realmSummary || "");
+
+        const needsTools = Boolean(promptStr) && /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of|belize|san pedro|sargassum|send (?:an )?email|email [^\s@]+@[^\s@]+|realm\s*links?|realm\s*intelligence)\b/i.test(
           promptStr
         );
         if (needsTools) {
@@ -4096,19 +4220,37 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             prompt: promptStr,
             modelKey: msg.modelKey || hostState.modelKey || "nano-prime",
             sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
-            realmIntelligence: Array.isArray(msg.realmIntelligence)
-              ? msg.realmIntelligence
-              : (hostState.realmIntelligence || []),
+            realmSummary: liveRealmSummary,
+            realmIntelligence: liveRealmLinks,
           });
           const finalText = String(agentRes?.text || agentRes?.result || "").trim();
           sendResponse({ ...agentRes, ok: Boolean(agentRes?.ok !== false), handledByAgent: true, text: finalText });
           return;
         }
 
+        // Inject compact free realmSummary + top Google-ranked realmIntelligence links into WebLLM context when relevant ($0 cost!)
+        let enrichedSharedContext = typeof msg.sharedContext === "string" ? msg.sharedContext : "";
+        if (promptStr && (liveRealmLinks.length > 0 || liveRealmSummary)) {
+          const realmParts = [];
+          if (liveRealmSummary) {
+            realmParts.push(`[ACTIVE PAGE REALM SUMMARY]: ${liveRealmSummary.slice(0, 600)}`);
+          }
+          if (liveRealmLinks.length > 0) {
+            const topLinks = liveRealmLinks
+              .slice(0, 6)
+              .map((l, idx) => `#${l.rank || idx + 1} ${l.text || l.host || ""}: ${l.href}`)
+              .join(" | ");
+            realmParts.push(`[REALM INTELLIGENCE — Ranked Non-Google Links]: ${topLinks}`);
+          }
+          if (realmParts.length > 0) {
+            enrichedSharedContext = [enrichedSharedContext, realmParts.join("\n")].filter(Boolean).join("\n\n").slice(0, 1800);
+          }
+        }
+
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
-          sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
+          sharedContext: enrichedSharedContext,
           recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
         });
         sendResponse(res);
@@ -4182,6 +4324,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "agent") {
+        if (typeof msg.realmSummary === "string" && msg.realmSummary) {
+          hostState.realmSummary = msg.realmSummary;
+        }
         if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
           hostState.realmIntelligence = msg.realmIntelligence;
         }
@@ -4192,6 +4337,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           resumeThread: Boolean(msg.resumeThread),
           systemPrompt: msg.systemPrompt,
           sharedContext: typeof msg.sharedContext === "string" ? msg.sharedContext : "",
+          realmSummary: typeof msg.realmSummary === "string" && msg.realmSummary ? msg.realmSummary : (hostState.realmSummary || ""),
           realmIntelligence: Array.isArray(msg.realmIntelligence)
             ? msg.realmIntelligence
             : (hostState.realmIntelligence || []),

@@ -337,9 +337,11 @@ export async function handler(event = {}) {
   }
 
   const query = String(body.query || body.q || qs.query || qs.q || "").trim();
-  const mode = String(body.mode || qs.mode || "auto").trim().toLowerCase(); // auto | free | research
+  const mode = String(body.mode || qs.mode || "free").trim().toLowerCase(); // free | auto | research | tavily
   const limit = Math.min(Math.max(Number(body.maxResults || qs.maxResults || 5) || 5, 1), 8);
   const realmLinks = Array.isArray(body.realmLinks) ? body.realmLinks : [];
+  const realmSummary = typeof body.realmSummary === "string" ? body.realmSummary.trim().slice(0, 2000) : "";
+  const allowTavilyFallback = Boolean(body.allowTavilyFallback);
   const saveToMemory = Boolean(body.saveToMemory);
   const namespace = String(body.namespace || "pulseworld").trim().toLowerCase();
 
@@ -351,7 +353,23 @@ export async function handler(event = {}) {
   const usedProviders = [];
   let combined = [];
 
-  // Tier 1 + Direct Domain + Tier 2 Free Search in parallel
+  // Tier 0: Include active page realmSummary when it directly matches query terms ($0 local data)
+  if (realmSummary) {
+    const qTerms = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
+    const lowerSum = realmSummary.toLowerCase();
+    const matchedTerms = qTerms.filter((t) => lowerSum.includes(t));
+    if (matchedTerms.length >= Math.min(2, Math.max(1, qTerms.length))) {
+      usedProviders.push("realmSummary");
+      combined.push({
+        title: "Active Page Realm Summary",
+        url: "pulse://realmSummary",
+        snippet: realmSummary.slice(0, 520),
+        source: "realmSummary"
+      });
+    }
+  }
+
+  // Tier 1 + Direct Domain + Tier 2 Free Search in parallel ($0 cost!)
   const [realmHits, directHits, ddgInstantHits, ddgHtmlHits] = await Promise.all([
     searchViaRealmLinks(query, realmLinks, 3),
     searchDirectMentionedDomain(query),
@@ -378,14 +396,19 @@ export async function handler(event = {}) {
 
   combined = dedupeResults(combined, limit);
 
-  // Tier 3: Escalate to Secure Tavily ONLY on explicit research mode OR when free results are thin (< 2)
+  // Tier 3: Zero-Cost-First Guard!
+  // ONLY call Tavily when explicitly requested (mode === "research" | "tavily")
+  // OR when caller explicitly opted into allowTavilyFallback AND free sources returned 0 results.
+  const tavilyConfigured = Boolean((process.env.TAVILY_API_KEY || "").trim());
   let tavilyUsed = false;
   let tavilyError = null;
   const shouldUseTavily =
-    mode !== "free" && (mode === "research" || combined.length < 2);
+    mode === "research" ||
+    mode === "tavily" ||
+    (mode === "auto" && allowTavilyFallback && combined.length === 0);
 
   if (shouldUseTavily) {
-    const tavilyRes = await searchViaTavily(query, limit, mode === "research" ? "basic" : "basic");
+    const tavilyRes = await searchViaTavily(query, limit, "basic");
     if (tavilyRes.ok && tavilyRes.results.length > 0) {
       tavilyUsed = true;
       usedProviders.push("tavily");
@@ -419,7 +442,8 @@ export async function handler(event = {}) {
     mode,
     provider: usedProviders.join("+") || "none",
     tavilyUsed,
-    tavilyConfigured: Boolean((process.env.TAVILY_API_KEY || "").trim()),
+    tavilyConfigured,
+    canDeepenWithTavily: Boolean(!tavilyUsed && tavilyConfigured),
     tavilyError,
     elapsedMs: Date.now() - startedAt,
     count: combined.length,
