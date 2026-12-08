@@ -44,7 +44,7 @@ PulseRealm._nativeConsole = _native;
 let LogCount = 0;
 let LogOverflow = false;
 let ErrorCount = 0;
-const MAX_LOGS = 2000;
+const MAX_LOGS = 5000;
 const MAX_ERRORS = 200;
 
 // Wrap each console method with a safety buffer
