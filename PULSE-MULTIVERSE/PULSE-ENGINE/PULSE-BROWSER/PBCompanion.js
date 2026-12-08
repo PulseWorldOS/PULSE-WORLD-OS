@@ -4808,7 +4808,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         LocalMemoryLayerMB = Number(usedHeap.replace(" MB", "").trim());
         LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
         if (WeLocalMemoryLayerMB) {
-          
           LocalMemoryLayerMB = Number(LocalMemoryLayerMB) + Number(WeLocalMemoryLayerMB);
           LocalMemoryLayerMB = LocalMemoryLayerMB.toFixed(2);
           sendResponse({ ok: true, LocalMemoryLayerMB, WeLocalMemoryLayerMB, MoveableAIConsole });
