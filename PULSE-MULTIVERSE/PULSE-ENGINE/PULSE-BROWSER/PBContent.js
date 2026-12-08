@@ -6,6 +6,13 @@
 const SiteName = location.href;
 const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
+let _pbHudRetryArmed = false;
+let _pbHudLifecycleWired = false;
+let _pbInstantRestoreMs = null;
+let _pbLockedFirstDomMs = null;
+let _pbLockedSecondDomMs = null;
+let _pbLockedLoadMs = null;
+let _pbPageHideAt = 0;
 let gpuCapabilitySize = 0;
 let gpuDescription = null;
 let MoveableAIConsole = false;
@@ -1700,15 +1707,6 @@ setInterval(async () => {
   });
 
 }, interval2);
-
-
-let _pbHudRetryArmed = false;
-let _pbHudLifecycleWired = false;
-let _pbInstantRestoreMs = null;
-let _pbLockedFirstDomMs = null;
-let _pbLockedSecondDomMs = null;
-let _pbLockedLoadMs = null;
-let _pbPageHideAt = 0;
 
 function _wireHudLoadEvents() {
   if (_pbHudLifecycleWired) return;
