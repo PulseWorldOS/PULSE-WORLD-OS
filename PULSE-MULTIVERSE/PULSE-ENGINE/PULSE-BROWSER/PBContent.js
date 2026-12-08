@@ -1166,24 +1166,27 @@ function getLocalMemoryLayer() {
 
 // Safe startup wrapper
 (async function safeWarmPathStart() {
-  const settings = await pbLoadExtensionSettings();
-  PulseRealmSettings = settings;
-  // OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
   // Start immediately if DOM is already interactive or complete
   if (document.readyState !== "loading") {
     startWarmPath();
     createPulseScreen();
+    const settings = await pbLoadExtensionSettings();
+    PulseRealmSettings = settings;
     return;
   }
 
   // Start ASAP even before DOMContentLoaded
   startWarmPath();
   createPulseScreen();
+  const settings = await pbLoadExtensionSettings();
+  PulseRealmSettings = settings;
 
   // And run again at DOMContentLoaded for late images
   document.addEventListener("DOMContentLoaded", async () => {
     startWarmPath();
     createPulseScreen();
+    const settings = await pbLoadExtensionSettings();
+    PulseRealmSettings = settings;
   });
 })();
 
@@ -1322,6 +1325,7 @@ function startWarmPath() {
     setTimeout(startWarmPath, 50);
     return;
   }
+  gpuWarmExtra();
   // Initial warm
   warmAllImages();
   // MutationObserver for future images
@@ -1693,7 +1697,7 @@ setInterval(async () => {
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
   });
-  gpuWarmExtra();
+
 }, interval2);
 
 
