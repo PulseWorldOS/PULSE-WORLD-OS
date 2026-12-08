@@ -1168,7 +1168,7 @@ function getLocalMemoryLayer() {
 (async function safeWarmPathStart() {
   const settings = await pbLoadExtensionSettings();
   PulseRealmSettings = settings;
-  OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
+  // OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
   // Start immediately if DOM is already interactive or complete
   if (document.readyState !== "loading") {
     startWarmPath();
@@ -1662,7 +1662,6 @@ function getAnotherInterval() {
 const interval2 = getAnotherInterval();
 
 setInterval(async () => {
-  OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
   earnBatch = document.getElementById("lastEarnBatch");
   if (earnBatch) lastEarnBatch = earnBatch.innerHTML;
   valueDiv = document.getElementById("assumedValue");
@@ -1694,6 +1693,7 @@ setInterval(async () => {
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
   });
+  gpuWarmExtra();
 }, interval2);
 
 
