@@ -16,8 +16,8 @@ import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-OS/PulseOS
 // IMPORT DRIFT COMPANION
 // ---------------------------------------------------------------------------
 
-import "./DriftCompanion.js";
-console.log("🔧 ServiceWorker.Net's DriftCompanion Imported!");
+// import "./DriftCompanion.js";
+// console.log("🔧 ServiceWorker.Net's DriftCompanion Imported!");
 
 console.groupCollapsed(
   "%c[PULSEWORLD::OS] Importing PulseOSWorld.js...",
