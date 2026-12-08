@@ -3,7 +3,7 @@
   "name": "PulseBrowser OS [Console]",
   "short_name": "PulseBrowser OS",
   "description": "🧠 PulseBrowser OS — Unified Internet • Temporal OS • Accelerated Routing • Immortal Runtime • Perpetual Freshness",
-  "version": "13.3.0",
+  "version": "13.4.0",
 
   "icons": {
     "16": "PulseWorldSplash512.png",
@@ -40,8 +40,8 @@
     {
       "matches": ["<all_urls>"],
       "js": ["MellowEarner.js", "PBContent.js"],
-      "run_at": "document_start",
-      "all_frames": true
+      "all_frames": true,
+      "run_at": "document_start"
     }
   ],
 
