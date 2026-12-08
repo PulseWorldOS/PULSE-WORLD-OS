@@ -109,10 +109,10 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
     const isOptedIn = await PulseMellowEarner.getOptInStatus();
     if (!isOptedIn) {
       // Either open the hosted consent link:
-      await PulseMellowEarner.generateAndOpenOptInLink();
+      // await PulseMellowEarner.generateAndOpenOptInLink();
       
       // OR, after showing your own consent prompt, call:
-      // await PulseMellowEarner.optIn();
+      await PulseMellowEarner.optIn();
     }
   } catch (err) {
     console.error("Mellowtel init error:", err);
