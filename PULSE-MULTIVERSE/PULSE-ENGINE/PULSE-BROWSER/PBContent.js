@@ -34,9 +34,9 @@ let pulseTabs = {};
 let realmSummary = null;
 let realmIntelligence = null;
 
-const MellowtelSync = globalThis.Mellowtel;
+const Mellowtel = globalThis.Mellowtel;
 
-const PulseMellowEarner = new MellowtelSync("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
   integrationId: "intgr-CxPYRSJjKe",
   disableLogs: false
 });

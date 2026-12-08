@@ -51,9 +51,9 @@ let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 
 
-const Mellowtels = globalThis.Mellowtel;
+const Mellowtel = globalThis.Mellowtel;
 
-const PulseMellowEarner = new Mellowtels("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
   integrationId: "intgr-CxPYRSJjKe",
   disableLogs: false
 });
