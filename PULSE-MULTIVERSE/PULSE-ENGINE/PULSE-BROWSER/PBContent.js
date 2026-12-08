@@ -34,6 +34,7 @@ let pulseTabs = {};
 let realmSummary = null;
 let realmIntelligence = null;
 
+import Mellowtel from "./MellowEarner.js";
 
 const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
   integrationId: "intgr-CxPYRSJjKe",
