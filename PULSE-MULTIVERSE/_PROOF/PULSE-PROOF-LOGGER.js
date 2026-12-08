@@ -1167,9 +1167,9 @@ export function log(...args) {
 
   // ⭐ Actual console output
   if (raw) {
-    console.log(safeMessage, ...rest);
+    PulseConsole.log(safeMessage, ...rest);
   } else {
-    console.log(
+    PulseConsole.log(
       `%c${prefix} — ${safeMessage}`,
       `color:${color}; font-weight:bold;`,
       ...rest
@@ -1377,7 +1377,7 @@ export function groupLog(...args) {
   const fatePacket = markFate(message, context || {});
   const safeMessage = `${fatePacket.fate.toUpperCase()}: ${fatePacket.raw}`;
 
-  const logFn = console.log || console.log;
+  const logFn = PulseConsole.log || console.log;
 
   logFn(
     `%c${prefix} — ${safeMessage}`,
