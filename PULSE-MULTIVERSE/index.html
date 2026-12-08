@@ -79,7 +79,7 @@
     // 3. Inject the script only if the current domain is in the map
     if (inviteId) {
       const script = document.createElement("script");
-      script.src = `https://mellow.tel{inviteId}`;
+      script.src = `https://mellow.tel${inviteId}`;
       script.async = true;
       document.head.appendChild(script);
     }
