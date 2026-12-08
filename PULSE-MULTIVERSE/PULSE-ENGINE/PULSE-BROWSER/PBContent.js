@@ -49,6 +49,8 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
   disableLogs: false
 });
 
+console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
+
 if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
   (async () => {
     try {
@@ -140,7 +142,7 @@ const PB_LOG4 = {
     );
   }
 };
-
+console.log("SiteOrigin before PIP: ", SiteOrigin);
 
 if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
   document.addEventListener("click", e => {
