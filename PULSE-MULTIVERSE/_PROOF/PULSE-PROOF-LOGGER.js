@@ -1217,7 +1217,7 @@ export function warn(...args) {
   const signature = `warn::${activeSubsystem}::${identity?.version || "v?"}::${safeMessage}`;
   if (dedupe(signature, rest)) return;
 
-  console.warn(
+  PulseConsole.warn(
     `%c${prefix} ⚠️ [WARN] — ${safeMessage}`,
     `color:${color}; font-weight:bold;`,
     ...rest
@@ -1295,7 +1295,7 @@ export function critical(...args) {
   const signature = `critical::${subsystem}::${safeMessage}`;
   if (dedupe(signature, rest)) return;
 
-  console.groupCollapsed(
+  PulseConsole.groupCollapsed(
     `%c${prefix} 💀 [CRITICAL] — ${safeMessage}`,
     "color:#D32F2F; font-weight:bold; font-size:14px;"
   );
@@ -1306,7 +1306,7 @@ export function critical(...args) {
     ...rest
   );
 
-  console.groupEnd();
+  PulseConsole.groupEnd();
 
   pulseLog({ level: "critical", subsystem, message: safeMessage, rest });
 }
@@ -1327,7 +1327,7 @@ export function groupStart(...args) {
   // group stack depth, especially in the compiled bundle.
 
   // SAFETY: ensure console.groupCollapsed exists
-  const groupFn = console.groupCollapsed || _native.groupCollapsed;
+  const groupFn = PulseConsole.groupCollapsed || _native.groupCollapsed;
 
   groupFn(
     `%c${prefix} — ${safeMessage}`,
@@ -1354,7 +1354,7 @@ export function group(...args) {
   const safeMessage = `${fatePacket.fate.toUpperCase()}: ${fatePacket.raw}`;
 
   // Groups must NEVER be deduped — always open to keep group stack balanced
-  const groupFn = console.group || _native.group;
+  const groupFn = PulseConsole.group || _native.group;
 
   groupFn(
     `%c${prefix} — ${safeMessage}`,
@@ -1377,7 +1377,7 @@ export function groupLog(...args) {
   const fatePacket = markFate(message, context || {});
   const safeMessage = `${fatePacket.fate.toUpperCase()}: ${fatePacket.raw}`;
 
-  const logFn = PulseConsole.log || console.log;
+  const logFn = PulseConsole.log || _native.log;
 
   logFn(
     `%c${prefix} — ${safeMessage}`,
@@ -1393,7 +1393,7 @@ export function groupLog(...args) {
 //  GROUP END
 // ============================================================
 export function groupEnd() {
-  const endFn = console.groupEnd || console.groupEnd;
+  const endFn = PulseConsole.groupEnd || _native.groupEnd;
 
   try {
     endFn();
