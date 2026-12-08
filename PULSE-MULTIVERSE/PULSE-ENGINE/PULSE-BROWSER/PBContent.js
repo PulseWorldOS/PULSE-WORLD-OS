@@ -1367,8 +1367,11 @@ function warmAllImages() {
 let gpuEnabled = "GPU Driver Error";
 
 async function createPulseScreen() {
-  if (window.innerHeight < 200 || window.innerWidth < 200) return;
   const vid = document.createElement("video");
+  setTimeout(async () => {
+    fadeHUD(vid);
+  }, 4000);
+  if (window.innerHeight < 200 || window.innerWidth < 200) return;
   loadLastSavedVideo(entry => {
     if (!entry) {
       vid.src = chrome.runtime.getURL("PulseWorldOS.mp4");
@@ -1412,10 +1415,6 @@ async function createPulseScreen() {
     box-shadow: 0 0 40px #00aaff88, 0 0 80px #00aaff44;
     z-index: 9999999999;
   `;
-
-  setTimeout(async () => {
-    fadeHUD(vid);
-  }, 4000);
 }
 
 function getSyncInterval3() {
