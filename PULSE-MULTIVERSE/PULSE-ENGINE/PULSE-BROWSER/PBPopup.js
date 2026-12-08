@@ -1794,8 +1794,6 @@ function getReadableName(url) {
 }
 
 setInterval(async () => {
-  aiPopupSize = await getAI3Size();
-  await pbRequestCacheList();
   chrome.runtime.sendMessage({ type: "PBAUTHORITY_REALM_CLAIM"  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response.realmSummary) realmSummary = response.realmSummary;
@@ -1813,7 +1811,9 @@ setInterval(async () => {
     }, 300);
     OvermindPopupOrders = null;
   }
-}, 2000);
+  aiPopupSize = await getAI3Size();
+  await pbRequestCacheList();
+}, 3500);
 // // ---------------------------------------------------------------------------
 // // BUTTON: Reset OS Settings
 // // ---------------------------------------------------------------------------

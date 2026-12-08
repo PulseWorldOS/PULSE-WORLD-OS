@@ -1202,7 +1202,7 @@ if (location.href.includes("PBSettings.html")) {
         }, 300);
         OvermindSettingsOrders = null;
       }
-    }, 2000);
+    }, 4750);
     
     document.getElementById("CompanionSettingsConsoleInput").addEventListener("keydown", async (event) => {
       if (event.key === "Enter") {
