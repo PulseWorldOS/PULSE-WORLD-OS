@@ -31,22 +31,6 @@ import {
   makeGpuSignature,
 } from "./PBHigherModels.js";
 
-
-const Mellowtel = globalThis.Mellowtel;
-
-const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
-  integrationId: "intgr-CxPYRSJjKe",
-  disableLogs: false
-});
-
-(async () => {
-  try {
-    await PulseMellowEarner.initContentScript();
-    await PulseMellowEarner.StartAsync();
-  } catch {}
-})();
-
-
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
 const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
