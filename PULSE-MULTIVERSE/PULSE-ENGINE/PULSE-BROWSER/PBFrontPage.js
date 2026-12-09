@@ -7153,7 +7153,7 @@ async function CheckEarnState() {
     const earnerOverlay = document.getElementById("earner-overlay");
     const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
     const match = document.body.textContent.match(readyRegex);
-
+    console.log("Neurolov Node Found: ", match);
     if (match) {
       const isReady = true;
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
@@ -12255,7 +12255,7 @@ function CheckBackTab() {
 
     const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
     const match = clone.textContent.match(readyRegex);
-
+    console.log("Neurolov Node Found: ", match);
     if (match) {
       const isReady = true;
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
