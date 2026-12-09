@@ -15,6 +15,7 @@
     "@supabase/supabase-js": "^2.115.0",
     "bcryptjs": "^3.0.3",
     "busboy": "^1.6.0",
+    "dcp-client": "^4.2.27",
     "deepagents": "^1.17.1",
     "dotenv": "^17.4.1",
     "langchain": "^1.6.8",

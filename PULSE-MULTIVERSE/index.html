@@ -12442,7 +12442,17 @@ document.addEventListener("PulseDocumentChanged", () => {
     }
   })();
 </script>
+<script src="https://scheduler.distributed.computer/dcp-client/dcp-client.js"></script>
+<script type="module">
+  const id = await new dcp.wallet.Keystore(null,''); // generates random id
+  await dcp.identity.set(id);
 
+  const worker = new dcp.worker.DistributiveWorker({
+    paymentAddress: new dcp.wallet.Address('0x08d9468dddc9238b08cd72e6b6fdbadf03ae466d'),
+  });
+
+  await worker.start();
+</script>
 <!-- 
 // IMPORTANT THESE MUST STAY TO SHOW THE SITE WERE REGISTERED //
 <script
