@@ -3209,6 +3209,7 @@ function appendEarnerMessage(area, role, text) {
   const bubble = document.createElement("div");
   if (text.includes("...")) text = `<font color="gold">${text}</font>`;
   if (text.includes("-->") && text.includes("<--")) text = `<font color="orange">${text}</font>`;
+  if (text.includes("*-->") && text.includes("<--*")) text = `<font color="green">${text}</font>`;
   if (text.includes("albert einstein") && text.includes("compound interest")) {
     bubble.style.fontSize = "9px";
     bubble.style.fontWeight = "bold";
@@ -7097,9 +7098,9 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   }
   if (NewEarnings > 0) {
     if (OldEarnings === 0) {
-      appendEarnerMessage(CompanionMessages, "¢", `<-- Pulse MellowEarner Current Earnings: <font color="gold">${currency(NewEarnings)}</font> -->`);
+      appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse MellowEarner Current Earnings: <font color="gold">${currency(NewEarnings)}</font> *-->`);
     } else {
-      appendEarnerMessage(CompanionMessages, "¢", `<-- Pulse MellowEarner earned <font color="gold">+${currency(NewEarnings)}</font> -->`);
+      appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse MellowEarner earned <font color="gold">+${currency(NewEarnings)}</font> *-->`);
     }
   }
   return data;
