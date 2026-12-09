@@ -6708,6 +6708,9 @@ let socketsRunOnce = false;
       const PulseTech = await chrome.storage.local.get(["MyPulseIdentity"]);
       MyPulseIdentity = PulseTech.MyPulseIdentity ?? {};
       console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
+      const PulseTech2 = await chrome.storage.local.get(["MyPulseBusiness"]);
+      MyPulseBusiness = PulseTech2.MyPulseBusiness ?? {};
+      console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseBusiness);
       identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       identityLogin = document.getElementById("identityLogin");
       if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;
@@ -7428,8 +7431,8 @@ async function pbRenderCacheList2() {
   predictionText = predictionText + ".";
   listEl.insertAdjacentHTML("beforeend", statsHTML);
   identityNameBiz = document.getElementById("identityNameBiz");
-  if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-    identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
+  if (MyPulseBusiness) {
+    identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
   } else {
     identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
   }
@@ -12488,8 +12491,8 @@ function CheckBackTab() {
     }
 
     identityNameBiz = document.getElementById("identityNameBiz");
-    if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-      identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
+    if (MyPulseBusiness) {
+      identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
     } else {
       identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
     }  
