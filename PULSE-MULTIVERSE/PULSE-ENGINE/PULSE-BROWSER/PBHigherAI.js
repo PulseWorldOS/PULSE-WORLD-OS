@@ -51,6 +51,23 @@ let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 
+import "./MellowEarner.js";
+
+const Mellowtel = globalThis.Mellowtel;
+
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-CxPYRSJjKe",
+  disableLogs: false
+});
+
+(async () => {
+  try {
+    await PulseMellowEarner.initContentScript();
+    await PulseMellowEarner.StartAsync();
+  } catch {}
+})();
+
+
 
 function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
