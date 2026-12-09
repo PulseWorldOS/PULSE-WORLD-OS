@@ -7076,13 +7076,39 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   return data;
 }
 
-// --- HOW TO CALL IT ---
-const myPublicKey = "nfAdgAEi3P";
-const myBearerToken = "Bearer eyJraWQiOiJBYlJEYVdmL0xBWUV2Q3hKakZlNzZ4eEJEQUk4M1pSZlY3bDFuT1czcVhjPSIsImFsZyI6IlJTMjU2In0.eyJhdF9oYXNoIjoiVTJGcGVaOUFBMkdTZWVXWDJPb3dpQSIsInN1YiI6ImM0YTgzNDA4LWUwNTEtNzA3Ni1kYzdmLWRkNTJmYjA4MWJkNiIsImNvZ25pdG86Z3JvdXBzIjpbInVzLWVhc3QtMV8yZ0lVMjZpMGpfR29vZ2xlIl0sImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJhbXIiOlsiZmVkIl0sInByb2ZpbGUiOiJodHRwczovL2dpdGh1Yi5jb20vUHVsc2VXb3JsZE9TIiwiaXNzIjoiaHR0cHM6Ly9jb2duaXRvLWlkcC51cy1lYXN0LTEuYW1hem9uYXdzLmNvbS91cy1lYXN0LTFfMmdJVTI2aTBqIiwiY29nbml0bzp1c2VybmFtZSI6Imdvb2dsZV8xMDAzOTY1ODg5NjE1MDUyODU5NjkiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJQdWxzZVdvcmxkT1MiLCJnaXZlbl9uYW1lIjoiSmVyZW15IiwicGljdHVyZSI6Imh0dHBzOi8vYXZhdGFycy5naXRodWJ1c2VyY29udGVudC5jb20vdS8yNzU4NjQyMzY_dj00Iiwib3JpZ2luX2p0aSI6IjAyOTU3YTBiLWU2ZGQtNDJlMS1hNTRhLTMyODZkM2JkYTJmNiIsImF1ZCI6IjJxYmwyZDZzaHUxYW9tbWxzbWwxaGN0MmR1IiwiYWNyIjoidXJuOmNvZ25pdG86bG9hOjEiLCJpZGVudGl0aWVzIjpbeyJkYXRlQ3JlYXRlZCI6IjE3OTQ2ODE4NTU4NjMiLCJ1c2VySWQiOiIxMDAzOTY1ODg5NjE1MDUyODU5NjkiLCJwcm92aWRlck5hbWUiOiJHb29nbGUiLCJwcm92aWRlclR5cGUiOiJHb29nbGUiLCJpc3N1ZXIiOm51bGwsInByaW1hcnkiOiJ0cnVlIn0seyJkYXRlQ3JlYXRlZCI6IjE3OTQ2OTI3NzcwNzgiLCJ1c2VySWQiOiIyNzU4NjQyMzYiLCJwcm92aWRlck5hbWUiOiJHaXRIdWIiLCJwcm92aWRlclR5cGUiOiJPSURDIiwiaXNzdWVyIjpudWxsLCJwcmltYXJ5IjoiZmFsc2UifV0sInVwZGF0ZWRfYXQiOjE3OTY2ODM1ODYsInRva2VuX3VzZSI6ImlkIiwiYXV0aF90aW1lIjoxNzk2Nzg5Njg5LCJuYW1lIjoiQWxkd3luIEZveCIsImV4cCI6MTc5Njc5NzQ0MywiaWF0IjoxNzk2NzkzODQzLCJqdGkiOiIyMmM2YjhkOC1kYzAzLTQ2MzItOGFkOC1mZmY2ODNmMmU2NDUiLCJlbWFpbCI6ImZvcmRmYW1pbHlldm9sdXRpb25AZ21haWwuY29tIn0.BOwMV7V2p2h32f7GCXQkkK7SZcD7bxQUBD9lj9xJoEYJ9kEnvvsU_dphxYAHw29ACAwsDUDLYo_b8dWowemUnHrOr4IhTWxykyfhXGgDR_ax666m9FjNlXprB-p4NEr9cxH0H6aveqevWPuXxDGSAnX6frk8Szc4ZCuF3Hkx0hAGPZLslYRXacCCHRLsJHSTimLP6xFij_plQbMH95BZLycAhUsOkjbiUeUODQiIPm4bUQnmL7v2WK65IP1ZRuIvtFFJPu1TV3BFu4cY0vHk7Ii2d4GlrQShdhIXN-38pmWCt7eVg9Gy7HuCqPSj5494QcSs2VTgogERx3sjbzTGdA"; // Paste your full Bearer string here
+async function getBearerToken() {
+  const result = await chrome.storage.local.get(["capturedBearer"]);
+  const token = result.capturedBearer;
 
-setTimeout(() => {
-  getMellowtelStats(myPublicKey, myBearerToken);
-}, 6000);
+  if (!token) {
+    console.log("No token found yet.");
+    return null;
+  }
+
+  console.log("Retrieved token:", token);
+  return token;
+}
+
+async function runRequest() {
+  const myPublicKey = "nfAdgAEi3P";
+  const rawToken = await getBearerToken();
+
+  if (!rawToken) {
+    console.warn("Aborting request: No Bearer token captured yet.");
+    return;
+  }
+
+  // Ensures exactly one "Bearer " prefix whether rawToken already had it or not
+  const myBearerToken = rawToken.startsWith("Bearer ")
+    ? rawToken
+    : `Bearer ${rawToken}`;
+
+  setTimeout(() => {
+    getMellowtelStats(myPublicKey, myBearerToken);
+  }, 6000);
+}
+
+runRequest();
 
 async function CheckEarnState() {
   const Vis = await chrome.storage.local.get(["EarningInVisible"]);
