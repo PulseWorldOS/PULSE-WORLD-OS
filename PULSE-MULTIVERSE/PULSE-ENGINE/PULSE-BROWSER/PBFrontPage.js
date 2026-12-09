@@ -5,10 +5,12 @@ let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBanking
 let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
 let PulseNeurolovRealm = globalThis.PulseNeurolovRealm ?? (globalThis.PulseNeurolovRealm = {});
 let ActiveWebSocketsAIResponse = null;
+let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
 let LastHistory = null;
 let PulseRealm = {};
 let lastEarnBatch = null;
+let PulseNeurolovDiff = 0;
 let PulseSnapIndex = 0;
 let StreamModular = true;
 let SendHistory = null;
@@ -1736,7 +1738,8 @@ async function loadOrders() {
       earnerminirate3panel = document.getElementById("earner-mini-rate3-panel");
       earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
     }
-    if (response.PulseNeurolovDiff && response.PulseNeurolovDiff > 0) {
+    if (response.PulseNeurolovDiff && PulseNeurolovDiff > 0) {
+      PulseNeurolovDiff = response.PulseNeurolovDiff;
       appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${response.PulseNeurolovDiff} pts</font> -->`);
     }
     if (response.OvermindOrders) {
@@ -2629,8 +2632,12 @@ function getCleanPageText(maxLength = 6000) {
 
   const earnerParts = [
     readCleanEl("identityName", 120),
+    readCleanEl("identityNameBiz", 120),
     readCleanEl("accountBalance", 120),
+    readCleanEl("accountBalanceBiz", 120),
     readCleanEl("earner-mini-rate-panel", 120),
+    readCleanEl("earner-mini-rate2-panel", 120),
+    readCleanEl("earner-mini-rate3-panel", 120),
     readCleanEl("earner-mini-panel", 120),
   ].filter(Boolean);
   if (earnerParts.length > 0) {
@@ -2970,7 +2977,7 @@ async function runLocalAI() {
         if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
-          const identityName = document.getElementById("identityName");
+          identityName = document.getElementById("identityName");
           identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
@@ -3124,7 +3131,7 @@ ${rawPrompt}
       if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
         MyPulseIdentity = response.MyPulseIdentity;
         PulsesafeStorageSet({ MyPulseIdentity }); 
-        const identityName = document.getElementById("identityName");
+        identityName = document.getElementById("identityName");
         identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
         console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
         identityrunonce = true;
@@ -5265,7 +5272,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
-      const identityName = document.getElementById("identityName");
+      identityName = document.getElementById("identityName");
       identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
@@ -5561,7 +5568,7 @@ if (CompanionConsoleSend) {
         if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
-          const identityName = document.getElementById("identityName");
+          identityName = document.getElementById("identityName");
           identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
@@ -5872,7 +5879,7 @@ if (CompanionConsoleSend) {
           ) {
             MyPulseIdentity = response.MyPulseIdentity;
             PulsesafeStorageSet({ MyPulseIdentity });
-            const identityName = document.getElementById("identityName");
+            identityName = document.getElementById("identityName");
             identityName.textContent =
               "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
             console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
@@ -6667,7 +6674,7 @@ let socketsRunOnce = false;
     console.log("Earn Details State:", EarnDetailsHidden);
     if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
     const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
-    const identityName = document.getElementById("identityName");
+    identityName = document.getElementById("identityName");
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
     // [Phase 2+] Check GPU status & resume ONLY if user previously enabled a model (never auto-download if Off/unpicked)
     initHigherAIConsoleOnTabStart(false);
@@ -7526,6 +7533,8 @@ async function pbRenderCacheList2() {
     let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
     const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
     TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
+    identityNameBiz = document.getElementById("identityNameBiz");
+    identityNameBiz.textContent = "🧑 " + PulseBusinessRealm.PulseIdentity.PulseUser ?? "🧑 Fellow Multiversal Drifter";
 
     if (isNaN(TotalCacheUsedMB)) {
         TotalCacheUsedMB = "Compiling..";
@@ -7572,7 +7581,7 @@ async function pbRenderCacheList2() {
     best = true;
   });
 
-  const identityName = document.getElementById("identityName");
+  identityName = document.getElementById("identityName");
   if (identityName) {
     identityName.textContent = "🧑 " + (MyPulseIdentity?.name || "Fellow Multiversal Drifter");
     identityName.onclick = async () => {
@@ -8399,7 +8408,7 @@ setInterval(async () => {
     if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
-      const identityName = document.getElementById("identityName");
+      identityName = document.getElementById("identityName");
       identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
@@ -8515,7 +8524,7 @@ setInterval(async () => {
     if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
-      const identityName = document.getElementById("identityName");
+      identityName = document.getElementById("identityName");
       identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
@@ -8955,7 +8964,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     let favicon = snapshot.regfavicon ?? snapshot.favicon ?? await getFavicon(link);
     const MemoryLayer = snapshot.tabMemory ?? WeLocalMemoryLayerMB;
     const ValueFromTab = ALLassumedValue ?? snapshot.assumedValue;
-    const identityName = document.getElementById("identityName");
+    identityName = document.getElementById("identityName");
     const PulseIdentity = identityName.textContent ?? snapshot.MyPulseIdentity.name ?? MyPulseIdentity.name;
     let URLLink = null;
     if (realm) {
@@ -10398,7 +10407,7 @@ async function updateModuleIcons(settings, browser) {
     if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
-      const identityName = document.getElementById("identityName");
+      identityName = document.getElementById("identityName");
       identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
@@ -12493,7 +12502,7 @@ function CheckBackTab() {
         if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
-          const identityName = document.getElementById("identityName");
+          identityName = document.getElementById("identityName");
           identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
@@ -12617,7 +12626,7 @@ function CheckBackTab() {
         if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
-          const identityName = document.getElementById("identityName");
+          identityName = document.getElementById("identityName");
           identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
@@ -12930,7 +12939,7 @@ function CheckBackTab() {
         if (response.MyPulseIdentity && MyPulseIdentity !== response.MyPulseIdentity && !identityrunonce) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
-          const identityName = document.getElementById("identityName");
+          identityName = document.getElementById("identityName");
           identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
