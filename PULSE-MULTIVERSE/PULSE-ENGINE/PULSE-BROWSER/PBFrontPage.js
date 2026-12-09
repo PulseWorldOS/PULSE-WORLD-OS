@@ -7053,7 +7053,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   const authHeader = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
 
   // Build the exact AWS API URL with query parameters
-  const baseUrl = 'https://amazonaws.com';
+  const baseUrl = 'https://3te7vgg2h2.execute-api.us-east-1.amazonaws.com/prod/stats';
   const url = `${baseUrl}?publicKey=${publicKey}&days=${days}&offset=${offset}`;
 
   const response = await fetch(url, {
@@ -7071,6 +7071,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   const data = await response.json();
   console.log('Earnings:', data.earnings);
   console.log('Total Requests:', data.requestsTotal);
+  appendEarnerMessage(CompanionMessages, "🌐", `PulseBrowser's MellowEarner has Joined, Earnings Total: ${data.earnings}`);
   return data;
 }
 
