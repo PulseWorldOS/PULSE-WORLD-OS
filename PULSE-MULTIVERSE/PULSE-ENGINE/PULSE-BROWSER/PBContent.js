@@ -1759,8 +1759,12 @@ async function injectHUD() {
     return;
   }
   if (location.href.includes("neurolov")) {
+    const desktopOpt = document.querySelector('.opt[data-mode="desktop"]');
     const connectBtn = document.getElementById("connectBtn");
-    connectBtn.click();
+    if (desktopOpt) {
+      desktopOpt.click();
+      connectBtn.click();
+    }
     setTimeout(() => {
       const nodeName = "My-NeuroNode";
       console.log(`Node ${nodeName} is ready!`);
