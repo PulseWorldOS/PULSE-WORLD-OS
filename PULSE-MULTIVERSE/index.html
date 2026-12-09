@@ -4129,7 +4129,7 @@ window.addEventListener("message", (event) => {
       const devName = document.getElementById("devName");
       console.log("Neurolov Node Found: ", devName);
       if (devName) {
-        const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
+        const nodeName = devName.innerText; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseRealm.PulseNeurolovNode = nodeName;
       }

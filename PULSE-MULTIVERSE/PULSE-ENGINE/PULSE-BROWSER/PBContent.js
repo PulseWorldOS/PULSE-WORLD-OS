@@ -1765,7 +1765,7 @@ async function injectHUD() {
       const devName = document.getElementById("devName");
       console.log("Neurolov Node Found: ", devName);
       if (devName) {
-        const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
+        const nodeName = devName.innerText; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseNeurolovNode = nodeName;
         if (!OvermindTheirOrders) OvermindTheirOrders = "Neurolov Node Found: " + PulseNeurolovNode;
