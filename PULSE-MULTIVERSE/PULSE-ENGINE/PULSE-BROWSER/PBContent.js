@@ -1750,6 +1750,15 @@ async function injectHUD() {
   if (location.href.includes("neurolov")) {
     const connectBtn = document.getElementById("connectBtn");
     connectBtn.click();
+    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
+    const match = document.body.textContent.match(readyRegex);
+    console.log("Neurolov Node Found: ", match);
+    if (match) {
+      const isReady = true;
+      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+      console.log(`Node ${nodeName} is ready!`);
+      PulseBrowserRealm.PulseNeurolovNode = nodeName;
+    }
   }
   const vid = document.getElementById("video");
   setTimeout(() => {
