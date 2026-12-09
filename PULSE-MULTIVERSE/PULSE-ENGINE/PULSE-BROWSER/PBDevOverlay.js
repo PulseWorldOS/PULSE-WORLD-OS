@@ -144,6 +144,8 @@ function updatePerformance(realm) {
   if (lastNAV) lastNAVshort = lastNAV?.slice(0, 38);
   if (RealmOrigin.includes("neurolov")) {
     RealmOrigin = RealmOrigin.replace("neurolov", "pulseearner@neurolov");
+  } else if (RealmOrigin.includes("mellowtel")) {
+    RealmOrigin = RealmOrigin.replace("mellowtel", "pulseearner@mellowtel");
   }
 
   const lastPerf = perf.length > 0 ? perf[perf.length - 1] : null;
