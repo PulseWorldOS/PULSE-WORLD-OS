@@ -7049,8 +7049,18 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   const Earnings = data.earnings;
   earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
   console.log("Test Earnings:", Earnings);
-  if (Earnings) earnerminirate2panel.textContent = Earnings;
-  if (Earnings) appendEarnerMessage(CompanionMessages, "¢", `<-- Pulse's MellowEarner has Joined, Earnings: <font color="gold">${Earnings}</font> -->`);
+  // 1. Strip '$' and commas from both values before converting to numbers
+  const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+  const cleanCurrent = String(Earnings).replace(/[^0-9.-]+/g, "");
+  const OldEarnings = Number(cleanOld) || 0;
+  const CurrentEarnings = Number(cleanCurrent) || 0;
+  const NewEarnings = CurrentEarnings - OldEarnings;
+  if (Earnings) {
+    earnerminirate2panel.textContent = String(Earnings).includes("$") 
+      ? Earnings 
+      : `$${CurrentEarnings.toFixed(2)}`;
+  }
+  if (Earnings) appendEarnerMessage(CompanionMessages, "¢", `<-- Pulse's MellowEarner earned <font color="gold">+${NewEarnings}</font> -->`);
   return data;
 }
 
