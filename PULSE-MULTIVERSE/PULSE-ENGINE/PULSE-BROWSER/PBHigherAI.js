@@ -40,6 +40,7 @@ const checkpointer = new MemorySaver();
 
 let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
+let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
@@ -53,21 +54,21 @@ const pendingRpcs = new Map();
 
 function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
-  PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
+  PulseFrameD = PulseFrameD || document.getElementById("PulseBrowserOSFrame2");
 }
 
 function showDynamicEarnerFrames() {
   resolveDynamicPulseFrames();
-  if (PulseFrameC) {
-    PulseFrameC.style.opacity = "1";
-    PulseFrameC.style.zIndex = "11";
-    PulseFrameC.src = "https://neurolov.tech/app/";
+  if (PulseFrameD) {
+    PulseFrameD.style.opacity = "1";
+    PulseFrameD.style.zIndex = "11";
+    PulseFrameD.src = "https://mellowtel.com/dashboard";
   }
 }
 
-// setTimeout(() => {
-//   showDynamicEarnerFrames();
-// }, 15000);
+setTimeout(() => {
+  showDynamicEarnerFrames();
+}, 5000);
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
