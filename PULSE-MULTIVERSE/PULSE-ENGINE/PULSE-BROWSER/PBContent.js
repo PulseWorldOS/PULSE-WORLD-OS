@@ -1766,9 +1766,8 @@ async function injectHUD() {
       desktopOpt.click();
       connectBtn.click();
     }
-    setTimeout(() => {
+    setInterval(() => {
       const nodeName = "My-NeuroNode";
-      console.log(`Node ${nodeName} is ready!`);
       const ptsEl = document.getElementById('pPts');
       // Clean string ("10,683") and convert to a pure number (10683)
       const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
