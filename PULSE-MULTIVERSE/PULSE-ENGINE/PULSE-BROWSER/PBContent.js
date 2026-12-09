@@ -1762,7 +1762,7 @@ async function injectHUD() {
     const connectBtn = document.getElementById("connectBtn");
     connectBtn.click();
     setTimeout(() => {
-      const nodeName = "my-neuronode";
+      const nodeName = "My-NeuroNode";
       console.log(`Node ${nodeName} is ready!`);
       PulseNeurolovNode = nodeName;
       if (!OvermindTheirOrders) OvermindTheirOrders = PulseNeurolovNode;
