@@ -166,9 +166,8 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
     }
   },
   // Filter to only watch URLs matching your target domain/path
-  { urls: ["https://3te7vgg2h2.execute-api.us-east-1.amazonaws.com"] },
-  // Crucial: tells Chrome to pass the requestHeaders to your callback
-  ["requestHeaders"] 
+  { urls: ["https://amazonaws.com*"] },
+  ["requestHeaders", "extraHeaders"]
 );
 
 async function PulsesafeStorageSet(name, payload) {
