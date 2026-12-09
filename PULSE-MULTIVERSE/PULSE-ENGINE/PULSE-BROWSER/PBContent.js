@@ -3293,7 +3293,7 @@ async function PulseBrowserDomScan() {
   if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
   if (earnBatch) lastEarnBatch = earnBatch.innerHTML;
   // ⭐ NEW: Tiny HTML summary instead of full DOM
-  if (!PulseNeurolovNode) PulseNeurolovNode = "my-neuronode";
+  if (!PulseNeurolovNode) PulseNeurolovNode = "My-NeuroNode";
   const htmlSummary = clone.innerHTML.slice(0, 2500);
 
   const snapshot = {
