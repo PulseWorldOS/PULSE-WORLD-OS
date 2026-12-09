@@ -3208,7 +3208,7 @@ ${rawPrompt}
 function appendEarnerMessage(area, role, text) {
   const bubble = document.createElement("div");
   if (text.includes("...")) text = `<font color="gold">${text}</font>`;
-  if (text.includes("-->") && text.includes("<--")) text = `<font color="orange">${text}</font>`;
+  if ((text.includes("-->") && text.includes("<--")) && (!text.includes("*-->") && !text.includes("<--*"))) text = `<font color="orange">${text}</font>`;
   if (text.includes("*-->") && text.includes("<--*")) text = `<font color="green">${text}</font>`;
   if (text.includes("albert einstein") && text.includes("compound interest")) {
     bubble.style.fontSize = "9px";
