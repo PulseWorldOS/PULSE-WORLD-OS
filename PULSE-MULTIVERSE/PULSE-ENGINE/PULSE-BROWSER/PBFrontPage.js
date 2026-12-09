@@ -3,6 +3,7 @@ let PulseBrowserRealm = globalThis.PulseBrowserRealm ?? (globalThis.PulseBrowser
 let PulseIdentityRealm = globalThis.PulseIdentityRealm ?? (globalThis.PulseIdentityRealm = {});
 let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBankingRealm = {});
 let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
+let PulseNeurolovRealm = globalThis.PulseNeurolovRealm ?? (globalThis.PulseNeurolovRealm = {});
 let ActiveWebSocketsAIResponse = null;
 let SwarmTechLive = false;
 let LastHistory = null;
@@ -7158,7 +7159,7 @@ async function CheckEarnState() {
       const isReady = true;
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
-      earnerOverlay.innerHTML = `${nodeName} $ - 🌐 Engine Overlay`;
+      earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
 
     if (!EarnHidden) {
@@ -12092,6 +12093,7 @@ function CheckBackTab() {
       const isMoney = current.includes("pulseworld.money");
       const isBiz = current.includes("pulseworld.biz");
       const isSettings = current.includes("pulseworld.me");
+      const isNeurolov = current.includes("neurolov");
 
       if (isSettings) {
         // Ensure PulseBrowserRealm is a clean object
@@ -12132,6 +12134,21 @@ function CheckBackTab() {
           ...(PulseBankingRealm[realmKey] || {}),
           ...event.data.realm
         };
+      } else if (isNeurolov) {
+        // Ensure PulseBrowserRealm is a clean object
+        if (!PulseNeurolovRealm || PulseNeurolovRealm === globalThis) {
+          PulseNeurolovRealm = {};
+        }
+
+        const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+        // Merge the incoming data into the specific realm sub-object
+        PulseNeurolovRealm[realmKey] = {
+          ...(PulseNeurolovRealm[realmKey] || {}),
+          ...event.data.realm
+        };
+        const earnerOverlay = document.getElementById("earner-overlay");
+        earnerOverlay.innerHTML = `${PulseRealm.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
       }
 
       // Ensure PulseBrowserRealm is a clean object
@@ -12221,7 +12238,7 @@ function CheckBackTab() {
     }
 
     PulseFrameB = document.getElementById("PulseEarner3Frame");
-    if (!PulseFrameB?.src) return;
+    // if (!PulseFrameB?.src) return;
 
     try {
       frameUrl = new URL(PulseFrameB.src);
@@ -12247,6 +12264,33 @@ function CheckBackTab() {
      } catch (e) {
     }
 
+    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+    // if (!PulseFrameB?.src) return;
+
+    try {
+      frameUrl = new URL(PulseBrowserOSFrame.src);
+    } catch (e) {
+      console.warn("Invalid PulseBrowserOSFrame src:", PulseBrowserOSFrame?.src);
+      return;
+    }
+
+    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+
+    PulseNeurolovRealm ??= {};
+    targetRealm = PulseNeurolovRealm[realmKey] ??= {};
+    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+
+    try {
+      PulseBrowserOSFrame.contentWindow.postMessage(
+        {
+          type: "FILL_PULSE_REALM",
+          realm: targetRealm
+        },
+        frameUrl.origin
+      );
+     } catch (e) {
+    }
+
     // Clone DOM safely
     const clone = document.documentElement.cloneNode(true);
     ["audio", "iframe"].forEach(tag =>
@@ -12260,7 +12304,7 @@ function CheckBackTab() {
       const isReady = true;
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
-      earnerOverlay.innerHTML = `${nodeName} $ - 🌐 Engine Overlay`;
+      earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
     
     try {
