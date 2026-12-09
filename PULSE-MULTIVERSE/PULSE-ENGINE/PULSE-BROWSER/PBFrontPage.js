@@ -7050,7 +7050,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
   console.log("Test Earnings:", Earnings);
   if (Earnings) earnerminirate2panel.textContent = Earnings;
-  if (Earnings) appendEarnerMessage(CompanionMessages, "🌐", `<-- Pulse's MellowEarner has Joined, Earnings: <font color="gold">${Earnings}</font> -->`);
+  if (Earnings) appendEarnerMessage(CompanionMessages, "¢", `<-- Pulse's MellowEarner has Joined, Earnings: <font color="gold">${Earnings}</font> -->`);
   return data;
 }
 
