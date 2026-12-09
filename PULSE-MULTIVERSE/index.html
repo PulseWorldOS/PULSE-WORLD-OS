@@ -4126,14 +4126,20 @@ window.addEventListener("message", (event) => {
     PulseRealm.timestamp = Date.now();
 
     if (PulseRealm.originUrl.includes("neurolov")) {
-      const devName = document.getElementById("devName");
-      console.log("Neurolov Node Found: ", devName);
-      if (devName) {
-        const nodeName = devName.innerText; // e.g., "PULSE-ENGINE"
+      // innerText ignores <script> tags and only reads visible, rendered text
+      const visibleText = document.body.innerText;
+      const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/i;
+      const match = visibleText.match(readyRegex);
+
+      // Ensure it found a real node name and not a template variable name
+      if (match && match[1] !== "devName") {
+        const isReady = true;
+        const nodeName = match[1]; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseRealm.PulseNeurolovNode = nodeName;
       }
     }
+
 
     // 3. Mirror into globalThis.PulseBrowserRealm[realmKey] so local scripts use the exact same path
     const hostname = window.location.hostname;

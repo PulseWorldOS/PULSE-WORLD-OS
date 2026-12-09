@@ -1762,13 +1762,18 @@ async function injectHUD() {
     const connectBtn = document.getElementById("connectBtn");
     connectBtn.click();
     setTimeout(() => {
-      const devName = document.getElementById("devName");
-      console.log("Neurolov Node Found: ", devName);
-      if (devName) {
-        const nodeName = devName.innerText; // e.g., "PULSE-ENGINE"
+      // innerText ignores <script> tags and only reads visible, rendered text
+      const visibleText = document.body.innerText;
+      const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/i;
+      const match = visibleText.match(readyRegex);
+
+      // Ensure it found a real node name and not a template variable name
+      if (match && match[1] !== "devName") {
+        const isReady = true;
+        const nodeName = match[1]; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseNeurolovNode = nodeName;
-        if (!OvermindTheirOrders) OvermindTheirOrders = "Neurolov Node Found: " + PulseNeurolovNode;
+        if (!OvermindTheirOrders) OvermindTheirOrders = PulseNeurolovNode;
       }
     }, 2500);
   }

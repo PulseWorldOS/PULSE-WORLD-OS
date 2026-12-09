@@ -3994,7 +3994,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         aiPopupSize = msg.aiPopupSize;
       }
       if (msg.OvermindTheirOrders) {
-        PulseNeurolovNode = msg.OvermindTheirOrders.replace("Neurolov Node Found: ","").trim();
+        PulseNeurolovNode = msg.OvermindTheirOrders.trim();
       }
       sendResponse({ ok: true, OvermindOrders, HigherIntellect, HigherIntellectId, HigherIntellectPrompt, requestId, PulseNeurolovNode });
       HigherIntellect = null; // hand a reply over only once

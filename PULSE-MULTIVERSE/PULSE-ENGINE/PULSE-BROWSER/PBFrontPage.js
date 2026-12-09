@@ -7156,10 +7156,15 @@ async function CheckEarnState() {
   pbPulseEarn.onclick = async () => {
     resolveDynamicPulseFrames();
     const earnerOverlay = document.getElementById("earner-overlay");
-    const devName = document.getElementById("devName");
-    console.log("Neurolov Node Found: ", devName);
-    if (devName) {
-      const nodeName = devName.innerText; // e.g., "PULSE-ENGINE"
+    // innerText ignores <script> tags and only reads visible, rendered text
+    const visibleText = document.body.innerText;
+    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/i;
+    const match = visibleText.match(readyRegex);
+
+    // Ensure it found a real node name and not a template variable name
+    if (match && match[1] !== "devName") {
+      const isReady = true;
+      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
       earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
@@ -12299,10 +12304,15 @@ function CheckBackTab() {
       clone.querySelectorAll(tag).forEach(el => el.remove())
     );
 
-    const devName = document.getElementById("devName");
-    console.log("Neurolov Node Found: ", devName);
-    if (devName) {
-      const nodeName = devName.innerText; // e.g., "PULSE-ENGINE"
+    // innerText ignores <script> tags and only reads visible, rendered text
+    const visibleText = document.body.innerText;
+    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/i;
+    const match = visibleText.match(readyRegex);
+
+    // Ensure it found a real node name and not a template variable name
+    if (match && match[1] !== "devName") {
+      const isReady = true;
+      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
       earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
