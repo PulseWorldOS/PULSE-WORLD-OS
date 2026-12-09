@@ -7147,12 +7147,12 @@ async function CheckEarnState() {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
     if (NeuroHidden) {
       NeuroHidden = false;
-      PulseBrowserOSFrame.style.display = "none";
-      PulseBrowserOSFrame.style.opacity = "0";
-    } else {
-      NeuroHidden = true;
       PulseBrowserOSFrame.style.display = "block";
       PulseBrowserOSFrame.style.opacity = "1";
+    } else {
+      NeuroHidden = true;
+      PulseBrowserOSFrame.style.display = "none";
+      PulseBrowserOSFrame.style.opacity = "0";
     }
   };
 
