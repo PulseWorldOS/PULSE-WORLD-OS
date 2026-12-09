@@ -12155,7 +12155,7 @@ function CheckBackTab() {
           ...event.data.realm
         };
         const earnerOverlay = document.getElementById("earner-overlay");
-        earnerOverlay.innerHTML = `${PulseRealm.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
+        earnerOverlay.innerHTML = `${PulseNeurolovRealm.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
       }
 
       // Ensure PulseBrowserRealm is a clean object
