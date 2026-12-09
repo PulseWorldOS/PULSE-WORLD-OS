@@ -1749,7 +1749,7 @@ async function injectHUD() {
   }
   if (location.href.includes("neurolov")) {
     const devName = document.getElementById("devName");
-    devName.textContent = "PULSE-ENGINE";
+    devName.value = "PULSE-ENGINE";
     setTimeout(() => {
       const connectBtn = document.getElementById("connectBtn");
       connectBtn.click();
