@@ -1763,7 +1763,7 @@ async function injectHUD() {
     connectBtn.click();
     setTimeout(() => {
       const devName = document.getElementById("devName");
-      console.log("Neurolov Node Found: ", match);
+      console.log("Neurolov Node Found: ", devName);
       if (devName) {
         const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);

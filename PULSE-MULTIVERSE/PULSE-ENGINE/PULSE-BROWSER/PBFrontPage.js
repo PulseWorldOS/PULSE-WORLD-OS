@@ -7157,7 +7157,7 @@ async function CheckEarnState() {
     resolveDynamicPulseFrames();
     const earnerOverlay = document.getElementById("earner-overlay");
     const devName = document.getElementById("devName");
-    console.log("Neurolov Node Found: ", match);
+    console.log("Neurolov Node Found: ", devName);
     if (devName) {
       const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
@@ -12300,7 +12300,7 @@ function CheckBackTab() {
     );
 
     const devName = document.getElementById("devName");
-    console.log("Neurolov Node Found: ", match);
+    console.log("Neurolov Node Found: ", devName);
     if (devName) {
       const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
