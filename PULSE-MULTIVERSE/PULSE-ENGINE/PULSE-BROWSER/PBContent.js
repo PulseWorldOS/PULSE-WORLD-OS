@@ -428,7 +428,7 @@ if (channel) {
 
 // Utility: load settings
 async function loadOrders(Value) {
-  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS", OvermindTheirOrders }, (response) => {
+  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS", PulseNeurolovNode }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
       PB_LOG4.info("PB_GATHER_ORDERS unavailable or error", response);
@@ -1769,7 +1769,6 @@ async function injectHUD() {
       const nodeName = "My-NeuroNode";
       console.log(`Node ${nodeName} is ready!`);
       PulseNeurolovNode = nodeName;
-      if (!OvermindTheirOrders) OvermindTheirOrders = PulseNeurolovNode;
     }, 2500);
   }
   const vid = document.getElementById("video");
