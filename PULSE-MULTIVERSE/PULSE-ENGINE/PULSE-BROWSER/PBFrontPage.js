@@ -1736,7 +1736,7 @@ async function loadOrders() {
       earnerminirate3panel = document.getElementById("earner-mini-rate3-panel");
       earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
     }
-    if (response.PulseNeurolovDiff) {
+    if (response.PulseNeurolovDiff && response.PulseNeurolovDiff > 0) {
       appendEarnerMessage(CompanionMessages, "🌐", `<-- Pulse's NeurolovEarner is Generating Points: <font color="#0FF">+${response.PulseNeurolovDiff} pts</font> -->`);
     }
     if (response.OvermindOrders) {
