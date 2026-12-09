@@ -144,7 +144,7 @@ const PB_LOG4 = {
 };
 console.log("SiteOrigin before PIP: ", SiteOrigin);
 
-if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteHash.includes("Founders") || SiteHash.includes("Architects") || SiteHash.includes("Team") || SiteHash.includes("Players"))) {
+if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteName.includes("Founders") || SiteName.includes("Architects") || SiteName.includes("Team") || SiteName.includes("Players"))) {
   document.addEventListener("click", e => {
     const vid = e.target.closest("video");
     console.log("PIP Vid Required to PIP: ", vid);
