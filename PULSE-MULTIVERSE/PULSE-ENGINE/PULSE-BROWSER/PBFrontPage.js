@@ -7426,7 +7426,11 @@ async function pbRenderCacheList2() {
   predictionText = predictionText + ".";
   listEl.insertAdjacentHTML("beforeend", statsHTML);
   identityNameBiz = document.getElementById("identityNameBiz");
-  if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+  if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
+    identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+  } else {
+    identityNameBiz.textContent = "🧑 Fellow Multiversal Drifter";
+  }
   earnerminipanel = document.getElementById("earner-mini-panel");
   accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminipanel.textContent;
@@ -12315,8 +12319,11 @@ function CheckBackTab() {
       }
 
       identityNameBiz = document.getElementById("identityNameBiz");
-      if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
-
+      if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
+        identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+      } else {
+        identityNameBiz.textContent = "🧑 Fellow Multiversal Drifter";
+      }
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
         PulseBrowserRealm[realmKey]
@@ -12464,7 +12471,11 @@ function CheckBackTab() {
     }
 
     identityNameBiz = document.getElementById("identityNameBiz");
-    if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+    if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
+      identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+    } else {
+      identityNameBiz.textContent = "🧑 Fellow Multiversal Drifter";
+    }  
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
