@@ -12442,7 +12442,7 @@ document.addEventListener("PulseDocumentChanged", () => {
     }
   })();
 </script>
-<script src="https://scheduler.distributed.computer/dcp-client/dcp-client.js"></script>
+<script src="./PulseNodes.js"></script>
 <script type="module">
   const id = await new dcp.wallet.Keystore(null,''); // generates random id
   await dcp.identity.set(id);
