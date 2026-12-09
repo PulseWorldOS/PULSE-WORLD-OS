@@ -6,6 +6,7 @@
 const SiteName = location.href;
 const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
+let PulseNeurolovNode = null;
 let _pbHudRetryArmed = false;
 let _pbHudLifecycleWired = false;
 let _pbInstantRestoreMs = null;
@@ -1758,9 +1759,10 @@ async function injectHUD() {
         const isReady = true;
         const nodeName = match[1]; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
-        PulseBrowserRealm.PulseNeurolovNode = nodeName;
+        PulseNeurolovNode = nodeName;
+        OvermindTheirOrders = PulseNeurolovNode;
       }
-    }, 4000);
+    }, 2500);
   }
   const vid = document.getElementById("video");
   setTimeout(() => {
@@ -3284,7 +3286,7 @@ async function PulseBrowserDomScan() {
   if (identitySQL && identitySQL.textContent.length > 0 && identitySQL.textContent.includes("pulseworld.biz")) MyPulseBusiness = JSON.parse(identitySQL.textContent);
   if (earnBatch) lastEarnBatch = earnBatch.innerHTML;
   // ⭐ NEW: Tiny HTML summary instead of full DOM
-  
+  if (!PulseNeurolovNode) PulseNeurolovNode = "my-neuronode";
   const htmlSummary = clone.innerHTML.slice(0, 2500);
 
   const snapshot = {
@@ -3306,7 +3308,8 @@ async function PulseBrowserDomScan() {
     assumedValue: tabValue,
     earnBatch: lastEarnBatch,
     tabMemory: OurLocalMemoryLayerMB,
-    MyPulseIdentity
+    MyPulseIdentity,
+    PulseNeurolovNode
   };
 
   console.log("Ghost Echo Initiated (Safe Mode): ", snapshot);
