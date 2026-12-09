@@ -7156,12 +7156,10 @@ async function CheckEarnState() {
   pbPulseEarn.onclick = async () => {
     resolveDynamicPulseFrames();
     const earnerOverlay = document.getElementById("earner-overlay");
-    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
-    const match = document.body.textContent.match(readyRegex);
+    const devName = document.getElementById("devName");
     console.log("Neurolov Node Found: ", match);
-    if (match) {
-      const isReady = true;
-      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+    if (devName) {
+      const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
       earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
@@ -12301,12 +12299,10 @@ function CheckBackTab() {
       clone.querySelectorAll(tag).forEach(el => el.remove())
     );
 
-    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
-    const match = clone.textContent.match(readyRegex);
+    const devName = document.getElementById("devName");
     console.log("Neurolov Node Found: ", match);
-    if (match) {
-      const isReady = true;
-      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+    if (devName) {
+      const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
       earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }

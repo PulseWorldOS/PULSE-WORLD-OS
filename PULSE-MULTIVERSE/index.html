@@ -4126,12 +4126,10 @@ window.addEventListener("message", (event) => {
     PulseRealm.timestamp = Date.now();
 
     if (PulseRealm.originUrl.includes("neurolov")) {
-      const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
-      const match = document.body.textContent.match(readyRegex);
+      const devName = document.getElementById("devName");
       console.log("Neurolov Node Found: ", match);
-      if (match) {
-        const isReady = true;
-        const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+      if (devName) {
+        const nodeName = devName.textContent; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseRealm.PulseNeurolovNode = nodeName;
       }
