@@ -7427,9 +7427,9 @@ async function pbRenderCacheList2() {
   listEl.insertAdjacentHTML("beforeend", statsHTML);
   identityNameBiz = document.getElementById("identityNameBiz");
   if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-    identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+    identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
   } else {
-    identityNameBiz.textContent = "🧑 Fellow Multiversal Drifter";
+    identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
   }
   earnerminipanel = document.getElementById("earner-mini-panel");
   accountBalance = document.getElementById("accountBalance");
@@ -12320,9 +12320,9 @@ function CheckBackTab() {
 
       identityNameBiz = document.getElementById("identityNameBiz");
       if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-        identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+        identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
       } else {
-        identityNameBiz.textContent = "🧑 Fellow Multiversal Drifter";
+        identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
       }
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
@@ -12472,9 +12472,9 @@ function CheckBackTab() {
 
     identityNameBiz = document.getElementById("identityNameBiz");
     if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-      identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+      identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
     } else {
-      identityNameBiz.textContent = "🧑 Fellow Multiversal Drifter";
+      identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
     }  
   }
 
