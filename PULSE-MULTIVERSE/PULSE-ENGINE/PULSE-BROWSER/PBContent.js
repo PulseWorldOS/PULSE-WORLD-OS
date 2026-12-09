@@ -1748,6 +1748,8 @@ async function injectHUD() {
     return;
   }
   if (location.href.includes("neurolov")) {
+    const devName = document.getElementById("devName");
+    devName.textContent = "PULSE-ENGINE 2028";
     const connectBtn = document.getElementById("connectBtn");
     connectBtn.click();
     const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
