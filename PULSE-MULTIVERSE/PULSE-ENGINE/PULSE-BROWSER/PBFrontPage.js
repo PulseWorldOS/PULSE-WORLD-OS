@@ -7072,9 +7072,9 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   console.log('Earnings:', data.earnings);
   console.log('Total Requests:', data.requestsTotal);
   const Earnings = data.earnings;
-  accountBalance = document.getElementById("accountBalance");
+  earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
   console.log("Test Earnings:", Earnings);
-  if (Earnings) accountBalance.textContent = Earnings;
+  if (Earnings) earnerminirate2panel.textContent = Earnings;
   if (Earnings) appendEarnerMessage(CompanionMessages, "🌐", `<-- Pulse's MellowEarner has Joined, Earnings: <font color="gold">${Earnings}</font> -->`);
   return data;
 }
