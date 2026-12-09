@@ -1749,57 +1749,26 @@ async function injectHUD() {
   }
   if (location.href.includes("neurolov")) {
     const devName = document.getElementById("devName");
-    if (devName) {
-      devName.focus();
-      // Check if it's a standard <input>/<textarea> or a contenteditable <div>
-      if ("value" in devName && (devName.tagName === "INPUT" || devName.tagName === "TEXTAREA")) {
-        const lastValue = devName.value;
-        const nativeSetter = Object.getOwnPropertyDescriptor(
-          window.HTMLInputElement.prototype,
-          "value"
-        )?.set;
-        if (nativeSetter) {
-          nativeSetter.call(devName, "PULSE-ENGINE");
-        } else {
-          devName.value = "PULSE-ENGINE";
-        }
-        // Reset React's internal tracker if the page uses React
-        const tracker = devName._valueTracker;
-        if (tracker) {
-          tracker.setValue(lastValue);
-        }
-      } else {
-        // Handle contenteditable <div>
-        devName.textContent = "PULSE-ENGINE";
-      }
-      // Dispatch full event sequence
-      devName.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, data: "PULSE-ENGINE", inputType: "insertText" }));
-      devName.dispatchEvent(new InputEvent("input", { bubbles: true, data: "PULSE-ENGINE", inputType: "insertText" }));
-      devName.dispatchEvent(new Event("change", { bubbles: true }));
-      devName.blur();
-    }
-
-    setTimeout(() => {
-      const connectBtn = document.getElementById("connectBtn");
-      if (connectBtn) {
-        connectBtn.click();
-      }
-      // Poll every 500ms after clicking instead of checking instantaneously
-      const checkInterval = setInterval(() => {
-        const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/i;
-        const match = document.body.textContent.match(readyRegex);
-        if (match) {
-          clearInterval(checkInterval);
-          const nodeName = match[1];
-          console.log(`Node ${nodeName} is ready!`);
-          if (typeof PulseBrowserRealm !== "undefined") {
+    devName.textContent = "PULSE-ENGINE";
+    // 3. Wait for the browser to render the visual update
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          const connectBtn = document.getElementById("connectBtn");
+          connectBtn.click();
+          const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
+          const match = document.body.textContent.match(readyRegex);
+          console.log("Neurolov Node Found: ", match);
+          if (match) {
+            const isReady = true;
+            const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+            console.log(`Node ${nodeName} is ready!`);
             PulseBrowserRealm.PulseNeurolovNode = nodeName;
           }
-        }
-      }, 500);
-    }, 1000);
+        }, 1000);
+      });
+    });
   }
-
   const vid = document.getElementById("video");
   setTimeout(() => {
     fadeHUD(vid);
