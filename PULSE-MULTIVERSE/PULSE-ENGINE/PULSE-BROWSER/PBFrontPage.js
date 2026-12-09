@@ -7016,6 +7016,71 @@ function hideDynamicEarnerFrames() {
   });
 }
 
+// async function getMellowtelStats(publicKey, rawAuthHeader, days = 30, offset = 0) {
+//   // Ensure the Authorization header starts with "Bearer " cleanly
+//   const authHeader = rawAuthHeader.startsWith('Bearer ') 
+//     ? rawAuthHeader 
+//     : `Bearer ${rawAuthHeader}`;
+
+//   const url = new URL('https://amazonaws.com');
+//   url.searchParams.append('publicKey', publicKey);
+//   url.searchParams.append('days', days);
+//   url.searchParams.append('offset', offset);
+
+//   const response = await fetch(url.toString(), {
+//     method: 'GET',
+//     headers: {
+//       'Authorization': authHeader,
+//       'Accept': 'application/json'
+//     }
+//   });
+
+//   if (response.status === 401) {
+//     throw new Error('Cognito ID token expired (tokens expire after 1 hour).');
+//   }
+
+//   if (!response.ok) {
+//     throw new Error(`HTTP error! Status: ${response.status}`);
+//   }
+
+//   const data = await response.json();
+//   console.log(`Total Earnings: ${data.earnings}`);
+//   console.log(`Total Requests: ${data.requestsTotal}`);
+//   return data;
+// }
+async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
+  // Automatically adds "Bearer " if you didn't include it
+  const authHeader = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
+
+  // Build the exact AWS API URL with query parameters
+  const baseUrl = 'https://amazonaws.com';
+  const url = `${baseUrl}?publicKey=${publicKey}&days=${days}&offset=${offset}`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Authorization': authHeader,
+      'Accept': 'application/json'
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error(`Request failed with status: ${response.status}`);
+  }
+
+  const data = await response.json();
+  console.log('Earnings:', data.earnings);
+  console.log('Total Requests:', data.requestsTotal);
+  return data;
+}
+
+// --- HOW TO CALL IT ---
+const myPublicKey = "nfAdgAEi3P";
+const myBearerToken = "Bearer eyJraWQiOiJBYlJEYVdmL0xBWUV2Q3hKakZlNzZ4eEJEQUk4M1pSZlY3bDFuT1czcVhjPSIsImFsZyI6IlJTMjU2In0..."; // Paste your full Bearer string here
+
+getMellowtelStats(myPublicKey, myBearerToken);
+
+
 async function CheckEarnState() {
   const Vis = await chrome.storage.local.get(["EarningInVisible"]);
   EarnHidden = Vis.EarningInVisible ?? false;
