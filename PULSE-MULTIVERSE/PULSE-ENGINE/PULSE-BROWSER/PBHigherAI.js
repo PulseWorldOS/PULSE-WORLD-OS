@@ -7,7 +7,6 @@
 //  - Hosts LangGraph + DeepAgents swarm orchestrator with stateful virtual files
 //    (StateBackend), persistent swarm tasks, and parallel multi-model crew tools
 // ============================================================================
-import "./MellowEarner.js";
 import {
   BaseChatModel,
   AIMessage,
@@ -52,19 +51,21 @@ let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 
-const Mellowtel = globalThis.Mellowtel;
+// import "./MellowEarner.js";
 
-const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
-  integrationId: "intgr-CxPYRSJjKe",
-  disableLogs: false
-});
+// const Mellowtel = globalThis.Mellowtel;
 
-(async () => {
-  try {
-    await PulseMellowEarner.initContentScript();
-    await PulseMellowEarner.StartAsync();
-  } catch {}
-})();
+// const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+//   integrationId: "intgr-CxPYRSJjKe",
+//   disableLogs: false
+// });
+
+// (async () => {
+//   try {
+//     await PulseMellowEarner.initContentScript();
+//     await PulseMellowEarner.StartAsync();
+//   } catch {}
+// })();
 
 
 
