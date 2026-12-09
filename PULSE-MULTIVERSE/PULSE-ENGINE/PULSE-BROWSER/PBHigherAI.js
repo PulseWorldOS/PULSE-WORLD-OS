@@ -31,7 +31,6 @@ import {
   makeGpuSignature,
 } from "./PBHigherModels.js";
 
-import "./MellowEarner.js";
 
 const Mellowtel = globalThis.Mellowtel;
 
