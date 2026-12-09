@@ -5929,7 +5929,8 @@ if (CompanionConsoleSend) {
             (Number(OurassumedValue) || 0) + (cleanValue || 0);
           earnerminipanel.textContent = currency(OurassumedValue);
           accountBalance.textContent = earnerminipanel.textContent;
-          accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+          accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
           // Calculate elapsed time in days (86,400,000 ms in one day)
           const msPerDay = 1000 * 60 * 60 * 24;
           const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -7414,6 +7415,7 @@ async function pbRenderCacheList2() {
   earnerminipanel = document.getElementById("earner-mini-panel");
   accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminipanel.textContent;
+  accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
   // ⭐ Sort: current cache first, then by entry count
   caches.sort((a, b) => {
@@ -8448,7 +8450,8 @@ setInterval(async () => {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance.textContent = earnerminipanel.textContent;
-    accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+    accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -8565,7 +8568,8 @@ setInterval(async () => {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance.textContent = earnerminipanel.textContent;
-    accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+    accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -8661,7 +8665,8 @@ async function pulseNotify(title, body) {
         OurassumedValue = response.WeassumedValue;
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance.textContent = earnerminipanel.textContent;
-        accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+        accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -10450,7 +10455,8 @@ async function updateModuleIcons(settings, browser) {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance.textContent = earnerminipanel.textContent;
-    accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+    accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -12106,12 +12112,14 @@ setInterval(async () => {
     earnerminipanel = document.getElementById("earner-mini-panel");
     if (earnerminipanel.textContent === "$0.000" || !earnerminipanel) document.title = "PulseBrowser OS [Console]";
     accountBalance.textContent = earnerminipanel.textContent;
-    accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+    accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     setInterval(() => {
       earnerminipanel = document.getElementById("earner-mini-panel");
       if (earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
       accountBalance.textContent = earnerminipanel.textContent;
-      accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+      accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     }, 3000);
   }
   CheckBackTab();
@@ -12285,6 +12293,9 @@ function CheckBackTab() {
         });
       }
 
+      identityNameBiz = document.getElementById("identityNameBiz");
+      if (PulseBrowserRealm) identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
         PulseBrowserRealm[realmKey]
@@ -12430,6 +12441,9 @@ function CheckBackTab() {
       );
      } catch (e) {
     }
+
+    identityNameBiz = document.getElementById("identityNameBiz");
+    if (PulseBrowserRealm) identityNameBiz.textContent = "🧑 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
@@ -12548,7 +12562,8 @@ function CheckBackTab() {
         console.log("All Assumed Value:", ALLassumedValue);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance.textContent = earnerminipanel.textContent;
-        accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+        accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -12673,7 +12688,8 @@ function CheckBackTab() {
         console.log("All Assumed Value:", ALLassumedValue);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance.textContent = earnerminipanel.textContent;
-        accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+        accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
@@ -12986,7 +13002,8 @@ function CheckBackTab() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance.textContent = earnerminipanel.textContent;
-        accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+        accountBalanceBiz = document.getElementById("accountBalanceBiz");
+  accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
