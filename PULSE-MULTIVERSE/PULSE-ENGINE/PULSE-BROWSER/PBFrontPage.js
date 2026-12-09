@@ -7071,7 +7071,8 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   const data = await response.json();
   console.log('Earnings:', data.earnings);
   console.log('Total Requests:', data.requestsTotal);
-  appendEarnerMessage(CompanionMessages, "🌐", `<-- Pulse's MellowEarner has Joined, Earnings: <font color="gold">${data.earnings}</font> -->`);
+  const Earnings = data.earnings;
+  if (Earnings) appendEarnerMessage(CompanionMessages, "🌐", `<-- Pulse's MellowEarner has Joined, Earnings: <font color="gold">${data.earnings}</font> -->`);
   return data;
 }
 
