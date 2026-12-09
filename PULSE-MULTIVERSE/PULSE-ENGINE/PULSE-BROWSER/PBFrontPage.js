@@ -554,6 +554,7 @@ let socialMode = "Internal";
 let OvermindOrders = null;
 let OvermindMyOrders = null;
 let EarnHidden = false;
+let NeuroHidden = true;
 let StreamHidden = false;
 let RunningAI = false;
 let EarnDetailsHidden = false;
@@ -5168,8 +5169,6 @@ document.addEventListener("click", (e) => {
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   if (PulseFrame2 && !MinimizeStream) PulseFrame2.style.display = "none";
   PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-  const WLT = e.target.closest("[earner-mini-wallet-panel]");
-  if (PulseBrowserOSFrame && !WLT) PulseBrowserOSFrame.style.display = "none";
   displayStyle = false;
   if (PulseFrame2 && MinimizeStream) {
     // 3. Define the Escape handler and remove it once triggered
@@ -7142,10 +7141,19 @@ async function CheckEarnState() {
     };
   }
 
+  PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+
   earnerwalletpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-    PulseBrowserOSFrame.style.display = "block";
-    PulseBrowserOSFrame.style.opacity = "1";
+    if (!NeuroHidden) {
+      NeuroHidden = true;
+      PulseBrowserOSFrame.style.display = "block";
+      PulseBrowserOSFrame.style.opacity = "1";
+    } else {
+      NeuroHidden = false;
+      PulseBrowserOSFrame.style.display = "none";
+      PulseBrowserOSFrame.style.opacity = "0";
+    }
   };
 
   pbPulseEarn.onclick = async () => {
