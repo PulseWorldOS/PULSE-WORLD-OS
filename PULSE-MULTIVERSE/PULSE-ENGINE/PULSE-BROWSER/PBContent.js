@@ -1747,6 +1747,10 @@ async function injectHUD() {
     }, 50);
     return;
   }
+  if (location.href.includes("neurolov")) {
+    const connectBtn = document.getElementById("connectBtn");
+    connectBtn.click();
+  }
   const vid = document.getElementById("video");
   setTimeout(() => {
     fadeHUD(vid);
