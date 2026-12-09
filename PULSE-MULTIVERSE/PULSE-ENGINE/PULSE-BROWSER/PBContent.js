@@ -1748,30 +1748,17 @@ async function injectHUD() {
     return;
   }
   if (location.href.includes("neurolov")) {
-    const devName = document.getElementById("devName");
-    devName.innerText = "PULSE-ENGINE";
-    // 3. Wait for the browser to render the visual update
-    requestAnimationFrame(() => {
-      const devName = document.getElementById("devName");
-      devName.innerText = "PULSE-ENGINE";
-      requestAnimationFrame(() => {
-        const devName = document.getElementById("devName");
-        devName.innerText = "PULSE-ENGINE";
-        setTimeout(() => {
-          const connectBtn = document.getElementById("connectBtn");
-          connectBtn.click();
-          const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
-          const match = document.body.textContent.match(readyRegex);
-          console.log("Neurolov Node Found: ", match);
-          if (match) {
-            const isReady = true;
-            const nodeName = match[1]; // e.g., "PULSE-ENGINE"
-            console.log(`Node ${nodeName} is ready!`);
-            PulseBrowserRealm.PulseNeurolovNode = nodeName;
-          }
-        }, 1000);
-      });
-    });
+    const connectBtn = document.getElementById("connectBtn");
+    connectBtn.click();
+    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
+    const match = document.body.textContent.match(readyRegex);
+    console.log("Neurolov Node Found: ", match);
+    if (match) {
+      const isReady = true;
+      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+      console.log(`Node ${nodeName} is ready!`);
+      PulseBrowserRealm.PulseNeurolovNode = nodeName;
+    }
   }
   const vid = document.getElementById("video");
   setTimeout(() => {
