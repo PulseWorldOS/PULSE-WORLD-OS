@@ -1760,7 +1760,7 @@ async function injectHUD() {
         const nodeName = match[1]; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseNeurolovNode = nodeName;
-        OvermindTheirOrders = PulseNeurolovNode;
+        OvermindTheirOrders = "Neurolov Node Found: " + PulseNeurolovNode;
       }
     }, 2500);
   }
