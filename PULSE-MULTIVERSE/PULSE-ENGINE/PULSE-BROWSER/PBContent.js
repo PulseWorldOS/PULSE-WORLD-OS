@@ -1750,17 +1750,19 @@ async function injectHUD() {
   if (location.href.includes("neurolov")) {
     const devName = document.getElementById("devName");
     devName.textContent = "PULSE-ENGINE 2028";
-    const connectBtn = document.getElementById("connectBtn");
-    connectBtn.click();
-    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
-    const match = document.body.textContent.match(readyRegex);
-    console.log("Neurolov Node Found: ", match);
-    if (match) {
-      const isReady = true;
-      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
-      console.log(`Node ${nodeName} is ready!`);
-      PulseBrowserRealm.PulseNeurolovNode = nodeName;
-    }
+    setTimeout(() => {
+      const connectBtn = document.getElementById("connectBtn");
+      connectBtn.click();
+      const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
+      const match = document.body.textContent.match(readyRegex);
+      console.log("Neurolov Node Found: ", match);
+      if (match) {
+        const isReady = true;
+        const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+        console.log(`Node ${nodeName} is ready!`);
+        PulseBrowserRealm.PulseNeurolovNode = nodeName;
+      }
+    }, 1000);
   }
   const vid = document.getElementById("video");
   setTimeout(() => {
