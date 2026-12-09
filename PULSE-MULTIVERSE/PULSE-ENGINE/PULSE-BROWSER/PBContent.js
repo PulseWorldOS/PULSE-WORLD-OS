@@ -1749,7 +1749,19 @@ async function injectHUD() {
   }
   if (location.href.includes("neurolov")) {
     const devName = document.getElementById("devName");
-    devName.value = "PULSE-ENGINE";
+    if (devName) {
+      // 1. Use the native value setter to bypass framework overrides
+      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        "value"
+      ).set;
+      nativeInputValueSetter.call(devName, "PULSE-ENGINE");
+
+      // 2. Dispatch events so the app's state updates
+      devName.dispatchEvent(new Event("input", { bubbles: true }));
+      devName.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
     setTimeout(() => {
       const connectBtn = document.getElementById("connectBtn");
       connectBtn.click();
