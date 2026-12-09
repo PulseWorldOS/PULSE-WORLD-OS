@@ -50,6 +50,8 @@ let gpuMsg = null;
 let gpuDescription = null;
 let predictionText = "Running Stable";
 let pulseIdentityLink = "https://www.pulseworld.net?Impulse=PulseWorldInventory";
+let pulseBusinessLink = "https://www.pulseworld.biz?Impulse=PulseWorldInventory";
+let pulseInventoryLink = "https://www.pulseworld.me?Impulse=PulseWorldInventory";
 let pulseBankLink = "https://www.pulseworld.net?Impulse=PulseWorldRewards";
 let pulseVaultLink = "https://www.pulseworld.net?Impulse=PulseWorldVault";
 let pulseEngineLink = "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK";
@@ -7617,6 +7619,19 @@ async function pbRenderCacheList2() {
     identityName.onclick = async () => {
       openNamedTab("PulseIdentity", pulseIdentityLink);
       await PBUniversalBoost.warmOrigin(pulseIdentityLink);
+    };
+  }
+  identityNameBiz = document.getElementById("identityNameBiz");
+  if (identityNameBiz) {
+    identityNameBiz = document.getElementById("identityNameBiz");
+    if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
+      identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
+    } else {
+      identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+    }
+    identityNameBiz.onclick = async () => {
+      openNamedTab("PulseBusiness", pulseBusinessLink);
+      await PBUniversalBoost.warmOrigin(pulseBusinessLink);
     };
   }
   StorageRunning = false;
