@@ -3022,7 +3022,9 @@ async function runLocalAI() {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        const mellowBalance = Number(accountBalanceBiz.textContent.replace(/[^0-9.-]+/g, ""));
+        const dailyRate = elapsedDays > 0 ? (mellowBalance / elapsedDays) : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
