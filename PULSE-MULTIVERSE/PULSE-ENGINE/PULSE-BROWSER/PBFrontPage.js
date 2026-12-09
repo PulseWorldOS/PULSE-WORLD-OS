@@ -1545,7 +1545,7 @@ if (!online) {
   earnerminipanel = document.getElementById("earner-mini-panel");
   if (earnerminipanel && (earnerminipanel.textContent === "$0.000" || !earnerminipanel)) document.title = "PulseBrowser OS [Console]";
   accountBalance.textContent = earnerminipanel.textContent;
-
+  
   setInterval(() => {
     chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP }, (response) => {
       if (chrome.runtime.lastError) return;
@@ -7150,6 +7150,17 @@ async function CheckEarnState() {
 
   pbPulseEarn.onclick = async () => {
     resolveDynamicPulseFrames();
+    const earnerOverlay = document.getElementById("earner-overlay");
+    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
+    const match = document.body.textContent.match(readyRegex);
+
+    if (match) {
+      const isReady = true;
+      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+      console.log(`Node ${nodeName} is ready!`);
+      earnerOverlay.innerHTML = `${nodeName} $ - 🌐 Engine Overlay`;
+    }
+
     if (!EarnHidden) {
       EarnHidden = true;
       hideDynamicEarnerFrames();
@@ -12156,6 +12167,7 @@ function CheckBackTab() {
   });
 
   function FillRealms() {
+    const earnerOverlay = document.getElementById("earner-overlay");
     PulseFrame = document.getElementById("PulseEarnerFrame");
     let frameUrl;
     try {
@@ -12240,6 +12252,16 @@ function CheckBackTab() {
     ["audio", "iframe"].forEach(tag =>
       clone.querySelectorAll(tag).forEach(el => el.remove())
     );
+
+    const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/;
+    const match = clone.textContent.match(readyRegex);
+
+    if (match) {
+      const isReady = true;
+      const nodeName = match[1]; // e.g., "PULSE-ENGINE"
+      console.log(`Node ${nodeName} is ready!`);
+      earnerOverlay.innerHTML = `${nodeName} $ - 🌐 Engine Overlay`;
+    }
     
     try {
       // 4. Send the safely cloned domain slice back to the exact extension that asked
@@ -12260,13 +12282,6 @@ function CheckBackTab() {
       FillRealms();
     });
   }
-
-  // // 3. Send the matching realm slice once the iframe finishes loading
-  // if (PulseFrameB) {
-  //   PulseFrameB.addEventListener("load", () => {
-  //     FillRealms();
-  //   });
-  // }
 
   function sendToSW(msg) {
     try {
