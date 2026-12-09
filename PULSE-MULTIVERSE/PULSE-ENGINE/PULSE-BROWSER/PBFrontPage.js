@@ -7145,14 +7145,14 @@ async function CheckEarnState() {
 
   earnerwalletpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-    if (!NeuroHidden) {
-      NeuroHidden = true;
-      PulseBrowserOSFrame.style.display = "block";
-      PulseBrowserOSFrame.style.opacity = "1";
-    } else {
+    if (NeuroHidden) {
       NeuroHidden = false;
       PulseBrowserOSFrame.style.display = "none";
       PulseBrowserOSFrame.style.opacity = "0";
+    } else {
+      NeuroHidden = true;
+      PulseBrowserOSFrame.style.display = "block";
+      PulseBrowserOSFrame.style.opacity = "1";
     }
   };
 
@@ -7197,11 +7197,6 @@ async function CheckEarnState() {
         pbPulseEarn.play();
       }, 1000);
     } else {
-      setTimeout(() => {
-        PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-        PulseBrowserOSFrame.style.display = "block";
-        PulseBrowserOSFrame.style.opacity = "1";
-      }, 7000);
       securityinnerpanel = document.getElementById("security-inner-panel");
       if (securityinnerpanel) {
         securityinnerpanel.style.opacity = "0";
