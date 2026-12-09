@@ -7022,11 +7022,6 @@ async function CheckEarnState() {
   EarnHidden = Vis.EarningInVisible ?? false;
   console.log("Earn State:", EarnHidden);
   if (!EarnHidden) {
-    setTimeout(() => {
-      PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-      PulseBrowserOSFrame.style.display = "block";
-      PulseBrowserOSFrame.style.opacity = "1";
-    }, 10000);
     securityinnerpanel = document.getElementById("security-inner-panel");
     if (securityinnerpanel) {
       securityinnerpanel.style.opacity = "0";
