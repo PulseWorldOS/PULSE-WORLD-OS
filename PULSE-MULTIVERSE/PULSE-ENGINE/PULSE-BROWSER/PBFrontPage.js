@@ -10712,7 +10712,7 @@ async function AdBlockerOn() {
 async function setTheStage() {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseBrowserSettings = await getSettings();
-  
+  runRequest();
   const PB_HOMES = [
     "https://www.pulseworld.me",
     "https://www.pulseworld.money",
