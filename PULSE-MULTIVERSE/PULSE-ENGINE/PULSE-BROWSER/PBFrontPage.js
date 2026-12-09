@@ -12339,6 +12339,8 @@ function CheckBackTab() {
       } else {
         identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
       }
+      if (!MyPulseBusiness) MyPulseBusiness = PulseBrowserRealm.PulseBusiness;
+      PulsesafeStorageSet({ MyPulseBusiness });
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
         PulseBrowserRealm[realmKey]
@@ -12491,6 +12493,8 @@ function CheckBackTab() {
     } else {
       identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
     }  
+    if (!MyPulseBusiness) MyPulseBusiness = PulseBrowserRealm.PulseBusiness;
+    PulsesafeStorageSet({ MyPulseBusiness });
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
