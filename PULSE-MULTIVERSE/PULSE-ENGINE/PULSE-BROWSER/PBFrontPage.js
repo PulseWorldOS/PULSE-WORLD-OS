@@ -8463,7 +8463,7 @@ setInterval(async () => {
     }
   });
   setInterval(flickerOrigins, 1500); // every 1.5s
-  runRequest();
+
   console.log("💓 GPU Heartbeat: 🧠 AI Overmind Prime - GPU Device Approved!");
   chrome.runtime.sendMessage({ type: "PB_COMPANION_CHECK", pulseTabs, CompanionDeprivation }, (response) => {
     if (chrome.runtime.lastError) return;
