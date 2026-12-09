@@ -1774,7 +1774,7 @@ async function injectHUD() {
       console.log(points); // 10683
       PulseNeurolovPts = points;
       PulseNeurolovNode = nodeName;
-    }, 2500);
+    }, 45000);
   }
   const vid = document.getElementById("video");
   setTimeout(() => {
