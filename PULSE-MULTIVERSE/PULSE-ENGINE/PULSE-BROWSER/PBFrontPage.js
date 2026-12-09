@@ -7533,8 +7533,6 @@ async function pbRenderCacheList2() {
     let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
     const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
     TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
-    identityNameBiz = document.getElementById("identityNameBiz");
-    identityNameBiz.textContent = "🧑 " + PulseBusinessRealm.PulseIdentity.PulseUser ?? "🧑 Fellow Multiversal Drifter";
 
     if (isNaN(TotalCacheUsedMB)) {
         TotalCacheUsedMB = "Compiling..";
@@ -12270,6 +12268,9 @@ function CheckBackTab() {
         });
       }
 
+      identityNameBiz = document.getElementById("identityNameBiz");
+      if (PulseBusinessRealm) identityNameBiz.textContent = "🧑 " + PulseBusinessRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
         PulseBrowserRealm[realmKey]
@@ -12415,6 +12416,9 @@ function CheckBackTab() {
       );
      } catch (e) {
     }
+
+    identityNameBiz = document.getElementById("identityNameBiz");
+    if (PulseBusinessRealm) identityNameBiz.textContent = "🧑 " + PulseBusinessRealm.PulseBusiness.PulseUser ?? "🧑 Fellow Multiversal Drifter";
   }
 
   // 3. Send the matching realm slice once the iframe finishes loading
