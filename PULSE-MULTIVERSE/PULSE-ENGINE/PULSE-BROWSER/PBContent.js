@@ -7,6 +7,7 @@ const SiteName = location.href;
 const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
 let PulseNeurolovNode = null;
+let PulseNeurolovPts = 0;
 let _pbHudRetryArmed = false;
 let _pbHudLifecycleWired = false;
 let _pbInstantRestoreMs = null;
@@ -428,7 +429,7 @@ if (channel) {
 
 // Utility: load settings
 async function loadOrders(Value) {
-  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS", PulseNeurolovNode }, (response) => {
+  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS", PulseNeurolovNode, PulseNeurolovPts }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
       PB_LOG4.info("PB_GATHER_ORDERS unavailable or error", response);
@@ -1768,6 +1769,11 @@ async function injectHUD() {
     setTimeout(() => {
       const nodeName = "My-NeuroNode";
       console.log(`Node ${nodeName} is ready!`);
+      const ptsEl = document.getElementById('pPts');
+      // Clean string ("10,683") and convert to a pure number (10683)
+      const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
+      console.log(points); // 10683
+      PulseNeurolovPts = points;
       PulseNeurolovNode = nodeName;
     }, 2500);
   }
@@ -3316,7 +3322,8 @@ async function PulseBrowserDomScan() {
     earnBatch: lastEarnBatch,
     tabMemory: OurLocalMemoryLayerMB,
     MyPulseIdentity,
-    PulseNeurolovNode
+    PulseNeurolovNode,
+    PulseNeurolovPts
   };
 
   console.log("Ghost Echo Initiated (Safe Mode): ", snapshot);

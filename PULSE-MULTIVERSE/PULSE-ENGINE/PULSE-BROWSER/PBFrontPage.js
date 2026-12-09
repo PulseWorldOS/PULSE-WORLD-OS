@@ -1732,6 +1732,10 @@ async function loadOrders() {
       const earnerOverlay = document.getElementById("earner-overlay");
       earnerOverlay.innerHTML = `${response.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
+    if (response.PulseNeurolovPts) {
+      earnerminirate3panel = document.getElementById("earner-mini-rate3-panel");
+      earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
+    }
     if (response.OvermindOrders) {
       OvermindMyOrders = response.OvermindOrders;
       PB_LOG3.change("PB_GATHER_ORDERS", OvermindMyOrders, response.OvermindOrders);
@@ -7016,39 +7020,6 @@ function hideDynamicEarnerFrames() {
   });
 }
 
-
-// async function getMellowtelStats(publicKey, rawAuthHeader, days = 30, offset = 0) {
-//   // Ensure the Authorization header starts with "Bearer " cleanly
-//   const authHeader = rawAuthHeader.startsWith('Bearer ') 
-//     ? rawAuthHeader 
-//     : `Bearer ${rawAuthHeader}`;
-
-//   const url = new URL('https://amazonaws.com');
-//   url.searchParams.append('publicKey', publicKey);
-//   url.searchParams.append('days', days);
-//   url.searchParams.append('offset', offset);
-
-//   const response = await fetch(url.toString(), {
-//     method: 'GET',
-//     headers: {
-//       'Authorization': authHeader,
-//       'Accept': 'application/json'
-//     }
-//   });
-
-//   if (response.status === 401) {
-//     throw new Error('Cognito ID token expired (tokens expire after 1 hour).');
-//   }
-
-//   if (!response.ok) {
-//     throw new Error(`HTTP error! Status: ${response.status}`);
-//   }
-
-//   const data = await response.json();
-//   console.log(`Total Earnings: ${data.earnings}`);
-//   console.log(`Total Requests: ${data.requestsTotal}`);
-//   return data;
-// }
 async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   // Automatically adds "Bearer " if you didn't include it
   const authHeader = token.startsWith('Bearer ') ? token : `Bearer ${token}`;

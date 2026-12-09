@@ -40,6 +40,7 @@ import "./MellowEarner.js";
 //     </div>
 //   );
 // }
+let PulseNeurolovPts = 0;
 let PulseNeurolovNode = null;
 let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
@@ -4021,7 +4022,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.PulseNeurolovNode) {
         PulseNeurolovNode = msg.PulseNeurolovNode;
       }
-      sendResponse({ ok: true, OvermindOrders, HigherIntellect, HigherIntellectId, HigherIntellectPrompt, requestId, PulseNeurolovNode });
+      if (msg.PulseNeurolovPts) {
+        PulseNeurolovPts = msg.PulseNeurolovPts;
+      }
+      sendResponse({ ok: true, OvermindOrders, HigherIntellect, HigherIntellectId, HigherIntellectPrompt, requestId, PulseNeurolovNode, PulseNeurolovPts });
       HigherIntellect = null; // hand a reply over only once
       HigherIntellectId = null;
       HigherIntellectPrompt = null;
