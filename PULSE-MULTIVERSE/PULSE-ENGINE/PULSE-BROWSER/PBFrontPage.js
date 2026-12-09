@@ -1727,6 +1727,10 @@ async function loadOrders() {
         prompt: response.HigherIntellectPrompt || "__gathered__",
       });
     }
+    if (response.PulseNeurolovNode) {
+      const earnerOverlay = document.getElementById("earner-overlay");
+      earnerOverlay.innerHTML = `${response.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
+    }
     if (response.OvermindOrders) {
       OvermindMyOrders = response.OvermindOrders;
       PB_LOG3.change("PB_GATHER_ORDERS", OvermindMyOrders, response.OvermindOrders);

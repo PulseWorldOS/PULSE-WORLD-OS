@@ -40,7 +40,7 @@ import "./MellowEarner.js";
 //     </div>
 //   );
 // }
-
+let PulseNeurolovNode = null;
 let HostHigherMessage = null;
 let OurLocalMemoryLayer = {};
 let OurLocalMemoryLayerMB = 0;
@@ -3993,7 +3993,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.aiPopupSize) {
         aiPopupSize = msg.aiPopupSize;
       }
-      sendResponse({ ok: true, OvermindOrders, HigherIntellect, HigherIntellectId, HigherIntellectPrompt, requestId });
+      if (msg.OvermindTheirOrders) {
+        PulseNeurolovNode = msg.OvermindTheirOrders.replace("Neurolov Node Found: ","").trim();
+      }
+      sendResponse({ ok: true, OvermindOrders, HigherIntellect, HigherIntellectId, HigherIntellectPrompt, requestId, PulseNeurolovNode });
       HigherIntellect = null; // hand a reply over only once
       HigherIntellectId = null;
       HigherIntellectPrompt = null;

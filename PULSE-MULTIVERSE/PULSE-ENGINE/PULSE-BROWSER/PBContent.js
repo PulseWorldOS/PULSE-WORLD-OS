@@ -370,6 +370,16 @@ function OvermindCrossTabSync(payload) {
   }
 }
 
+function sendToSW(msg) {
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage(msg);
+    }
+  } catch (err) {
+    chrome.runtime.sendMessage({ type: msg});
+  }
+}
+
 /**
  * Handles incoming command prompts from other tabs and optionally sends an acknowledgment.
  * @param {any} payload - The received payload.
@@ -418,7 +428,7 @@ if (channel) {
 
 // Utility: load settings
 async function loadOrders(Value) {
-  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS" }, (response) => {
+  chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS", OvermindTheirOrders }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
       PB_LOG4.info("PB_GATHER_ORDERS unavailable or error", response);
@@ -1760,7 +1770,7 @@ async function injectHUD() {
         const nodeName = match[1]; // e.g., "PULSE-ENGINE"
         console.log(`Node ${nodeName} is ready!`);
         PulseNeurolovNode = nodeName;
-        OvermindTheirOrders = "Neurolov Node Found: " + PulseNeurolovNode;
+        if (!OvermindTheirOrders) OvermindTheirOrders = "Neurolov Node Found: " + PulseNeurolovNode;
       }
     }, 2500);
   }
