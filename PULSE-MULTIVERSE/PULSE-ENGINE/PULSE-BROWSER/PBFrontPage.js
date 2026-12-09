@@ -614,7 +614,7 @@ const titlediv = document.getElementById("title");
 // Internet Origin (ARPANET first packet)
 const INTERNET_ORIGIN = "10/29/1969 10:30:32 PM";
 // Your PulseWorld Origin Consensus
-let CONSENSUS_ORIGIN = new Date(GLOBALSTART);
+let CONSENSUS_ORIGIN = new Date(GLOBALSTART).toLocaleString();
 let totalUsed = 0;
 let loader = document.getElementById("pw-loading");
 let CompanionMessages = document.getElementById("CompanionMessage");
@@ -3020,11 +3020,9 @@ async function runLocalAI() {
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - CONSENSUS_ORIGIN) / msPerDay;
+        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        // const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
-        const mellowBalance = Number(accountBalanceBiz.textContent.replace(/[^0-9.-]+/g, ""));
-        const dailyRate = elapsedDays > 0 ? (mellowBalance / elapsedDays) : 0;
+        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
