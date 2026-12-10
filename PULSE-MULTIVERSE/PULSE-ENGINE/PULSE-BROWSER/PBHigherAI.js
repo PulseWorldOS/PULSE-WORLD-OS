@@ -80,12 +80,17 @@ class WebNNRunner {
     this.activeBackend = null;
   }
 
+  static isWebNNSupported() {
+    const nav = typeof navigator !== 'undefined' ? navigator : self.navigator;
+    return Boolean(globalThis.isSecureContext && nav && 'ml' in nav);
+  }
+
   /**
    * 1. Hardware Negotiation & Context Creation
    * Attempts to lock onto an NPU first, falling back to GPU, then CPU.
    */
   async initContext(powerPreference = 'high-performance') {
-    if (!('ml' in navigator)) {
+    if (!WebNNRunner.isWebNNSupported()) {
       throw new Error('WebNN is not supported in this browser or context (requires HTTPS/localhost).');
     }
 
@@ -111,11 +116,26 @@ class WebNNRunner {
       throw new Error('Failed to initialize any WebNN MLContext.');
     }
 
-    // Inspect hardware preferences (e.g., 'nhwc' vs 'nchw' for vision models)
     const limits = this.context.opSupportLimits();
     return {
       backend: this.activeBackend,
       preferredInputLayout: limits.preferredInputLayout
+    };
+  }
+
+  /**
+   * Hardware & Precision Diagnostics
+   */
+  getDiagnostics() {
+    if (!this.context) return { status: 'Not initialized' };
+
+    const limits = this.context.opSupportLimits();
+    return {
+      selectedBackend: this.activeBackend,
+      preferredInputLayout: limits.preferredInputLayout,
+      supportsFloat16: limits.input.dataTypes.includes('float16'),
+      supportsInt8: limits.input.dataTypes.includes('int8'),
+      maxTensorBytes: limits.maxTensorByteLength
     };
   }
 
@@ -126,11 +146,9 @@ class WebNNRunner {
   async compile(buildGraphCallback, ioDescriptors) {
     const builder = new MLGraphBuilder(this.context);
 
-    // Let the caller define operations using the MLGraphBuilder
     const outputOperands = await buildGraphCallback(builder, this.context);
     this.graph = await builder.build(outputOperands);
 
-    // Pre-allocate writable input MLTensors
     for (const [name, desc] of Object.entries(ioDescriptors.inputs)) {
       this.tensors.inputs[name] = await this.context.createTensor({
         dataType: desc.dataType,
@@ -139,7 +157,6 @@ class WebNNRunner {
       });
     }
 
-    // Pre-allocate readable output MLTensors
     for (const [name, desc] of Object.entries(ioDescriptors.outputs)) {
       this.tensors.outputs[name] = await this.context.createTensor({
         dataType: desc.dataType,
@@ -154,17 +171,14 @@ class WebNNRunner {
    * Writes TypedArrays directly to device memory and dispatches the graph.
    */
   async run(inputDataMap) {
-    // Upload input data into pre-allocated device tensors
     for (const [name, typedArray] of Object.entries(inputDataMap)) {
       const tensor = this.tensors.inputs[name];
       if (!tensor) throw new Error(`Unknown input tensor: ${name}`);
       this.context.writeTensor(tensor, typedArray);
     }
 
-    // Dispatch graph asynchronously on NPU/GPU/CPU
     this.context.dispatch(this.graph, this.tensors.inputs, this.tensors.outputs);
 
-    // Read results back to JS TypedArrays
     const results = {};
     for (const [name, tensor] of Object.entries(this.tensors.outputs)) {
       const buffer = await this.context.readTensor(tensor);
@@ -191,7 +205,8 @@ async function runDemo() {
 
   // 1. Initialize hardware (automatically tries NPU -> GPU -> CPU)
   const hardwareInfo = await runner.initContext('high-performance');
-  console.log(`Running on: ${hardwareInfo.backend} | Preferred Layout: ${hardwareInfo.preferredInputLayout}`);
+  console.warn(`Running on: ${hardwareInfo.backend} | Preferred Layout: ${hardwareInfo.preferredInputLayout}`);
+  console.warn('WebNN Hardware Diagnostics:', runner.getDiagnostics());
 
   // Define shapes: Batch of 1, 4 input features -> 2 output features
   const inputDesc = { dataType: 'float32', shape: [1, 4] };
@@ -232,13 +247,11 @@ async function runDemo() {
   const sampleInput = new Float32Array([1.0, 2.0, 3.0, 4.0]);
   const output = await runner.run({ x: sampleInput });
   
-  console.log('Inference Output:', output.y);
+  console.warn('Inference Output:', output.y);
 
   // 4. Clean up device memory when finished
   runner.dispose();
 }
-
-
 
 function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
