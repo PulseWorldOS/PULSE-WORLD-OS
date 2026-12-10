@@ -201,7 +201,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         chrome.storage.local.set({ capturedBearer: bearerToken });
       }
     }
-    if (details.url.includes('/rest/v1/rpc')) {
+    if (details.url.includes('/rest/v1')) {
       
       // 2. Find the Authorization header (case-insensitive check is safest)
       const authHeader = details.requestHeaders?.find(
