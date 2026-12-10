@@ -347,7 +347,7 @@ function runPortalWarm() {
     if (getCurrentCoordinates) {
       const coord = getCurrentCoordinates();
       if (!coord) {
-        PulseRealm.PulseWarn(
+        PulseRealm.PulseLog(
           "portal",
           "[PulsePortal::PortalWarm] Pulse World Portal Prewarm No Coordinate — Skipping Warming Process..",
         );

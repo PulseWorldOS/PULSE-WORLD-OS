@@ -515,7 +515,6 @@ export function strandedDNAWifiJob_v40(world, job) {
   // FIX: Skip worlds that cannot be mutated (email page issue)
   // ---------------------------------------------------------
   if (!world || !Object.isExtensible(world)) {
-    console.warn("⚠️ [StrandedDNA] Skipping non‑extensible world:", world);
     return null;
   }
 
