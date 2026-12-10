@@ -7246,7 +7246,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   });
 
   if (!response.ok) {
-    throw new Error(`Request failed with status: ${response.status}`);
+    console.warn(`Request failed with status: ${response.status}, Perhaps ReLogin!`);
   }
 
   const data = await response.json();
