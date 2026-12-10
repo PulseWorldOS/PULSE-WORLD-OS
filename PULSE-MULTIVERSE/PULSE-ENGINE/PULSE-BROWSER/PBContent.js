@@ -1301,20 +1301,22 @@ function pbTLSWarm(origin) {
   } catch (_) {}
 }
 
+
 async function gpuWarmExtra() {
   const elements = document.querySelectorAll("canvas, video");
-  let gpuEnabled = "GPU Driver Error";
-  let webnnEnabled = false;
-  
+  if (gpuEnabled !== "WebGPU") {
+    gpuEnabled = "GPU Driver Error";
+  }
+  OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
   // Warm WebGL + WebGL2 + Canvas2D + Video
   elements.forEach(el => {
     try {
       const gl = el.getContext?.("webgl") || el.getContext?.("webgl2");
-      if (gl) gpuEnabled = "WebGL";
+      if (gl && gpuEnabled !== "WebGPU") gpuEnabled = "WebGL";
     } catch (_) {}
 
     try { el.getContext?.("2d"); } catch (_) {}
-    try { el.play?.().catch(() => {}); } catch (_) {}
+    // try { el.play?.().catch(() => {}); } catch (_) {}
   });
 
   // Warm WebGPU (if available)
@@ -1331,7 +1333,6 @@ async function gpuWarmExtra() {
             usage: GPUBufferUsage.COPY_DST
           });
           queue.writeBuffer(buffer, 0, new Uint8Array([1, 2, 3, 4]));
-          buffer.destroy();
         }
       }
     }
@@ -1339,59 +1340,13 @@ async function gpuWarmExtra() {
     // WebGPU failed — leave gpuEnabled as-is
   }
 
-  // Warm WebNN / NPU (if available)
-  try {
-    if ("ml" in navigator && typeof navigator.ml?.createContext === "function") {
-      // Try NPU first, then fallback to default/GPU context
-      let mlContext = null;
-      try {
-        mlContext = await navigator.ml.createContext({ deviceType: "npu" });
-      } catch (_) {
-        mlContext = await navigator.ml.createContext();
-      }
-
-      if (mlContext && typeof MLGraphBuilder !== "undefined") {
-        const builder = new MLGraphBuilder(mlContext);
-        const desc = { dataType: "float32", shape: [1] };
-        const a = builder.input("a", desc);
-        const b = builder.input("b", desc);
-        const out = builder.add(a, b);
-        const graph = await builder.build({ out });
-
-        // Run a tiny 1-float dispatch to force driver/NPU initialization
-        if (typeof mlContext.createTensor === "function" && typeof mlContext.dispatch === "function") {
-          const tA = await mlContext.createTensor({ ...desc, writable: true });
-          const tB = await mlContext.createTensor({ ...desc, writable: true });
-          const tOut = await mlContext.createTensor({ ...desc, readable: true });
-          mlContext.writeTensor(tA, new Float32Array([1.0]));
-          mlContext.writeTensor(tB, new Float32Array([2.0]));
-          mlContext.dispatch(graph, { a: tA, b: tB }, { out: tOut });
-          tA.destroy?.();
-          tB.destroy?.();
-          tOut.destroy?.();
-        }
-
-        graph.destroy?.();
-        mlContext.destroy?.();
-        webnnEnabled = true;
-
-        if (gpuEnabled === "GPU Driver Error") {
-          gpuEnabled = "WebNN";
-        }
-      }
-    }
-  } catch (_) {
-    // WebNN failed or unsupported — ignore safely
-  }
-
-  
   console.log("GPU Warmed!");
   const vid = document.getElementById("video");
   if (vid && gpuEnabled === "GPU Driver Error") {
     vid.src = chrome.runtime?.getURL ? chrome.runtime.getURL("PulseWorldOS-Older.mp4") : "PulseWorldOS-Older.mp4";
   }
   chrome.runtime.sendMessage({ type: "PBCONTENT_GPUWARM_EXTRA", gpuEnabled });
-  chrome.runtime.sendMessage({ type: "PBDEV_STATUS" });
+  
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response.MoveableAIConsole) {
@@ -1400,61 +1355,6 @@ async function gpuWarmExtra() {
     }
   });
 }
-
-
-// async function gpuWarmExtra() {
-//   const elements = document.querySelectorAll("canvas, video");
-//   if (gpuEnabled !== "WebGPU") {
-//     gpuEnabled = "GPU Driver Error";
-//   }
-//   OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
-//   // Warm WebGL + WebGL2 + Canvas2D + Video
-//   elements.forEach(el => {
-//     try {
-//       const gl = el.getContext?.("webgl") || el.getContext?.("webgl2");
-//       if (gl && gpuEnabled !== "WebGPU") gpuEnabled = "WebGL";
-//     } catch (_) {}
-
-//     try { el.getContext?.("2d"); } catch (_) {}
-//     // try { el.play?.().catch(() => {}); } catch (_) {}
-//   });
-
-//   // Warm WebGPU (if available)
-//   try {
-//     if (navigator.gpu) {
-//       const adapter = await navigator.gpu.requestAdapter();
-//       if (adapter) {
-//         const device = await adapter.requestDevice();
-//         if (device) {
-//           gpuEnabled = "WebGPU";
-//           const queue = device.queue;
-//           const buffer = device.createBuffer({
-//             size: 4,
-//             usage: GPUBufferUsage.COPY_DST
-//           });
-//           queue.writeBuffer(buffer, 0, new Uint8Array([1, 2, 3, 4]));
-//         }
-//       }
-//     }
-//   } catch (_) {
-//     // WebGPU failed — leave gpuEnabled as-is
-//   }
-
-//   console.log("GPU Warmed!");
-//   const vid = document.getElementById("video");
-//   if (vid && gpuEnabled === "GPU Driver Error") {
-//     vid.src = chrome.runtime?.getURL ? chrome.runtime.getURL("PulseWorldOS-Older.mp4") : "PulseWorldOS-Older.mp4";
-//   }
-//   chrome.runtime.sendMessage({ type: "PBCONTENT_GPUWARM_EXTRA", gpuEnabled });
-  
-//   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
-//     if (chrome.runtime.lastError) return;
-//     if (response.MoveableAIConsole) {
-//       MoveableAIConsole = response.MoveableAIConsole;
-//       AIDragANDDrop(false);
-//     }
-//   });
-// }
 // ---------------------------------------------------------------------------
 // 5. DECODE WARM-PATH (images) — FULL SPECTRUM VERSION
 // ---------------------------------------------------------------------------
