@@ -2365,10 +2365,10 @@ function currency(amount, displayCurrency = "$") {
   return `${cur}${safe}`;
 }
 
-
 async function gpuWarmExtra() {
   const elements = document.querySelectorAll("canvas, video");
   let gpuEnabled = "GPU Driver Error";
+  let webnnEnabled = false;
   
   // Warm WebGL + WebGL2 + Canvas2D + Video
   elements.forEach(el => {
@@ -2395,6 +2395,7 @@ async function gpuWarmExtra() {
             usage: GPUBufferUsage.COPY_DST
           });
           queue.writeBuffer(buffer, 0, new Uint8Array([1, 2, 3, 4]));
+          buffer.destroy();
         }
       }
     }
@@ -2402,13 +2403,63 @@ async function gpuWarmExtra() {
     // WebGPU failed — leave gpuEnabled as-is
   }
 
-  console.log("GPU Warmed!");
+  // Warm WebNN / NPU (if available)
+  try {
+    if ("ml" in navigator && typeof navigator.ml?.createContext === "function") {
+      // Try NPU first, then fallback to default/GPU context
+      let mlContext = null;
+      try {
+        mlContext = await navigator.ml.createContext({ deviceType: "npu" });
+      } catch (_) {
+        mlContext = await navigator.ml.createContext();
+      }
+
+      if (mlContext && typeof MLGraphBuilder !== "undefined") {
+        const builder = new MLGraphBuilder(mlContext);
+        const desc = { dataType: "float32", shape: [1] };
+        const a = builder.input("a", desc);
+        const b = builder.input("b", desc);
+        const out = builder.add(a, b);
+        const graph = await builder.build({ out });
+
+        // Run a tiny 1-float dispatch to force driver/NPU initialization
+        if (typeof mlContext.createTensor === "function" && typeof mlContext.dispatch === "function") {
+          const tA = await mlContext.createTensor({ ...desc, writable: true });
+          const tB = await mlContext.createTensor({ ...desc, writable: true });
+          const tOut = await mlContext.createTensor({ ...desc, readable: true });
+          mlContext.writeTensor(tA, new Float32Array([1.0]));
+          mlContext.writeTensor(tB, new Float32Array([2.0]));
+          mlContext.dispatch(graph, { a: tA, b: tB }, { out: tOut });
+          tA.destroy?.();
+          tB.destroy?.();
+          tOut.destroy?.();
+        }
+
+        graph.destroy?.();
+        mlContext.destroy?.();
+        webnnEnabled = true;
+
+        if (gpuEnabled === "GPU Driver Error") {
+          gpuEnabled = "WebNN";
+        }
+      }
+    }
+  } catch (_) {
+    // WebNN failed or unsupported — ignore safely
+  }
+
+  console.log("GPU/NPU Warmed!", { gpuEnabled, webnnEnabled });
   if (gpuEnabled === "GPU Driver Error") {
     pbPulseScreen.src = "PulseWorldOS-Older.mp4";
   }
   chrome.runtime.sendMessage({ type: "PBDEV_STATUS" });
-  chrome.runtime.sendMessage({ type: "PBCONTENT_GPUWARM_EXTRA", gpuEnabled });
+  chrome.runtime.sendMessage({
+    type: "PBCONTENT_GPUWARM_EXTRA",
+    gpuEnabled,
+    webnnEnabled
+  });
 }
+
 
 // Safe 24-Hour Soak Test Runner (Batched to avoid locking the browser/service worker)
 async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
