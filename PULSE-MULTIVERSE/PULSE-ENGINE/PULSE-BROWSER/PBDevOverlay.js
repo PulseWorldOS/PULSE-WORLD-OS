@@ -209,7 +209,7 @@ function updateWarm(realm) {
           pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
           pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
           pbPulseDetailsEarn.style.opacity = "1";
-          pbPulseDetailsEarn.style.transform = "translate(-190px, 81px)";
+          pbPulseDetailsEarn.style.transform = "translate(-190px, 91px)";
           pbPulseDetailsEarn.currentTime = 0;
           pbPulseDetailsEarn.play();
         }, 1200);
