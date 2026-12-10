@@ -3894,17 +3894,25 @@ function renderHigherStatusPanel(status, checkingText) {
     typeof gpuContext !== "undefined" && gpuContext && gpuContext.capacity
       ? gpuContext.capacity
       : null;
-  const gpu =
-    liveCapacity && liveCapacity.supported
-      ? {
-          ...liveCapacity,
-          ...(status.gpuInfo || {}),
-          vramMB: Math.max(
-            liveCapacity.vramMB || 0,
-            status.gpuInfo?.vramMB || 0
-          ),
-        }
-      : status.gpuInfo || {};
+
+  const hasLiveHardware = Boolean(
+    liveCapacity && (liveCapacity.supported || liveCapacity.webnn?.supported)
+  );
+
+  const gpu = hasLiveHardware
+    ? {
+        ...liveCapacity,
+        ...(status.gpuInfo || {}),
+        vramMB: Math.max(
+          liveCapacity.vramMB || 0,
+          status.gpuInfo?.vramMB || 0
+        ),
+        hasNPU: Boolean(liveCapacity.hasNPU || status.gpuInfo?.hasNPU),
+        webnn: status.gpuInfo?.webnn?.supported
+          ? status.gpuInfo.webnn
+          : liveCapacity.webnn || null,
+      }
+    : status.gpuInfo || {};
 
   const higherAIRAM = (higherAIBytes / (1024 * 1024)).toFixed(2);
   const detectedMB = Math.round(
@@ -3923,15 +3931,31 @@ function renderHigherStatusPanel(status, checkingText) {
       ? " • Tier 1 🛡️ Gpu Booster [<=2GB]"
       : "";
 
+  // Surface NPU / WebNN status badge right next to the GPU tier
+  const webnn = gpu.webnn || {};
+  const npuBadge =
+    gpu.hasNPU || webnn.hasNPU
+      ? ` • 🧠 NPU Ready${webnn.hasF16 ? " [FP16]" : ""}`
+      : webnn.supported
+      ? ` • ⚡ WebNN [${String(webnn.backend || "on").toUpperCase()}]`
+      : "";
+
   const verifiedTag =
     gpu.verifiedMB && gpu.verifiedMB > (gpu.probedMB || 0)
       ? " (Verified Load)"
       : "";
 
+  const hasWebNN = Boolean(gpu.webnn?.supported);
+  const hasNPU = Boolean(gpu.hasNPU || gpu.webnn?.hasNPU);
+
   gpuText = gpu.supported
     ? `🎮 GPU: ${escapeHTML(
         gpuDescription || gpu.description || gpu.vendor || "WebGPU Active"
-      )} (~${gpuCapabilitySize || "?"} MB+${tierBadge}${verifiedTag})`
+      )} (~${gpuCapabilitySize || "?"} MB+${tierBadge}${verifiedTag}${npuBadge})`
+    : hasWebNN
+    ? `🧠 WebNN Active [${escapeHTML(
+        String(gpu.webnn?.backend || "NPU").toUpperCase()
+      )}]${npuBadge} — No WebGPU`
     : `⚠️ ${escapeHTML(gpu.reason || "No WebGPU detected")} — Light Mode`;
 
   let stateText = "";
@@ -3948,14 +3972,17 @@ function renderHigherStatusPanel(status, checkingText) {
   } else if (status.enabled) {
     stateText = `⚡ Enabling: <b>${escapeHTML(status.modelLabel)}</b>…`;
     stateColor = "#7fdfff";
-  } else if (!gpu.supported) {
+  } else if (!gpu.supported && !hasWebNN) {
     stateText = `⏸️ AI Off (low-end/no WebGPU — optional <b>${escapeHTML(
       status.recommendedLabel
     )}</b> available)`;
     stateColor = "#ffbe76";
   } else {
     const pickedLabel = status.modelLabel || status.recommendedLabel;
-    const isLockedChoice = Boolean(status.userChosen || (status.modelKey && status.modelKey !== status.recommendedKey));
+    const isLockedChoice = Boolean(
+      status.userChosen ||
+        (status.modelKey && status.modelKey !== status.recommendedKey)
+    );
     const labelKind = isLockedChoice ? "🔒 Your Choice" : "Recommended";
     stateText = `⏸️ AI Off • ${labelKind}: <b>${escapeHTML(
       pickedLabel
@@ -3965,8 +3992,12 @@ function renderHigherStatusPanel(status, checkingText) {
   syncHigherTitle(status);
 
   const models = Array.isArray(status.models) ? status.models : [];
+  // Match the NPU reserve reduction (400MB vs 600MB) when NPU offloads companion tasks
+  const safeReserveMB = hasNPU ? 400 : 600;
   const safeBudgetMB = gpu.supported
-    ? Math.max(512, (gpuCapabilitySize || 2048) - 600)
+    ? Math.max(512, (gpuCapabilitySize || 2048) - safeReserveMB)
+    : hasWebNN
+    ? Math.min(2048, gpu.webnn?.maxTensorMB || 1500)
     : 1500;
 
   const renderOpt = (m) => {
@@ -3975,7 +4006,9 @@ function renderHigherStatusPanel(status, checkingText) {
     const isExtreme = Boolean(m.extremeRam) || vram >= 20000;
     const isHighRam = Boolean(m.highRam) || vram >= 4000;
     const fitsGpu = vram <= safeBudgetMB;
+    const isNpuModel = Boolean(m.npuAccelerated);
 
+    const npuTag = isNpuModel ? " 🧠" : "";
     const starTag = m.key === status.recommendedKey ? " ★" : "";
     const fitTag =
       !isHighRam && fitsGpu && m.key !== status.recommendedKey ? " ✓" : "";
@@ -3983,25 +4016,25 @@ function renderHigherStatusPanel(status, checkingText) {
 
     return `<option value="${escapeHTML(m.key)}" ${selected}>${escapeHTML(
       m.label
-    )} (${vram}MB)${warnIcon}${starTag}${fitTag}</option>`;
+    )} (${vram}MB)${npuTag}${warnIcon}${starTag}${fitTag}</option>`;
   };
 
-    const supportsF16 = gpu.hasF16 !== false;
+  const supportsF16 = gpu.hasF16 !== false || Boolean(gpu.webnn?.hasF16);
 
-    // Hide bloated f32 duplicates on f16-capable GPUs, EXCEPT always keep the currently selected/active model visible
-    // so <select> never silently falls back to option #1 (Phi 3.5 Vision) while a different model is loaded!
-    const visibleModels = models
-      .filter((m) => {
-        if (m.key === status.modelKey) return true;
-        const isF32 = /f32/i.test(m.id || m.key);
-        if (supportsF16 && isF32) return false;
-        return true;
-      })
-      .sort((a, b) => {
-        const nameA = a.name || a.label || a.id || a.key || '';
-        const nameB = b.name || b.label || b.id || b.key || '';
-        return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
-      });
+  // Hide bloated f32 duplicates on f16-capable GPUs/NPUs, EXCEPT always keep the currently selected/active model visible
+  // so <select> never silently falls back to option #1 (Phi 3.5 Vision) while a different model is loaded!
+  const visibleModels = models
+    .filter((m) => {
+      if (m.key === status.modelKey) return true;
+      const isF32 = /f32/i.test(m.id || m.key);
+      if (supportsF16 && isF32) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      const nameA = a.name || a.label || a.id || a.key || "";
+      const nameB = b.name || b.label || b.id || b.key || "";
+      return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+    });
 
   const hasActiveOpt = visibleModels.some((m) => m.key === status.modelKey);
   if (!hasActiveOpt && status.modelKey) {
@@ -4014,10 +4047,12 @@ function renderHigherStatusPanel(status, checkingText) {
       group: "featured",
     });
   }
-
-  // Top 5 highest-capability models that safely fit this GPU, with Phi-3.5 Vision pinned at #1!
+  // Top 5 highest-capability models that safely fit this GPU/NPU, with Phi-3.5 Vision pinned at #1!
   const fittingModels = visibleModels
-    .filter((m) => (m.vramMinMB || 0) <= safeBudgetMB)
+    .filter((m) => {
+      if (!gpu.supported && hasWebNN && !m.webnnAccelerated) return false;
+      return (m.vramMinMB || 0) <= safeBudgetMB;
+    })
     .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0));
 
   const phiVisionPick = fittingModels.find(
@@ -4036,18 +4071,36 @@ function renderHigherStatusPanel(status, checkingText) {
 
   const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
 
+  // Separate NPU-accelerated models when an NPU is present so they are easy to spot
+  const npuModels = hasNPU
+    ? visibleModels.filter((m) => m.npuAccelerated && !bestFitKeys.has(m.key))
+    : [];
+  const npuKeys = new Set(npuModels.map((m) => m.key));
+
   const featuredModels = visibleModels.filter(
-    (m) => m.group !== "all" && !bestFitKeys.has(m.key)
+    (m) => m.group !== "all" && !bestFitKeys.has(m.key) && !npuKeys.has(m.key)
   );
   const allOtherModels = visibleModels.filter(
-    (m) => m.group === "all" && !bestFitKeys.has(m.key)
+    (m) => m.group === "all" && !bestFitKeys.has(m.key) && !npuKeys.has(m.key)
   );
+
+  const hardwareSummaryLabel =
+    gpu.supported && hasNPU
+      ? `GPU (~${gpuCapabilitySize || "?"}MB) + NPU`
+      : gpu.supported
+      ? `GPU (~${gpuCapabilitySize || "?"}MB)`
+      : `WebNN ${String(gpu.webnn?.backend || "NPU").toUpperCase()}`;
 
   let optionsHtml = "";
   if (bestFitModels.length > 0) {
-    optionsHtml += `<optgroup label="✅ Best Fit For Your GPU (~${
-      gpuCapabilitySize || "?"
-    }MB)">${bestFitModels.map(renderOpt).join("")}</optgroup>`;
+    optionsHtml += `<optgroup label="✅ Best Fit For Your ${hardwareSummaryLabel}">${bestFitModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
+  }
+  if (npuModels.length > 0) {
+    optionsHtml += `<optgroup label="🧠 NPU Accelerated (${npuModels.length})">${npuModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
   }
   if (featuredModels.length > 0) {
     optionsHtml += `<optgroup label="⭐ Curated Tiers">${featuredModels
@@ -4082,7 +4135,12 @@ function renderHigherStatusPanel(status, checkingText) {
         ? ROLE_DESCRIPTIONS[role]
         : "") ||
       "";
-    return why ? `💡 ${role}: ${why}` : "";
+    const npuNote = entry.npuAccelerated
+      ? " [🧠 NPU Offload Ready]"
+      : entry.webnnAccelerated
+      ? " [⚡ WebNN Ready]"
+      : "";
+    return why ? `💡 ${role}${npuNote}: ${why}` : "";
   };
 
   const getEnhancedWarningText = (entry) => {
@@ -4093,6 +4151,17 @@ function renderHigherStatusPanel(status, checkingText) {
         1
       )} GB): Requires 48GB–64GB+ workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
     }
+
+    // If this model is routed to the NPU/WebNN and fits within maxTensorMB,
+    // skip GPU VRAM warnings and confirm NPU routing instead
+    if (entry.npuAccelerated || (!gpu.supported && entry.webnnAccelerated)) {
+      const maxNpuMB = gpu.webnn?.maxTensorMB || 2048;
+      if (vram > maxNpuMB) {
+        return `⚠️ NPU TENSOR LIMIT (${vram}MB > ${maxNpuMB}MB max tensor): May spill over to system RAM or CPU.`;
+      }
+      return "";
+    }
+
     return getHighRamWarningText(entry, gpu);
   };
 
@@ -4100,8 +4169,13 @@ function renderHigherStatusPanel(status, checkingText) {
   const initialWarn = getEnhancedWarningText(activeEntry);
 
   // Only suggest a bigger model if the user has NOT explicitly locked their own model choice (e.g. OLMo 7B)
-  const hasLockedChoice = Boolean(status.userChosen || (status.modelKey && status.modelKey !== status.recommendedKey));
-  const nextBiggerKey = hasLockedChoice ? null : getNextBiggerModelKey(status.modelKey);
+  const hasLockedChoice = Boolean(
+    status.userChosen ||
+      (status.modelKey && status.modelKey !== status.recommendedKey)
+  );
+  const nextBiggerKey = hasLockedChoice
+    ? null
+    : getNextBiggerModelKey(status.modelKey);
   const nextBiggerEntry = nextBiggerKey
     ? models.find((m) => m.key === nextBiggerKey)
     : null;
@@ -4120,10 +4194,26 @@ function renderHigherStatusPanel(status, checkingText) {
     ? `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`
     : `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`;
 
+  // Full hover tooltip so narrow sidepanels still expose full GPU + NPU telemetry
+  const gpuTooltip = [
+    gpu.supported
+      ? `GPU: ${gpuDescription || gpu.description || gpu.vendor || "WebGPU"} (~${gpuCapabilitySize || "?"} MB)`
+      : "WebGPU: Unavailable",
+    hasWebNN
+      ? `WebNN: ${String(gpu.webnn?.backend || "active").toUpperCase()}${
+          gpu.webnn?.hasF16 ? " (FP16)" : ""
+        }${gpu.webnn?.hasInt8 ? " (INT8)" : ""} • Max Tensor ${
+          gpu.webnn?.maxTensorMB || "?"
+        }MB`
+      : "WebNN: Inactive",
+  ].join(" | ");
+
   const existingBar = document.getElementById("higherProgressBar");
 
   statusPanel.innerHTML = `
-    <div id="higherGpuLine" style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gpuText}</div>
+    <div id="higherGpuLine" title="${escapeHTML(
+      gpuTooltip
+    )}" style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gpuText}</div>
     <div id="higherStateLine" style="margin-bottom:4px;color:${stateColor};word-break:normal;overflow-wrap:break-word;">${stateText}</div>
     <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
       <select id="higherModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:${BubbleSize};overflow:hidden;text-overflow:ellipsis;">
@@ -4149,7 +4239,6 @@ function renderHigherStatusPanel(status, checkingText) {
     };">${escapeHTML(initialWarn)}</div>
     <div id="higherProgressSlot"></div>
   `;
-
   if (existingBar) {
     const slot = document.getElementById("higherProgressSlot");
     if (slot) slot.appendChild(existingBar);
@@ -4167,7 +4256,10 @@ function renderHigherStatusPanel(status, checkingText) {
       selectEl.value = status.modelKey;
     }
     selectEl.onchange = () => {
-      const picked = models.find((m) => m.key === selectEl.value);
+      const picked =
+        visibleModels.find((m) => m.key === selectEl.value) ||
+        models.find((m) => m.key === selectEl.value);
+
       if (tipEl) {
         const tipMsg = getRoleTipText(picked);
         tipEl.textContent = tipMsg;
@@ -4190,9 +4282,17 @@ function renderHigherStatusPanel(status, checkingText) {
             higherLastStatus.modelLabel = picked.label;
           }
         }
-        chrome.runtime.sendMessage({ type: "PB_HIGHER_SELECT_MODEL", modelKey: picked.key }, () => {
-          void chrome.runtime.lastError;
-        });
+        chrome.runtime.sendMessage(
+          {
+            type: "PB_HIGHER_SELECT_MODEL",
+            modelKey: picked.key,
+            executionBackend: picked.executionBackend || "webgpu",
+            npuAccelerated: Boolean(picked.npuAccelerated),
+          },
+          () => {
+            void chrome.runtime.lastError;
+          }
+        );
       }
     };
   }
@@ -4200,12 +4300,22 @@ function renderHigherStatusPanel(status, checkingText) {
   if (loadBtn && selectEl) {
     loadBtn.onclick = async () => {
       const chosen = selectEl.value;
+      const picked =
+        visibleModels.find((m) => m.key === chosen) ||
+        models.find((m) => m.key === chosen);
+      const routeOpts = picked
+        ? {
+            executionBackend: picked.executionBackend || "webgpu",
+            npuAccelerated: Boolean(picked.npuAccelerated),
+          }
+        : undefined;
+
       loadBtn.disabled = true;
       try {
         if (!higherAIEnabled) {
-          await enableHigherAI(chosen);
+          await enableHigherAI(chosen, routeOpts);
         } else {
-          await switchHigherModel(chosen);
+          await switchHigherModel(chosen, routeOpts);
         }
       } finally {
         loadBtn.disabled = false;
@@ -4232,7 +4342,17 @@ function renderHigherStatusPanel(status, checkingText) {
           const refreshed = await checkHigherAIStatus(false);
           if (refreshed) renderHigherStatusPanel(refreshed);
         } else {
-          await enableHigherAI(selectEl ? selectEl.value : (status.modelKey || null));
+          const chosen = selectEl ? selectEl.value : status.modelKey || null;
+          const picked =
+            visibleModels.find((m) => m.key === chosen) ||
+            models.find((m) => m.key === chosen);
+          const routeOpts = picked
+            ? {
+                executionBackend: picked.executionBackend || "webgpu",
+                npuAccelerated: Boolean(picked.npuAccelerated),
+              }
+            : undefined;
+          await enableHigherAI(chosen, routeOpts);
         }
       } finally {
         toggleBtn.disabled = false;
@@ -4243,7 +4363,6 @@ function renderHigherStatusPanel(status, checkingText) {
   // Wire 1-click DeepAgents Swarm toolbar buttons
   wireDeepAgentToolbarButtons();
 }
-
 
 
 // Show download / loading progress in the Higher console status panel
@@ -10798,7 +10917,7 @@ async function setTheStage() {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseBrowserSettings = await getSettings();
   runRequest();  
-  
+
   const PB_HOMES = [
     "https://www.pulseworld.me",
     "https://www.pulseworld.money",
