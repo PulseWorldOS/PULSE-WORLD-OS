@@ -15,7 +15,7 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
-import "./PBEarner.js";
+
 import "./MellowEarner.js";
 
 // import { pipeline } from '@huggingface/transformers';
