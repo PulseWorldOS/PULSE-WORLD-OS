@@ -3947,7 +3947,7 @@ function renderHigherStatusPanel(status, checkingText) {
 
   const hasWebNN = Boolean(gpu.webnn?.supported);
   const hasNPU = Boolean(gpu.hasNPU || gpu.webnn?.hasNPU);
-  if (hasNPU) gpuEnabled = "*WebNPU*";
+  if (hasNPU || hasWebNN) gpuEnabled = "WebGPU/NPU";
 
   gpuText = gpu.supported
     ? `🎮 GPU: ${escapeHTML(
