@@ -15,19 +15,43 @@ import {
   serializeModelsList,
   buildOvermindMessages,
 } from "./PBHigherModels.js";
-
+import "./PBEarner.js";
 import "./MellowEarner.js";
-// import {
-//   pipeline,
-//   env,
-// } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers";
+
 // import { pipeline } from '@huggingface/transformers';
-
-// // Allocate a pipeline for sentiment-analysis
-// const pipe = await pipeline('sentiment-analysis');
-
-// const out = await pipe('I love transformers!');
-// // [{'label': 'POSITIVE', 'score': 0.999817686}]
+ 
+// const MODEL = 'Xenova/resnet-50';
+// const OVERRIDES = { batch_size: 1, num_channels: 3, height: 224, width: 224 };
+ 
+// export async function createClassifier(onProgress) {
+//   const hasWebNN = typeof navigator !== 'undefined' && 'ml' in navigator;
+//   const candidates = hasWebNN ? ['webnn-gpu', 'webnn-npu', 'wasm'] : ['wasm'];
+ 
+//   for (const device of candidates) {
+//     try {
+//       const classifier = await pipeline('image-classification', MODEL, {
+//         device,
+//         dtype: 'fp32',
+//         session_options: { freeDimensionOverrides: OVERRIDES },
+//         progress_callback: onProgress,
+//       });
+//       console.log(`Using ${device}`);
+//       return classifier;
+//     } catch (error) {
+//       console.warn(`${device} failed, trying the next device`, error);
+//     }
+//   }
+//   throw new Error('No device could load the model.');
+// }
+ 
+// export async function classify(classifier, imageUrl) {
+//   try {
+//     return await classifier(imageUrl, { top_k: 3 });
+//   } catch (error) {
+//     console.error('Inference failed', error);
+//     return [];
+//   }
+// }
 
 // import { gravityContext } from '@gravity-ai/api';
 
@@ -177,9 +201,27 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         chrome.storage.local.set({ capturedBearer: bearerToken });
       }
     }
+    if (details.url.includes('/rest/v1/rpc/get_balance')) {
+      
+      // 2. Find the Authorization header (case-insensitive check is safest)
+      const authHeader = details.requestHeaders?.find(
+        (header) => header.name.toLowerCase() === 'authorization'
+      );
+
+      if (authHeader && authHeader.value) {
+        // 3. Extract just the token (removes "Bearer ")
+        const bearerToken = authHeader.value.replace(/^Bearer\s+/i, '');
+        
+        console.log('Intercepted Bearer Token:', bearerToken);
+
+        // 4. Save it to chrome.storage.local so other parts of your extension can access it
+        chrome.storage.local.set({ capturedBearer2: bearerToken });
+      }
+    }
   },
   // Filter to only watch URLs matching your target domain/path
-  { urls: ["https://3te7vgg2h2.execute-api.us-east-1.amazonaws.com/*"] },
+  { urls: ["https://3te7vgg2h2.execute-api.us-east-1.amazonaws.com/*", "https://jkupsordnmftshxdzmde.supabase.co/*"
+  ] },
   ["requestHeaders", "extraHeaders"]
 );
 
