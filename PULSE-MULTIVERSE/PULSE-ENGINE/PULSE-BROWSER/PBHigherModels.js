@@ -697,15 +697,107 @@ function estimateSafeVramMB({
   return 1536;
 }
 
+/**
+ * Safely probes WebNN capabilities (NPU -> GPU -> CPU) without allocating heavy tensors.
+ * Disposes the MLContext immediately after inspecting opSupportLimits().
+ */
+async function probeWebNNCapacity() {
+  const nav = typeof navigator !== "undefined" ? navigator : null;
+  const isSecure = typeof globalThis !== "undefined" && Boolean(globalThis.isSecureContext);
+
+  if (!isSecure || !nav || !("ml" in nav)) {
+    return {
+      supported: false,
+      backend: null,
+      hasNPU: false,
+      hasF16: false,
+      hasInt8: false,
+      preferredInputLayout: null,
+      maxTensorMB: 0,
+      reason: !isSecure ? "Insecure context (requires HTTPS/localhost)" : "WebNN API unavailable",
+    };
+  }
+
+  const targets = [
+    { deviceType: "npu", powerPreference: "high-performance" },
+    { deviceType: "gpu", powerPreference: "high-performance" },
+    { accelerated: true, powerPreference: "high-performance" },
+    { deviceType: "cpu" },
+    { accelerated: false },
+  ];
+
+  let context = null;
+  let backend = null;
+
+  for (const options of targets) {
+    try {
+      context = await nav.ml.createContext(options);
+      backend = options.deviceType || (options.accelerated ? "accelerated" : "cpu");
+      break;
+    } catch (_) {
+      // Try next backend in fallback chain
+    }
+  }
+
+  if (!context) {
+    return {
+      supported: false,
+      backend: null,
+      hasNPU: false,
+      hasF16: false,
+      hasInt8: false,
+      preferredInputLayout: null,
+      maxTensorMB: 0,
+      reason: "Failed to initialize any WebNN MLContext",
+    };
+  }
+
+  try {
+    const limits = typeof context.opSupportLimits === "function" ? context.opSupportLimits() : null;
+    const inputTypes = limits?.input?.dataTypes || [];
+    const maxTensorBytes = Number(limits?.maxTensorByteLength) || 0;
+
+    return {
+      supported: true,
+      backend, // 'npu', 'gpu', 'accelerated', or 'cpu'
+      hasNPU: backend === "npu",
+      hasF16: inputTypes.includes("float16"),
+      hasInt8: inputTypes.includes("int8"),
+      preferredInputLayout: limits?.preferredInputLayout || null, // 'nchw' or 'nhwc'
+      maxTensorMB: Math.round(maxTensorBytes / (1024 * 1024)),
+      reason: `WebNN active on ${backend.toUpperCase()}`,
+    };
+  } finally {
+    if (typeof context.destroy === "function") {
+      context.destroy();
+    }
+  }
+}
+
 export async function detectGPUCapacity({ runProbe = false, verifiedRecord = null } = {}) {
+  // Run WebNN check in parallel so it adds virtually zero latency
+  const webnnPromise = probeWebNNCapacity();
+
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
-      return { supported: false, reason: "WebGPU not available" };
+      const webnn = await webnnPromise;
+      return {
+        supported: false,
+        reason: "WebGPU not available",
+        webnn,
+        hasNPU: webnn.hasNPU,
+      };
     }
 
     const adapter = await navigator.gpu.requestAdapter(getAdapterOptions());
     if (!adapter) {
-      return { supported: false, reason: "No GPU adapter found" };
+      const webnn = await webnnPromise;
+      return {
+        supported: false,
+        reason: "No GPU adapter found",
+        webnn,
+        hasNPU: webnn.hasNPU,
+      };
     }
 
     const maxBuf = adapter.limits.maxBufferSize || 0;
@@ -754,9 +846,10 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
     }
 
     const signature = makeGpuSignature({ vendor, description, hasF16 });
-    const record = verifiedRecord && verifiedRecord.signature === signature
-      ? verifiedRecord
-      : getVerifiedRecord(signature);
+    const record =
+      verifiedRecord && verifiedRecord.signature === signature
+        ? verifiedRecord
+        : getVerifiedRecord(signature);
     const verifiedMB = Number(record?.verifiedMB) || 0;
     const demotedCeilingMB = Number(record?.demotedCeilingMB) || 0;
 
@@ -784,6 +877,8 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
         ? "standard" // 4 GB+ mid-tier / 16 GB laptop tier
         : "constrained"; // <= 2 GB (e.g., Quadro 620 / low-VRAM laptop)
 
+    const webnn = await webnnPromise;
+
     return {
       supported: true,
       vramMB: effectiveVramMB,
@@ -801,14 +896,21 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
       architecture,
       description,
       signature,
+      // New WebNN & NPU telemetry
+      hasNPU: webnn.hasNPU,
+      webnn,
     };
   } catch (err) {
+    const webnn = await webnnPromise;
     return {
       supported: false,
       reason: String(err && err.message ? err.message : err),
+      webnn,
+      hasNPU: webnn.hasNPU,
     };
   }
 }
+
 
 // export function getRecommendedModelsForGPU(
 //   gpuInfo,
