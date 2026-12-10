@@ -3935,7 +3935,7 @@ function renderHigherStatusPanel(status, checkingText) {
   const webnn = gpu.webnn || {};
   const npuBadge =
     gpu.hasNPU || webnn.hasNPU
-      ? ` • 🧠 NPU Ready${webnn.hasF16 ? " [FP16]" : ""}`
+      ? ` • 🧠 NPU ${webnn.hasF16 ? " [FP16]" : ""}`
       : webnn.supported
       ? ` • ⚡ WebNN [${String(webnn.backend || "on").toUpperCase()}]`
       : "";
@@ -3947,6 +3947,7 @@ function renderHigherStatusPanel(status, checkingText) {
 
   const hasWebNN = Boolean(gpu.webnn?.supported);
   const hasNPU = Boolean(gpu.hasNPU || gpu.webnn?.hasNPU);
+  if (hasNPU) gpuEnabled = "*WebNPU*";
 
   gpuText = gpu.supported
     ? `🎮 GPU: ${escapeHTML(
