@@ -6704,6 +6704,7 @@ let socketsRunOnce = false;
         }, 0);
       } else {
         MessengerHidden = false;
+        GetThisMessengerDone();
         pbPulseMessenger.style.marginTop = "";
         if (MessengerMode) messengerinnerpanel.style.backgroundImage = `url("PulseMessenger${MessengerMode}.webp")`;
         // ——— Turn OFF (restore original) ———
