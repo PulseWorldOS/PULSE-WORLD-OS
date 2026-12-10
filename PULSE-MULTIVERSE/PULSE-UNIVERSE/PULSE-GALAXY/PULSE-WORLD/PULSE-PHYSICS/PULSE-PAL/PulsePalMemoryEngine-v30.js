@@ -492,3 +492,6 @@ export const PulsePalMemoryEngine = (() => {
   };
 
 })();
+
+PulseRealm.PulsePalMemoryEngine = PulsePalMemoryEngine;
+export const MyPulsePalMemoryEngine = PulsePalMemoryEngine;

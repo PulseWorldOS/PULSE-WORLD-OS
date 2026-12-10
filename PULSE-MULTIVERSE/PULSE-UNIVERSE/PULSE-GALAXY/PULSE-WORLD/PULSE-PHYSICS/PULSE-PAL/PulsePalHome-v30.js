@@ -6,7 +6,7 @@
 
 import { PulsePalMemory } from "./PulsePalMemory-v30.js";
 import { PulsePalSpeech } from "./PulsePalSpeech-v30.js";
-import { PulseCoreMemoryManager } from "../PULSE-COREMEMORY/PulseCoreMemoryManager-v30.js";
+import { PulseCoreMemoryManager } from "../PULSE-COREMEMORY/PulseCoreMemoryManager-v40.js";
 import { PulsePalSystem } from "./PulsePalSystem-v30.js";
 import { PulsePalSettings } from "./PulsePalSettings-v30.js";
 import { PulsePalMemoryEngine } from "./PulsePalMemoryEngine-v30.js";
@@ -22,6 +22,8 @@ const CorePresence = PulsePalPresence;
 
 // Optional MemoryManager instance
 const MemoryManager = PulseCoreMemoryManager.instance || null;
+
+const Startup = PulsePalMemoryEngine.init();
 
 // ============================================================================
 // IMPLEMENTATION — v30 IMMORTAL+++
