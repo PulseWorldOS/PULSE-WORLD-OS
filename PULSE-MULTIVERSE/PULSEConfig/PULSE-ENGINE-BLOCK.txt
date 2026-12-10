@@ -141,6 +141,7 @@
     // IMPORTS — EVOLUTIONARY ORGANS + MOTION STACK v31++++
     // =========================================================================
 
+    import { createPulseCoreMemory, createPulseCoreSpeech } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-COREMEMORY/PULSE-CORE-MEMORY.js";
     import { createPulseEvolutionaryIconsV33 } from "./_EVOLUTION/PulseEvolutionaryIcons-v30.js";
     import { createPulseEvolutionaryCodeV33 } from "./_EVOLUTION/PulseEvolutionaryCode-v30.js";
     import { createPulseEvolutionaryMemoryV33 } from "./_EVOLUTION/PulseEvolutionaryMemory-v30.js";
@@ -155,7 +156,6 @@
     import { PulseGPUWorker } from "./PULSE-ENGINE/PulseEngineGPUProcessWorker-v31.js";
     import { PulseHarmonicWorker } from "./PULSE-ENGINE/PulseEngineHarmonicsProcessWorker-v31.js";
     import { PulseWifiProcessWorker } from "./PULSE-ENGINE/PulseEngineWIFIProcessWorker-v31.js";
-
 
     // Simple GPU tickle / multiversal pulse visualization
     
