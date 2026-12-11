@@ -1765,8 +1765,16 @@ async function injectHUD() {
     return;
   }
   if (location.href.includes("neurolov")) {
-    if (isInIframe()) {
+    if (isInIframe() && location.hash === "my-neuronode") {
       const desktopOpt = document.querySelector('.opt[data-mode="desktop"]');
+      const connectBtn = document.getElementById("connectBtn");
+      if (desktopOpt) {
+        desktopOpt.click();
+        connectBtn.click();
+      }
+    }
+    if (isInIframe() && location.hash === "our-neuronode") {
+      const desktopOpt = document.querySelector('.opt[data-mode="browser"]');
       const connectBtn = document.getElementById("connectBtn");
       if (desktopOpt) {
         desktopOpt.click();
