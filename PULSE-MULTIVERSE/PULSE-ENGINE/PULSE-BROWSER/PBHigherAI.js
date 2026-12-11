@@ -67,17 +67,7 @@ let MellowHidden = true;
 //     await PulseMellowEarner.StartAsync();
 //   } catch {}
 // })();
-setInterval(() => {
-  if (MellowHidden) {
-    PulseBrowserOSFrame.style.display = "none"
-    PulseBrowserOSFrame2.style.display = "block"
-    MellowHidden = false;
-  } else {
-    PulseBrowserOSFrame.style.display = "block"
-    PulseBrowserOSFrame2.style.display = "none"
-    MellowHidden = true;
-  }
-}, 10000);
+
 /**
  * High-performance WebNN Runner
  * Automatically negotiates NPU -> GPU -> CPU, pre-allocates MLTensors,

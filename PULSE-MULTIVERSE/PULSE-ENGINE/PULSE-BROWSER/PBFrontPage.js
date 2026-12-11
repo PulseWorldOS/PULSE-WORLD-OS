@@ -53,6 +53,7 @@ let pulseIdentityLink = "https://www.pulseworld.net?Impulse=PulseWorldInventory"
 let pulseBusinessLink = "https://www.pulseworld.biz?Impulse=PulseWorldInventory";
 let pulseInventoryLink = "https://www.pulseworld.me?Impulse=PulseWorldInventory";
 let pulseBankLink = "https://www.pulseworld.net?Impulse=PulseWorldRewards";
+let pulseMellowLink = "https://mellowtel.com/dashboard";
 let pulseVaultLink = "https://www.pulseworld.net?Impulse=PulseWorldVault";
 let pulseEngineLink = "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK";
 let WasmSuccess = false;
@@ -7466,10 +7467,10 @@ async function CheckEarnState() {
 
   earnerminipanel.onclick = async () => pbPulseEarn.click();
 
-  // earnerbankpanel.onclick = async () => {
-  //   openNamedTab("PulseBank", pulseBankLink);
-  //   await PBUniversalBoost.warmOrigin(pulseBankLink);
-  // };
+  earnerbankpanel.onclick = async () => {
+    openNamedTab("PulseMellowEarner", pulseMellowLink);
+    await PBUniversalBoost.warmOrigin(pulseMellowLink);
+  };
 
   earnerbunkerpanel.onclick = async () => {
     CompanionConsoleInput.value = "Initiate Bunker Scan...";
@@ -7510,18 +7511,6 @@ async function CheckEarnState() {
     }
   };
 
-  earnerbankpanel.onclick = async () => {
-    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-    if (MellowHidden) {
-      MellowHidden = false;
-      PulseBrowserOSFrame.style.display = "block";
-      PulseBrowserOSFrame.style.opacity = "1";
-    } else {
-      MellowHidden = true;
-      PulseBrowserOSFrame.style.display = "none";
-      PulseBrowserOSFrame.style.opacity = "0";
-    }
-  };
 
   pbPulseEarn.onclick = async () => {
     resolveDynamicPulseFrames();
