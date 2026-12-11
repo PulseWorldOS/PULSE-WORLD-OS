@@ -6,6 +6,11 @@
 const SiteName = location.href;
 const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
+
+// ============================================================================
+// 14. PBContentGPUWarm++ — Additional GPU warm triggers
+// ============================================================================
+let gpuEnabled = "GPU Driver Error";
 let PulseNeurolovNode = null;
 let PulseNeurolovDiff = 0;
 let PulseNeurolovPts = 0;
@@ -1429,11 +1434,6 @@ function warmAllImages() {
   warmCSSImages();
 }
 
-
-// ============================================================================
-// 14. PBContentGPUWarm++ — Additional GPU warm triggers
-// ============================================================================
-let gpuEnabled = "GPU Driver Error";
 
 async function createPulseScreen() {
   const vid = document.createElement("video");
