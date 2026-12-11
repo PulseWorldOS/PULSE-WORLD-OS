@@ -274,7 +274,7 @@ function showDynamicEarnerFrames() {
       PulseFrameE.style.zIndex = "11";
       PulseFrameE.src = "https://neurolov.tech/app/#my-neuronode";
     }
-  }, 1000);
+  }, 5000);
 }
 
 setTimeout(() => {
