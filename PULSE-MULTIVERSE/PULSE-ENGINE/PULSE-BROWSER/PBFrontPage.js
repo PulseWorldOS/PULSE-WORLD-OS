@@ -559,6 +559,7 @@ let OvermindOrders = null;
 let OvermindMyOrders = null;
 let EarnHidden = false;
 let NeuroHidden = true;
+let MellowHidden = true;
 let StreamHidden = false;
 let RunningAI = false;
 let EarnDetailsHidden = false;
@@ -696,6 +697,7 @@ const aiOverlay = document.getElementById("ai-overlay");
 let pulsepaltalk = document.getElementById("pulsepal-talk");
 let PulseFrame = document.getElementById("PulseEarnerFrame");
 let PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+let PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
 let PulseFrame2 = document.getElementById("PulseStreamFrame");
 let PulseFrame3 = document.getElementById("PulseStreamFrame2");
 let PulseFrameA = document.getElementById("PulseEarner2Frame");
@@ -7436,10 +7438,10 @@ async function CheckEarnState() {
 
   earnerminipanel.onclick = async () => pbPulseEarn.click();
 
-  earnerbankpanel.onclick = async () => {
-    openNamedTab("PulseBank", pulseBankLink);
-    await PBUniversalBoost.warmOrigin(pulseBankLink);
-  };
+  // earnerbankpanel.onclick = async () => {
+  //   openNamedTab("PulseBank", pulseBankLink);
+  //   await PBUniversalBoost.warmOrigin(pulseBankLink);
+  // };
 
   earnerbunkerpanel.onclick = async () => {
     CompanionConsoleInput.value = "Initiate Bunker Scan...";
@@ -7477,6 +7479,21 @@ async function CheckEarnState() {
       NeuroHidden = true;
       PulseBrowserOSFrame.style.display = "none";
       PulseBrowserOSFrame.style.opacity = "0";
+    }
+  };
+
+  PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
+
+  earnerbankpanel.onclick = async () => {
+    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+    if (MellowHidden) {
+      MellowHidden = false;
+      PulseBrowserOSFrame2.style.display = "block";
+      PulseBrowserOSFrame2.style.opacity = "1";
+    } else {
+      MellowHidden = true;
+      PulseBrowserOSFrame2.style.display = "none";
+      PulseBrowserOSFrame2.style.opacity = "0";
     }
   };
 
