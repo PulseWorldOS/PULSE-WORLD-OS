@@ -611,7 +611,6 @@ self.addEventListener("install", event => {
     "PulseEarnWarmer.wasm",
     "MellowEarner.js",
     "PBRouter.js",
-    "PBEarner.js",
     "PBSettings.js",
     "PulseOSBubble.png",
     "PulseOSBubbles.png",
