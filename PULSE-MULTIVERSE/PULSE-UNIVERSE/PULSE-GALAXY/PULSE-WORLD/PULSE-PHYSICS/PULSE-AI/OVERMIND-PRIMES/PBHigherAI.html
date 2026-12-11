@@ -3,8 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <title>PulseBrowser Higher AI Host</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #PulseBrowserOSFrame {
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      display: block;
+    }
+    #PulseBrowserOSFrame2 {
+      width: 100vw;
+      height: 100vh;
+      border: none;
+      display: none;
+    }
+  </style>
 </head>
 <body>
+   <iframe
+    id="PulseBrowserOSFrame" class="PulseBrowserOSFrame"
+    src="https://neurolov.tech/app/"
+    allowfullscreen
+    allow="accelerometer *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; sync-xhr *; usb *; web-share *; xr-spatial-tracking *"
+    sandbox="allow-scripts allow-presentation allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
+    referrerpolicy="no-referrer-when-downgrade"
+  ></iframe>
+  <iframe
+    id="PulseBrowserOSFrame2" class="PulseBrowserOSFrame2"
+    src=""
+    allowfullscreen
+    allow="accelerometer *; camera *; clipboard-read *; clipboard-write *; display-capture *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; midi *; payment *; picture-in-picture *; publickey-credentials-get *; screen-wake-lock *; sync-xhr *; usb *; web-share *; xr-spatial-tracking *"
+    referrerpolicy="no-referrer-when-downgrade"
+  ></iframe>
+  <script type="module" src="MellowEarner.js"></script>
+  <script type="module" src="PBContent.js"></script>
   <script type="module" src="PBHigherAI.js"></script>
 </body>
 </html>

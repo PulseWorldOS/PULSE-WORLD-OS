@@ -37,7 +37,8 @@ const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
 const SWARM_FILES_STORAGE_KEY = "pulseSwarmFiles_v1";
 const SWARM_REPORTS_STORAGE_KEY = "pulseSwarmReports_v1";
 const checkpointer = new MemorySaver();
-
+const PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+const PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
 let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
@@ -50,7 +51,7 @@ let lastGpuInfo = null;
 let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
-
+let MellowHidden = true;
 // import "./MellowEarner.js";
 
 // const Mellowtel = globalThis.Mellowtel;
