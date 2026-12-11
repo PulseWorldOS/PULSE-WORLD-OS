@@ -3063,7 +3063,9 @@ async function runLocalAI() {
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        earnerminipanel.textContent = currency(OurassumedValue);
+        const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -3072,7 +3074,10 @@ async function runLocalAI() {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -3220,7 +3225,9 @@ ${rawPrompt}
       }
       // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-      earnerminipanel.textContent = currency(OurassumedValue);
+      const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
       accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -3229,7 +3236,10 @@ ${rawPrompt}
       const msPerDay = 1000 * 60 * 60 * 24;
       const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
       // Prevent division by zero or negative values if just started
-      const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+      // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
       let fontcolor = "grey";
       if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -3280,7 +3290,9 @@ function appendEarnerMessage(area, role, text) {
   }
   bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
   bubble.innerHTML = (role === "user" ? `<font color="gold">You: </font> ` : `<font color="#0FF">${role}: </font> `) + text + `<br>`;
-  earnerminipanel.textContent = currency(OurassumedValue);
+  const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
   accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -3289,7 +3301,10 @@ function appendEarnerMessage(area, role, text) {
   const msPerDay = 1000 * 60 * 60 * 24;
   const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
   // Prevent division by zero or negative values if just started
-  const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+  // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
   let fontcolor = "grey";
   if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -5489,7 +5504,9 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    earnerminipanel.textContent = currency(OurassumedValue);
+    const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -5498,7 +5515,10 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
-    const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+    // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
     let fontcolor = "grey";
     if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -5786,7 +5806,9 @@ if (CompanionConsoleSend) {
           StreamModular = response.StreamModular;
         }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        earnerminipanel.textContent = currency(OurassumedValue);
+        const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -5795,7 +5817,10 @@ if (CompanionConsoleSend) {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -6114,7 +6139,9 @@ if (CompanionConsoleSend) {
           // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
           OurassumedValue =
             (Number(OurassumedValue) || 0) + (cleanValue || 0);
+          const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
           accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -6123,8 +6150,10 @@ if (CompanionConsoleSend) {
           const msPerDay = 1000 * 60 * 60 * 24;
           const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
           // Prevent division by zero or negative values if just started
+          // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
           const dailyRate =
-            elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
           let fontcolor = "grey";
           if (dailyRate >= 10) fontcolor = "gold";
           if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -8663,7 +8692,9 @@ setInterval(async () => {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    earnerminipanel.textContent = currency(OurassumedValue);
+    const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -8672,7 +8703,10 @@ setInterval(async () => {
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
-    const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+    // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
     let fontcolor = "grey";
     if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -8782,7 +8816,9 @@ setInterval(async () => {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    earnerminipanel.textContent = currency(OurassumedValue);
+    const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -8791,7 +8827,10 @@ setInterval(async () => {
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
-    const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+    // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
     let fontcolor = "grey";
     if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -8880,7 +8919,9 @@ async function pulseNotify(title, body) {
       if (chrome.runtime.lastError) return;
       if (response && response.ok && response.WeassumedValue) {
         OurassumedValue = response.WeassumedValue;
-        earnerminipanel.textContent = currency(OurassumedValue);
+        const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -8889,7 +8930,10 @@ async function pulseNotify(title, body) {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -10671,7 +10715,9 @@ async function updateModuleIcons(settings, browser) {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    earnerminipanel.textContent = currency(OurassumedValue);
+    const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -10680,7 +10726,10 @@ async function updateModuleIcons(settings, browser) {
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
     // Prevent division by zero or negative values if just started
-    const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+    // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
     let fontcolor = "grey";
     if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -12793,7 +12842,9 @@ function CheckBackTab() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
-        earnerminipanel.textContent = currency(OurassumedValue);
+        const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -12802,7 +12853,10 @@ function CheckBackTab() {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -12920,7 +12974,9 @@ function CheckBackTab() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
-        earnerminipanel.textContent = currency(OurassumedValue);
+        const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -12929,7 +12985,10 @@ function CheckBackTab() {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
@@ -13235,7 +13294,9 @@ function CheckBackTab() {
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        earnerminipanel.textContent = currency(OurassumedValue);
+        const cleanOld = earnerminirate2panel.textContent.replace(/[^0-9.-]+/g, "");
+          earnerminipanel.textContent = currency(OurassumedValue);
+          // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
         accountBalance.textContent = earnerminirate3panel.textContent;
         accountBalanceBiz = document.getElementById("accountBalanceBiz");
@@ -13244,7 +13305,10 @@ function CheckBackTab() {
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
         // Prevent division by zero or negative values if just started
-        const dailyRate = elapsedDays > 0 ? (OurassumedValue / elapsedDays) : 0;
+        // const dailyRate =
+          //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
+          const dailyRate =
+            elapsedDays > 0 ? cleanOld / elapsedDays : 0;
         let fontcolor = "grey";
         if (dailyRate >= 10) fontcolor = "gold";
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
