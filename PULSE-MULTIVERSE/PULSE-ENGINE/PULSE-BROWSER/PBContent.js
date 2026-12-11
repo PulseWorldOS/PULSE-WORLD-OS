@@ -1764,7 +1764,7 @@ async function injectHUD() {
     }, 50);
     return;
   }
-  if (location.href.includes("neurolov")) {
+  if (location.href.includes("neurolov") && isInIframe()) {
     const desktopOpt = document.querySelector('.opt[data-mode="desktop"]');
     const connectBtn = document.getElementById("connectBtn");
     if (desktopOpt) {
