@@ -1552,7 +1552,7 @@ if (!online) {
   earnerminipanel = document.getElementById("earner-mini-panel");
   if (earnerminipanel && (earnerminipanel.textContent === "$0.000" || !earnerminipanel)) document.title = "PulseBrowser OS [Console]";
   accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
   setInterval(() => {
@@ -1573,7 +1573,7 @@ if (!online) {
     earnerminipanel = document.getElementById("earner-mini-panel");
     if (earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
     accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
   }, 3000);
@@ -3065,7 +3065,7 @@ async function runLocalAI() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -3222,7 +3222,7 @@ ${rawPrompt}
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
       earnerminipanel.textContent = currency(OurassumedValue);
       accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
       // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -3282,7 +3282,7 @@ function appendEarnerMessage(area, role, text) {
   bubble.innerHTML = (role === "user" ? `<font color="gold">You: </font> ` : `<font color="#0FF">${role}: </font> `) + text + `<br>`;
   earnerminipanel.textContent = currency(OurassumedValue);
   accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
   // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -5491,7 +5491,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -5788,7 +5788,7 @@ if (CompanionConsoleSend) {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -6116,7 +6116,7 @@ if (CompanionConsoleSend) {
             (Number(OurassumedValue) || 0) + (cleanValue || 0);
           earnerminipanel.textContent = currency(OurassumedValue);
           accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
           // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -7616,7 +7616,7 @@ async function pbRenderCacheList2() {
   }
   earnerminipanel = document.getElementById("earner-mini-panel");
   accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
   // ⭐ Sort: current cache first, then by entry count
@@ -8665,7 +8665,7 @@ setInterval(async () => {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -8784,7 +8784,7 @@ setInterval(async () => {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -8882,7 +8882,7 @@ async function pulseNotify(title, body) {
         OurassumedValue = response.WeassumedValue;
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -10673,7 +10673,7 @@ async function updateModuleIcons(settings, browser) {
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -12332,14 +12332,14 @@ setInterval(async () => {
     earnerminipanel = document.getElementById("earner-mini-panel");
     if (earnerminipanel.textContent === "$0.000" || !earnerminipanel) document.title = "PulseBrowser OS [Console]";
     accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     setInterval(() => {
       earnerminipanel = document.getElementById("earner-mini-panel");
       if (earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
       accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
     }, 3000);
@@ -12795,7 +12795,7 @@ function CheckBackTab() {
         console.log("All Assumed Value:", ALLassumedValue);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -12922,7 +12922,7 @@ function CheckBackTab() {
         console.log("All Assumed Value:", ALLassumedValue);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-  accountBalance.textContent = earnerminipanel.textContent;
+  accountBalance.textContent = earnerminirate3panel.textContent;
   accountBalanceBiz = document.getElementById("accountBalanceBiz");
   accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
@@ -13237,7 +13237,7 @@ function CheckBackTab() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-        accountBalance.textContent = earnerminipanel.textContent;
+        accountBalance.textContent = earnerminirate3panel.textContent;
         accountBalanceBiz = document.getElementById("accountBalanceBiz");
         accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
