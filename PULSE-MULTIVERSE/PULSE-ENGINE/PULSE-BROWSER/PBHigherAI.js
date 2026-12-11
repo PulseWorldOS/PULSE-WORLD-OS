@@ -268,11 +268,13 @@ function showDynamicEarnerFrames() {
     PulseFrameD.style.zIndex = "11";
     PulseFrameD.src = "https://mellowtel.com/dashboard";
   }
-  if (PulseFrameE) {
-    PulseFrameE.style.opacity = "1";
-    PulseFrameE.style.zIndex = "11";
-    PulseFrameE.src = "https://neurolov.tech/app/";
-  }
+  setTimeout(() => {
+    if (PulseFrameE) {
+      PulseFrameE.style.opacity = "1";
+      PulseFrameE.style.zIndex = "11";
+      PulseFrameE.src = "https://neurolov.tech/app/";
+    }
+  }, 1000);
 }
 
 setTimeout(() => {
