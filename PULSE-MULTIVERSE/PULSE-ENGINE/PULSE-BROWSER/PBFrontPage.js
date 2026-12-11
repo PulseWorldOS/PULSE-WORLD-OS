@@ -2414,8 +2414,8 @@ function currency(amount, displayCurrency = "$") {
 
 async function gpuWarmExtra() {
   const elements = document.querySelectorAll("canvas, video");
-  let gpuEnabled = "GPU Driver Error";
-  let webnnEnabled = false;
+  gpuEnabled = "GPU Driver Error";
+  webnnEnabled = false;
   
   // Warm WebGL + WebGL2 + Canvas2D + Video
   elements.forEach(el => {

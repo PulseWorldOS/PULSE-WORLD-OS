@@ -11,6 +11,7 @@ const SiteHash = location.hash ?? SiteName;
 // 14. PBContentGPUWarm++ — Additional GPU warm triggers
 // ============================================================================
 let gpuEnabled = "GPU Driver Error";
+let webnnEnabled = false;
 let PulseNeurolovNode = null;
 let PulseNeurolovDiff = 0;
 let PulseNeurolovPts = 0;
