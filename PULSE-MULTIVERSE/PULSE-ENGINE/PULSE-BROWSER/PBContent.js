@@ -1046,13 +1046,15 @@ function stopSoakTest() {
     pulseWasmCompute.shutdown();
   }
 }
- 
-// Load cache from storage at startup
-chrome.storage.local.get(["PulseFaviconSystem"], (res) => {
-  if (res.PulseFaviconSystem) {
-    PBROWSERFAVICON_CACHE = res.PulseFaviconSystem;
-  }
-});
+
+function getFavicons() {
+  // Load cache from storage at startup
+  chrome.storage.local.get(["PulseFaviconSystem"], (res) => {
+    if (res.PulseFaviconSystem) {
+      PBROWSERFAVICON_CACHE = res.PulseFaviconSystem;
+    }
+  });
+}
 
 const EXTENSION_SETTINGS_KEY = "pulseworldSettings";
 
@@ -3017,7 +3019,7 @@ function PreviewListener(preview) {
 // }
 
 async function fetchAndStoreIcon(host, iconUrl) {
-
+  getFavicons();
   // ⭐ 1. Check cache first
   if (PBROWSERFAVICON_CACHE[host]) {
     const cached = PBROWSERFAVICON_CACHE[host];
