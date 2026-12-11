@@ -3072,7 +3072,7 @@ async function runLocalAI() {
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        const cleanOld = PulseNeurolovBalance;
+        const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
@@ -3236,7 +3236,7 @@ ${rawPrompt}
       }
       // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-      const cleanOld = PulseNeurolovBalance;
+      const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
       accountBalance = document.getElementById("accountBalance");
@@ -3303,7 +3303,7 @@ function appendEarnerMessage(area, role, text) {
   }
   bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
   bubble.innerHTML = (role === "user" ? `<font color="gold">You: </font> ` : `<font color="#0FF">${role}: </font> `) + text + `<br>`;
-  const cleanOld = PulseNeurolovBalance;
+  const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
   accountBalance = document.getElementById("accountBalance");
@@ -5531,7 +5531,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    const cleanOld = PulseNeurolovBalance;
+    const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
@@ -5835,7 +5835,7 @@ if (CompanionConsoleSend) {
           StreamModular = response.StreamModular;
         }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        const cleanOld = PulseNeurolovBalance;
+        const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
@@ -6170,7 +6170,7 @@ if (CompanionConsoleSend) {
           // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
           OurassumedValue =
             (Number(OurassumedValue) || 0) + (cleanValue || 0);
-          const cleanOld = PulseNeurolovBalance;
+          const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
           accountBalance = document.getElementById("accountBalance");
@@ -7319,7 +7319,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
   console.log("Test Earnings:", Earnings);
   // 1. Strip '$' and commas from both values before converting to numbers
-  const cleanOld = PulseNeurolovBalance;
+  const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
   const cleanCurrent = String(Earnings).replace(/[^0-9.-]+/g, "");
   const OldEarnings = Number(cleanOld) || 0;
   const CurrentEarnings = Number(cleanCurrent) || 0;
@@ -8728,7 +8728,7 @@ setInterval(async () => {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    const cleanOld = PulseNeurolovBalance;
+    const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
@@ -8854,7 +8854,7 @@ setInterval(async () => {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    const cleanOld = PulseNeurolovBalance;
+    const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
@@ -8959,7 +8959,7 @@ async function pulseNotify(title, body) {
       if (chrome.runtime.lastError) return;
       if (response && response.ok && response.WeassumedValue) {
         OurassumedValue = response.WeassumedValue;
-        const cleanOld = PulseNeurolovBalance;
+        const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
@@ -10757,7 +10757,7 @@ async function updateModuleIcons(settings, browser) {
       }
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-    const cleanOld = PulseNeurolovBalance;
+    const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
@@ -12898,7 +12898,7 @@ function CheckBackTab() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
-        const cleanOld = PulseNeurolovBalance;
+        const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
@@ -13032,7 +13032,7 @@ function CheckBackTab() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
-        const cleanOld = PulseNeurolovBalance;
+        const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
@@ -13354,7 +13354,7 @@ function CheckBackTab() {
       }
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
-        const cleanOld = PulseNeurolovBalance;
+        const cleanOld = String(PulseNeurolovBalance).replace(/[^0-9.-]+/g, "");
           earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
