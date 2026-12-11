@@ -264,13 +264,13 @@ function resolveDynamicPulseFrames() {
 function showDynamicEarnerFrames() {
   resolveDynamicPulseFrames();
   if (PulseFrameD) {
-    PulseFrameD.style.opacity = "1";
+    PulseFrameD.style.opacity = "0";
     PulseFrameD.style.zIndex = "11";
     PulseFrameD.src = "https://mellowtel.com/dashboard#my-neuronode";
   }
   setTimeout(() => {
     if (PulseFrameE) {
-      PulseFrameE.style.opacity = "1";
+      PulseFrameE.style.opacity = "0";
       PulseFrameE.style.zIndex = "11";
       PulseFrameE.src = "https://neurolov.tech/app/#my-neuronode";
     }
