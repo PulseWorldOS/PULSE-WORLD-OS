@@ -14,7 +14,7 @@ export const BELIZE_LOCATION = {
   timezone: "America/Belize"
 };
 
-const BEL_POWER_UPDATES_URL = "https://www.bel.com.bz/PowerUpdates.aspx";
+const BEL_POWER_UPDATES_URL = "https://www.bel.com.bz/PowerUpdates/";
 
 const WILDLIFE_LOCATIONS = {
   jellyfish: "North Beach",

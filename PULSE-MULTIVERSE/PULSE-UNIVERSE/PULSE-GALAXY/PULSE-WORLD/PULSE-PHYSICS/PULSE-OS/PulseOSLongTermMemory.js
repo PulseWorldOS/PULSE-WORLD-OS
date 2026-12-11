@@ -19107,7 +19107,7 @@ export async function fetchPowerOutages() {
 }
 
 // TODO: replace with real BEL Power Updates URL
-const BEL_POWER_UPDATES_URL = "https://www.bel.com.bz/PowerUpdates.aspx";
+const BEL_POWER_UPDATES_URL = "https://www.bel.com.bz/PowerUpdates/";
 
 export const getPowerOutages = onRequest(
   {
