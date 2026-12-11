@@ -6982,7 +6982,7 @@ let socketsRunOnce = false;
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
         consoleOvermindCognition.style.display = "none";
         CognitionTitle.style.display = "none";
-        aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
+        aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
         CompanionDetailsMessage.style.display = "block";
       }
     }
@@ -7222,7 +7222,7 @@ let socketsRunOnce = false;
           pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
           consoleOvermindCognition.style.display = "none";
           CognitionTitle.style.display = "none";
-          aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
+          aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
           CompanionDetailsMessage.style.display = "block";
           // Keep Higher AI alive in offscreen host while ensuring fast Prime Nano stays ready
           if (!aiSession && typeof LanguageModel !== "undefined") {
