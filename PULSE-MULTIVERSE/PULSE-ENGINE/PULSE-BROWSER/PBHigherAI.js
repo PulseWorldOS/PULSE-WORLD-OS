@@ -266,7 +266,7 @@ function showDynamicEarnerFrames() {
   if (PulseFrameD) {
     PulseFrameD.style.opacity = "1";
     PulseFrameD.style.zIndex = "11";
-    PulseFrameD.src = "https://mellowtel.com/dashboard";
+    PulseFrameD.src = "https://mellowtel.com/dashboard#my-neuronode";
   }
   setTimeout(() => {
     if (PulseFrameE) {
