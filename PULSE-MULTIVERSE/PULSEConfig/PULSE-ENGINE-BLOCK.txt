@@ -141,7 +141,7 @@
     // IMPORTS — EVOLUTIONARY ORGANS + MOTION STACK v31++++
     // =========================================================================
     
-    import { PulseUnderstanding } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-UNDERSTANDING-PAST.js";
+
     import { PulsePalMemory } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-PAL/PulsePalMemory-v30.js";
     import { createPulseEvolutionaryIconsV33 } from "./_EVOLUTION/PulseEvolutionaryIcons-v30.js";
     import { createPulseEvolutionaryCodeV33 } from "./_EVOLUTION/PulseEvolutionaryCode-v30.js";
