@@ -16,10 +16,14 @@
 import { getSupabaseAdmin, jsonResponse, parseBody } from "./_shared/pulse-domains.js";
 import {
   BELIZE_LOCATION,
+  fetchBelizeWildlife,
   getCachedOrLiveBelizeFindings,
+  getSanPedroPowerSummary,
+  recordSanPedroPowerSample,
   refreshAllBelizeFindings,
   saveLongTermMemoryItem,
-  searchLongTermMemory
+  searchLongTermMemory,
+  updateSanPedroPowerZones
 } from "./_shared/belize-findings.js";
 
 export async function handler(event = {}) {
@@ -38,25 +42,40 @@ export async function handler(event = {}) {
     if (action === "status" || action === "health") {
       let supabaseConfigured = false;
       let tablesReady = false;
+      let powerTablesReady = false;
       let belizeCount = 0;
       let memoryCount = 0;
+      let powerZonesCount = 0;
+      let powerHistoryCount = 0;
+      let wildlifeSightingsCount = 0;
       let lastBelizeUpdate = null;
       let note = null;
 
       try {
         const supabase = getSupabaseAdmin();
         supabaseConfigured = true;
-        const [envRes, memRes] = await Promise.all([
+        const [envRes, memRes, pZonesRes, pHistRes, wildRes] = await Promise.all([
           supabase.from("pulse_belize_environment").select("doc_key, updated_at"),
-          supabase.from("pulse_longterm_memory").select("id", { count: "exact", head: true })
+          supabase.from("pulse_longterm_memory").select("id", { count: "exact", head: true }),
+          supabase.from("pulse_belize_power_zones").select("scope_id", { count: "exact", head: true }),
+          supabase.from("pulse_belize_power_history").select("id", { count: "exact", head: true }),
+          supabase.from("pulse_wildlife_sightings").select("id", { count: "exact", head: true })
         ]);
         if (!envRes.error && !memRes.error) {
           tablesReady = true;
           belizeCount = (envRes.data || []).length;
           memoryCount = memRes.count || 0;
+          wildlifeSightingsCount = wildRes.error ? 0 : (wildRes.count || 0);
           if (belizeCount > 0) {
             const maxTs = Math.max(...envRes.data.map((r) => new Date(r.updated_at).getTime() || 0));
             lastBelizeUpdate = maxTs > 0 ? new Date(maxTs).toISOString() : null;
+          }
+          if (!pZonesRes.error && !pHistRes.error) {
+            powerTablesReady = true;
+            powerZonesCount = pZonesRes.count || 0;
+            powerHistoryCount = pHistRes.count || 0;
+          } else {
+            note = "Re-run PULSE-SERVER/NETLIFY/sql/pulse_longterm_memory.sql once in Supabase SQL Editor to create San Pedro power fluctuation tables.";
           }
         } else {
           note = "Run PULSE-SERVER/NETLIFY/sql/pulse_longterm_memory.sql once in Supabase SQL Editor.";
@@ -71,8 +90,12 @@ export async function handler(event = {}) {
         location: BELIZE_LOCATION,
         supabaseConfigured,
         tablesReady,
+        powerTablesReady,
         belizeCount,
         memoryCount,
+        powerZonesCount,
+        powerHistoryCount,
+        wildlifeSightingsCount,
         lastBelizeUpdate,
         note
       });
@@ -145,9 +168,46 @@ export async function handler(event = {}) {
       return jsonResponse(200, { ok: true, sighting: data });
     }
 
+    // 7. San Pedro Power Fluctuation Zones, History & Inferred Outages
+    if (action === "power" || action === "power_zones" || action === "power_history") {
+      const limitHistory = Number(body.limit || qs.limit || 40);
+      const summary = await getSanPedroPowerSummary({ limitHistory });
+      return jsonResponse(200, summary);
+    }
+
+    if (action === "refresh_power" || action === "update_power") {
+      const res = await updateSanPedroPowerZones();
+      return jsonResponse(200, res);
+    }
+
+    if (action === "power_sample" || action === "report_power") {
+      const res = await recordSanPedroPowerSample({
+        scopeId: body.scopeId || body.zoneId || qs.scopeId || "sanpedro_global",
+        rate: body.rate ?? body.effectiveRate ?? qs.rate,
+        jitterMs: body.jitterMs ?? body.jitter_ms ?? qs.jitterMs ?? 0,
+        source: body.source || "device-sensor",
+        notes: body.notes || null
+      });
+      return jsonResponse(res.ok ? 200 : 400, res);
+    }
+
+    // 8. Belize Wildlife (active seasonal list + recent community sightings)
+    if (action === "wildlife" || action === "animals") {
+      const supabase = getSupabaseAdmin();
+      const [wildlife, sightingsRes] = await Promise.all([
+        fetchBelizeWildlife(supabase),
+        supabase.from("pulse_wildlife_sightings").select("*").order("sighted_at", { ascending: false }).limit(25)
+      ]);
+      return jsonResponse(200, {
+        ok: true,
+        wildlife,
+        sightings: sightingsRes.error ? [] : (sightingsRes.data || [])
+      });
+    }
+
     return jsonResponse(400, {
       ok: false,
-      error: `Unknown action '${action}'. Supported actions: status, belize, refresh_belize, search, save, sighting.`
+      error: `Unknown action '${action}'. Supported actions: status, belize, refresh_belize, power, refresh_power, power_sample, wildlife, search, save, sighting.`
     });
   } catch (err) {
     console.error("[PULSE-LONGTERM-MEMORY] Unhandled error:", err);

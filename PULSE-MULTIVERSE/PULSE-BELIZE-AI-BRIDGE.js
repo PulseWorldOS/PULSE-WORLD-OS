@@ -66,6 +66,25 @@
       return await res.json();
     }
 
+    async function getPower(limit = 40) {
+      const res = await fetch(`${apiBase}?action=power&limit=${encodeURIComponent(limit)}`);
+      return await res.json();
+    }
+
+    async function recordPowerSample({ scopeId = "sanpedro_global", rate, jitterMs = 0, source = "website", notes = null } = {}) {
+      const res = await fetch(apiBase, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "power_sample", scopeId, rate, jitterMs, source, notes })
+      });
+      return await res.json();
+    }
+
+    async function getWildlife() {
+      const res = await fetch(`${apiBase}?action=wildlife`);
+      return await res.json();
+    }
+
     async function getNanoSession() {
       if (cachedSession) return cachedSession;
       if (typeof LanguageModel === "undefined" || typeof LanguageModel.availability !== "function") {
@@ -117,6 +136,9 @@
       apiBase,
       namespace: defaultNamespace,
       getConditions,
+      getPower,
+      recordPowerSample,
+      getWildlife,
       searchMemory,
       teach,
       reportWildlife,

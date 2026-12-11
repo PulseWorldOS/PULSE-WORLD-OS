@@ -75,12 +75,73 @@ CREATE TABLE IF NOT EXISTS public.pulse_wildlife_sightings (
 CREATE INDEX IF NOT EXISTS idx_pulse_wildlife_animal_time
   ON public.pulse_wildlife_sightings (animal, sighted_at DESC);
 
+-- 5. San Pedro Belize Power Zones (Live State & Deviation Engine — ported from updateSanPedroPower)
+CREATE TABLE IF NOT EXISTS public.pulse_belize_power_zones (
+  scope_id         TEXT PRIMARY KEY,
+  scope_name       TEXT NOT NULL,
+  scope_type       TEXT NOT NULL DEFAULT 'zone',
+  current_rate     DOUBLE PRECISION,
+  baseline_rate    DOUBLE PRECISION,
+  deviation_pct    DOUBLE PRECISION,
+  jitter_ms        DOUBLE PRECISION,
+  status           TEXT NOT NULL DEFAULT 'normal',
+  confidence_score DOUBLE PRECISION NOT NULL DEFAULT 0.2,
+  source           TEXT NOT NULL DEFAULT 'bel-engine',
+  raw_payload      JSONB NOT NULL DEFAULT '{}'::jsonb,
+  last_updated_ms  BIGINT NOT NULL DEFAULT (EXTRACT(EPOCH FROM now()) * 1000)::BIGINT,
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 6. San Pedro Belize Power Fluctuation History (Time-Series Jitter & Baseline Window)
+CREATE TABLE IF NOT EXISTS public.pulse_belize_power_history (
+  id               BIGSERIAL PRIMARY KEY,
+  scope_id         TEXT NOT NULL,
+  scope_type       TEXT NOT NULL DEFAULT 'zone',
+  bucket_start_ms  BIGINT NOT NULL,
+  rate             DOUBLE PRECISION,
+  baseline_rate    DOUBLE PRECISION,
+  deviation_pct    DOUBLE PRECISION,
+  jitter_ms        DOUBLE PRECISION,
+  status           TEXT NOT NULL DEFAULT 'normal',
+  confidence_score DOUBLE PRECISION NOT NULL DEFAULT 0.2,
+  is_outage_sample BOOLEAN NOT NULL DEFAULT false,
+  source           TEXT NOT NULL DEFAULT 'bel-engine',
+  raw_payload      JSONB NOT NULL DEFAULT '{}'::jsonb,
+  recorded_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pulse_power_history_scope_bucket
+  ON public.pulse_belize_power_history (scope_id, bucket_start_ms DESC);
+
+-- 7. San Pedro Belize Inferred & Reported Power Outage Episodes
+CREATE TABLE IF NOT EXISTS public.pulse_belize_power_outages (
+  id               BIGSERIAL PRIMARY KEY,
+  scope_id         TEXT NOT NULL,
+  scope_type       TEXT NOT NULL DEFAULT 'zone',
+  status           TEXT NOT NULL DEFAULT 'outage_window',
+  confidence_score DOUBLE PRECISION NOT NULL DEFAULT 0.85,
+  deviation_pct    DOUBLE PRECISION,
+  start_ms         BIGINT NOT NULL,
+  end_ms           BIGINT,
+  resolved         BOOLEAN NOT NULL DEFAULT false,
+  source           TEXT NOT NULL DEFAULT 'engine',
+  notes            TEXT,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pulse_power_outages_scope_start
+  ON public.pulse_belize_power_outages (scope_id, start_ms DESC);
+
 -- Enable RLS cleanly (Netlify functions use SUPABASE_SERVICE_ROLE_KEY which bypasses RLS,
 -- while public anon read access allows read-only widgets if ever queried directly)
-ALTER TABLE public.pulse_belize_environment ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pulse_belize_history     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pulse_longterm_memory    ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.pulse_wildlife_sightings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_belize_environment    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_belize_history        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_longterm_memory       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_wildlife_sightings    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_belize_power_zones    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_belize_power_history  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pulse_belize_power_outages  ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
@@ -89,6 +150,13 @@ BEGIN
   ) THEN
     CREATE POLICY "Public read belize environment"
       ON public.pulse_belize_environment FOR SELECT USING (true);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'pulse_belize_history' AND policyname = 'Public read belize history'
+  ) THEN
+    CREATE POLICY "Public read belize history"
+      ON public.pulse_belize_history FOR SELECT USING (true);
   END IF;
 
   IF NOT EXISTS (
@@ -103,5 +171,26 @@ BEGIN
   ) THEN
     CREATE POLICY "Public read wildlife sightings"
       ON public.pulse_wildlife_sightings FOR SELECT USING (true);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'pulse_belize_power_zones' AND policyname = 'Public read belize power zones'
+  ) THEN
+    CREATE POLICY "Public read belize power zones"
+      ON public.pulse_belize_power_zones FOR SELECT USING (true);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'pulse_belize_power_history' AND policyname = 'Public read belize power history'
+  ) THEN
+    CREATE POLICY "Public read belize power history"
+      ON public.pulse_belize_power_history FOR SELECT USING (true);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'pulse_belize_power_outages' AND policyname = 'Public read belize power outages'
+  ) THEN
+    CREATE POLICY "Public read belize power outages"
+      ON public.pulse_belize_power_outages FOR SELECT USING (true);
   END IF;
 END $$;

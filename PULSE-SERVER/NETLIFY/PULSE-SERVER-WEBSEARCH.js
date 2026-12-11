@@ -260,6 +260,12 @@ async function searchViaTavily(query, limit = 5, depth = "basic") {
   const apiKey = (process.env.TAVILY_API_KEY || "").trim();
   if (!apiKey) return { ok: false, configured: false, results: [] };
 
+  // Strip literal "https://" / "http://" from bare URL queries so Tavily never matches generic "HTTPS" articles!
+  const cleanedTavilyQuery = String(query || "")
+    .trim()
+    .replace(/^https?:\/\/(?:www\.)?/i, "")
+    .replace(/\/+$/, "") || String(query || "").trim();
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9000);
   try {
@@ -268,7 +274,7 @@ async function searchViaTavily(query, limit = 5, depth = "basic") {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         api_key: apiKey,
-        query,
+        query: cleanedTavilyQuery,
         search_depth: depth === "advanced" ? "advanced" : "basic",
         max_results: Math.min(Math.max(limit, 1), 8),
         include_answer: true

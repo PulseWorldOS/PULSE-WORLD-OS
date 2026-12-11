@@ -82,7 +82,11 @@ let higherAIGpuMB = 0;
 // ============================================================================
 const PULSE_FRONT_API_BASE = "https://www.pulseworld.net/.netlify/functions";
 PulseRealm = globalThis.PulseRealm = Object.assign(globalThis.PulseRealm || {}, PulseRealm || {});
-if (typeof window !== "undefined") window.PulseRealm = PulseRealm;
+if (typeof window !== "undefined") {
+  window.PulseRealm = PulseRealm;
+  window.BinaryOS = PulseRealm;
+  window.PulseWorldOS = PulseRealm;
+}
 
 function syncFrontTabPulseRealm(extra = {}) {
   try {
@@ -93,7 +97,11 @@ function syncFrontTabPulseRealm(extra = {}) {
       Object.assign(shared, PulseRealm);
     }
     PulseRealm = globalThis.PulseRealm = shared;
-    if (typeof window !== "undefined") window.PulseRealm = shared;
+    if (typeof window !== "undefined") {
+      window.PulseRealm = shared;
+      window.BinaryOS = shared;
+      window.PulseWorldOS = shared;
+    }
 
     PulseRealm.origin = "https://www.pulseworld.net";
     PulseRealm.binaryOSReady = true;
@@ -107,7 +115,10 @@ function syncFrontTabPulseRealm(extra = {}) {
       PulseRealm.QueryLongTermMemory = frontTabQueryBelizeMemory;
       PulseRealm.SaveLongTermMemory = frontTabSaveLongTermMemory;
       PulseRealm.GetBelizeFindings = frontTabGetBelizeFindings;
+      PulseRealm.GetBelizePower = frontTabGetBelizePower;
+      PulseRealm.RecordBelizePowerSample = frontTabRecordBelizePowerSample;
       PulseRealm.SearchWeb = frontTabSearchWeb;
+      PulseRealm.DeepResearch = runTavilyDeepResearch;
       PulseRealm.sync = syncFrontTabPulseRealm;
     }
     if (typeof MyPulseIdentity !== "undefined" && MyPulseIdentity) {
@@ -451,11 +462,12 @@ function renderTavilyDeepenOfferCard(query, opts = {}) {
 }
 
 async function runTavilyDeepResearch(query, opts = {}) {
-  const cleanQ = String(query || "").trim();
+  const rawQ = String(query || "").trim();
+  const cleanQ = rawQ.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/\/+$/, "") || rawQ;
   if (!cleanQ) return { ok: false, error: "Query is required." };
   pendingTavilyDeepen = null;
 
-  const isBelize = /\b(belize|san pedro|ambergris|crocs|sargassum|reef|bel\b)\b/i.test(cleanQ);
+  const isBelize = /(?:belize|san pedro|ambergris|crocs|sargassum|reef|\bbel\b)/i.test(cleanQ);
   const ns = opts.namespace || (isBelize ? "belize" : "pulseworld");
   const activeHigherMode = Boolean(HigherAuthorityShown);
   const higherArea = document.getElementById("consoleOvermindCognition");
@@ -528,6 +540,28 @@ async function runTavilyDeepResearch(query, opts = {}) {
   return { ok: true, tavilyUsed: Boolean(ws.tavilyUsed), provider: ws.provider, count: ws.results.length, brief: finalBrief };
 }
 
+async function frontTabGetBelizePower(limit = 40) {
+  try {
+    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=power&limit=${encodeURIComponent(limit)}`);
+    return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+async function frontTabRecordBelizePowerSample(sample = {}) {
+  try {
+    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "power_sample", ...sample })
+    });
+    return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
 PulseRealm.SendEmail = frontTabPulseRealmSendEmail;
 PulseRealm.sendEmail = frontTabPulseRealmSendEmail;
 PulseRealm.PulseWorldSendAlertEmail = (templateId, payload = {}) =>
@@ -537,6 +571,8 @@ PulseRealm.QueryBelizeMemory = frontTabQueryBelizeMemory;
 PulseRealm.QueryLongTermMemory = frontTabQueryBelizeMemory;
 PulseRealm.SaveLongTermMemory = frontTabSaveLongTermMemory;
 PulseRealm.GetBelizeFindings = frontTabGetBelizeFindings;
+PulseRealm.GetBelizePower = frontTabGetBelizePower;
+PulseRealm.RecordBelizePowerSample = frontTabRecordBelizePowerSample;
 PulseRealm.SearchWeb = frontTabSearchWeb;
 PulseRealm.DeepResearch = runTavilyDeepResearch;
 PulseRealm.sync = syncFrontTabPulseRealm;

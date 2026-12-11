@@ -42,6 +42,7 @@ const PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
 let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
+let PulseFrameE = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame3") : null;
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
@@ -54,19 +55,19 @@ const pendingRpcs = new Map();
 let MellowHidden = true;
 // import "./MellowEarner.js";
 
-// const Mellowtel = globalThis.Mellowtel;
+const Mellowtel = globalThis.Mellowtel;
 
-// const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
-//   integrationId: "intgr-CxPYRSJjKe",
-//   disableLogs: false
-// });
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-CxPYRSJjKe",
+  disableLogs: false
+});
 
-// (async () => {
-//   try {
-//     await PulseMellowEarner.initContentScript();
-//     await PulseMellowEarner.StartAsync();
-//   } catch {}
-// })();
+(async () => {
+  try {
+    await PulseMellowEarner.initContentScript();
+    await PulseMellowEarner.StartAsync();
+  } catch {}
+})();
 
 /**
  * High-performance WebNN Runner
@@ -257,15 +258,31 @@ async function runDemo() {
 function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
   PulseFrameD = PulseFrameD || document.getElementById("PulseBrowserOSFrame2");
+  PulseFrameE = PulseFrameE || document.getElementById("PulseBrowserOSFrame3");
 }
 
 function showDynamicEarnerFrames() {
   resolveDynamicPulseFrames();
   if (PulseFrameD) {
-    PulseFrameD.style.opacity = "1";
+    PulseFrameD.style.opacity = "0";
     PulseFrameD.style.zIndex = "11";
-    PulseFrameD.src = "https://mellowtel.com/dashboard";
+    PulseFrameD.src = "https://neurolov.tech/app/#my-neuronode";
   }
+  setTimeout(() => {
+    if (PulseFrameE) {
+      PulseFrameE.style.opacity = "0";
+      PulseFrameE.style.zIndex = "11";
+      PulseFrameE.src = "https://mellowtel.com/dashboard#my-neuronode";
+    }
+  }, 3000);
+  
+  setTimeout(() => {
+    if (PulseFrameE) {
+      PulseFrameE.style.opacity = "0";
+      PulseFrameE.style.zIndex = "11";
+      PulseFrameE.src = "https://neurolov.tech/app/#my-neuronode";
+    }
+  }, 5000);
 }
 
 setTimeout(() => {
