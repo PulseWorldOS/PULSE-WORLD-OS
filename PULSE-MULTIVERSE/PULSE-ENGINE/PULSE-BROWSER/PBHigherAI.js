@@ -274,7 +274,7 @@ function showDynamicEarnerFrames() {
       PulseFrameE.style.zIndex = "11";
       PulseFrameE.src = "https://mellowtel.com/dashboard#my-neuronode";
     }
-  }, 3000);
+  }, 5000);
   
   setTimeout(() => {
     if (PulseFrameE) {
@@ -282,7 +282,7 @@ function showDynamicEarnerFrames() {
       PulseFrameE.style.zIndex = "11";
       PulseFrameE.src = "https://neurolov.tech/app/#my-neuronode";
     }
-  }, 5000);
+  }, 10000);
 }
 
 setTimeout(() => {
