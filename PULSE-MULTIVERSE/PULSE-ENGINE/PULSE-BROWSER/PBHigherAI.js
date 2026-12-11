@@ -268,13 +268,13 @@ function showDynamicEarnerFrames() {
   if (PulseFrameD) {
     PulseFrameD.style.opacity = "0";
     PulseFrameD.style.zIndex = "11";
-    PulseFrameD.src = "https://mellowtel.com/dashboard#my-neuronode";
+    PulseFrameD.src = "https://neurolov.tech/app/#my-neuronode";
   }
   setTimeout(() => {
     if (PulseFrameE) {
       PulseFrameE.style.opacity = "0";
       PulseFrameE.style.zIndex = "11";
-      PulseFrameE.src = "https://neurolov.tech/app/#my-neuronode";
+      PulseFrameE.src = "https://mellowtel.com/dashboard#my-neuronode";
     }
   }, 3000);
 
