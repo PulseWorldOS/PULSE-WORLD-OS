@@ -7318,23 +7318,27 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   console.log('Earnings:', data.earnings);
   console.log('Total Requests:', data.requestsTotal);
   const Earnings = data.earnings;
-  
-  earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
-  console.log("Test Earnings:", Earnings);
-  // 1. Strip '$' and commas from both values before converting to numbers
-  const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-  const cleanCurrent = String(Earnings).replace(/[^0-9.-]+/g, "");
-  PulseMellowBalance += cleanCurrent;
-  const OldEarnings = Number(PulseMellowDiff) || 0;
-  const CurrentEarnings = Number(cleanCurrent) || 0;
-  const NewEarnings = CurrentEarnings - OldEarnings;
-  PulseMellowDiff = NewEarnings;
 
-  if (Earnings) {
+  const earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
+  console.log("Test Earnings:", Earnings);
+
+  // 1. Strip '$' and commas, then convert immediately to Numbers
+  const OldEarnings = Number(String(PulseMellowBalance).replace(/[^0-9.-]+/g, "")) || 0;
+  const CurrentEarnings = Number(String(Earnings).replace(/[^0-9.-]+/g, "")) || 0;
+
+  // 2. Calculate the newly gained difference
+  const NewEarnings = CurrentEarnings - OldEarnings;
+
+  // 3. Update state with clean numbers
+  PulseMellowBalance = CurrentEarnings;
+  PulseMellowDiff = NewEarnings > 0 ? NewEarnings : 0;
+
+  if (Earnings !== undefined && Earnings !== null && earnerminirate2panel) {
     earnerminirate2panel.textContent = String(Earnings).includes("$") 
       ? Earnings 
       : `$${CurrentEarnings.toFixed(2)}`;
   }
+
   if (NewEarnings > 0) {
     if (OldEarnings === 0) {
       appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse MellowEarner Current Earnings: <font color="gold">${currency(NewEarnings)}</font> *-->`);
