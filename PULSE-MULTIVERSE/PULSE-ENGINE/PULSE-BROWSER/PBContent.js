@@ -1764,8 +1764,9 @@ async function injectHUD() {
     }, 50);
     return;
   }
+  const SiteHash = location.hash;
   if (location.href.includes("neurolov")) {
-    if (isInIframe() && location.hash === "my-neuronode") {
+    if (isInIframe() && SiteHash.includes("my-neuronode")) {
       const desktopOpt = document.querySelector('.opt[data-mode="desktop"]');
       const connectBtn = document.getElementById("connectBtn");
       if (desktopOpt) {
@@ -1773,7 +1774,7 @@ async function injectHUD() {
         connectBtn.click();
       }
     }
-    if (isInIframe() && location.hash === "our-neuronode") {
+    if (isInIframe() && SiteHash.includes("our-neuronode")) {
       const desktopOpt = document.querySelector('.opt[data-mode="browser"]');
       const connectBtn = document.getElementById("connectBtn");
       if (desktopOpt) {
