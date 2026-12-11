@@ -52,22 +52,6 @@ let pulseTabs = {};
 let realmSummary = null;
 let realmIntelligence = null;
 
-const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
-  integrationId: "intgr-CxPYRSJjKe",
-  disableLogs: false
-});
-
-console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
-
-if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
-  (async () => {
-    try {
-      await PulseMellowEarner.initContentScript();
-      await PulseMellowEarner.StartAsync();
-    } catch {}
-  })();
-}
-
 function isInIframe() {
   try {
     return window.self !== window.top;
@@ -106,6 +90,24 @@ function pbDomainClass(url) {
   if (isChrome(url)) return "Chrome";
   return "WWW";
 }
+
+
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-CxPYRSJjKe",
+  disableLogs: false
+});
+
+console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
+
+if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
+  (async () => {
+    try {
+      await PulseMellowEarner.initContentScript();
+      await PulseMellowEarner.StartAsync();
+    } catch {}
+  })();
+}
+
 
 const PB_LOG4 = {
   info(label, data) {
