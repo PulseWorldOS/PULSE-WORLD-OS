@@ -279,7 +279,9 @@ function showDynamicEarnerFrames() {
 }
 
 setTimeout(() => {
-  runDemo();
+  if (WebNNRunner.isWebNNSupported()) {
+    runDemo().catch((err) => console.warn("[WebNN] Warmup skipped:", err?.message || err));
+  }
   showDynamicEarnerFrames();
 }, 5000);
 
@@ -4154,8 +4156,20 @@ if (typeof globalThis !== "undefined") {
 
 // ============================================================================
 //  MV3 RUNTIME MESSAGE ROUTER (guarded for both Chrome Extension & Web Page use)
+//  CRITICAL: Never register the pb-offscreen-ai router inside embedded iframes
+//  (e.g. PBFrontPage.html's <iframe id="PulseBrowserOSFrame" src="PBHigherAI.html">),
+//  otherwise BOTH the Chrome MV3 Offscreen Document AND every New Tab iframe
+//  receive every enable/load RPC and double-load the WebLLM model into GPU RAM!
 // ============================================================================
-if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
+const IS_EMBEDDED_IFRAME = (() => {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch (_) {
+    return true;
+  }
+})();
+
+if (!IS_EMBEDDED_IFRAME && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "pb-offscreen-ai") return;
 

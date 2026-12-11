@@ -40,6 +40,7 @@ const checkpointer = new MemorySaver();
 
 let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
+let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
@@ -50,24 +51,228 @@ let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 
+// import "./MellowEarner.js";
+
+// const Mellowtel = globalThis.Mellowtel;
+
+// const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+//   integrationId: "intgr-CxPYRSJjKe",
+//   disableLogs: false
+// });
+
+// (async () => {
+//   try {
+//     await PulseMellowEarner.initContentScript();
+//     await PulseMellowEarner.StartAsync();
+//   } catch {}
+// })();
+
+/**
+ * High-performance WebNN Runner
+ * Automatically negotiates NPU -> GPU -> CPU, pre-allocates MLTensors,
+ * and avoids per-frame memory overhead during inference.
+ */
+class WebNNRunner {
+  constructor() {
+    this.context = null;
+    this.graph = null;
+    this.tensors = { inputs: {}, outputs: {} };
+    this.activeBackend = null;
+  }
+
+  static isWebNNSupported() {
+    const nav = typeof navigator !== 'undefined' ? navigator : self.navigator;
+    return Boolean(globalThis.isSecureContext && nav && 'ml' in nav);
+  }
+
+  /**
+   * 1. Hardware Negotiation & Context Creation
+   * Attempts to lock onto an NPU first, falling back to GPU, then CPU.
+   */
+  async initContext(powerPreference = 'high-performance') {
+    if (!WebNNRunner.isWebNNSupported()) {
+      throw new Error('WebNN is not supported in this browser or context (requires HTTPS/localhost).');
+    }
+
+    const targets = [
+      { deviceType: 'npu', powerPreference },
+      { deviceType: 'gpu', powerPreference },
+      { accelerated: true, powerPreference },
+      { deviceType: 'cpu' },
+      { accelerated: false }
+    ];
+
+    for (const options of targets) {
+      try {
+        this.context = await navigator.ml.createContext(options);
+        this.activeBackend = options.deviceType || (options.accelerated ? 'accelerated' : 'cpu');
+        break;
+      } catch (e) {
+        // Continue down the fallback chain if hardware isn't present
+      }
+    }
+
+    if (!this.context) {
+      throw new Error('Failed to initialize any WebNN MLContext.');
+    }
+
+    const limits = this.context.opSupportLimits();
+    return {
+      backend: this.activeBackend,
+      preferredInputLayout: limits.preferredInputLayout
+    };
+  }
+
+  /**
+   * Hardware & Precision Diagnostics
+   */
+  getDiagnostics() {
+    if (!this.context) return { status: 'Not initialized' };
+
+    const limits = this.context.opSupportLimits();
+    return {
+      selectedBackend: this.activeBackend,
+      preferredInputLayout: limits.preferredInputLayout,
+      supportsFloat16: limits.input.dataTypes.includes('float16'),
+      supportsInt8: limits.input.dataTypes.includes('int8'),
+      maxTensorBytes: limits.maxTensorByteLength
+    };
+  }
+
+  /**
+   * 2. Graph Compilation & Persistent Tensor Allocation
+   * Separates one-time compilation from fast repeated execution.
+   */
+  async compile(buildGraphCallback, ioDescriptors) {
+    const builder = new MLGraphBuilder(this.context);
+
+    const outputOperands = await buildGraphCallback(builder, this.context);
+    this.graph = await builder.build(outputOperands);
+
+    for (const [name, desc] of Object.entries(ioDescriptors.inputs)) {
+      this.tensors.inputs[name] = await this.context.createTensor({
+        dataType: desc.dataType,
+        shape: desc.shape,
+        writable: true
+      });
+    }
+
+    for (const [name, desc] of Object.entries(ioDescriptors.outputs)) {
+      this.tensors.outputs[name] = await this.context.createTensor({
+        dataType: desc.dataType,
+        shape: desc.shape,
+        readable: true
+      });
+    }
+  }
+
+  /**
+   * 3. Hardware-Accelerated Execution
+   * Writes TypedArrays directly to device memory and dispatches the graph.
+   */
+  async run(inputDataMap) {
+    for (const [name, typedArray] of Object.entries(inputDataMap)) {
+      const tensor = this.tensors.inputs[name];
+      if (!tensor) throw new Error(`Unknown input tensor: ${name}`);
+      this.context.writeTensor(tensor, typedArray);
+    }
+
+    this.context.dispatch(this.graph, this.tensors.inputs, this.tensors.outputs);
+
+    const results = {};
+    for (const [name, tensor] of Object.entries(this.tensors.outputs)) {
+      const buffer = await this.context.readTensor(tensor);
+      results[name] = new Float32Array(buffer);
+    }
+
+    return results;
+  }
+
+  /**
+   * 4. Resource Cleanup
+   * Frees NPU/GPU device memory explicitly.
+   */
+  dispose() {
+    Object.values(this.tensors.inputs).forEach((t) => t.destroy());
+    Object.values(this.tensors.outputs).forEach((t) => t.destroy());
+    if (this.graph) this.graph.destroy();
+    if (this.context) this.context.destroy();
+  }
+}
+
+async function runDemo() {
+  const runner = new WebNNRunner();
+
+  // 1. Initialize hardware (automatically tries NPU -> GPU -> CPU)
+  const hardwareInfo = await runner.initContext('high-performance');
+  console.warn(`Running on: ${hardwareInfo.backend} | Preferred Layout: ${hardwareInfo.preferredInputLayout}`);
+  console.warn('WebNN Hardware Diagnostics:', runner.getDiagnostics());
+
+  // Define shapes: Batch of 1, 4 input features -> 2 output features
+  const inputDesc = { dataType: 'float32', shape: [1, 4] };
+  const weightDesc = { dataType: 'float32', shape: [4, 2] };
+  const biasDesc = { dataType: 'float32', shape: [1, 2] };
+  const outputDesc = { dataType: 'float32', shape: [1, 2] };
+
+  // Pre-trained model weights & biases
+  const weightsData = new Float32Array([
+    0.5, -0.2,
+    0.1,  0.8,
+   -0.4,  0.3,
+    0.9, -0.5
+  ]);
+  const biasData = new Float32Array([0.1, 0.2]);
+
+  // 2. Build and compile the computational graph once
+  await runner.compile(
+    (builder) => {
+      const x = builder.input('x', inputDesc);
+      const w = builder.constant(weightDesc, weightsData);
+      const b = builder.constant(biasDesc, biasData);
+
+      // Fuse MatMul -> Add -> ReLU for maximum NPU/GPU efficiency
+      const matmul = builder.matmul(x, w);
+      const add = builder.add(matmul, b);
+      const y = builder.relu(add);
+
+      return { y };
+    },
+    {
+      inputs: { x: inputDesc },
+      outputs: { y: outputDesc }
+    }
+  );
+
+  // 3. Run fast inference multiple times without recompiling
+  const sampleInput = new Float32Array([1.0, 2.0, 3.0, 4.0]);
+  const output = await runner.run({ x: sampleInput });
+  
+  console.warn('Inference Output:', output.y);
+
+  // 4. Clean up device memory when finished
+  runner.dispose();
+}
 
 function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
-  PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
+  PulseFrameD = PulseFrameD || document.getElementById("PulseBrowserOSFrame2");
 }
 
 function showDynamicEarnerFrames() {
   resolveDynamicPulseFrames();
-  if (PulseFrameC) {
-    PulseFrameC.style.opacity = "1";
-    PulseFrameC.style.zIndex = "11";
-    PulseFrameC.src = "https://neurolov.tech/app/";
+  if (PulseFrameD) {
+    PulseFrameD.style.opacity = "1";
+    PulseFrameD.style.zIndex = "11";
+    PulseFrameD.src = "https://mellowtel.com/dashboard";
   }
 }
 
-// setTimeout(() => {
-//   showDynamicEarnerFrames();
-// }, 15000);
+setTimeout(() => {
+  if (WebNNRunner.isWebNNSupported()) {
+    runDemo().catch((err) => console.warn("[WebNN] Warmup skipped:", err?.message || err));
+  }
+  showDynamicEarnerFrames();
+}, 5000);
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
@@ -3940,8 +4145,20 @@ if (typeof globalThis !== "undefined") {
 
 // ============================================================================
 //  MV3 RUNTIME MESSAGE ROUTER (guarded for both Chrome Extension & Web Page use)
+//  CRITICAL: Never register the pb-offscreen-ai router inside embedded iframes
+//  (e.g. PBFrontPage.html's <iframe id="PulseBrowserOSFrame" src="PBHigherAI.html">),
+//  otherwise BOTH the Chrome MV3 Offscreen Document AND every New Tab iframe
+//  receive every enable/load RPC and double-load the WebLLM model into GPU RAM!
 // ============================================================================
-if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
+const IS_EMBEDDED_IFRAME = (() => {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch (_) {
+    return true;
+  }
+})();
+
+if (!IS_EMBEDDED_IFRAME && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "pb-offscreen-ai") return;
 

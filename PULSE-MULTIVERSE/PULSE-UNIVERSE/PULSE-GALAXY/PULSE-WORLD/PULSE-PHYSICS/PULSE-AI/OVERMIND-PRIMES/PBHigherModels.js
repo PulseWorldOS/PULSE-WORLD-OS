@@ -542,17 +542,68 @@ function resolveEntryForGPU(key, entry, supportsF16) {
   return { key, entry };
 }
 
+/**
+ * Helper to determine if a model entry can run on or benefit from WebNN / NPU.
+ * Supports explicit flags on HIGHER_MODELS entries (e.g. `webnn: true` or `npu: true`)
+ * as well as lightweight/embedding/vision/audio roles when WebNN is active.
+ */
+function getWebNNCompatibility(entry, gpuInfo) {
+  const webnn = gpuInfo?.webnn || {};
+  const hasWebNN = Boolean(webnn.supported);
+  const hasNPU = Boolean(gpuInfo?.hasNPU || webnn.hasNPU);
+  const role = (entry.role || "").toLowerCase();
+
+  // Explicit opt-in on model metadata or lightweight companion roles suited for WebNN/NPU
+  const isModelWebNNReady =
+    Boolean(entry.webnn || entry.npu) ||
+    role.includes("embedding") ||
+    role.includes("vision") ||
+    role.includes("audio") ||
+    role.includes("speech") ||
+    role.includes("routing") ||
+    (entry.vramMinMB || 0) <= 1500;
+
+  const npuAccelerated = hasNPU && isModelWebNNReady;
+  const webnnAccelerated = hasWebNN && isModelWebNNReady;
+
+  return {
+    webnnSupported: hasWebNN,
+    npuAccelerated,
+    webnnAccelerated,
+    executionBackend: npuAccelerated
+      ? "webnn-npu"
+      : webnnAccelerated
+      ? `webnn-${webnn.backend || "gpu"}`
+      : "webgpu",
+  };
+}
+
 // Returns up to 8 top-fitting F16 models across distinct roles (Flagship, Coding, Reasoning, Vision, etc.)
 export function getRecommendedModelsForGPU(
   gpuInfo,
   { reserveMB = 700, limit = 8, excludeHeavyLegacy = false } = {}
 ) {
-  if (!gpuInfo || !gpuInfo.supported) {
+  // Allow WebNN-only devices (where WebGPU failed but WebNN/NPU is active) to still get recommendations
+  const hasWebGPU = Boolean(gpuInfo && gpuInfo.supported);
+  const hasWebNN = Boolean(gpuInfo?.webnn?.supported);
+
+  if (!gpuInfo || (!hasWebGPU && !hasWebNN)) {
     return [HIGHER_FALLBACK_KEY];
   }
 
-  const budgetMB = Math.max(512, (gpuInfo.vramMB || 0) - reserveMB);
-  const supportsF16 = gpuInfo.hasF16 !== false;
+  const hasNPU = Boolean(gpuInfo.hasNPU || gpuInfo.webnn?.hasNPU);
+
+  // If an NPU is available to offload companion tasks (embeddings/routing/vision),
+  // we can safely reduce the GPU VRAM reserve slightly (e.g., 700MB -> 500MB).
+  const effectiveReserveMB = hasNPU ? Math.max(400, reserveMB - 200) : reserveMB;
+
+  // On WebNN-only setups without WebGPU, derive a safe budget from WebNN maxTensorMB
+  const baseVramMB = hasWebGPU
+    ? gpuInfo.vramMB || 0
+    : Math.min(2048, gpuInfo.webnn?.maxTensorMB || 1500);
+
+  const budgetMB = Math.max(512, baseVramMB - effectiveReserveMB);
+  const supportsF16 = gpuInfo.hasF16 !== false || Boolean(gpuInfo.webnn?.hasF16);
 
   // Convert any F32 entry into its fast F16 twin & deduplicate so all 8 slots stay full
   const seenIds = new Set();
@@ -573,17 +624,33 @@ export function getRecommendedModelsForGPU(
 
   const fitting = normalized
     .filter(({ entry }) => {
+      // On WebNN-only machines (no WebGPU), strictly restrict to WebNN-capable entries
+      if (!hasWebGPU && hasWebNN) {
+        const compat = getWebNNCompatibility(entry, gpuInfo);
+        if (!compat.webnnAccelerated) return false;
+      }
       if ((entry.vramMinMB || 0) > budgetMB) return false;
       if (excludeHeavyLegacy && isLegacyOrExtreme(entry)) return false;
       return true;
     })
     .sort((a, b) => {
-      // Never push Legacy Heavy (13B) or Workstation (70B) ahead of modern curated models
+      // 1. Never push Legacy Heavy (13B) or Workstation (70B) ahead of modern curated models
       const heavyDiff = (isLegacyOrExtreme(a.entry) ? 1 : 0) - (isLegacyOrExtreme(b.entry) ? 1 : 0);
       if (heavyDiff !== 0) return heavyDiff;
+
+      // 2. Prioritize NPU-accelerated models when an NPU is present on the device
+      if (hasNPU) {
+        const aNpu = getWebNNCompatibility(a.entry, gpuInfo).npuAccelerated ? 1 : 0;
+        const bNpu = getWebNNCompatibility(b.entry, gpuInfo).npuAccelerated ? 1 : 0;
+        if (bNpu !== aNpu) return bNpu - aNpu;
+      }
+
+      // 3. Featured group priority
       const featDiff =
         (b.entry.group === "featured" ? 1 : 0) - (a.entry.group === "featured" ? 1 : 0);
       if (featDiff !== 0) return featDiff;
+
+      // 4. Highest capacity fit
       return (b.entry.vramMinMB || 0) - (a.entry.vramMinMB || 0);
     });
 
@@ -615,14 +682,25 @@ export function getRecommendedModelsForGPU(
 }
 
 export function serializeModelsList(gpuInfo = null) {
-  const supportsF16 = !gpuInfo || gpuInfo.hasF16 !== false;
+  const hasWebGPU = Boolean(gpuInfo && gpuInfo.supported);
+  const hasWebNN = Boolean(gpuInfo?.webnn?.supported);
+  const hasNPU = Boolean(gpuInfo?.hasNPU || gpuInfo?.webnn?.hasNPU);
+
+  const supportsF16 =
+    !gpuInfo || gpuInfo.hasF16 !== false || Boolean(gpuInfo?.webnn?.hasF16);
+
+  const reserveMB = hasNPU ? 500 : 700;
+  const baseVramMB = hasWebGPU
+    ? gpuInfo.vramMB || 0
+    : hasWebNN
+    ? Math.min(2048, gpuInfo.webnn?.maxTensorMB || 1500)
+    : 1500;
+
   const budgetMB =
-    gpuInfo && gpuInfo.supported
-      ? Math.max(512, (gpuInfo.vramMB || 0) - 700)
-      : 1500;
+    hasWebGPU || hasWebNN ? Math.max(512, baseVramMB - reserveMB) : 1500;
 
   const recommendedSet = new Set(
-    getRecommendedModelsForGPU(gpuInfo, { reserveMB: 700, limit: 8 })
+    getRecommendedModelsForGPU(gpuInfo, { reserveMB, limit: 8 })
   );
 
   const seenIds = new Set();
@@ -632,6 +710,8 @@ export function serializeModelsList(gpuInfo = null) {
     const { key, entry } = resolveEntryForGPU(rawKey, rawEntry, supportsF16);
     if (seenIds.has(entry.id)) continue;
     seenIds.add(entry.id);
+
+    const compat = getWebNNCompatibility(entry, gpuInfo);
 
     list.push({
       key,
@@ -644,11 +724,16 @@ export function serializeModelsList(gpuInfo = null) {
       extremeRam: Boolean(entry.extremeRam),
       recommended: recommendedSet.has(key) || (entry.vramMinMB || 0) <= budgetMB,
       group: entry.group || "all",
+      // WebNN & NPU metadata for your UI badges and engine router
+      npuAccelerated: compat.npuAccelerated,
+      webnnAccelerated: compat.webnnAccelerated,
+      executionBackend: compat.executionBackend, // 'webnn-npu', 'webnn-gpu', or 'webgpu'
     });
   }
 
   return list;
 }
+
 
 
 function estimateSafeVramMB({
@@ -697,15 +782,107 @@ function estimateSafeVramMB({
   return 1536;
 }
 
+/**
+ * Safely probes WebNN capabilities (NPU -> GPU -> CPU) without allocating heavy tensors.
+ * Disposes the MLContext immediately after inspecting opSupportLimits().
+ */
+async function probeWebNNCapacity() {
+  const nav = typeof navigator !== "undefined" ? navigator : null;
+  const isSecure = typeof globalThis !== "undefined" && Boolean(globalThis.isSecureContext);
+
+  if (!isSecure || !nav || !("ml" in nav)) {
+    return {
+      supported: false,
+      backend: null,
+      hasNPU: false,
+      hasF16: false,
+      hasInt8: false,
+      preferredInputLayout: null,
+      maxTensorMB: 0,
+      reason: !isSecure ? "Insecure context (requires HTTPS/localhost)" : "WebNN API unavailable",
+    };
+  }
+
+  const targets = [
+    { deviceType: "npu", powerPreference: "high-performance" },
+    { deviceType: "gpu", powerPreference: "high-performance" },
+    { accelerated: true, powerPreference: "high-performance" },
+    { deviceType: "cpu" },
+    { accelerated: false },
+  ];
+
+  let context = null;
+  let backend = null;
+
+  for (const options of targets) {
+    try {
+      context = await nav.ml.createContext(options);
+      backend = options.deviceType || (options.accelerated ? "accelerated" : "cpu");
+      break;
+    } catch (_) {
+      // Try next backend in fallback chain
+    }
+  }
+
+  if (!context) {
+    return {
+      supported: false,
+      backend: null,
+      hasNPU: false,
+      hasF16: false,
+      hasInt8: false,
+      preferredInputLayout: null,
+      maxTensorMB: 0,
+      reason: "Failed to initialize any WebNN MLContext",
+    };
+  }
+
+  try {
+    const limits = typeof context.opSupportLimits === "function" ? context.opSupportLimits() : null;
+    const inputTypes = limits?.input?.dataTypes || [];
+    const maxTensorBytes = Number(limits?.maxTensorByteLength) || 0;
+
+    return {
+      supported: true,
+      backend, // 'npu', 'gpu', 'accelerated', or 'cpu'
+      hasNPU: backend === "npu",
+      hasF16: inputTypes.includes("float16"),
+      hasInt8: inputTypes.includes("int8"),
+      preferredInputLayout: limits?.preferredInputLayout || null, // 'nchw' or 'nhwc'
+      maxTensorMB: Math.round(maxTensorBytes / (1024 * 1024)),
+      reason: `WebNN active on ${backend.toUpperCase()}`,
+    };
+  } finally {
+    if (typeof context.destroy === "function") {
+      context.destroy();
+    }
+  }
+}
+
 export async function detectGPUCapacity({ runProbe = false, verifiedRecord = null } = {}) {
+  // Run WebNN check in parallel so it adds virtually zero latency
+  const webnnPromise = probeWebNNCapacity();
+
   try {
     if (typeof navigator === "undefined" || !navigator.gpu) {
-      return { supported: false, reason: "WebGPU not available" };
+      const webnn = await webnnPromise;
+      return {
+        supported: false,
+        reason: "WebGPU not available",
+        webnn,
+        hasNPU: webnn.hasNPU,
+      };
     }
 
     const adapter = await navigator.gpu.requestAdapter(getAdapterOptions());
     if (!adapter) {
-      return { supported: false, reason: "No GPU adapter found" };
+      const webnn = await webnnPromise;
+      return {
+        supported: false,
+        reason: "No GPU adapter found",
+        webnn,
+        hasNPU: webnn.hasNPU,
+      };
     }
 
     const maxBuf = adapter.limits.maxBufferSize || 0;
@@ -754,9 +931,10 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
     }
 
     const signature = makeGpuSignature({ vendor, description, hasF16 });
-    const record = verifiedRecord && verifiedRecord.signature === signature
-      ? verifiedRecord
-      : getVerifiedRecord(signature);
+    const record =
+      verifiedRecord && verifiedRecord.signature === signature
+        ? verifiedRecord
+        : getVerifiedRecord(signature);
     const verifiedMB = Number(record?.verifiedMB) || 0;
     const demotedCeilingMB = Number(record?.demotedCeilingMB) || 0;
 
@@ -784,6 +962,8 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
         ? "standard" // 4 GB+ mid-tier / 16 GB laptop tier
         : "constrained"; // <= 2 GB (e.g., Quadro 620 / low-VRAM laptop)
 
+    const webnn = await webnnPromise;
+
     return {
       supported: true,
       vramMB: effectiveVramMB,
@@ -801,14 +981,21 @@ export async function detectGPUCapacity({ runProbe = false, verifiedRecord = nul
       architecture,
       description,
       signature,
+      // New WebNN & NPU telemetry
+      hasNPU: webnn.hasNPU,
+      webnn,
     };
   } catch (err) {
+    const webnn = await webnnPromise;
     return {
       supported: false,
       reason: String(err && err.message ? err.message : err),
+      webnn,
+      hasNPU: webnn.hasNPU,
     };
   }
 }
+
 
 // export function getRecommendedModelsForGPU(
 //   gpuInfo,
