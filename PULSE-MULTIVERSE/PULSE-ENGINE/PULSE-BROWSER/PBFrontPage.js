@@ -11059,6 +11059,14 @@ async function AdBlockerOn() {
   });
 }
 
+// Inside your extension's UI script (popup, sidepanel, or options)
+document.getElementById('enableWebNNBtn').addEventListener('click', () => {
+  chrome.tabs.create({
+    url: 'chrome://flags/#web-machine-learning-neural-network'
+  });
+});
+
+
 async function setTheStage() {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseBrowserSettings = await getSettings();
