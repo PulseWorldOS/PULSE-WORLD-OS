@@ -3085,7 +3085,7 @@ async function runLocalAI() {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+        const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
         // Prevent division by zero or negative values if just started
         // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -3249,7 +3249,7 @@ ${rawPrompt}
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
       // Calculate elapsed time in days (86,400,000 ms in one day)
       const msPerDay = 1000 * 60 * 60 * 24;
-      const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+      const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
       // Prevent division by zero or negative values if just started
       // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -3316,7 +3316,7 @@ function appendEarnerMessage(area, role, text) {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   // Calculate elapsed time in days (86,400,000 ms in one day)
   const msPerDay = 1000 * 60 * 60 * 24;
-  const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+  const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
   // Prevent division by zero or negative values if just started
   // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -5544,7 +5544,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+    const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
     // Prevent division by zero or negative values if just started
     // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -5848,7 +5848,7 @@ if (CompanionConsoleSend) {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+        const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
         // Prevent division by zero or negative values if just started
         // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -6183,7 +6183,7 @@ if (CompanionConsoleSend) {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
           // Calculate elapsed time in days (86,400,000 ms in one day)
           const msPerDay = 1000 * 60 * 60 * 24;
-          const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+          const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
           // Prevent division by zero or negative values if just started
           // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -8749,7 +8749,7 @@ setInterval(async () => {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+    const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
     // Prevent division by zero or negative values if just started
     // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -8875,7 +8875,7 @@ setInterval(async () => {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+    const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
     // Prevent division by zero or negative values if just started
     // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -8980,7 +8980,7 @@ async function pulseNotify(title, body) {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+        const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
         // Prevent division by zero or negative values if just started
         // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -10778,7 +10778,7 @@ async function updateModuleIcons(settings, browser) {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
-    const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+    const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
     // Prevent division by zero or negative values if just started
     // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -12919,7 +12919,7 @@ function CheckBackTab() {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+        const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
         // Prevent division by zero or negative values if just started
         // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -13053,7 +13053,7 @@ function CheckBackTab() {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+        const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
         // Prevent division by zero or negative values if just started
         // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;
@@ -13373,7 +13373,7 @@ function CheckBackTab() {
         accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
-        const elapsedDays = (Date.now() - lastnowFP) / msPerDay;
+        const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
         // Prevent division by zero or negative values if just started
         // const dailyRate =
           //   elapsedDays > 0 ? OurassumedValue / elapsedDays : 0;

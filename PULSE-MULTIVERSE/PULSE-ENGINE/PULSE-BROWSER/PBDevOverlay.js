@@ -142,10 +142,12 @@ function updatePerformance(realm) {
   if (lastNAV) lastNAV = realm.navHistory.slice(-1)[0];
   let lastNAVshort = lastNAV;
   if (lastNAV) lastNAVshort = lastNAV?.slice(0, 38);
-  if (RealmOrigin.includes("neurolov")) {
+  if (RealmOrigin) {
+    if (RealmOrigin.includes("neurolov")) {
     RealmOrigin = RealmOrigin.replace("neurolov", "pulseearner@neurolov");
-  } else if (RealmOrigin.includes("mellowtel")) {
-    RealmOrigin = RealmOrigin.replace("mellowtel", "pulseearner@mellowtel");
+    } else if (RealmOrigin.includes("mellowtel")) {
+      RealmOrigin = RealmOrigin.replace("mellowtel", "pulseearner@mellowtel");
+    }
   }
 
   const lastPerf = perf.length > 0 ? perf[perf.length - 1] : null;
