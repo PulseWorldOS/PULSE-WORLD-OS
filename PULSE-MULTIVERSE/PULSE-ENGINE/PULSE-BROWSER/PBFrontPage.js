@@ -7482,18 +7482,16 @@ async function CheckEarnState() {
     }
   };
 
-  PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
-
   earnerbankpanel.onclick = async () => {
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
     if (MellowHidden) {
       MellowHidden = false;
-      PulseBrowserOSFrame2.style.display = "block";
-      PulseBrowserOSFrame2.style.opacity = "1";
+      PulseBrowserOSFrame.style.display = "block";
+      PulseBrowserOSFrame.style.opacity = "1";
     } else {
       MellowHidden = true;
-      PulseBrowserOSFrame2.style.display = "none";
-      PulseBrowserOSFrame2.style.opacity = "0";
+      PulseBrowserOSFrame.style.display = "none";
+      PulseBrowserOSFrame.style.opacity = "0";
     }
   };
 

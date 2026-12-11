@@ -37,7 +37,8 @@ const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
 const SWARM_FILES_STORAGE_KEY = "pulseSwarmFiles_v1";
 const SWARM_REPORTS_STORAGE_KEY = "pulseSwarmReports_v1";
 const checkpointer = new MemorySaver();
-
+const PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
+const PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
 let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
@@ -50,7 +51,7 @@ let lastGpuInfo = null;
 let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
-
+let MellowHidden = true;
 // import "./MellowEarner.js";
 
 // const Mellowtel = globalThis.Mellowtel;
@@ -66,7 +67,17 @@ const pendingRpcs = new Map();
 //     await PulseMellowEarner.StartAsync();
 //   } catch {}
 // })();
-
+setInterval(() => {
+  if (MellowHidden) {
+    PulseBrowserOSFrame.style.display = "none"
+    PulseBrowserOSFrame2.style.display = "block"
+    MellowHidden = false;
+  } else {
+    PulseBrowserOSFrame.style.display = "block"
+    PulseBrowserOSFrame2.style.display = "none"
+    MellowHidden = true;
+  }
+}, 10000);
 /**
  * High-performance WebNN Runner
  * Automatically negotiates NPU -> GPU -> CPU, pre-allocates MLTensors,
