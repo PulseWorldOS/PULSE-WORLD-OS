@@ -7325,7 +7325,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
   const cleanCurrent = String(Earnings).replace(/[^0-9.-]+/g, "");
   PulseMellowBalance += cleanCurrent;
-  const OldEarnings = Number(cleanOld) || 0;
+  const OldEarnings = Number(PulseMellowDiff) || 0;
   const CurrentEarnings = Number(cleanCurrent) || 0;
   const NewEarnings = CurrentEarnings - OldEarnings;
   PulseMellowDiff = NewEarnings;
