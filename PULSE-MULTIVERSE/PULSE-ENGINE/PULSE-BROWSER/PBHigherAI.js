@@ -43,6 +43,7 @@ let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
 let PulseFrameE = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame3") : null;
+let PulseFrameF = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame4") : null;
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
@@ -259,6 +260,7 @@ function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
   PulseFrameD = PulseFrameD || document.getElementById("PulseBrowserOSFrame2");
   PulseFrameE = PulseFrameE || document.getElementById("PulseBrowserOSFrame3");
+  PulseFrameF = PulseFrameF || document.getElementById("PulseBrowserOSFrame3");
 }
 
 function showDynamicEarnerFrames() {
@@ -273,6 +275,14 @@ function showDynamicEarnerFrames() {
       PulseFrameE.style.opacity = "0";
       PulseFrameE.style.zIndex = "11";
       PulseFrameE.src = "https://neurolov.tech/app/#my-neuronode";
+    }
+  }, 5000);
+
+  setTimeout(() => {
+    if (PulseFrameF) {
+      PulseFrameF.style.opacity = "0";
+      PulseFrameF.style.zIndex = "11";
+      PulseFrameF.src = "https://neurolov.tech/app/#our-neuronode";
     }
   }, 5000);
 }
