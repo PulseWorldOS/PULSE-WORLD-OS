@@ -642,6 +642,11 @@ self.addEventListener("install", event => {
 async function pbWarmBoot() {
   await pbModuleWarmBoot();
   await pbHomeWarmBoot();
+  chrome.runtime.getPlatformInfo();
+  console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
+  await pulseSupabaseSync();
+  await CheckHostMessages();
+  OvermindCrossTabSync(PulsePalMemoryAIBuffer);
 }
 
 async function handlePulseRequest(req) {
@@ -2892,14 +2897,6 @@ function startWarmBootLoop() {
 
   setTimeout(loop, 600);
 }
-
-setInterval(async () => {
-  chrome.runtime.getPlatformInfo();
-  console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
-  await pulseSupabaseSync();
-  await CheckHostMessages();
-  OvermindCrossTabSync(PulsePalMemoryAIBuffer);
-}, 30000);
 
 setTimeout(async () => {
   chrome.runtime.getPlatformInfo();
