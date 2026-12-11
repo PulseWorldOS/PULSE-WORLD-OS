@@ -175,6 +175,10 @@
 # Belize Long-Term Memory & Live Environment Findings (runs continuously every 30 minutes)
 [functions."PULSE-BELIZE-FINDINGS-CRON"]
   schedule = "*/30 * * * *"
+
+# San Pedro Belize 6-Zone Power Fluctuation & Jitter Logger (runs continuously every 5 minutes)
+[functions."PULSE-BELIZE-POWER-CRON"]
+  schedule = "*/5 * * * *"
   
 
 # Route: Make FILES.PULSEWORLD.NET serve the _EXPRESSIONS folder

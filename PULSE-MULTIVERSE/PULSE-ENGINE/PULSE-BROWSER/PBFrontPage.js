@@ -3996,6 +3996,88 @@ function syncHigherTitle(statusOrInfo) {
   }
 }
 
+let higherCachedModelKeys = new Set();
+let _higherCacheScanInFlight = null;
+
+async function scanCachedHigherModels(models = []) {
+  if (!Array.isArray(models) || models.length === 0) return higherCachedModelKeys;
+  if (_higherCacheScanInFlight) return _higherCacheScanInFlight;
+  _higherCacheScanInFlight = (async () => {
+    const found = new Set();
+    try {
+      if (typeof caches !== "undefined" && typeof caches.keys === "function") {
+        const cacheNames = await caches.keys();
+        const webllmCaches = cacheNames.filter((n) => /webllm|mlc/i.test(n));
+        const allUrls = [];
+        for (const name of webllmCaches) {
+          try {
+            const c = await caches.open(name);
+            const reqs = await c.keys();
+            for (const req of reqs) {
+              if (req?.url) allUrls.push(req.url.toLowerCase());
+            }
+          } catch (_) {}
+        }
+        if (allUrls.length > 0) {
+          const joined = allUrls.join("\n");
+          for (const m of models) {
+            const idLow = String(m.id || "").toLowerCase();
+            const keyLow = String(m.key || "").toLowerCase();
+            if (!idLow && !keyLow) continue;
+            const baseId = idLow.replace(/-mlc$/i, "").replace(/-q4f\d+_\d+$/i, "");
+            if (
+              (idLow && joined.includes(idLow)) ||
+              (keyLow && keyLow.length > 6 && joined.includes(keyLow)) ||
+              (baseId && baseId.length > 8 && joined.includes(baseId))
+            ) {
+              found.add(m.key);
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    const changed =
+      found.size !== higherCachedModelKeys.size ||
+      [...found].some((k) => !higherCachedModelKeys.has(k));
+    higherCachedModelKeys = found;
+    if (changed && higherLastStatus) {
+      updateHigherCachedSummaryDOM(higherLastStatus);
+    }
+    return higherCachedModelKeys;
+  })().finally(() => {
+    _higherCacheScanInFlight = null;
+  });
+  return _higherCacheScanInFlight;
+}
+
+function updateHigherCachedSummaryDOM(status) {
+  const models = Array.isArray(status?.models) ? status.models : [];
+  const cachedLine = document.getElementById("higherCachedLine");
+  const selectEl = document.getElementById("higherModelSelect");
+  const cachedEntries = models.filter((m) => higherCachedModelKeys.has(m.key));
+  if (cachedLine) {
+    if (cachedEntries.length > 0) {
+      const names = cachedEntries.map((m) => {
+        const shortName = escapeHTML((m.label || m.key).split(" (")[0]);
+        const isLive = status?.ready && m.key === status?.modelKey;
+        return isLive ? `<b style="color:#5dff9e;">${shortName} [Live]</b>` : `<span style="color:#7ce8ff;">${shortName} [Cached]</span>`;
+      });
+      cachedLine.style.display = "block";
+      cachedLine.innerHTML = `💾 Cache-Ready AIs (${cachedEntries.length}): ${names.join(" • ")}`;
+    } else {
+      cachedLine.style.display = "none";
+      cachedLine.innerHTML = "";
+    }
+  }
+  if (selectEl && cachedEntries.length > 0) {
+    for (const opt of selectEl.options) {
+      if (higherCachedModelKeys.has(opt.value) && !opt.textContent.includes("💾")) {
+        opt.textContent = `${opt.textContent} 💾 Ready`;
+      }
+    }
+  }
+}
+
 function renderHigherStatusPanel(status, checkingText) {
   const { statusPanel } = ensureHigherConsoleContainers();
   if (!statusPanel) return;
@@ -4129,6 +4211,7 @@ function renderHigherStatusPanel(status, checkingText) {
     const isNpuModel = Boolean(m.npuAccelerated);
 
     const npuTag = isNpuModel ? " 🧠" : "";
+    const cachedTag = higherCachedModelKeys.has(m.key) ? " 💾 Ready" : "";
     const starTag = m.key === status.recommendedKey ? " ★" : "";
     const fitTag =
       !isHighRam && fitsGpu && m.key !== status.recommendedKey ? " ✓" : "";
@@ -4136,7 +4219,7 @@ function renderHigherStatusPanel(status, checkingText) {
 
     return `<option value="${escapeHTML(m.key)}" ${selected}>${escapeHTML(
       m.label
-    )} (${vram}MB)${npuTag}${warnIcon}${starTag}${fitTag}</option>`;
+    )} (${vram}MB)${cachedTag}${npuTag}${warnIcon}${starTag}${fitTag}</option>`;
   };
 
   const supportsF16 = gpu.hasF16 !== false || Boolean(gpu.webnn?.hasF16);
@@ -4211,11 +4294,22 @@ function renderHigherStatusPanel(status, checkingText) {
       ? `GPU (~${gpuCapabilitySize || "?"}MB)`
       : `WebNN ${String(gpu.webnn?.backend || "NPU").toUpperCase()}`;
 
+  const cachedReadyModels = visibleModels.filter((m) => higherCachedModelKeys.has(m.key));
+  const cachedReadyKeys = new Set(cachedReadyModels.map((m) => m.key));
+
   let optionsHtml = "";
-  if (bestFitModels.length > 0) {
-    optionsHtml += `<optgroup label="✅ Best Fit For Your ${hardwareSummaryLabel}">${bestFitModels
+  if (cachedReadyModels.length > 0) {
+    optionsHtml += `<optgroup label="💾 Cache-Ready AIs (${cachedReadyModels.length} — Instant Load)">${cachedReadyModels
       .map(renderOpt)
       .join("")}</optgroup>`;
+  }
+  if (bestFitModels.length > 0) {
+    const remainingBest = bestFitModels.filter((m) => !cachedReadyKeys.has(m.key));
+    if (remainingBest.length > 0) {
+      optionsHtml += `<optgroup label="✅ Best Fit For Your ${hardwareSummaryLabel}">${remainingBest
+        .map(renderOpt)
+        .join("")}</optgroup>`;
+    }
   }
   if (npuModels.length > 0) {
     optionsHtml += `<optgroup label="🧠 NPU Accelerated (${npuModels.length})">${npuModels
@@ -4335,6 +4429,7 @@ function renderHigherStatusPanel(status, checkingText) {
       gpuTooltip
     )}" style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gpuText}</div>
     <div id="higherStateLine" style="margin-bottom:4px;color:${stateColor};word-break:normal;overflow-wrap:break-word;">${stateText}</div>
+    <div id="higherCachedLine" style="display:none;margin-bottom:4px;font-size:${BubbleSize};color:#9be7ff;word-break:normal;overflow-wrap:break-word;"></div>
     <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
       <select id="higherModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:${BubbleSize};overflow:hidden;text-overflow:ellipsis;">
         ${optionsHtml}
@@ -4368,6 +4463,8 @@ function renderHigherStatusPanel(status, checkingText) {
   const loadBtn = document.getElementById("higherLoadModelBtn");
   const biggerBtn = document.getElementById("higherBiggerBtn");
   const toggleBtn = document.getElementById("higherToggleEnableBtn");
+  updateHigherCachedSummaryDOM(status);
+  scanCachedHigherModels(models).catch(() => {});
   const tipEl = document.getElementById("higherModelRoleTip");
   const warnEl = document.getElementById("higherRamWarning");
 
@@ -4582,6 +4679,7 @@ function showHigherProgress(info) {
         const b = document.getElementById("higherProgressBar");
         if (b) b.remove();
         appendHigherMessage(area, "🌐 Overmind", `✅ ${info.modelLabel || "AI"} Loaded and Ready! Ask me Anything!`, { persist: false });
+        if (higherLastStatus?.models) scanCachedHigherModels(higherLastStatus.models).catch(() => {});
         pbRenderCacheList2().catch(() => {});
       }, 600);
     } else {
@@ -4939,14 +5037,26 @@ function renderActiveAiRosterCard(area, roster) {
 
 const _renderedSwarmResultKeys = new Set();
 
+const _renderedSwarmRecentMap = new Map();
 function renderDeepAgentResultCard(area, res) {
   if (!area || !res) return;
-  const dedupeKey = `${res.threadId || "default"}:${res.ts || ""}:${(res.text || "").slice(0, 48)}`;
-  if (_renderedSwarmResultKeys.has(dedupeKey)) return;
+  const textSig = String(res.text || "").trim().slice(0, 80);
+  const threadSig = `${res.threadId || "default"}::${textSig}`;
+  const dedupeKey = `${res.threadId || "default"}:${res.ts || ""}:${textSig.slice(0, 48)}`;
+  const nowMs = Date.now();
+  const prevShownAt = _renderedSwarmRecentMap.get(threadSig) || 0;
+  // Block duplicate renders from both PB_HIGHER_AGENT_RESULT broadcast and direct RPC return for the same swarm run
+  const isManualInspect = /^(?:files_|report_)/.test(String(res.threadId || ""));
+  if (_renderedSwarmResultKeys.has(dedupeKey) || (!isManualInspect && (nowMs - prevShownAt) < 15000)) return;
   _renderedSwarmResultKeys.add(dedupeKey);
+  _renderedSwarmRecentMap.set(threadSig, nowMs);
   if (_renderedSwarmResultKeys.size > 40) {
     const first = _renderedSwarmResultKeys.values().next().value;
     _renderedSwarmResultKeys.delete(first);
+  }
+  if (_renderedSwarmRecentMap.size > 40) {
+    const first = _renderedSwarmRecentMap.keys().next().value;
+    _renderedSwarmRecentMap.delete(first);
   }
 
   const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
@@ -5986,7 +6096,7 @@ if (CompanionConsoleSend) {
         if (swarmRes && swarmRes.ok) {
           renderDeepAgentResultCard(consoleOvermindCognition, {
             ...swarmRes,
-            ts: Date.now(),
+            ts: swarmRes.ts || Date.now(),
           });
         } else {
           appendHigherMessage(
