@@ -592,22 +592,14 @@ async function loadUsers() {
 
 
     // Query identities belonging to this bank ID
-    // const identitiesCol = PulseRealm.PulseFirebaseDB.collection("PulseIdentity");
+    const identitiesCol = PulseRealm.PulseBank;
     // const snapshot = await identitiesCol.find({ identityId });
 
     // Normalize
     // usersCache = Array.isArray(snapshot) ? snapshot : [];
-    // Load real synced users directly from Supabase via PULSE-SERVER-SQL
-    const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-pulse-mode": "admin" },
-      body: JSON.stringify({ action: "read" })
-    });
-    const data = await res.json();
-    usersCache = data.users;
 
     // If no identities found, fallback to single identity
-    if (!usersCache.length) {
+    if (!identitiesCol) {
       safeLog("No Pulse Tether found — using local identity only");
       safeLog("Please Click Here to Create Tether: <font color=blue><a href=" + PulseRealm.PulseBankURL + ">Pulse Tether</a></font>");
       usersCache = [];
