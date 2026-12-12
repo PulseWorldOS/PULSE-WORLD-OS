@@ -590,12 +590,21 @@ async function loadUsers() {
       return;
     }
 
+
     // Query identities belonging to this bank ID
-    const identitiesCol = PulseRealm.PulseFirebaseDB.collection("PulseIdentity");
-    const snapshot = await identitiesCol.find({ identityId });
+    // const identitiesCol = PulseRealm.PulseFirebaseDB.collection("PulseIdentity");
+    // const snapshot = await identitiesCol.find({ identityId });
 
     // Normalize
-    usersCache = Array.isArray(snapshot) ? snapshot : [];
+    // usersCache = Array.isArray(snapshot) ? snapshot : [];
+    // Load real synced users directly from Supabase via PULSE-SERVER-SQL
+    const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-pulse-mode": "admin" },
+      body: JSON.stringify({ action: "read" })
+    });
+    const data = await res.json();
+    usersCache = data.users;
 
     // If no identities found, fallback to single identity
     if (!usersCache.length) {

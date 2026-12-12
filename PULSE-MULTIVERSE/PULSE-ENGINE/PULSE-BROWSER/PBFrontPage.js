@@ -8606,7 +8606,7 @@ async function pbRenderStorageStats2(history) {
         </div>
       </div>
 
-      <strong>Percent Used:</strong>
+      <strong>P-RAM Percent Used:</strong>
       <span style="color:${percentColor}; font-weight:bold;">
         ${percent}% (${statusText})
       </span><br>
