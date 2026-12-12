@@ -9247,13 +9247,12 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
-  if (lastHigherMessage !== HostMessages) {
-    HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-    lastHigherMessage = HostMessages;
-    console.log("Host Message: ", HostMessages);
-    if (HostMessages) appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
-    HostMessages = null;
-  }
+  HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
+  HostMessages = JSON.stringify(HostMessages, null, 2);
+  lastHigherMessage = HostMessages;
+  console.log("Host Message: ", HostMessages);
+  if (HostMessages) appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
+  HostMessages = null;
 }, intervalA);
 
 async function ensureNotificationAccess() {
