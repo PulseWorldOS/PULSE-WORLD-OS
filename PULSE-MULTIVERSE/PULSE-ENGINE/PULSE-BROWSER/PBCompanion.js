@@ -195,7 +195,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         // 3. Extract just the token (removes "Bearer ")
         const bearerToken = authHeader.value.replace(/^Bearer\s+/i, '');
         
-        console.log('Intercepted Bearer Token:', bearerToken);
+        console.log('Intercepted /Stats Bearer Token:', bearerToken);
 
         // 4. Save it to chrome.storage.local so other parts of your extension can access it
         chrome.storage.local.set({ capturedBearer: bearerToken });
@@ -212,10 +212,27 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         // 3. Extract just the token (removes "Bearer ")
         const bearerToken = authHeader.value.replace(/^Bearer\s+/i, '');
         
-        console.log('Intercepted Bearer Token:', bearerToken);
+        console.log('Intercepted /Points Bearer Token:', bearerToken);
 
         // 4. Save it to chrome.storage.local so other parts of your extension can access it
         chrome.storage.local.set({ capturedBearer2: bearerToken });
+      }
+    }
+    if (details.url.includes('mellowtel.com/auth') || details.url.includes('mellowtel.com/dashboard')) {
+      
+      // 2. Find the Authorization header (case-insensitive check is safest)
+      const authHeader = details.requestHeaders?.find(
+        (header) => header.name.toLowerCase() === 'authorization'
+      );
+
+      if (authHeader && authHeader.value) {
+        // 3. Extract just the token (removes "Bearer ")
+        const bearerToken = authHeader.value.replace(/^Bearer\s+/i, '');
+        
+        console.log('Intercepted /Auth Bearer Token:', bearerToken);
+
+        // 4. Save it to chrome.storage.local so other parts of your extension can access it
+        chrome.storage.local.set({ capturedBearer3: bearerToken });
       }
     }
   },
