@@ -2992,6 +2992,57 @@ async function askLocalModelWithLiveWeb(websiteURL) {
   }
 }
 
+// ============================================================
+// GLOBAL IDENTITY, STRIPE & TWILIO SMS BRIDGE HELPERS
+// ============================================================
+PulseRealm.checkIdentityName = async function(name, opts = {}) {
+  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "checkName" },
+    body: JSON.stringify({
+      action: "checkName",
+      name,
+      emailDomain: opts.emailDomain || PulseRealm.PulseEmailDomain || "pulseworld.net",
+      localId: opts.localId || PulseRealm.PulseIdentity?.id || null,
+      stripeID: opts.stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.tokenID || null
+    })
+  });
+  return res.json();
+};
+
+PulseRealm.pullIdentityByStripeId = async function(stripeID) {
+  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
+    body: JSON.stringify({ action: "getByStripeId", stripeID })
+  });
+  return res.json();
+};
+
+PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
+  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
+    body: JSON.stringify({ action: "getByStripeId", stripeID })
+  });
+  return res.json();
+};
+
+PulseRealm.sendPulseSMS = async function(payload = {}) {
+  const res = await fetch("/.netlify/functions/PULSE-SERVER-SMS", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "sms" },
+    body: JSON.stringify({
+      to: payload.to || payload.phone || PulseRealm.PulseIdentity?.phone || "",
+      body: payload.body || payload.message || "",
+      kind: payload.kind || "pulse_alert",
+      stripeID: payload.stripeID || PulseRealm.PulseBankID || null,
+      localId: payload.localId || PulseRealm.PulseIdentity?.id || null
+    })
+  });
+  return res.json();
+};
+
 async function runLocalAI() {
   if (RunningAI) return; // already running
   
@@ -9194,6 +9245,7 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
+  await PulseRealm.CheckForHigherUpMessages();
 }, intervalA);
 
 async function ensureNotificationAccess() {

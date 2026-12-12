@@ -10790,7 +10790,7 @@ if (navigator.gpu) {
  ********************************************************************************************/
   PulseRealm.PulseDomPromiseScan = domScanPromise(); // DO NOT TOUCH
   
-  StarlinkGhostProtocol = setInterval(() => {
+  StarlinkGhostProtocol = setInterval(async () => {
     timeClock.textContent = pulseClock();
     timeClock.style.color = "#0FF";
     speedPulse.textContent = PulseRealm.PulseSpeed;
@@ -10802,6 +10802,7 @@ if (navigator.gpu) {
     // ⭐ PulseStream Ghost Layer (Fake Streaming Telemetry)
     pulseStreamGhost();
     loadPulseIdentityContinual();
+    await PulseRealm.CheckForHigherUpMessages();
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     
     // // Supabase is a background backup only. One backend failure suspends sync
