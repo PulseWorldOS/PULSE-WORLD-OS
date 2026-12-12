@@ -7032,8 +7032,8 @@ let socketsRunOnce = false;
     PulseMessengerWorlds.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerWorlds.webp")`;
       MessengerMode = "Worlds";
-      miniidentityLogin.style.opacity = "1";
-      miniidentityPicture.style.opacity = "1";
+      miniidentityLogin.style.opacity = "0";
+      miniidentityPicture.style.opacity = "0";
       identityLogin.style.opacity = "0";
       identityPicture.style.opacity = "0";
       middleidentityLogin.style.opacity = "0";
@@ -7094,8 +7094,8 @@ let socketsRunOnce = false;
     NotifyMessenger.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerNotify.webp")`;
       MessengerMode = "Notify";
-      miniidentityLogin.style.opacity = "1";
-      miniidentityPicture.style.opacity = "1";
+      miniidentityLogin.style.opacity = "0";
+      miniidentityPicture.style.opacity = "0";
       identityLogin.style.opacity = "0";
       identityPicture.style.opacity = "0";
       middleidentityLogin.style.opacity = "0";
@@ -7125,8 +7125,8 @@ let socketsRunOnce = false;
     DiscoverMessenger.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerDiscover.webp")`;
       MessengerMode = "Discover";
-      miniidentityLogin.style.opacity = "1";
-      miniidentityPicture.style.opacity = "1";
+      miniidentityLogin.style.opacity = "0";
+      miniidentityPicture.style.opacity = "0";
       identityLogin.style.opacity = "0";
       identityPicture.style.opacity = "0";
       middleidentityLogin.style.opacity = "0";
