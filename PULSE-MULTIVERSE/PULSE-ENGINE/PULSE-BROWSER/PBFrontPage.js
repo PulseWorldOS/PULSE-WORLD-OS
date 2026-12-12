@@ -9255,33 +9255,36 @@ setInterval(async () => {
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   if (HostMessages && HostMessages !== lastHigherMessage) {
-    const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
-    const text = CompanionConsoleInput.value.trim();
+    const originalText = HostMessages.trim(); // keeps capitals (code!) for the Higher AI
+    const text = HostMessages.trim();
     let order = text;
     const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+    lastHigherMessage = text;
     // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
     if (emailMatch) {
-      const toAddr = emailMatch[1].trim();
-      const rest = (emailMatch[2] || "").trim();
-      const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
-      const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
-      const body = subjMatch && subjMatch[2]
-        ? subjMatch[2].trim()
-        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
-      const higherArea = document.getElementById("consoleOvermindCognition");
-      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
-      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
-        appendHigherMessage(higherArea, "user", originalText || order);
-      } else {
-        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      if (lastHigherMessage !== HostMessage) {
+        const toAddr = emailMatch[1].trim();
+        const rest = (emailMatch[2] || "").trim();
+        const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
+        const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
+        const body = subjMatch && subjMatch[2]
+          ? subjMatch[2].trim()
+          : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
+        const higherArea = document.getElementById("consoleOvermindCognition");
+        const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
+        if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+          appendHigherMessage(higherArea, "user", originalText || order);
+        } else {
+          appendCompanionMessage(CompanionDetailsMessage, "user", order);
+        }
+        await PulseRealm.SendEmail({
+          to: toAddr,
+          subject,
+          text: body,
+          requireConfirmation: true,
+          targetContainer: activeContainer
+        });
       }
-      await PulseRealm.SendEmail({
-        to: toAddr,
-        subject,
-        text: body,
-        requireConfirmation: true,
-        targetContainer: activeContainer
-      });
       return;
     }
     if (!EarnDetailsHidden) {
