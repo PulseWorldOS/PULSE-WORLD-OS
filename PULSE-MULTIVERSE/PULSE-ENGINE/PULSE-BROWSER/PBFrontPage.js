@@ -7111,8 +7111,13 @@ let socketsRunOnce = false;
       console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseBusiness);
       identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       identityLogin = document.getElementById("identityLogin");
-      if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;
+      identityPicture = document.getElementById("identityPicture");
+      miniidentityLogin = document.getElementById("miniidentityLogin");
+      miniidentityPicture = document.getElementById("miniidentityPicture");
+      if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;      
       if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+      if (MyPulseIdentity) miniidentityLogin.textContent = MyPulseIdentity.name;      
+      if (MyPulseIdentity) miniidentityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
       // // 4. Only save to storage if MyPulseIdentity actually has data
       // if (MyPulseIdentity && Object.keys(MyPulseIdentity).length > 0) {
       //     await PulsesafeStorageSet({ MyPulseIdentity });
