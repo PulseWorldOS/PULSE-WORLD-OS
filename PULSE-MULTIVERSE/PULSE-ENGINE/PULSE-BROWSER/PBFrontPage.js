@@ -9257,12 +9257,12 @@ setInterval(async () => {
   if (HostMessages && HostMessages !== lastHigherMessage) {
     const originalText = HostMessages; // keeps capitals (code!) for the Higher AI
     const text = HostMessages;
-    lastHigherMessage = HostMessages;
     let order = text;
     const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
     if (emailMatch) {
       if (HostMessages === lastHigherMessage) return;
+      lastHigherMessage = HostMessages;
       const toAddr = emailMatch[1].trim();
       const rest = (emailMatch[2] || "").trim();
       const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
