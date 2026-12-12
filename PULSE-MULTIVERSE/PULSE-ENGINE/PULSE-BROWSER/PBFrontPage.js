@@ -9247,6 +9247,7 @@ setInterval(async () => {
   loadOrders();
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages();
+  console.log("Host Message: ", HostMessages);
 }, intervalA);
 
 async function ensureNotificationAccess() {

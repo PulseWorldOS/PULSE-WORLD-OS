@@ -10804,6 +10804,7 @@ if (navigator.gpu) {
     pulseStreamGhost();
     loadPulseIdentityContinual();
     HostMessages = await PulseRealm.CheckForHigherUpMessages();
+    console.log("Host Message: ", HostMessages);
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     
     // // Supabase is a background backup only. One backend failure suspends sync
