@@ -9255,7 +9255,9 @@ setInterval(async () => {
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   if (HostMessages && HostMessages !== lastHigherMessage) {
-
+    const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
+    const text = CompanionConsoleInput.value.trim();
+    let order = text;
     const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
     if (emailMatch) {
