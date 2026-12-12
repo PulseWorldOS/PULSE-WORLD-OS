@@ -9255,16 +9255,7 @@ setInterval(async () => {
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   if (HostMessages && HostMessages !== lastHigherMessage) {
-    if (!EarnDetailsHidden) {
-      lastHigherMessage = HostMessages;
-      console.log("Host Message: ", HostMessages);
-      appendCompanionMessage(CompanionDetailsMessage, "user", HostMessages, { persist: false });
-      // 3. Fire the wrapped prompt
-      const response = await aiSession.prompt(HostMessages);    
-      console.log("🧠 AI Overmind:", response);
-      HostResponse = response;
-      appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
-    }
+
     const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
     if (emailMatch) {
@@ -9290,6 +9281,16 @@ setInterval(async () => {
         targetContainer: activeContainer
       });
       return;
+    }
+    if (!EarnDetailsHidden) {
+      lastHigherMessage = HostMessages;
+      console.log("Host Message: ", HostMessages);
+      appendCompanionMessage(CompanionDetailsMessage, "user", HostMessages, { persist: false });
+      // 3. Fire the wrapped prompt
+      const response = await aiSession.prompt(HostMessages);    
+      console.log("🧠 AI Overmind:", response);
+      HostResponse = response;
+      appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
     }
   }
   HostMessages = null;
