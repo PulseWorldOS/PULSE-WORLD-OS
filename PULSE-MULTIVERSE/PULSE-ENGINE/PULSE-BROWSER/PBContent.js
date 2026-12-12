@@ -1805,6 +1805,19 @@ async function injectHUD() {
       PulseNeurolovNode = nodeName;
     }, 45000);
   }
+  
+  if (location.href.includes("mellowtel.com/auth")) {
+    if (isInIframe()) {
+      const githubBtn = Array.from(document.querySelectorAll('button')).find(
+        btn => btn.textContent.trim() === 'Continue with GitHub'
+      );
+
+      if (githubBtn) {
+        githubBtn.click();
+      }
+    }
+  }
+  
   const vid = document.getElementById("video");
   setTimeout(() => {
     fadeHUD(vid);
