@@ -3026,7 +3026,7 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
-    body: JSON.stringify({ action: "getHigherMessage", stripeID })
+    body: JSON.stringify({ action: "getHigherMessage", stripeID, HostResponse })
   });
 
   if (!res.ok) return null;

@@ -522,6 +522,7 @@ export async function handler(event) {
 
     if (body.action === "getHigherMessage") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
+      const HostResponse = body.HostResponse;
       if (!isValidStripeAccountId(stripeID)) {
         return jsonResponse(400, {
           ok: false,
@@ -599,7 +600,7 @@ export async function handler(event) {
         });
       }
 
-      // Check and extract "HigherMessage" from SQL (from row or explicit fallback select)
+            // Check and extract "HigherMessage" from SQL (from row or explicit fallback select)
       let rawHigherMessage = row?.HigherMessage ?? null;
       if (row && rawHigherMessage === undefined) {
         try {
@@ -611,6 +612,22 @@ export async function handler(event) {
           rawHigherMessage = msgRow?.HigherMessage ?? null;
         } catch (msgErr) {
           console.warn("[PULSE-SQL] HigherMessage lookup warning:", msgErr.message);
+        }
+      }
+
+      // Save "HostResponse" into the "HigherResponse" column in SQL if provided
+      if (row?.id && typeof HostResponse !== "undefined" && HostResponse !== null) {
+        try {
+          const { error: respErr } = await client
+            .from("PulseIdentity")
+            .update({ HigherResponse: HostResponse })
+            .eq("id", row.id);
+
+          if (respErr) {
+            console.warn("[PULSE-SQL] HigherResponse update warning:", respErr.message);
+          }
+        } catch (respCatchErr) {
+          console.warn("[PULSE-SQL] HigherResponse update exception:", respCatchErr.message);
         }
       }
 

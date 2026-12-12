@@ -4859,8 +4859,7 @@ async function pulseSupabaseSync(options = {}) {
         host: PulseRealm.CurrentHost || location.hostname,
         lastPage: PulseRealm.__PULSE_CURRENT_PAGE__,
         online: true,
-        inactive: false,
-        HigherResponse
+        inactive: false
       })
     });
     const data = await response.json().catch(() => ({ ok: response.ok }));
