@@ -625,7 +625,7 @@ async function loadUsers() {
 
 async function populateUserSelect() {
   userSelect.innerHTML = "";
-  ccInput.value = PulseRealm.PulseIdentity.userEmail;
+  ccInput.value = PulseRealm.PulseIdentity.PulseUser;
   if (!usersCache.length) {
     const opt = document.createElement("option");
     const localEmail = PulseRealm.PulseIdentity.email || PulseRealm.PulseIdentity.userEmail;
