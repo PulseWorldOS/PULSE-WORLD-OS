@@ -7576,6 +7576,44 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   return data;
 }
 
+/**
+ * Reads text from 'overmindCompanion' and checks if it includes 
+ * the search query from 'overmindCompanionInput'.
+ * 
+ * @param {boolean} caseSensitive - Optional flag for exact case matching (default: false)
+ * @returns {boolean} - True if the query is found, otherwise false
+ */
+function checkCompanionForQuery(caseSensitive = false) {
+  // 1. Grab the DOM elements by their IDs
+  CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+  CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+
+  // 2. Safety check to ensure both elements exist on the page
+  if (!CompanionDetailsMessage || !CompanionConsoleInput) {
+    console.warn('Could not find one or both required elements.');
+    return false;
+  }
+
+  // 3. Extract the text and input value
+  let companionText = CompanionDetailsMessage.textContent || CompanionDetailsMessage.innerText || '';
+  let query = CompanionConsoleInput.value.trim();
+
+  // 4. Return false if the input box is empty
+  if (!query) {
+    return false;
+  }
+
+  // 5. Normalize casing if case-insensitive matching is desired
+  if (!caseSensitive) {
+    companionText = companionText.toLowerCase();
+    query = query.toLowerCase();
+  }
+
+  // 6. Check if the companion text contains the query
+  return companionText.includes(query);
+}
+
+
 async function getBearerToken() {
   const result = await chrome.storage.local.get(["capturedBearer"]);
   let token = result.capturedBearer;
