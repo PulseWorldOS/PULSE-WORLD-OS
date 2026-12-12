@@ -1778,7 +1778,9 @@ async function injectHUD() {
         connectBtn.click();
       }
     }
-    if (isInIframe() && SiteHash.includes("our-neuronode")) {
+    
+    setTimeout(() => {
+      if (isInIframe() && SiteHash.includes("our-neuronode")) {
       const desktopOpt = document.querySelector('.opt[data-mode="browser"]');
       const connectBtn = document.getElementById("connectBtn");
       if (desktopOpt) {
@@ -1786,7 +1788,6 @@ async function injectHUD() {
         connectBtn.click();
       }
     }
-    setTimeout(() => {
       const nodeName = "My-NeuroNode";
       console.log(`Node ${nodeName} is ready!`);
       const ptsEl = document.getElementById('pPts');
