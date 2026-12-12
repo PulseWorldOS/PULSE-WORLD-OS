@@ -387,25 +387,18 @@
 
     .searchquery {
       position: absolute;
-      top: 0px;
-      left: 38px;
+      top: 10px;
+      left: 68px;
+      height: 24px;
+      width: clamp(30px, 12vw, 35px);
       margin: 4px 4px;
       color: #0FF;
       font-weight: bold;
       cursor: pointer;
-      margin-bottom: 20px;
-      height: 24px;
-      width: clamp(30px, 12vw, 35px);
       display: block;
       justify-content: center;
       align-items: center;
-      font-size: 0.8rem;
-      
       z-index: 5;
-      /* 3. Enable 3D space for child elements & smooth tilt */
-      transform-style: preserve-3d;
-      transform: rotateX(2deg);
-      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
     }
 
     .edit-inner-panel {

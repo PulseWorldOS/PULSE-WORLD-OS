@@ -669,6 +669,7 @@ let PulseMessengerWorlds = document.getElementById("PulseMessengerWorlds");
 let HomeMessenger = document.getElementById("HomeMessenger");
 let NotifyMessenger = document.getElementById("NotifyMessenger");
 let DiscoverMessenger = document.getElementById("DiscoverMessenger");
+let searchquery = document.getElementById("searchquery");
 const startBtn = document.getElementById("start");
 let toppanel = document.getElementById("top-panel left-panel");
 let topPanel = document.querySelector(".top-panel");
@@ -5742,6 +5743,12 @@ if (CompanionConsoleInput) {
   });
 }
 
+if (searchquery) {
+  searchquery.onclick = async () => {
+    checkCompanionForQuery();
+  };
+}
+
 if (CompanionConsoleSend) {
   CompanionConsoleSend.onclick = async () => {
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
@@ -7577,41 +7584,55 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
 }
 
 /**
- * Reads text from 'overmindCompanion' and checks if it includes 
- * the search query from 'overmindCompanionInput'.
+ * Reads text from 'consoleOvermindCompanion', checks if it includes 
+ * the search query from 'CompanionConsoleInput', and highlights matches.
  * 
  * @param {boolean} caseSensitive - Optional flag for exact case matching (default: false)
  * @returns {boolean} - True if the query is found, otherwise false
  */
 function checkCompanionForQuery(caseSensitive = false) {
   // 1. Grab the DOM elements by their IDs
-  CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
-  CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+  const companionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+  const companionConsoleInput = document.getElementById("CompanionConsoleInput");
 
   // 2. Safety check to ensure both elements exist on the page
-  if (!CompanionDetailsMessage || !CompanionConsoleInput) {
+  if (!companionDetailsMessage || !companionConsoleInput) {
     console.warn('Could not find one or both required elements.');
     return false;
   }
 
-  // 3. Extract the text and input value
-  let companionText = CompanionDetailsMessage.textContent || CompanionDetailsMessage.innerText || '';
-  let query = CompanionConsoleInput.value.trim();
+  // 3. Extract the clean text and input value
+  // Using textContent automatically strips out any previous <mark> highlight tags
+  const companionText = companionDetailsMessage.textContent || companionDetailsMessage.innerText || '';
+  const query = companionConsoleInput.value.trim();
 
-  // 4. Return false if the input box is empty
+  // 4. Reset highlights and return false if the input box is empty
   if (!query) {
+    companionDetailsMessage.textContent = companionText;
     return false;
   }
 
-  // 5. Normalize casing if case-insensitive matching is desired
-  if (!caseSensitive) {
-    companionText = companionText.toLowerCase();
-    query = query.toLowerCase();
+  // 5. Escape special regex characters in the query so symbols like ?, *, or . don't break the search
+  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  
+  // 6. Set regex flags ('g' for global/all matches, 'i' for case-insensitive)
+  const flags = caseSensitive ? 'g' : 'gi';
+  const regex = new RegExp(`(${escapedQuery})`, flags);
+
+  // 7. Check if there is a match
+  const isFound = regex.test(companionText);
+
+  // 8. Apply highlights if found, or reset to plain text if not found
+  if (isFound) {
+    // '$1' preserves the original capitalization of the text on the page
+    companionDetailsMessage.innerHTML = companionText.replace(regex, '<mark>$1</mark>');
+  } else {
+    companionDetailsMessage.textContent = companionText;
   }
 
-  // 6. Check if the companion text contains the query
-  return companionText.includes(query);
+  return isFound;
 }
+
 
 
 async function getBearerToken() {
