@@ -9257,6 +9257,7 @@ setInterval(async () => {
   if (HostMessages && HostMessages !== lastHigherMessage) {
     const originalText = HostMessages; // keeps capitals (code!) for the Higher AI
     const text = HostMessages;
+    lastHigherMessage = HostMessages;
     let order = text;
     const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
@@ -9286,7 +9287,6 @@ setInterval(async () => {
       return;
     }
     if (!EarnDetailsHidden) {
-      lastHigherMessage = HostMessages;
       console.log("Host Message: ", HostMessages);
       appendCompanionMessage(CompanionDetailsMessage, "user", HostMessages, { persist: false });
       // 3. Fire the wrapped prompt
