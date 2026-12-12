@@ -3027,8 +3027,13 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
     headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
     body: JSON.stringify({ action: "getHigherMessage", stripeID })
   });
-  return res.json();
+
+  if (!res.ok) return null;
+
+  const data = await res.json();
+  return data?.HigherMessage ?? null;
 };
+
 
 PulseRealm.sendPulseSMS = async function(payload = {}) {
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SMS", {
@@ -9248,10 +9253,11 @@ setInterval(async () => {
   loadOrders();
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-  HostMessages = JSON.stringify(HostMessages, null, 2);
-  lastHigherMessage = HostMessages;
-  console.log("Host Message: ", HostMessages);
-  if (HostMessages) appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
+  if (HostMessages && HostMessages !== lastHigherMessage) {
+    lastHigherMessage = HostMessages;
+    console.log("Host Message: ", HostMessages);
+    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
+  }
   HostMessages = null;
 }, intervalA);
 
