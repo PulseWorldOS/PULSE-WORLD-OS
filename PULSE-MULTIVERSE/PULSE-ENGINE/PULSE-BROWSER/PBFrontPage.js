@@ -9265,6 +9265,32 @@ setInterval(async () => {
       HostResponse = response;
       appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
     }
+    const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+    // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
+    if (emailMatch) {
+      const toAddr = emailMatch[1].trim();
+      const rest = (emailMatch[2] || "").trim();
+      const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
+      const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
+      const body = subjMatch && subjMatch[2]
+        ? subjMatch[2].trim()
+        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await PulseRealm.SendEmail({
+        to: toAddr,
+        subject,
+        text: body,
+        requireConfirmation: true,
+        targetContainer: activeContainer
+      });
+      return;
+    }
   }
   HostMessages = null;
 }, intervalA);
