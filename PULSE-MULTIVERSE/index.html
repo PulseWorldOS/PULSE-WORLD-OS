@@ -10803,7 +10803,7 @@ if (navigator.gpu) {
     // ⭐ PulseStream Ghost Layer (Fake Streaming Telemetry)
     pulseStreamGhost();
     loadPulseIdentityContinual();
-    HostMessages = await PulseRealm.CheckForHigherUpMessages();
+    HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
     console.log("Host Message: ", HostMessages);
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     

@@ -3021,7 +3021,7 @@ PulseRealm.pullIdentityByStripeId = async function(stripeID) {
 };
 
 PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
-  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
     body: JSON.stringify({ action: "getByStripeId", stripeID })
@@ -9246,7 +9246,7 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
-  HostMessages = await PulseRealm.CheckForHigherUpMessages();
+  HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   console.log("Host Message: ", HostMessages);
 }, intervalA);
 
