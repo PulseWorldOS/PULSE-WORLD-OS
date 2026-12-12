@@ -3024,7 +3024,7 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
-    body: JSON.stringify({ action: "getByStripeId", stripeID })
+    body: JSON.stringify({ action: "getHigherMessage", stripeID })
   });
   return res.json();
 };
@@ -7690,11 +7690,9 @@ function checkCompanionForQuery(caseSensitive = false) {
 async function getBearerToken() {
   const result = await chrome.storage.local.get(["capturedBearer"]);
   let token = result.capturedBearer;
-  
-  const result2 = await chrome.storage.local.get(["capturedBearer3"]);
-  const newtoken = result2.capturedBearer3;
-  if (newtoken) {
-    token = newtoken;
+  if (!token) {
+    const result = await chrome.storage.local.get(["capturedBearer3"]);
+    token = result.capturedBearer3;
   }
 
   if (!token) {
@@ -9248,8 +9246,8 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
-  // HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-  // console.log("Host Message: ", HostMessages);
+  HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
+  console.log("Host Message: ", HostMessages);
 }, intervalA);
 
 async function ensureNotificationAccess() {

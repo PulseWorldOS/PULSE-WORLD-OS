@@ -442,14 +442,11 @@ export async function handler(event) {
           error: "Invalid Stripe Account ID. Expected format: acct_..."
         });
       }
-
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, { stripeID });
-
       // Pull live status directly from Stripe API (and fall back to Supabase Stripe Wrapper public."PulseUser")
       let stripeLive = null;
       let stripeSource = "none";
-
       try {
         const stripe = getStripeClient();
         const acct = await stripe.accounts.retrieve(stripeID);
@@ -466,7 +463,94 @@ export async function handler(event) {
         } catch {
           // Connected account may not yet have balance enabled
         }
+        stripeLive = {
+          stripeID: acct.id,
+          country: acct.country || "US",
+          maskedEmail: maskEmail(acct.email),
+          detailsSubmitted: Boolean(acct.details_submitted),
+          chargesEnabled: Boolean(acct.charges_enabled),
+          payoutsEnabled: Boolean(acct.payouts_enabled),
+          transfersEnabled: acct.capabilities?.transfers === "active",
+          requirementsDue: acct.requirements?.currently_due || [],
+          disabledReason: acct.requirements?.disabled_reason || null,
+          balance
+        };
+        stripeSource = "stripe_api";
+      } catch (stripeErr) {
+        // Fallback: check Supabase Stripe Foreign Data Wrapper table public."PulseUser"
+        try {
+          const { data: fdwRow } = await client
+            .from("PulseUser")
+            .select("*")
+            .eq("id", stripeID)
+            .maybeSingle();
+          if (fdwRow) {
+            stripeLive = {
+              stripeID: fdwRow.id,
+              country: fdwRow.country || "US",
+              maskedEmail: maskEmail(fdwRow.email),
+              detailsSubmitted: Boolean(fdwRow.attrs?.details_submitted),
+              chargesEnabled: Boolean(fdwRow.attrs?.charges_enabled),
+              payoutsEnabled: Boolean(fdwRow.attrs?.payouts_enabled)
+            };
+            stripeSource = "supabase_stripe_wrapper";
+          }
+        } catch {
+          // Ignore wrapper fallback error
+        }
+        if (!stripeLive) {
+          console.warn("[PULSE-SQL] Stripe retrieve warning:", stripeErr.message);
+        }
+      }
+      if (!row && !stripeLive) {
+        return jsonResponse(404, {
+          ok: false,
+          found: false,
+          error: "No PulseWorld identity or Stripe Connect account found for that Stripe ID."
+        });
+      }
+      const serialized = serializeIdentityRecord(row);
+      return jsonResponse(200, {
+        ok: true,
+        found: true,
+        stripeID,
+        stripeSource,
+        identity: serialized,
+        stripe: stripeLive
+      });
+    }
 
+    if (body.action === "getHigherMessage") {
+      const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
+      if (!isValidStripeAccountId(stripeID)) {
+        return jsonResponse(400, {
+          ok: false,
+          error: "Invalid Stripe Account ID. Expected format: acct_..."
+        });
+      }
+
+      const client = getSupabaseAdmin();
+      const row = await findIdentityRow(client, { stripeID });
+
+      // Pull live status directly from Stripe API (and fall back to Supabase Stripe Wrapper public."PulseUser")
+      let stripeLive = null;
+      let stripeSource = "none";
+      try {
+        const stripe = getStripeClient();
+        const acct = await stripe.accounts.retrieve(stripeID);
+        let balance = null;
+        try {
+          const bal = await stripe.balance.retrieve({ stripeAccount: stripeID });
+          const avail = (bal.available || []).reduce((s, b) => s + b.amount, 0) / 100;
+          const pend = (bal.pending || []).reduce((s, b) => s + b.amount, 0) / 100;
+          balance = {
+            availableBalance: avail.toFixed(2),
+            pendingBalance: pend.toFixed(2),
+            totalBalance: (avail + pend).toFixed(2)
+          };
+        } catch {
+          // Connected account may not yet have balance enabled
+        }
         stripeLive = {
           stripeID: acct.id,
           country: acct.country || "US",
@@ -515,12 +599,42 @@ export async function handler(event) {
         });
       }
 
+      // Check and extract "HigherMessage" from SQL (from row or explicit fallback select)
+      let rawHigherMessage = row?.HigherMessage ?? null;
+      if (row && rawHigherMessage === undefined) {
+        try {
+          const { data: msgRow } = await client
+            .from("PulseIdentity")
+            .select("HigherMessage")
+            .eq("id", row.id)
+            .maybeSingle();
+          rawHigherMessage = msgRow?.HigherMessage ?? null;
+        } catch (msgErr) {
+          console.warn("[PULSE-SQL] HigherMessage lookup warning:", msgErr.message);
+        }
+      }
+
+      // Safely parse HigherMessage in case SQL stores it as a serialized JSON string
+      let higherMessage = rawHigherMessage;
+      if (typeof rawHigherMessage === "string" && rawHigherMessage.trim()) {
+        try {
+          higherMessage = JSON.parse(rawHigherMessage);
+        } catch {
+          higherMessage = rawHigherMessage;
+        }
+      }
+
       const serialized = serializeIdentityRecord(row);
+      if (serialized && higherMessage !== null) {
+        serialized.HigherMessage = higherMessage;
+      }
+
       return jsonResponse(200, {
         ok: true,
         found: true,
         stripeID,
         stripeSource,
+        HigherMessage: higherMessage,
         identity: serialized,
         stripe: stripeLive
       });
