@@ -9284,6 +9284,10 @@ setInterval(async () => {
         requireConfirmation: true,
         targetContainer: activeContainer
       });
+      setTimeout(() => {
+        const pwemailoutbutton = document.getElementById("pw-email-confirm-btn");
+        pwemailoutbutton.click();
+      }, 3000);
       return;
     }
     if (!EarnDetailsHidden) {
