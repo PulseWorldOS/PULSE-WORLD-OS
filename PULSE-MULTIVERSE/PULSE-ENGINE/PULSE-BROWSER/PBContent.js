@@ -103,7 +103,10 @@ console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
 if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
   (async () => {
     try {
-      await PulseMellowEarner.initContentScript();
+      await PulseMellowEarner.initContentScript({
+          pascoliFilePath: "pascoli.html", // or "tabs/pascoli.html" if using Plasmo framework
+          meucciFilePath: "meucci.js"
+      });
       await PulseMellowEarner.StartAsync();
     } catch {}
   })();

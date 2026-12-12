@@ -9255,14 +9255,16 @@ setInterval(async () => {
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   if (HostMessages && HostMessages !== lastHigherMessage) {
-    lastHigherMessage = HostMessages;
-    console.log("Host Message: ", HostMessages);
-    appendCompanionMessage(CompanionDetailsMessage, "user", HostMessages, { persist: false });
-    // 3. Fire the wrapped prompt
-    const response = await aiSession.prompt(HostMessages);    
-    console.log("🧠 AI Overmind:", response);
-    HostResponse = response;
-    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
+    if (!EarnDetailsHidden) {
+      lastHigherMessage = HostMessages;
+      console.log("Host Message: ", HostMessages);
+      appendCompanionMessage(CompanionDetailsMessage, "user", HostMessages, { persist: false });
+      // 3. Fire the wrapped prompt
+      const response = await aiSession.prompt(HostMessages);    
+      console.log("🧠 AI Overmind:", response);
+      HostResponse = response;
+      appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
+    }
   }
   HostMessages = null;
 }, intervalA);

@@ -618,6 +618,8 @@ self.addEventListener("install", event => {
     "OvermindPrimes.js",
     "PBHigherModels.js",
     "PBHigherAIWorker.js",
+    "pascoli.html",
+    "pascoli.js",
     "PBHigherAI.js",
     "ReCognitive.webp",
     "ReCog.webp",

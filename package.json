@@ -13,6 +13,8 @@
     "@langchain/core": "^1.5.1",
     "@langchain/langgraph": "^1.7.6",
     "@langchain/langgraph-checkpoint": "^1.2.3",
+    "@mellowtel/module-meucci": "^1.0.0",
+    "@mellowtel/module-pascoli": "^1.0.0",
     "@supabase/supabase-js": "^2.115.0",
     "bcryptjs": "^3.0.3",
     "busboy": "^1.6.0",

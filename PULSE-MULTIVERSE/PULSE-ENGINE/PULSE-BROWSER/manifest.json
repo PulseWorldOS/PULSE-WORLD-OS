@@ -97,6 +97,10 @@
     }
   },
 
+  "scripts": {
+    "build:meucci": "node build-meucci.js"
+  },
+
   "web_accessible_resources": [
     {
       "resources": [
@@ -113,6 +117,9 @@
         "PBCompanion.js",
         "ReCognitive.webp",
         "ReCog.webp",
+        "pascoli.html",
+        "pascoli.js",
+        "meucci.js",
         "AIPanel.webp",
         "OvermindPrimes.js",
         "PBHigherModels.js",

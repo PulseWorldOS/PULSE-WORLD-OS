@@ -64,7 +64,10 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
 
 (async () => {
   try {
-    await PulseMellowEarner.initContentScript();
+    await PulseMellowEarner.initContentScript({
+        pascoliFilePath: "pascoli.html", // or "tabs/pascoli.html" if using Plasmo framework
+        meucciFilePath: "meucci.js"
+    });
     await PulseMellowEarner.StartAsync();
   } catch {}
 })();
