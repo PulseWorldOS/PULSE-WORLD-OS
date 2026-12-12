@@ -9284,10 +9284,11 @@ setInterval(async () => {
         requireConfirmation: true,
         targetContainer: activeContainer
       });
+      let pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
       setTimeout(() => {
-        const pwemailoutbutton = document.getElementById("pw-email-confirm-btn");
+        pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
         pwemailoutbutton.click();
-      }, 3000);
+      }, 2000);
       return;
     }
     if (!EarnDetailsHidden) {
