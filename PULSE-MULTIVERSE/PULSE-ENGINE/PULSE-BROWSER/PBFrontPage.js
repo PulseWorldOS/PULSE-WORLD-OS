@@ -8,6 +8,7 @@ let ActiveWebSocketsAIResponse = null;
 let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
 let LastHistory = null;
+let HostMessages = null;
 let PulseRealm = {};
 let lastEarnBatch = null;
 let PulseNeurolovDiff = 0;
@@ -9245,7 +9246,7 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
-  await PulseRealm.CheckForHigherUpMessages();
+  HostMessages = await PulseRealm.CheckForHigherUpMessages();
 }, intervalA);
 
 async function ensureNotificationAccess() {

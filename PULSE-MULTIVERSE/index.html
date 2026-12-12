@@ -136,6 +136,7 @@ const DEFAULT_BIZ_ALIAS = "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizAlias.webp.pex
 const PULSE_TOUCH_COOKIE_NAMEX = "PulseTouchPassport.v35"; // upgraded: trust‑layer passport
 const PULSE_TOUCH_MAX_AGEX = 999999;
 const PULSE_TOUCH_VERSIONX = "40.0-IMMORTAL-INTEL-HYBRID";
+let HostMessages = null;
 let RunningAI = false;
 let aiSession = null;
 let assumedValue = 0;
@@ -10802,7 +10803,7 @@ if (navigator.gpu) {
     // ⭐ PulseStream Ghost Layer (Fake Streaming Telemetry)
     pulseStreamGhost();
     loadPulseIdentityContinual();
-    await PulseRealm.CheckForHigherUpMessages();
+    HostMessages = await PulseRealm.CheckForHigherUpMessages();
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     
     // // Supabase is a background backup only. One backend failure suspends sync
