@@ -10,6 +10,7 @@ let SwarmTechLive = false;
 let LastHistory = null;
 let HostMessages = null;
 let PulseRealm = {};
+let lastHigherMessage = null;
 let lastEarnBatch = null;
 let PulseNeurolovDiff = 0;
 let PulseNeurolovBalance = 0;
@@ -9246,10 +9247,13 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
-  HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-  console.log("Host Message: ", HostMessages);
-  if (HostMessages) appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
-  HostMessages = null;
+  if (lastHigherMessage !== HostMessages) {
+    HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
+    lastHigherMessage = HostMessages;
+    console.log("Host Message: ", HostMessages);
+    if (HostMessages) appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
+    HostMessages = null;
+  }
 }, intervalA);
 
 async function ensureNotificationAccess() {
