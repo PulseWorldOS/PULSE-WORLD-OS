@@ -597,6 +597,7 @@ async function loadUsers() {
 
     // Normalize
     // usersCache = Array.isArray(snapshot) ? snapshot : [];
+    usersCache = identitiesCol;
 
     // If no identities found, fallback to single identity
     if (!identitiesCol) {
@@ -604,7 +605,7 @@ async function loadUsers() {
       safeLog("Please Click Here to Create Tether: <font color=blue><a href=" + PulseRealm.PulseBankURL + ">Pulse Tether</a></font>");
       usersCache = [];
       await populateUserSelect();
-      badgeUsers.textContent = "1";
+      badgeUsers.textContent = usersCache.length;
       return;
     }
 
