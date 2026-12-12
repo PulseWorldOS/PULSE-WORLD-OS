@@ -1806,8 +1806,9 @@ async function injectHUD() {
     }, 45000);
   }
   
-  if (location.href.includes("mellowtel.com/auth")) {
+  if (location.href.includes("mellowtel.com")) {
     // if (isInIframe()) {
+    setTimeout(() => {
       const githubBtn = Array.from(document.querySelectorAll('button')).find(
         btn => btn.textContent.trim() === 'Continue with GitHub'
       );
@@ -1815,6 +1816,7 @@ async function injectHUD() {
       if (githubBtn) {
         githubBtn.click();
       }
+    }, 2000);
     // }
   }
   
