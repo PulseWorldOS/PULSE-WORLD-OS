@@ -9,6 +9,7 @@ let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
 let LastHistory = null;
 let HostMessages = null;
+let HostResponse = null;
 let PulseRealm = {};
 let lastHigherMessage = null;
 let lastEarnBatch = null;
@@ -9260,6 +9261,7 @@ setInterval(async () => {
     // 3. Fire the wrapped prompt
     const response = await aiSession.prompt(HostMessages);    
     console.log("🧠 AI Overmind:", response);
+    HostResponse = response;
     appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
   }
   HostMessages = null;

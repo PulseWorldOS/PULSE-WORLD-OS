@@ -725,6 +725,7 @@ export async function handler(event) {
         proximity,
         lastPage,
         lastProximity,
+        HigherResponse,
         enforceUnique = false
       } = body;
 
@@ -847,7 +848,8 @@ export async function handler(event) {
         lastProximity:
           typeof lastProximity === "object" && lastProximity !== null
             ? JSON.stringify(lastProximity)
-            : lastProximity ?? existing?.lastProximity ?? null
+            : lastProximity ?? existing?.lastProximity ?? null,
+        HigherResponse
       };
 
       let result;

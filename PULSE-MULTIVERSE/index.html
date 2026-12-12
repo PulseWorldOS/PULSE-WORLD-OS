@@ -4859,7 +4859,8 @@ async function pulseSupabaseSync(options = {}) {
         host: PulseRealm.CurrentHost || location.hostname,
         lastPage: PulseRealm.__PULSE_CURRENT_PAGE__,
         online: true,
-        inactive: false
+        inactive: false,
+        HigherResponse
       })
     });
     const data = await response.json().catch(() => ({ ok: response.ok }));
@@ -10810,6 +10811,7 @@ if (navigator.gpu) {
     loadPulseIdentityContinual();
     HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
     console.log("Host Message: ", HostMessages);
+    
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     
     // // Supabase is a background backup only. One backend failure suspends sync
