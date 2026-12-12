@@ -2997,7 +2997,7 @@ async function askLocalModelWithLiveWeb(websiteURL) {
 // GLOBAL IDENTITY, STRIPE & TWILIO SMS BRIDGE HELPERS
 // ============================================================
 PulseRealm.checkIdentityName = async function(name, opts = {}) {
-  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "checkName" },
     body: JSON.stringify({
@@ -3012,7 +3012,7 @@ PulseRealm.checkIdentityName = async function(name, opts = {}) {
 };
 
 PulseRealm.pullIdentityByStripeId = async function(stripeID) {
-  const res = await fetch("/.netlify/functions/PULSE-SERVER-SQL", {
+  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
     body: JSON.stringify({ action: "getByStripeId", stripeID })
@@ -3030,7 +3030,7 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
 };
 
 PulseRealm.sendPulseSMS = async function(payload = {}) {
-  const res = await fetch("/.netlify/functions/PULSE-SERVER-SMS", {
+  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SMS", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "sms" },
     body: JSON.stringify({
@@ -9246,8 +9246,8 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
-  HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-  console.log("Host Message: ", HostMessages);
+  // HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
+  // console.log("Host Message: ", HostMessages);
 }, intervalA);
 
 async function ensureNotificationAccess() {
