@@ -9248,6 +9248,8 @@ setInterval(async () => {
   await pbRenderCacheList2();
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   console.log("Host Message: ", HostMessages);
+  if (HostMessages) appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", HostMessages, { persist: false });
+  HostMessages = null;
 }, intervalA);
 
 async function ensureNotificationAccess() {
