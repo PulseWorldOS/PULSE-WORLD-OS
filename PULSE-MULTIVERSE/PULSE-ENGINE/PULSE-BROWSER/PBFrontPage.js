@@ -6757,8 +6757,10 @@ let socketsRunOnce = false;
     messengerpanel.style.opacity = "1";
     consoleHomeCompanion.style.opacity = "1";
     consoleHomeCompanion2.style.opacity = "1";
-    miniidentityLogin.style.opacity = "0";
-    miniidentityPicture.style.opacity = "0";
+    miniidentityLogin.style.opacity = "1";
+    miniidentityPicture.style.opacity = "1";
+    middleidentityLogin.style.opacity = "0";
+    middleidentityPicture.style.opacity = "0";
 
     if (MessengerHidden) {
       pbPulseMessenger.id = "pbPulseMessenger";
