@@ -97,10 +97,6 @@
     }
   },
 
-  "scripts": {
-    "build:meucci": "node build-meucci.js"
-  },
-
   "web_accessible_resources": [
     {
       "resources": [

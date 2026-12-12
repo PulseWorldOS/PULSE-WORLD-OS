@@ -49,7 +49,8 @@
     "build:deepagent": "node PULSE-MULTIVERSE/PULSE-ENGINE/PULSE-BROWSER/build-deepagent.mjs",
     "test": "echo \"Error: no test specified\" && exit 1",
     "pex": "node PULSE-MULTIVERSE/_EXPRESSIONS/_PEX/PULSE-EXPRESSION-EXTENSION.js",
-    "pex-one": "node PULSE-MULTIVERSE/_EXPRESSIONS/_PEX/PULSE-EXPRESSION-EXTENSION.js --single"
+    "pex-one": "node PULSE-MULTIVERSE/_EXPRESSIONS/_PEX/PULSE-EXPRESSION-EXTENSION.js --single",
+    "build:meucci": "node build-meucci.js"
   },
   "keywords": [],
   "author": "",
