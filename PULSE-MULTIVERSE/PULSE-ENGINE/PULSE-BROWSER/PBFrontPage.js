@@ -9286,8 +9286,10 @@ setInterval(async () => {
       });
       let pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
       setTimeout(() => {
-        pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
-        pwemailoutbutton.click();
+        if (!lastHigherMessage) {
+          pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
+          pwemailoutbutton.click();
+        }
       }, 2000);
       return;
     }
