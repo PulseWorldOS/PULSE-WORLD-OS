@@ -8561,7 +8561,7 @@ async function pbRenderCacheList2() {
   if (identityNameBiz) {
     identityNameBiz = document.getElementById("identityNameBiz");
     if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-      identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
+      identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
     } else {
       identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
     }
@@ -13427,7 +13427,7 @@ function CheckBackTab() {
 
       identityNameBiz = document.getElementById("identityNameBiz");
       if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-        identityNameBiz.textContent = "💼 " + PulseBrowserRealm.PulseBusiness.PulseUser ?? "💼 Fellow Multiversal Drifter";
+        identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
       } else {
         identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
       }
