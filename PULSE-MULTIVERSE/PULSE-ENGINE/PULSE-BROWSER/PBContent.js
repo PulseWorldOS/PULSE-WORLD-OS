@@ -1902,9 +1902,9 @@ async function injectHUD() {
     body = document.getElementById("pb-hud-body");
     if (body) updateHUD(body);
     PulseBrowserDomScan();
-    if (isPulseWorld(location.href)) {
-      start24HourSoakTest();
-    }
+    // if (isPulseWorld(location.href)) {
+    //   start24HourSoakTest();
+    // }
   }, 4200);
   setTimeout(() => {
     DomScanPreview();

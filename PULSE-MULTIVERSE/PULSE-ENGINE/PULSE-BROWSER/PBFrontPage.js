@@ -11972,7 +11972,7 @@ async function setTheStage() {
   appendEarnerMessage(CompanionMessages, "⚡", "<-- PulseEarners/EarnBand Restarting -->");
   
   setTimeout(async () => {
-    await start24HourSoakTest();
+    // await start24HourSoakTest();
     updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
   }, 1000);
 
