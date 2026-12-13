@@ -107,7 +107,7 @@ if (typeof globalThis !== "undefined") {
 }
 
 const PulseMellowEarner =
-  !IS_EMBEDDED_IFRAME && typeof Mellowtel === "function"
+  typeof Mellowtel === "function"
     ? new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
         integrationId: "intgr-0GCFkQEjN5",
         disableLogs: true,
