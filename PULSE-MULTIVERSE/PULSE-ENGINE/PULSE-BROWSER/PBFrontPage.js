@@ -3765,7 +3765,7 @@ function renderAIMarkdown(raw, opts = {}) {
   // 1. thinking (also an unfinished one) -> ONE collapsible block, the spoken answer always renders below it
   const thinkParts = pwSplitThink(text);
   if (thinkParts.hasThink) {
-    const summaryLabel = thinkParts.closed ? "🧠 Thought Process (click to view full thinking)" : "🧠 thinking… (click to view live thoughts)";
+    const summaryLabel = thinkParts.closed ? "🧠 Thought Process (Click to View Full Thinking)" : "🧠 Thinking… (Click to View Live Thoughts)";
     const thinkHtml = keep(
       `<details class="pw-think-details"${openAttr} style="margin:3px 0 6px;opacity:.92">` +
       `<summary class="pw-think-summary" style="cursor:pointer;user-select:none;color:#7fdfff;font-weight:bold">${summaryLabel}</summary>` +
@@ -4063,7 +4063,7 @@ function applyStreamContentToBox(boxEl, label, rawText, scrollEl) {
   if (thinkParts.hasThink) {
     const thinkInner = thinkParts.think || "";
     const isClosed = thinkParts.closed;
-    const summaryLabel = isClosed ? "🧠 Thought Process (click to view full thinking)" : "🧠 thinking… (click to view live thoughts)";
+    const summaryLabel = isClosed ? "🧠 Thought Process (Click to View Full Thinking)" : "🧠 Thinking… (Click to View Live Thoughts)";
     const afterThinkText = thinkParts.answer.trim();
 
     let headerEl = boxEl.querySelector(".pw-stream-header");
