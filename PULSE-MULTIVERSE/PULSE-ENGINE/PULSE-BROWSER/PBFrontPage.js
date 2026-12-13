@@ -1675,6 +1675,7 @@ async function DragANDDrop(skip) {
 }
 
 setTimeout(() => {
+  escapeMe(earnerpanel);
   DragANDDrop(true);
 }, 50);
 
