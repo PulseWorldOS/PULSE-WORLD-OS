@@ -1893,14 +1893,14 @@ async function loadOrders() {
         PulseNeurolovDiff = 0;
       }
     }
-    if (response.PulseNeurolovDiff) {
-      PulseNeurolovDiff = response.PulseNeurolovDiff;
-      // PulseNeurolovBalance += PulseNeurolovDiff;
-      if (PulseNeurolovDiff > 0) {
-        appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
-        PulseNeurolovDiff = 0;
-      }
-    }
+    // if (response.PulseNeurolovDiff) {
+    //   PulseNeurolovDiff = response.PulseNeurolovDiff;
+    //   // PulseNeurolovBalance += PulseNeurolovDiff;
+    //   if (PulseNeurolovDiff > 0) {
+    //     appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+    //     PulseNeurolovDiff = 0;
+    //   }
+    // }
     if (response.OvermindOrders) {
       OvermindMyOrders = response.OvermindOrders;
       PB_LOG3.change("PB_GATHER_ORDERS", OvermindMyOrders, response.OvermindOrders);
