@@ -9764,24 +9764,24 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
 
   if (div) {
     div.onclick = async () => {
-      if (PulseStreamingLive  && URLLink === PulseRealmSettings.externalStreamingLink) {
-        pbPreconnect([link]);
-        PulseFrame2 = document.getElementById("PulseStreamFrame");
-        latestSnapshot(realm, link, PulseSnapIndex, 0);
-        if (displayStyle) {
-          PulseFrame2 = document.getElementById("PulseStreamFrame");
-          destroyIframe(PulseFrame2);
-          openNamedTab(realm, link, true);
-          PulseStreamingLive = false;
-          topPanel = document.querySelector(".top-panel");
-          const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
-          if (remaining === 0) {
-            topPanel.style.backdropFilter = "blur(24px)";
-            topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
-          } else {
-            console.log(`There are ${remaining} bubbles left.`);
-          }
-        }
+      // if (PulseStreamingLive  && URLLink === PulseRealmSettings.externalStreamingLink) {
+      //   pbPreconnect([link]);
+      //   PulseFrame2 = document.getElementById("PulseStreamFrame");
+      //   latestSnapshot(realm, link, PulseSnapIndex, 0);
+      //   if (displayStyle) {
+      //     PulseFrame2 = document.getElementById("PulseStreamFrame");
+      //     destroyIframe(PulseFrame2);
+      //     openNamedTab(realm, link, true);
+      //     PulseStreamingLive = false;
+      //     topPanel = document.querySelector(".top-panel");
+      //     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
+      //     if (remaining === 0) {
+      //       topPanel.style.backdropFilter = "blur(24px)";
+      //       topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
+      //     } else {
+      //       console.log(`There are ${remaining} bubbles left.`);
+      //     }
+      //   }
         pulseRehydrateTabs(WeLocalMemoryLayerMB);
       // } else if ((PulseRealmSettings.externalBankLink && PulseRealmSettings.externalBankLink === URLLink)) {
       //   pbPreconnect([link]);
@@ -9799,10 +9799,10 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
       //       console.log(`There are ${remaining} bubbles left.`);
       //     }
       //   }
-      } else {
+      // } else {
         pbPreconnect([link]);
         openNamedTab(realm, link);
-      }
+      // }
     };
   }
 }
@@ -9861,28 +9861,28 @@ async function openNamedTab(name, url, skip) {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   
-  if (PulseFrame2 && !skip && StreamModular) {
-    if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
-      MinimizeOverride = false;
-      PulseStreamingLive = true;
-      let realm = url;
-      realm = realm.replace("https://","");
-      realm = realm.replace("www.","");
-      PulseFrame2 = document.getElementById("PulseStreamFrame");
-      latestSnapshot(realm, url, PulseSnapIndex, 0);
-      if (!displayStyle) {
-        if (!PulseFrame2.src.includes(url)) PulseFrame2.src = url;
-        PulseFrame2.style.display = "block";
-        displayStyle = true;
-        return;
-      } else {
-        if (!PulseFrame2.src.includes(url)) PulseFrame2.src = url;
-        PulseFrame2.style.display = "none";
-        displayStyle = false;
-        return;
-      }
-    }
-  }
+  // if (PulseFrame2 && !skip && StreamModular) {
+  //   if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
+  //     MinimizeOverride = false;
+  //     PulseStreamingLive = true;
+  //     let realm = url;
+  //     realm = realm.replace("https://","");
+  //     realm = realm.replace("www.","");
+  //     PulseFrame2 = document.getElementById("PulseStreamFrame");
+  //     latestSnapshot(realm, url, PulseSnapIndex, 0);
+  //     if (!displayStyle) {
+  //       if (!PulseFrame2.src.includes(url)) PulseFrame2.src = url;
+  //       PulseFrame2.style.display = "block";
+  //       displayStyle = true;
+  //       return;
+  //     } else {
+  //       if (!PulseFrame2.src.includes(url)) PulseFrame2.src = url;
+  //       PulseFrame2.style.display = "none";
+  //       displayStyle = false;
+  //       return;
+  //     }
+  //   }
+  // }
   showPWLoader();
   const identity = normalizeIdentity(url);
   name = identity;
