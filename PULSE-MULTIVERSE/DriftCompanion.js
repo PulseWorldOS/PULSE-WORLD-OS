@@ -1059,11 +1059,9 @@ class PulseWasmEngine {
     console.log("[Console WASM ENGINE] Shut down and released power lock.");
   }
 }
-
 // Instantiate the isolated engine
 const pulseWasmCompute = new PulseWasmEngine();
 console.log("Console Companion: Pulse Earner Online and Listening for Backup..", pulseWasmCompute);
-
 
 async function pulseGPUInspector(adapter, device) {
   // Acquire adapter

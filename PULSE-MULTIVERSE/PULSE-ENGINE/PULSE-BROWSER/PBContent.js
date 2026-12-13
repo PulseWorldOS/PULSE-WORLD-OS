@@ -334,14 +334,12 @@ if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteName.includes("F
       console.log("[SYSTEM WASM ENGINE] Shut down and released power lock.");
     }
   }
-
   // Instantiate the isolated engine
   const pulseWasmCompute = new PulseWasmEngine();
   if (typeof PB_LOG4 !== 'undefined') {
     PB_LOG4.event("SYSTEM Companion: Pulse Earner Online and Listening for Backup..", pulseWasmCompute);
   }
   // setTimeout(initWebGPUCompute, 50);
-
 
 let PULSE_OVERMIND_BROADCAST_CHANNEL3 = `PulseBrowser-OS::${new Date(nowCT).toLocaleTimeString()}`;
 // ============================================================

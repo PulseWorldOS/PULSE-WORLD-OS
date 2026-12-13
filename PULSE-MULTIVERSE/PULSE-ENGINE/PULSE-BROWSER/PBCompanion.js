@@ -3260,7 +3260,6 @@ class PulseWasmEngine {
     console.log("[SYSTEM WASM ENGINE] Shut down and released power lock.");
   }
 }
-
 // Instantiate the isolated engine
 const pulseWasmCompute = new PulseWasmEngine();
 if (typeof PB_LOG2 !== 'undefined') {
