@@ -21,7 +21,7 @@ let PulseMellowBalance = 0;
 let PulseSnapIndex = 0;
 let StreamModular = true;
 let SendHistory = null;
-let BubbleSize = "0.82rem";
+let BubbleSize = "0.72rem";
 let MinimizeStream = false;
 let aiswSize = 0;
 let aisw2Size = 0;
@@ -3831,6 +3831,8 @@ let higherThinkingDetailsOpen = false;
 let presentFallbackPending = false;
 let presentFallbackOrderText = "";
 
+// <span style="font-size:${BubbleSize};color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
+
 function getDeepAgentToolbarHTML() {
   return `
     <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
@@ -4712,7 +4714,7 @@ function renderHigherStatusPanel(status, checkingText) {
     if (entry.npuAccelerated || (!gpu.supported && entry.webnnAccelerated)) {
       const maxNpuMB = gpu.webnn?.maxTensorMB || 2048;
       if (vram > maxNpuMB) {
-        return `⚠️ NPU TENSOR LIMIT (${vram}MB > ${maxNpuMB}MB max tensor): May spill over to system RAM or CPU.`;
+        return `⚠️ NPU TENSOR LIMIT (${maxNpuMB}MB Max): Will Share w/ RAM or CPU.`;
       }
       return "";
     }
