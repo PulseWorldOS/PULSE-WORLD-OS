@@ -7729,7 +7729,7 @@ async function runRequest() {
 
   setTimeout(() => {
     getMellowtelStats(myPublicKey, myBearerToken);
-  }, 6000);
+  }, 10000);
 }
 
 async function CheckEarnState() {
