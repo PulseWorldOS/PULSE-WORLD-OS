@@ -74,9 +74,18 @@ function binaryToBase64(buf) {
   return btoa(binary);
 }
 
+function safeAtobCore(str) {
+  if (!str || typeof str !== "string") return null;
+  const cleaned = str.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+  if (!cleaned || cleaned.length % 4 === 1) return null;
+  const padded = cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, "=");
+  try { return atob(padded); } catch { return null; }
+}
+
 function base64ToBinary(str) {
   try {
-    const binary = atob(str);
+    const binary = safeAtobCore(str);
+    if (binary === null) return null;
     const len = binary.length;
     const buf = new Uint8Array(len);
     for (let i = 0; i < len; i++) {
@@ -813,10 +822,12 @@ export function createPulseCoreMemory({
       if (typeof localStorage !== "undefined") {
         const base64 = localStorage.getItem(compositeKey);
         if (base64) {
-          const bin = atob(base64);
-          const out = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-          return decodeBinary(out);
+          const bin = safeAtobCore(base64);
+          if (bin !== null) {
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return decodeBinary(out);
+          }
         }
       }
 
@@ -824,10 +835,12 @@ export function createPulseCoreMemory({
       if (typeof sessionStorage !== "undefined") {
         const base64 = sessionStorage.getItem(compositeKey);
         if (base64) {
-          const bin = atob(base64);
-          const out = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-          return decodeBinary(out);
+          const bin = safeAtobCore(base64);
+          if (bin !== null) {
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return decodeBinary(out);
+          }
         }
       }
 

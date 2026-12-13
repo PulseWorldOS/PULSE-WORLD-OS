@@ -346,11 +346,12 @@ function readPulseTouchPassport() {
     const encoded = raw.split("=")[1];
     if (!encoded) return null;
 
-    // ⭐ v35: base64-url decode
-    const b64 = encoded
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-      .padEnd(encoded.length + (4 - (encoded.length % 4)) % 4, "=");
+    // ⭐ v35: safe base64-url decode (never throws InvalidCharacterError)
+    let cleanEnc = encoded.trim();
+    try { cleanEnc = decodeURIComponent(cleanEnc); } catch {}
+    cleanEnc = cleanEnc.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+    if (!cleanEnc || cleanEnc.length % 4 === 1) return null;
+    const b64 = cleanEnc.padEnd(cleanEnc.length + (4 - (cleanEnc.length % 4)) % 4, "=");
 
     const json = atob(b64);
     const passport = JSON.parse(json);

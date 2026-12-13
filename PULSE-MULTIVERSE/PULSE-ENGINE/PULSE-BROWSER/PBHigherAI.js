@@ -349,15 +349,22 @@ function showDynamicEarnerFrames() {
 }
 
 
-  setTimeout(() => {
+setTimeout(() => {
+  // Always populate the 3 visual earner frames (Neurolov + Mellowtel dashboard + Our Neuronode)
+  // so they display inside PBFrontPage's embedded PBHigherAI.html panel!
+  showDynamicEarnerFrames();
+
+  // Keep WebNN/Transformers warmup strictly in the single MV3 Offscreen Document
+  // so WebLLM & WebNN never double-run in the embedded iframe.
+  if (!IS_EMBEDDED_IFRAME) {
     initTransformersWebNN().catch((err) =>
       console.warn("[PBTransformers] Init skipped:", err?.message || err)
     );
     if (WebNNRunner.isWebNNSupported()) {
       runDemo().catch((err) => console.warn("[WebNN] Warmup skipped:", err?.message || err));
     }
-    showDynamicEarnerFrames();
-  }, 5000);
+  }
+}, 5000);
 
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {

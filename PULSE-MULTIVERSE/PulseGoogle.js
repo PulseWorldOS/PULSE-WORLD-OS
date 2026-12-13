@@ -40,8 +40,10 @@ window.onload = () => {
 // Extracts ONLY the permanent, opaque 'sub' ID from the Google JWT
 function extractOpaqueSubId(jwtToken) {
   try {
-    const base64Url = jwtToken.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const base64Url = String(jwtToken || "").split('.')[1] || "";
+    const cleaned = base64Url.replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/=]/g, '');
+    if (!cleaned || cleaned.length % 4 === 1) return null;
+    const base64 = cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, '=');
     const payload = JSON.parse(window.atob(base64));
     return payload.sub || null;
   } catch (error) {
