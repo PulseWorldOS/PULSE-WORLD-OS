@@ -237,7 +237,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
     }
   },
   // Filter to only watch URLs matching your target domain/path
-  { urls: ["https://3te7vgg2h2.execute-api.us-east-1.amazonaws.com/*", "https://jkupsordnmftshxdzmde.supabase.co/*", "https://vxuzhmp7wjk4nrm4nmcdi2qmcy0rvoop.lambda-url.us-east-1.on.aws"
+  { urls: ["https://3te7vgg2h2.execute-api.us-east-1.amazonaws.com/*", "https://jkupsordnmftshxdzmde.supabase.co/*", "https://vxuzhmp7wjk4nrm4nmcdi2qmcy0rvoop.lambda-url.us-east-1.on.aws/*"
   ] },
   ["requestHeaders", "extraHeaders"]
 );
