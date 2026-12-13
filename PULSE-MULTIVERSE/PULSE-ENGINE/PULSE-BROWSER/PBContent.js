@@ -99,7 +99,7 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
 });
 
 console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
-
+console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
 if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
   (async () => {
     try {
