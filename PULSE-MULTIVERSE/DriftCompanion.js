@@ -1494,9 +1494,10 @@ setTimeout(async () => {
   initWebGPUCompute();
 }, 500); 
 
-// setTimeout(async () => {
-//   await start24HourSoakTest();
-// }, 1000); 
+setTimeout(async () => {
+  if (chrome) chrome.runtime.getPlatformInfo();
+  await start24HourSoakTest();
+}, 1000); 
 
 
 async function PulsesafeStorageSet(name, payload) {
