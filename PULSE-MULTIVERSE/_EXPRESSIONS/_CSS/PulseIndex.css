@@ -390,7 +390,7 @@ img {
   48%  { transform: translate(-134px, 91px); }
   64%  { transform: translate(-153px, 91px); }
   80%  { transform: translate(-177px, 91px); }
-  100% { transform: translate(-190px, 91px); }
+  100% { transform: translate(-190px, 81px); }
 }
 
 .earner-helper-panel {

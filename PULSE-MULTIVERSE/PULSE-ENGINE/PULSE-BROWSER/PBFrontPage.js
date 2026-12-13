@@ -7657,7 +7657,7 @@ let socketsRunOnce = false;
         pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
         pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
         pbPulseDetailsEarn.style.opacity = "1";
-        pbPulseDetailsEarn.style.transform = "translate(-190px, 91px)";
+        pbPulseDetailsEarn.style.transform = "translate(-190px, 81px)";
         setTimeout(() => {
           pulsepaltalk.style.opacity = "1";
         }, 1500);
@@ -7777,7 +7777,7 @@ let socketsRunOnce = false;
           pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
           pbPulseDetailsEarn.className = "pbPulseDetailsEarn";
           pbPulseDetailsEarn.style.opacity = "1";
-          pbPulseDetailsEarn.style.transform = "translate(-190px, 91px)";
+          pbPulseDetailsEarn.style.transform = "translate(-190px, 81px)";
           setTimeout(() => {
             pulsepaltalk.style.opacity = "1";
           }, 1500);
