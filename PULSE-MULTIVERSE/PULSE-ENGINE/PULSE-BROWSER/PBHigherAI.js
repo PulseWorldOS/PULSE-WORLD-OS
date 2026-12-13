@@ -348,7 +348,7 @@ function showDynamicEarnerFrames() {
   }, 5000);
 }
 
-if (!IS_EMBEDDED_IFRAME) {
+
   setTimeout(() => {
     initTransformersWebNN().catch((err) =>
       console.warn("[PBTransformers] Init skipped:", err?.message || err)
@@ -358,7 +358,7 @@ if (!IS_EMBEDDED_IFRAME) {
     }
     showDynamicEarnerFrames();
   }, 5000);
-}
+
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
