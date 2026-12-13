@@ -1887,12 +1887,18 @@ async function loadOrders() {
       earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
       PulseNeurolovPts = response.PulseNeurolovPts;
       PulseNeurolovDiff = response.PulseNeurolovPts - PulseNeurolovPts;
-      appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+      if (PulseNeurolovDiff > 0) {
+        appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+        PulseNeurolovDiff = 0;
+      }
     }
-    if (response.PulseNeurolovDiff && response.PulseNeurolovDiff > 0) {
+    if (response.PulseNeurolovDiff) {
       PulseNeurolovDiff = response.PulseNeurolovDiff;
       // PulseNeurolovBalance += PulseNeurolovDiff;
-      appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+      if (PulseNeurolovDiff > 0) {
+        appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+        PulseNeurolovDiff = 0;
+      }
     }
     if (response.OvermindOrders) {
       OvermindMyOrders = response.OvermindOrders;
