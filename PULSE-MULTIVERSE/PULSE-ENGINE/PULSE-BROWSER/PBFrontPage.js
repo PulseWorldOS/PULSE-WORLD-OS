@@ -15,6 +15,7 @@ let runonceNow = false;
 let lastHigherMessage = null;
 let lastEarnBatch = null;
 let PulseNeurolovDiff = 0;
+let PulseNeurolovPts = 0;
 let PulseNeurolovBalance = 0;
 let PulseMellowDiff = 0;
 let PulseMellowBalance = 0;
