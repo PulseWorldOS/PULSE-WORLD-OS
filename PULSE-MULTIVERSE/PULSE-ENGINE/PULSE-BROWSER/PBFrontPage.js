@@ -1891,6 +1891,7 @@ async function loadOrders() {
       PulseNeurolovDiff = response.PulseNeurolovDiff;
       // PulseNeurolovBalance += PulseNeurolovDiff;
       appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's My-NeuroNode is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+      PulseNeurolovDiff = 0;
     }
     if (response.OvermindOrders) {
       OvermindMyOrders = response.OvermindOrders;

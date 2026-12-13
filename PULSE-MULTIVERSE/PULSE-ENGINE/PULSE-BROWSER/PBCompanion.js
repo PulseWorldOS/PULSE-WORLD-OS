@@ -4101,6 +4101,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       HigherIntellectId = null;
       HigherIntellectPrompt = null;
       OvermindOrders = null;
+      PulseNeurolovDiff = 0;
       break;
     }
 
