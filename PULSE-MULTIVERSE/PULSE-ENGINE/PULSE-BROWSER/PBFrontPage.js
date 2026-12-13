@@ -7740,7 +7740,7 @@ let socketsRunOnce = false;
         const innerPanel = document.getElementById("earner-inner-helper-panel");
         if (innerPanel) innerPanel.classList.remove("pw-console-fullscreen");
       }
-      const targetSize = isPanelFullscreen ? "0.94rem" : "0.82rem";
+      const targetSize = isPanelFullscreen ? "0.94rem" : "0.72rem";
       BubbleSize = targetSize;
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
       CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
