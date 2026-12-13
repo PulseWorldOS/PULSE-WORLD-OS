@@ -9939,9 +9939,9 @@ function escapeMe(escapePanel) {
   const handleEscape3 = (e) => {
     if (e.key === "Escape") {
       // 3. Restore original state
-      Object.assign(earnerhelperpanel.style, savedPanelRect);
+      Object.assign(escapePanel.style, savedPanelRect);
       isPanelFullscreen = false;
-      const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      const targetSize = isPanelFullscreen ? "1rem" : "0.72rem";
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
       CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
       higherChatHistory = document.getElementById("higherChatHistory");
