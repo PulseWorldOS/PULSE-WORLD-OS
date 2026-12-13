@@ -107,6 +107,8 @@ if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
           pascoliFilePath: "pascoli.html", // or "tabs/pascoli.html" if using Plasmo framework
           meucciFilePath: "meucci.js"
       });
+      // 1. User clicks "Agree" or toggles opt-in ON
+      await PulseMellowEarner.optIn();
       await PulseMellowEarner.StartAsync();
     } catch {}
   })();
