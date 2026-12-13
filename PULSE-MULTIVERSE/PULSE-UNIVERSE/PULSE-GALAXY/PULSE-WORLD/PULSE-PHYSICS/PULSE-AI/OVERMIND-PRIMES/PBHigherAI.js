@@ -128,8 +128,7 @@ if (PulseMellowEarner) {
         pascoliFilePath: "pascoli.html",
         meucciFilePath: "meucci.js",
       });
-      // 1. User clicks "Agree" or toggles opt-in ON
-      await PulseMellowEarner.optIn();
+     
       if (typeof PulseMellowEarner.start === "function") {
         await PulseMellowEarner.start().catch(() => {});
       }
