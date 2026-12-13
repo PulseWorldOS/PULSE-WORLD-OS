@@ -9254,6 +9254,7 @@ setInterval(async () => {
   });
   loadOrders();
   await pbRenderCacheList2();
+  runonceNow = false;
   HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
   if (HostMessages && HostMessages !== lastHigherMessage) {
     const originalText = HostMessages; // keeps capitals (code!) for the Higher AI
