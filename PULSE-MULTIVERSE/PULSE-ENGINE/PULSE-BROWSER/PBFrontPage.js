@@ -11,6 +11,7 @@ let LastHistory = null;
 let HostMessages = null;
 let HostResponse = null;
 let PulseRealm = {};
+let runonceNow = false;
 let lastHigherMessage = null;
 let lastEarnBatch = null;
 let PulseNeurolovDiff = 0;
@@ -9261,13 +9262,6 @@ setInterval(async () => {
     const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
     if (emailMatch && !EarnDetailsHidden) {
-      let pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
-      setTimeout(() => {
-        if (!lastHigherMessage) {
-          pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
-          pwemailoutbutton.click();
-        }
-      }, 2000);
       if (HostMessages === lastHigherMessage) return;
       lastHigherMessage = HostMessages;
       const toAddr = emailMatch[1].trim();
@@ -9291,6 +9285,14 @@ setInterval(async () => {
         requireConfirmation: true,
         targetContainer: activeContainer
       });
+      let pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
+      setTimeout(() => {
+        if (!runonceNow) {
+          pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
+          pwemailoutbutton.click();
+          runonceNow = true;
+        }
+      }, 2000);
       return;
     }
     if (!EarnDetailsHidden) {
