@@ -68,6 +68,82 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+const IMPORTANT_SUBJECT_RE =
+  /\b(urgent|important|action required|asap|invoice|payment|billing|receipt|stripe|security|verify|verification|alert|outage|power|belize|emergency|bank|password|deadline|confirm|contract|offer|order|client|payout|chargeback|suspended|warning)\b/i;
+
+function isImportantEmailSubject(subject = "", from = "") {
+  const s = String(subject || "");
+  const f = String(from || "");
+  return IMPORTANT_SUBJECT_RE.test(s) || /\b(stripe|bank|security|billing|noreply@brevo|paypal|belize)\b/i.test(f);
+}
+
+async function logInboundSubjectMetadata(resolution, { from, fromName, subject, messageId }) {
+  try {
+    const supabase = getSupabaseAdmin();
+    let targetRow = resolution.matchedRow || null;
+
+    if (!targetRow && resolution.userID) {
+      const { data } = await supabase
+        .from("PulseIdentity")
+        .select("userID, attrs")
+        .eq("userID", resolution.userID)
+        .maybeSingle();
+      targetRow = data || null;
+    }
+
+    if (!targetRow && (resolution.routeType === "admin_alias" || resolution.routeType === "catchall_admin_fallback")) {
+      const { data } = await supabase
+        .from("PulseIdentity")
+        .select("userID, attrs")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      targetRow = data || null;
+    }
+
+    if (!targetRow?.userID) return false;
+
+    const existingAttrs =
+      targetRow.attrs && typeof targetRow.attrs === "object" ? { ...targetRow.attrs } : {};
+    const prevList = Array.isArray(existingAttrs.recentInboxSubjects)
+      ? existingAttrs.recentInboxSubjects
+      : [];
+
+    const cleanSubject = String(subject || "(No Subject)").trim().slice(0, 180);
+    const cleanFrom = String(from || "").trim().toLowerCase().slice(0, 120);
+    const cleanFromName = String(fromName || "").trim().slice(0, 80);
+
+    const entry = {
+      id: messageId || `inb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      from: cleanFrom,
+      fromName: cleanFromName || cleanFrom,
+      subject: cleanSubject,
+      alias: resolution.aliasEmail || "",
+      routeType: resolution.routeType || "user_alias",
+      important: isImportantEmailSubject(cleanSubject, cleanFrom),
+      read: false,
+      receivedAt: new Date().toISOString()
+    };
+
+    const deduped = [entry, ...prevList.filter((item) => item && item.id !== entry.id)].slice(0, 25);
+    existingAttrs.recentInboxSubjects = deduped;
+    existingAttrs.lastInboxAt = entry.receivedAt;
+
+    await supabase
+      .from("PulseIdentity")
+      .update({
+        attrs: existingAttrs,
+        updated_at: new Date().toISOString()
+      })
+      .eq("userID", targetRow.userID);
+
+    return true;
+  } catch (err) {
+    console.warn("[PULSE-INBOUND] Subject metadata log skipped:", err?.message || err);
+    return false;
+  }
+}
+
 async function resolveAliasDestination(recipientEmail) {
   const cleanRecipient = extractEmailAddress(recipientEmail);
   const atIdx = cleanRecipient.indexOf("@");
@@ -198,7 +274,8 @@ async function resolveAliasDestination(recipientEmail) {
     domain,
     destinationEmail,
     ownerName: matched.name || handle,
-    userID: matched.userID
+    userID: matched.userID,
+    matchedRow: { userID: matched.userID, attrs: matched.attrs || {} }
   };
 }
 
@@ -380,9 +457,16 @@ export async function handler(event) {
       });
 
       const brevoData = await brevoRes.json().catch(() => ({}));
+      const subjectLogged = await logInboundSubjectMetadata(resolution, {
+        from: originalSender,
+        fromName: msg.fromName,
+        subject: msg.subject,
+        messageId: brevoData.messageId || msg.messageId || null
+      });
       results.push({
         ok: brevoRes.ok,
         routed: brevoRes.ok,
+        subjectLogged,
         alias: resolution.aliasEmail,
         routeType: resolution.routeType,
         destinationMasked: maskEmail(resolution.destinationEmail),

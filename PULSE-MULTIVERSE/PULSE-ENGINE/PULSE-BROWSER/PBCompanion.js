@@ -4431,6 +4431,56 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    case "PB_HIGHER_CACHED_MODELS": {
+      (async () => {
+        try {
+          const res = await sendToOffscreenAI("cached_models", {});
+          sendResponse(res || { ok: false, cachedModels: [] });
+        } catch (err) {
+          sendResponse({ ok: false, cachedModels: [], error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_TRANSFORMERS_STATUS": {
+      (async () => {
+        try {
+          const res = await sendToOffscreenAI("transformers_status", {});
+          sendResponse(res || { ok: false });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_ANALYZE_IMAGE_WEBNN": {
+      (async () => {
+        try {
+          const res = await sendToOffscreenAI("analyze_image_webnn", {
+            imageDataUrl: msg.imageDataUrl || "",
+          });
+          sendResponse(res || { ok: false });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_HIGHER_MELLOWTEL_STATUS": {
+      (async () => {
+        try {
+          const res = await sendToOffscreenAI("mellowtel_status", {});
+          sendResponse(res || { ok: false });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
     case "PB_HIGHER_ROSTER": {
       (async () => {
         try {
@@ -4745,15 +4795,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       break;
 
-    case "PBAUTHORITY_REALM":
-      if (msg.realm) {
+    case "PBAUTHORITY_REALM": {
+      const srcOrigin = String(msg.sourceOrigin || "").toLowerCase();
+      const isEarnerNoise = Boolean(msg.isBackgroundIframe) || /(?:neurolov\.tech|mellowtel\.com|olostep\.com|mellow\.tel)/i.test(srcOrigin);
+      if (msg.realm && !isEarnerNoise) {
         authorityRealm = msg.realm;
       }
-      if (msg.realmSummary) {
+      if (msg.realmSummary && !isEarnerNoise) {
         realmSummary = msg.realmSummary;
       }
-      if (msg.realmIntelligence) {
-        realmIntelligence = msg.realmIntelligence;
+      if (msg.realmIntelligence && !isEarnerNoise) {
+        const cleanLinks = Array.isArray(msg.realmIntelligence)
+          ? msg.realmIntelligence.filter((l) => l && !/(?:neurolov\.tech|mellowtel\.com|olostep\.com|mellow\.tel)/i.test(String(l.href || "")))
+          : [];
+        if (cleanLinks.length > 0) {
+          realmIntelligence = cleanLinks;
+        }
+      }
+      if (Array.isArray(msg.webmailSubjects) && msg.webmailSubjects.length > 0) {
+        globalThis.__PB_WEBMAIL_SUBJECTS__ = msg.webmailSubjects.slice(0, 20);
+        try {
+          chrome.storage.local.set({ pbWebmailSubjects: globalThis.__PB_WEBMAIL_SUBJECTS__ });
+        } catch (_) {}
       }
       if (msg.assumedValue) {
         HisassumedValue = msg.assumedValue;
@@ -4777,6 +4840,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       sendResponse({ ok: true });
       break;
+    }
+
+    case "PB_WEBMAIL_SUBJECTS_GET": {
+      const cached = Array.isArray(globalThis.__PB_WEBMAIL_SUBJECTS__) ? globalThis.__PB_WEBMAIL_SUBJECTS__ : [];
+      if (cached.length > 0) {
+        sendResponse({
+          ok: true,
+          subjects: cached,
+          importantCount: cached.filter((s) => s && s.important).length,
+        });
+        break;
+      }
+      chrome.storage.local.get(["pbWebmailSubjects"], (d) => {
+        const list = Array.isArray(d?.pbWebmailSubjects) ? d.pbWebmailSubjects : [];
+        sendResponse({
+          ok: true,
+          subjects: list,
+          importantCount: list.filter((s) => s && s.important).length,
+        });
+      });
+      return true;
+    }
 
     case "PBEARNER_HIDDEN":
       if (msg.EarnHidden) {

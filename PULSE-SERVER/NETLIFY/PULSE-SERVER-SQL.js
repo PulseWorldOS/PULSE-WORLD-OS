@@ -1,6 +1,8 @@
 // PULSE-SERVER/NETLIFY/PULSE-SERVER-SQL.js
-// Privacy-first Supabase Identity, Uniqueness Check, Alias Resolution & Stripe-ID Lookup
+// Privacy-first Supabase Identity, Uniqueness Check, Alias Resolution,
+// Safe Identity Relink/Recovery, Bidirectional AI Command Bridge & Stripe-ID Lookup
 
+import crypto from "node:crypto";
 import {
   CORS_HEADERS,
   DEFAULT_EMAIL_DOMAIN,
@@ -520,277 +522,410 @@ export async function handler(event) {
       });
     }
 
+    // ------------------------------------------------------------------------
+    // 2B. BIDIRECTIONAL WEBSITE <-> NEW TAB AI COMMAND BRIDGE (WITH HISTORY!)
+    //     Fixes row.userID bug, prevents refresh replay via completedCommandId,
+    //     supports stripeID OR localId, and avoids burning Stripe API on polls.
+    // ------------------------------------------------------------------------
+    if (body.action === "sendHigherCommand") {
+      const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
+      const localId = String(body.localId || body.id || "").trim();
+      const commandText = String(body.command || body.message || body.HigherMessage || "").trim();
+      if (!commandText) {
+        return jsonResponse(400, { ok: false, error: "Command text is required." });
+      }
+      if (!isValidStripeAccountId(stripeID) && !localId) {
+        return jsonResponse(400, { ok: false, error: "Valid stripeID or localId is required." });
+      }
+      const client = getSupabaseAdmin();
+      const row = await findIdentityRow(client, {
+        stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
+        localId: localId || null
+      });
+      if (!row?.userID) {
+        return jsonResponse(404, { ok: false, found: false, error: "Identity row not found." });
+      }
+      const commandId = String(body.commandId || `cmd_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`);
+      const nowIso = new Date().toISOString();
+      const attrs = { ...(row.attrs || {}) };
+      const history = Array.isArray(attrs.commandHistory) ? attrs.commandHistory.slice(-29) : [];
+      history.push({
+        id: commandId,
+        text: commandText,
+        source: String(body.source || "website"),
+        status: "pending",
+        response: null,
+        createdAt: nowIso,
+        completedAt: null
+      });
+      attrs.commandHistory = history;
+      attrs.pendingCommand = { id: commandId, text: commandText, createdAt: nowIso };
+
+      const payloadJson = JSON.stringify({ id: commandId, text: commandText, createdAt: nowIso });
+      const { error: upErr } = await client
+        .from("PulseIdentity")
+        .update({ HigherMessage: payloadJson, attrs, lastUpdated: nowIso })
+        .eq("userID", row.userID);
+      if (upErr) {
+        return jsonResponse(500, { ok: false, error: upErr.message });
+      }
+      return jsonResponse(200, {
+        ok: true,
+        queued: true,
+        commandId,
+        command: commandText,
+        commandHistory: history
+      });
+    }
+
     if (body.action === "getHigherMessage") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
+      const localId = String(body.localId || body.id || "").trim();
       const HostResponse = body.HostResponse;
-      if (!isValidStripeAccountId(stripeID)) {
+      const completedCommandId = body.completedCommandId ? String(body.completedCommandId).trim() : null;
+
+      if (!isValidStripeAccountId(stripeID) && !localId) {
         return jsonResponse(400, {
           ok: false,
-          error: "Invalid Stripe Account ID. Expected format: acct_..."
+          error: "Valid stripeID (acct_...) or localId (world-...) is required."
         });
       }
 
       const client = getSupabaseAdmin();
-      const row = await findIdentityRow(client, { stripeID });
+      const row = await findIdentityRow(client, {
+        stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
+        localId: localId || null
+      });
 
-      // Pull live status directly from Stripe API (and fall back to Supabase Stripe Wrapper public."PulseUser")
-      let stripeLive = null;
-      let stripeSource = "none";
-      try {
-        const stripe = getStripeClient();
-        const acct = await stripe.accounts.retrieve(stripeID);
-        let balance = null;
-        try {
-          const bal = await stripe.balance.retrieve({ stripeAccount: stripeID });
-          const avail = (bal.available || []).reduce((s, b) => s + b.amount, 0) / 100;
-          const pend = (bal.pending || []).reduce((s, b) => s + b.amount, 0) / 100;
-          balance = {
-            availableBalance: avail.toFixed(2),
-            pendingBalance: pend.toFixed(2),
-            totalBalance: (avail + pend).toFixed(2)
-          };
-        } catch {
-          // Connected account may not yet have balance enabled
-        }
-        stripeLive = {
-          stripeID: acct.id,
-          country: acct.country || "US",
-          maskedEmail: maskEmail(acct.email),
-          detailsSubmitted: Boolean(acct.details_submitted),
-          chargesEnabled: Boolean(acct.charges_enabled),
-          payoutsEnabled: Boolean(acct.payouts_enabled),
-          transfersEnabled: acct.capabilities?.transfers === "active",
-          requirementsDue: acct.requirements?.currently_due || [],
-          disabledReason: acct.requirements?.disabled_reason || null,
-          balance
-        };
-        stripeSource = "stripe_api";
-      } catch (stripeErr) {
-        // Fallback: check Supabase Stripe Foreign Data Wrapper table public."PulseUser"
-        try {
-          const { data: fdwRow } = await client
-            .from("PulseUser")
-            .select("*")
-            .eq("id", stripeID)
-            .maybeSingle();
-          if (fdwRow) {
-            stripeLive = {
-              stripeID: fdwRow.id,
-              country: fdwRow.country || "US",
-              maskedEmail: maskEmail(fdwRow.email),
-              detailsSubmitted: Boolean(fdwRow.attrs?.details_submitted),
-              chargesEnabled: Boolean(fdwRow.attrs?.charges_enabled),
-              payoutsEnabled: Boolean(fdwRow.attrs?.payouts_enabled)
-            };
-            stripeSource = "supabase_stripe_wrapper";
-          }
-        } catch {
-          // Ignore wrapper fallback error
-        }
-        if (!stripeLive) {
-          console.warn("[PULSE-SQL] Stripe retrieve warning:", stripeErr.message);
-        }
-      }
-
-      if (!row && !stripeLive) {
+      if (!row?.userID) {
         return jsonResponse(404, {
           ok: false,
           found: false,
-          error: "No PulseWorld identity or Stripe Connect account found for that Stripe ID."
+          error: "No PulseWorld identity found for that Stripe ID or Local ID."
         });
       }
 
-            // Check and extract "HigherMessage" from SQL (from row or explicit fallback select)
-      let rawHigherMessage = row?.HigherMessage ?? null;
-      if (row && rawHigherMessage === undefined) {
-        try {
-          const { data: msgRow } = await client
-            .from("PulseIdentity")
-            .select("HigherMessage")
-            .eq("id", row.id)
-            .maybeSingle();
-          rawHigherMessage = msgRow?.HigherMessage ?? null;
-        } catch (msgErr) {
-          console.warn("[PULSE-SQL] HigherMessage lookup warning:", msgErr.message);
-        }
-      }
+      let rawHigherMessage = row.HigherMessage ?? null;
+      const attrs = { ...(row.attrs || {}) };
+      const history = Array.isArray(attrs.commandHistory) ? [...attrs.commandHistory] : [];
 
-      // Save "HostResponse" into the "HigherResponse" column in SQL if provided
-      if (row?.id && typeof HostResponse !== "undefined" && HostResponse !== null) {
-        try {
-          const { error: respErr } = await client
-            .from("PulseIdentity")
-            .update({ HigherResponse: HostResponse })
-            .eq("id", row.id);
-
-          if (respErr) {
-            console.warn("[PULSE-SQL] HigherResponse update warning:", respErr.message);
-          }
-        } catch (respCatchErr) {
-          console.warn("[PULSE-SQL] HigherResponse update exception:", respCatchErr.message);
-        }
-      }
-
-      // Safely parse HigherMessage in case SQL stores it as a serialized JSON string
-      let higherMessage = rawHigherMessage;
+      // Parse incoming HigherMessage cleanly (supports both plain text and { id, text, createdAt } JSON)
+      let parsedMsg = rawHigherMessage;
+      let pendingCommandId = attrs.pendingCommand?.id || null;
+      let pendingCommandText = null;
       if (typeof rawHigherMessage === "string" && rawHigherMessage.trim()) {
         try {
-          higherMessage = JSON.parse(rawHigherMessage);
+          const obj = JSON.parse(rawHigherMessage);
+          if (obj && typeof obj === "object" && obj.text) {
+            parsedMsg = obj.text;
+            pendingCommandId = obj.id || pendingCommandId;
+            pendingCommandText = String(obj.text);
+          } else {
+            pendingCommandText = rawHigherMessage.trim();
+          }
         } catch {
-          higherMessage = rawHigherMessage;
+          pendingCommandText = rawHigherMessage.trim();
         }
+      } else if (rawHigherMessage && typeof rawHigherMessage === "object" && rawHigherMessage.text) {
+        parsedMsg = rawHigherMessage.text;
+        pendingCommandId = rawHigherMessage.id || pendingCommandId;
+        pendingCommandText = String(rawHigherMessage.text);
+      }
+
+      // If New Tab is submitting a finished HostResponse (or acknowledging a command), persist to HigherResponse,
+      // record it in commandHistory, and clear HigherMessage so refreshes NEVER re-run a finished command!
+      const hasHostResponse = typeof HostResponse === "string" && HostResponse.trim().length > 0;
+      if (hasHostResponse || completedCommandId) {
+        const nowIso = new Date().toISOString();
+        const targetCmdId = completedCommandId || pendingCommandId || `cmd_${Date.now()}`;
+        const existingIdx = history.findIndex((h) => h && h.id === targetCmdId);
+        if (existingIdx >= 0) {
+          history[existingIdx] = {
+            ...history[existingIdx],
+            status: "completed",
+            response: hasHostResponse ? HostResponse.slice(0, 4000) : history[existingIdx].response,
+            completedAt: nowIso
+          };
+        } else if (hasHostResponse) {
+          history.push({
+            id: targetCmdId,
+            text: pendingCommandText || "(command)",
+            source: "website",
+            status: "completed",
+            response: HostResponse.slice(0, 4000),
+            createdAt: nowIso,
+            completedAt: nowIso
+          });
+        }
+        attrs.commandHistory = history.slice(-30);
+        attrs.pendingCommand = null;
+
+        const updatePayload = {
+          attrs,
+          lastUpdated: nowIso,
+          ...(hasHostResponse
+            ? {
+                HigherResponse: JSON.stringify({
+                  commandId: targetCmdId,
+                  text: HostResponse.slice(0, 4000),
+                  completedAt: nowIso
+                })
+              }
+            : {}),
+          // Clear HigherMessage once completed so a refresh NEVER repeats it!
+          ...(completedCommandId || hasHostResponse ? { HigherMessage: null } : {})
+        };
+        const { error: respErr } = await client
+          .from("PulseIdentity")
+          .update(updatePayload)
+          .eq("userID", row.userID);
+        if (respErr) {
+          console.warn("[PULSE-SQL] HigherResponse update warning:", respErr.message);
+        } else if (completedCommandId || hasHostResponse) {
+          parsedMsg = null;
+          pendingCommandText = null;
+          pendingCommandId = null;
+        }
+      }
+
+      // If this command ID is ALREADY marked completed in commandHistory, don't re-deliver it!
+      if (pendingCommandId && history.some((h) => h && h.id === pendingCommandId && h.status === "completed")) {
+        parsedMsg = null;
+        pendingCommandText = null;
       }
 
       const serialized = serializeIdentityRecord(row);
-      if (serialized && higherMessage !== null) {
-        serialized.HigherMessage = higherMessage;
-      }
-
       return jsonResponse(200, {
         ok: true,
         found: true,
-        stripeID,
-        stripeSource,
-        HigherMessage: higherMessage,
-        identity: serialized,
-        stripe: stripeLive
+        stripeID: row.stripeID || stripeID || null,
+        localId: row.localId || attrs.localId || localId || null,
+        commandId: pendingCommandId,
+        HigherMessage: pendingCommandText || (typeof parsedMsg === "string" ? parsedMsg : null),
+        HigherResponse: row.HigherResponse ?? null,
+        commandHistory: history.slice(-20),
+        identity: serialized
       });
     }
 
     if (body.action === "getHigherResponse") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
-      const HostResponse = body.HostResponse;
-      if (!isValidStripeAccountId(stripeID)) {
+      const localId = String(body.localId || body.id || "").trim();
+      if (!isValidStripeAccountId(stripeID) && !localId) {
         return jsonResponse(400, {
           ok: false,
-          error: "Invalid Stripe Account ID. Expected format: acct_..."
+          error: "Valid stripeID (acct_...) or localId (world-...) is required."
         });
       }
 
       const client = getSupabaseAdmin();
-      const row = await findIdentityRow(client, { stripeID });
+      const row = await findIdentityRow(client, {
+        stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
+        localId: localId || null
+      });
 
-      // Pull live status directly from Stripe API (and fall back to Supabase Stripe Wrapper public."PulseUser")
-      let stripeLive = null;
-      let stripeSource = "none";
-      try {
-        const stripe = getStripeClient();
-        const acct = await stripe.accounts.retrieve(stripeID);
-        let balance = null;
-        try {
-          const bal = await stripe.balance.retrieve({ stripeAccount: stripeID });
-          const avail = (bal.available || []).reduce((s, b) => s + b.amount, 0) / 100;
-          const pend = (bal.pending || []).reduce((s, b) => s + b.amount, 0) / 100;
-          balance = {
-            availableBalance: avail.toFixed(2),
-            pendingBalance: pend.toFixed(2),
-            totalBalance: (avail + pend).toFixed(2)
-          };
-        } catch {
-          // Connected account may not yet have balance enabled
-        }
-        stripeLive = {
-          stripeID: acct.id,
-          country: acct.country || "US",
-          maskedEmail: maskEmail(acct.email),
-          detailsSubmitted: Boolean(acct.details_submitted),
-          chargesEnabled: Boolean(acct.charges_enabled),
-          payoutsEnabled: Boolean(acct.payouts_enabled),
-          transfersEnabled: acct.capabilities?.transfers === "active",
-          requirementsDue: acct.requirements?.currently_due || [],
-          disabledReason: acct.requirements?.disabled_reason || null,
-          balance
-        };
-        stripeSource = "stripe_api";
-      } catch (stripeErr) {
-        // Fallback: check Supabase Stripe Foreign Data Wrapper table public."PulseUser"
-        try {
-          const { data: fdwRow } = await client
-            .from("PulseUser")
-            .select("*")
-            .eq("id", stripeID)
-            .maybeSingle();
-          if (fdwRow) {
-            stripeLive = {
-              stripeID: fdwRow.id,
-              country: fdwRow.country || "US",
-              maskedEmail: maskEmail(fdwRow.email),
-              detailsSubmitted: Boolean(fdwRow.attrs?.details_submitted),
-              chargesEnabled: Boolean(fdwRow.attrs?.charges_enabled),
-              payoutsEnabled: Boolean(fdwRow.attrs?.payouts_enabled)
-            };
-            stripeSource = "supabase_stripe_wrapper";
-          }
-        } catch {
-          // Ignore wrapper fallback error
-        }
-        if (!stripeLive) {
-          console.warn("[PULSE-SQL] Stripe retrieve warning:", stripeErr.message);
-        }
-      }
-
-      if (!row && !stripeLive) {
+      if (!row?.userID) {
         return jsonResponse(404, {
           ok: false,
           found: false,
-          error: "No PulseWorld identity or Stripe Connect account found for that Stripe ID."
+          error: "No PulseWorld identity found for that Stripe ID or Local ID."
         });
       }
 
-            // Check and extract "HigherMessage" from SQL (from row or explicit fallback select)
-      let rawHigherMessage = row?.HigherMessage ?? null;
-      if (row && rawHigherMessage === undefined) {
+      let parsedResp = row.HigherResponse ?? null;
+      let responseText = null;
+      let responseCommandId = null;
+      let completedAt = null;
+      if (typeof parsedResp === "string" && parsedResp.trim()) {
         try {
-          const { data: msgRow } = await client
-            .from("PulseIdentity")
-            .select("HigherMessage")
-            .eq("id", row.id)
-            .maybeSingle();
-          rawHigherMessage = msgRow?.HigherMessage ?? null;
-        } catch (msgErr) {
-          console.warn("[PULSE-SQL] HigherMessage lookup warning:", msgErr.message);
-        }
-      }
-
-      // Save "HostResponse" into the "HigherResponse" column in SQL if provided
-      if (row?.id && typeof HostResponse !== "undefined" && HostResponse !== null) {
-        try {
-          const { error: respErr } = await client
-            .from("PulseIdentity")
-            .update({ HigherResponse: HostResponse })
-            .eq("id", row.id);
-
-          if (respErr) {
-            console.warn("[PULSE-SQL] HigherResponse update warning:", respErr.message);
+          const obj = JSON.parse(parsedResp);
+          if (obj && typeof obj === "object" && obj.text) {
+            responseText = String(obj.text);
+            responseCommandId = obj.commandId || null;
+            completedAt = obj.completedAt || null;
+          } else {
+            responseText = parsedResp.trim();
           }
-        } catch (respCatchErr) {
-          console.warn("[PULSE-SQL] HigherResponse update exception:", respCatchErr.message);
-        }
-      }
-
-      // Safely parse HigherMessage in case SQL stores it as a serialized JSON string
-      let higherMessage = rawHigherMessage;
-      if (typeof rawHigherMessage === "string" && rawHigherMessage.trim()) {
-        try {
-          higherMessage = JSON.parse(rawHigherMessage);
         } catch {
-          higherMessage = rawHigherMessage;
+          responseText = parsedResp.trim();
         }
       }
 
-      const serialized = serializeIdentityRecord(row);
-      if (serialized && higherMessage !== null) {
-        serialized.HigherMessage = higherMessage;
+      const history = Array.isArray(row.attrs?.commandHistory) ? row.attrs.commandHistory.slice(-20) : [];
+      return jsonResponse(200, {
+        ok: true,
+        found: true,
+        stripeID: row.stripeID || stripeID || null,
+        localId: row.localId || row.attrs?.localId || localId || null,
+        HigherMessage: responseText,
+        HigherResponse: responseText,
+        commandId: responseCommandId,
+        completedAt,
+        pendingCommand: row.attrs?.pendingCommand || null,
+        commandHistory: history,
+        identity: serializeIdentityRecord(row)
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 2C. SAFE IDENTITY RELINK / RECOVERY (Reclaim handle like Aldwyn-SignalRouter
+    //     after a localStorage wipe via New Tab recoveryToken/oldLocalId,
+    //     Stripe ID, OR a 6-digit Email Verification PIN!)
+    // ------------------------------------------------------------------------
+    if (body.action === "requestRelinkPin") {
+      const targetName = stripTimestamp(String(body.name || body.handle || "")).trim();
+      if (!targetName) {
+        return jsonResponse(400, { ok: false, error: "Identity name is required." });
+      }
+      const client = getSupabaseAdmin();
+      const ownerRow = await findConflictingNameOwner(client, targetName, {});
+      if (!ownerRow?.userID) {
+        return jsonResponse(404, { ok: false, error: `No claimed identity named "${targetName}" was found.` });
+      }
+      const fullRow = await findIdentityRow(client, { userID: ownerRow.userID });
+      const userEmail = fullRow?.attrs?.userEmail || fullRow?.attrs?.realEmail || null;
+      if (!userEmail || isPlaceholderEmail(userEmail)) {
+        return jsonResponse(400, {
+          ok: false,
+          error: "This identity has no verified recovery email on file. Use your Stripe ID or New Tab Recovery Token instead."
+        });
+      }
+      const pin = String(Math.floor(100000 + Math.random() * 900000));
+      const pinHash = crypto.createHash("sha256").update(pin).digest("hex");
+      const expiresAt = Date.now() + 15 * 60 * 1000;
+      const attrs = {
+        ...(fullRow.attrs || {}),
+        relinkPinHash: pinHash,
+        relinkPinExpiresAt: expiresAt
+      };
+      await client.from("PulseIdentity").update({ attrs }).eq("userID", fullRow.userID);
+
+      const brevoKey = (process.env.BREVO_API_KEY || "").trim();
+      if (!brevoKey) {
+        return jsonResponse(503, { ok: false, error: "Email delivery is not configured on server." });
+      }
+      const sendRes = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json", "api-key": brevoKey },
+        body: JSON.stringify({
+          sender: { name: "PulseWorld Identity Recovery", email: `security@${DEFAULT_EMAIL_DOMAIN}` },
+          to: [{ email: userEmail, name: fullRow.name || targetName }],
+          subject: `PulseWorld Identity Recovery Code for ${fullRow.name || targetName}: ${pin}`,
+          textContent: `Your 6-digit PulseWorld Identity Recovery PIN for "${fullRow.name || targetName}" is: ${pin}\n\nThis code expires in 15 minutes. If you did not request this, ignore this email.`
+        })
+      });
+      if (!sendRes.ok) {
+        return jsonResponse(502, { ok: false, error: `Could not deliver recovery PIN (HTTP ${sendRes.status}).` });
+      }
+      return jsonResponse(200, {
+        ok: true,
+        sent: true,
+        maskedEmail: maskEmail(userEmail),
+        expiresInMinutes: 15
+      });
+    }
+
+    if (body.action === "relinkIdentity") {
+      const targetName = stripTimestamp(String(body.name || body.handle || "")).trim();
+      const recoveryToken = String(body.recoveryToken || "").trim();
+      const oldLocalId = String(body.oldLocalId || body.previousLocalId || "").trim();
+      const newLocalId = String(body.newLocalId || body.localId || "").trim();
+      const stripeID = String(body.stripeID || body.stripeId || "").trim();
+      const pin = String(body.pin || "").trim();
+
+      const client = getSupabaseAdmin();
+      let fullRow = null;
+
+      if (targetName) {
+        const conflict = await findConflictingNameOwner(client, targetName, {});
+        if (conflict?.userID) {
+          fullRow = await findIdentityRow(client, { userID: conflict.userID });
+        }
+      }
+      if (!fullRow && isValidStripeAccountId(stripeID)) {
+        fullRow = await findIdentityRow(client, { stripeID });
+      }
+      if (!fullRow && oldLocalId) {
+        fullRow = await findIdentityRow(client, { localId: oldLocalId });
+      }
+
+      if (!fullRow?.userID) {
+        return jsonResponse(404, { ok: false, error: "Could not locate an existing identity to relink." });
+      }
+
+      const attrs = { ...(fullRow.attrs || {}) };
+      let verifiedBy = null;
+
+      // Method 1: Private recoveryToken saved automatically in PulseBrowser New Tab extension storage
+      if (recoveryToken && attrs.recoveryToken && recoveryToken === attrs.recoveryToken) {
+        verifiedBy = "recoveryToken";
+      }
+      // Method 2: Stripe Connect Account ID
+      if (!verifiedBy && isValidStripeAccountId(stripeID) && fullRow.stripeID && fullRow.stripeID.trim() === stripeID) {
+        verifiedBy = "stripeID";
+      }
+      // Method 3: Previous world-... localId preserved in New Tab extension storage (when no conflicting recoveryToken set or matches)
+      if (!verifiedBy && oldLocalId && (fullRow.localId === oldLocalId || attrs.localId === oldLocalId)) {
+        verifiedBy = "oldLocalId";
+      }
+      // Method 4: 6-digit email recovery PIN
+      if (!verifiedBy && pin && attrs.relinkPinHash && Date.now() < Number(attrs.relinkPinExpiresAt || 0)) {
+        const pinHash = crypto.createHash("sha256").update(pin).digest("hex");
+        if (pinHash === attrs.relinkPinHash) {
+          verifiedBy = "emailPin";
+          delete attrs.relinkPinHash;
+          delete attrs.relinkPinExpiresAt;
+        }
+      }
+
+      if (!verifiedBy) {
+        return jsonResponse(403, {
+          ok: false,
+          verified: false,
+          hasRecoveryEmail: Boolean(attrs.userEmail && !isPlaceholderEmail(attrs.userEmail)),
+          hasStripeID: Boolean(isValidStripeAccountId(fullRow.stripeID)),
+          error: "Verification failed. Provide your New Tab Recovery Token, saved world-... ID, Stripe ID, or 6-digit Email PIN."
+        });
+      }
+
+      const activeLocalId = newLocalId || fullRow.localId || attrs.localId || `world-${crypto.randomBytes(6).toString("hex")}`;
+      const freshRecoveryToken = attrs.recoveryToken || `rt_${crypto.randomBytes(16).toString("hex")}`;
+      const previousIds = Array.isArray(attrs.previousLocalIds) ? attrs.previousLocalIds : [];
+      if (fullRow.localId && fullRow.localId !== activeLocalId && !previousIds.includes(fullRow.localId)) {
+        previousIds.push(fullRow.localId);
+      }
+
+      const updatedAttrs = {
+        ...attrs,
+        localId: activeLocalId,
+        previousLocalIds: previousIds.slice(-10),
+        recoveryToken: freshRecoveryToken,
+        relinkedAt: new Date().toISOString(),
+        relinkedBy: verifiedBy
+      };
+
+      const { data: updatedRow, error: relinkErr } = await client
+        .from("PulseIdentity")
+        .update({
+          localId: activeLocalId,
+          attrs: updatedAttrs,
+          lastUpdated: new Date().toISOString()
+        })
+        .eq("userID", fullRow.userID)
+        .select("*")
+        .maybeSingle();
+
+      if (relinkErr) {
+        return jsonResponse(500, { ok: false, error: relinkErr.message });
       }
 
       return jsonResponse(200, {
         ok: true,
-        found: true,
-        stripeID,
-        stripeSource,
-        HigherMessage: HostResponse,
-        identity: serialized,
-        stripe: stripeLive
+        relinked: true,
+        verifiedBy,
+        localId: activeLocalId,
+        recoveryToken: freshRecoveryToken,
+        identity: serializeIdentityRecord(updatedRow || { ...fullRow, localId: activeLocalId, attrs: updatedAttrs })
       });
     }
 
@@ -952,10 +1087,16 @@ export async function handler(event) {
           ? existing.attrs.userEmail
           : null;
 
+      const preservedRecoveryToken =
+        existing?.attrs?.recoveryToken ||
+        identity.recoveryToken ||
+        `rt_${crypto.randomBytes(16).toString("hex")}`;
+
       const mergedAttrs = {
         ...(existing?.attrs || {}),
         ...identity,
         localId: identity.id,
+        recoveryToken: preservedRecoveryToken,
         host: host || existing?.host || null,
         name: cleanName || existing?.name || aliasHandle,
         aliasHandle,
@@ -1045,7 +1186,8 @@ export async function handler(event) {
         aliasHandle,
         emailDomain,
         aliasEmail,
-        stripeID: preservedStripeID || null
+        stripeID: preservedStripeID || null,
+        recoveryToken: preservedRecoveryToken
       });
     }
 

@@ -87,15 +87,15 @@ function buildBrandedHtml({ mode, fromDisplay, fromEmail, subject, htmlBody, tex
   `;
 }
 
-async function resolveSavedIdentityAlias({ localId, stripeID }) {
-  if (!localId && !isValidStripeAccountId(stripeID)) return null;
+async function resolveSavedIdentityAlias({ localId, stripeID, alias }) {
+  if (!localId && !isValidStripeAccountId(stripeID) && !alias) return null;
   try {
     const supabase = getSupabaseAdmin();
     let row = null;
     if (isValidStripeAccountId(stripeID)) {
       const { data } = await supabase
         .from("PulseIdentity")
-        .select("name, email, attrs")
+        .select("userID, name, email, stripeID, attrs")
         .eq("stripeID", stripeID.trim())
         .maybeSingle();
       row = data || null;
@@ -103,13 +103,26 @@ async function resolveSavedIdentityAlias({ localId, stripeID }) {
     if (!row && localId) {
       const { data } = await supabase
         .from("PulseIdentity")
-        .select("name, email, attrs")
+        .select("userID, name, email, stripeID, attrs")
         .eq("attrs->>localId", localId)
+        .maybeSingle();
+      row = data || null;
+    }
+    if (!row && alias) {
+      const cleanAlias = String(alias).trim().toLowerCase();
+      const handle = cleanAlias.includes("@") ? cleanAlias.split("@")[0] : cleanAlias;
+      const { data } = await supabase
+        .from("PulseIdentity")
+        .select("userID, name, email, stripeID, attrs")
+        .or(`attrs->>aliasEmail.ilike.${cleanAlias},attrs->>aliasHandle.ilike.${handle},name.ilike.${handle}`)
+        .limit(1)
         .maybeSingle();
       row = data || null;
     }
     if (!row) return null;
     return {
+      userID: row.userID,
+      attrs: row.attrs && typeof row.attrs === "object" ? row.attrs : {},
       name: stripTimestamp(row.name || row.attrs?.name || ""),
       aliasHandle: row.attrs?.aliasHandle || sanitizeAliasHandle(row.name || ""),
       emailDomain: row.attrs?.emailDomain || DEFAULT_EMAIL_DOMAIN
@@ -117,6 +130,38 @@ async function resolveSavedIdentityAlias({ localId, stripeID }) {
   } catch (err) {
     console.warn("[PULSE-EMAIL] Supabase alias lookup skipped:", err.message);
     return null;
+  }
+}
+
+async function logSentSubjectMetadata(savedAlias, { toList, subject, fromEmail, messageId }) {
+  if (!savedAlias?.userID) return false;
+  try {
+    const supabase = getSupabaseAdmin();
+    const existingAttrs =
+      savedAlias.attrs && typeof savedAlias.attrs === "object" ? { ...savedAlias.attrs } : {};
+    const prevSent = Array.isArray(existingAttrs.recentSentSubjects)
+      ? existingAttrs.recentSentSubjects
+      : [];
+    const entry = {
+      id: messageId || `sent_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      to: toList.map((r) => r.email).slice(0, 5),
+      from: fromEmail,
+      subject: String(subject || "(No Subject)").trim().slice(0, 180),
+      sentAt: new Date().toISOString()
+    };
+    existingAttrs.recentSentSubjects = [entry, ...prevSent].slice(0, 20);
+    existingAttrs.lastSentEmailAt = entry.sentAt;
+    await supabase
+      .from("PulseIdentity")
+      .update({
+        attrs: existingAttrs,
+        updated_at: new Date().toISOString()
+      })
+      .eq("userID", savedAlias.userID);
+    return true;
+  } catch (err) {
+    console.warn("[PULSE-EMAIL] Sent subject log skipped:", err?.message || err);
+    return false;
   }
 }
 
@@ -130,6 +175,75 @@ export async function handler(event) {
       ? event.queryStringParameters || {}
       : parseBody(event);
 
+  // Privacy-First Subject-Only Inbox Reader for Master AI (GET or POST ?action=inbox)
+  if (body.action === "inbox" || body.action === "subjects") {
+    try {
+      const localId = body.localId || body.id || null;
+      const stripeID = body.stripeID || body.tokenID || null;
+      const alias = body.alias || body.aliasHandle || body.aliasEmail || null;
+      const markRead = body.markRead === true || body.markRead === "true" || body.markRead === "1";
+
+      const saved = await resolveSavedIdentityAlias({ localId, stripeID, alias });
+      if (!saved) {
+        return jsonResponse(200, {
+          ok: true,
+          found: false,
+          inboxSubjects: [],
+          sentSubjects: [],
+          unreadCount: 0,
+          importantCount: 0,
+          importantSubjects: [],
+          summary: "No synced PulseWorld identity found yet for email subjects."
+        });
+      }
+
+      const inboxSubjects = Array.isArray(saved.attrs?.recentInboxSubjects)
+        ? saved.attrs.recentInboxSubjects
+        : [];
+      const sentSubjects = Array.isArray(saved.attrs?.recentSentSubjects)
+        ? saved.attrs.recentSentSubjects
+        : [];
+
+      const unreadCount = inboxSubjects.filter((item) => item && !item.read).length;
+      const importantSubjects = inboxSubjects.filter((item) => item && item.important);
+
+      if (markRead && unreadCount > 0 && saved.userID) {
+        try {
+          const supabase = getSupabaseAdmin();
+          const updatedAttrs = {
+            ...saved.attrs,
+            recentInboxSubjects: inboxSubjects.map((item) => ({ ...item, read: true }))
+          };
+          await supabase
+            .from("PulseIdentity")
+            .update({ attrs: updatedAttrs, updated_at: new Date().toISOString() })
+            .eq("userID", saved.userID);
+        } catch (markErr) {
+          console.warn("[PULSE-EMAIL] markRead skipped:", markErr?.message || markErr);
+        }
+      }
+
+      const aliasEmail = saved.attrs?.aliasEmail || `${saved.aliasHandle}@${saved.emailDomain}`;
+      return jsonResponse(200, {
+        ok: true,
+        found: true,
+        identityName: saved.name,
+        aliasEmail,
+        inboxSubjects,
+        sentSubjects,
+        unreadCount,
+        importantCount: importantSubjects.length,
+        importantSubjects: importantSubjects.slice(0, 10),
+        summary: inboxSubjects.length
+          ? `${inboxSubjects.length} PulseWorld inbox subject(s) (${importantSubjects.length} important, ${unreadCount} unread) and ${sentSubjects.length} recent sent email(s) for ${aliasEmail}.`
+          : `No inbound PulseWorld emails yet for ${aliasEmail} (${sentSubjects.length} recent sent).`
+      });
+    } catch (inboxErr) {
+      console.error("❌ [PULSE-EMAIL] inbox error:", inboxErr);
+      return jsonResponse(500, { ok: false, error: inboxErr.message });
+    }
+  }
+
   // Status / readiness endpoint (zero secrets exposed)
   if (body.action === "status" || event.httpMethod === "GET") {
     return jsonResponse(200, {
@@ -137,7 +251,8 @@ export async function handler(event) {
       provider: "brevo",
       configured: Boolean(process.env.BREVO_API_KEY),
       defaultDomain: DEFAULT_EMAIL_DOMAIN,
-      domains: getAllowedEmailDomains()
+      domains: getAllowedEmailDomains(),
+      supportsInboxSubjects: true
     });
   }
 
@@ -187,7 +302,8 @@ export async function handler(event) {
     // Resolve sender alias & domain (supports all 9 PulseWorld domains dynamically)
     const savedAlias = await resolveSavedIdentityAlias({
       localId: body.localId || payload.localId || payload.meta?.localId || null,
-      stripeID: body.stripeID || payload.stripeID || payload.meta?.stripeID || null
+      stripeID: body.stripeID || payload.stripeID || payload.meta?.stripeID || null,
+      alias: body.fromAlias || payload.fromAlias || null
     });
 
     const rawFromAlias =
@@ -288,6 +404,13 @@ export async function handler(event) {
           `Brevo rejected email send (HTTP ${brevoRes.status}). Verify DNS/DKIM for ${verifiedDomain} in Brevo.`
       });
     }
+
+    await logSentSubjectMetadata(savedAlias, {
+      toList,
+      subject,
+      fromEmail,
+      messageId: brevoData.messageId || null
+    });
 
     return jsonResponse(200, {
       ok: true,

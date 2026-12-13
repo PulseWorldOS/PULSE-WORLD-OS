@@ -3076,12 +3076,250 @@
       width: 280px;
       padding: 10px 14px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(5, 7, 12, 0.95);
-      color: var(--pw-text);
-      font-size: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(9, 15, 28, 0.94);
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      font-size: 13px;
       outline: none;
       margin-bottom: 8px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .CompanionConsoleInput:focus {
+      border-color: rgba(0, 255, 200, 0.65);
+      box-shadow: 0 0 0 2px rgba(0, 255, 200, 0.16);
+    }
+
+    /* ============================================================================
+       COPILOT-STYLE AI CONSOLE & FULLSCREEN UI UPGRADE
+       Crisp uniform typography, clean message cards, zero raw markdown/size clash
+       ============================================================================ */
+    .earner-inner-helper-panel {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif !important;
+      background: linear-gradient(180deg, rgba(8, 14, 26, 0.96) 0%, rgba(5, 9, 18, 0.98) 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.28) !important;
+    }
+
+    .consoleOvermindCompanion,
+    .consoleOvermindCognition {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif !important;
+      font-size: 0.82rem;
+      line-height: 1.55 !important;
+      padding: 10px 12px !important;
+      background: linear-gradient(180deg, rgba(10, 18, 34, 0.92), rgba(4, 8, 16, 0.96)) !important;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .aiStartup,
+    .aiHigherStartup {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif !important;
+      font-size: 0.78rem !important;
+      font-weight: 500 !important;
+      letter-spacing: 0.02em !important;
+      color: #cbd5e1 !important;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      margin-bottom: 6px !important;
+      line-height: 1.45;
+    }
+
+    .pw-chat-msg {
+      display: block;
+      flex-shrink: 0;
+      padding: 9px 12px;
+      border-radius: 12px;
+      margin: 4px 0 !important;
+      line-height: 1.55 !important;
+      word-break: normal;
+      overflow-wrap: break-word;
+      box-sizing: border-box;
+      transition: background 0.15s ease;
+    }
+
+    .pw-chat-user {
+      background: linear-gradient(135deg, rgba(30, 58, 138, 0.34), rgba(15, 23, 42, 0.72));
+      border: 1px solid rgba(96, 165, 250, 0.32);
+      color: #f8fafc;
+      margin-left: 10% !important;
+    }
+
+    .pw-chat-ai {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(45, 212, 191, 0.22);
+      color: #e2e8f0;
+      margin-right: 4% !important;
+    }
+
+    .pw-chat-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 0.74em;
+      opacity: 0.9;
+    }
+
+    .pw-chat-user .pw-chat-role {
+      color: #fcd34d;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .pw-chat-ai .pw-chat-role {
+      color: #38bdf8;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .pw-chat-time {
+      color: #94a3b8;
+      font-size: 0.92em;
+      font-weight: 500;
+    }
+
+    .pw-chat-body {
+      color: #f1f5f9;
+      font-weight: 400;
+    }
+
+    .pw-chat-body strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .pw-chat-body code {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      color: #67e8f9;
+    }
+
+    .pw-chat-body ul, .pw-chat-body ol {
+      margin: 6px 0 6px 18px;
+      padding: 0;
+    }
+
+    .pw-chat-body li {
+      margin-bottom: 3px;
+    }
+
+    /* Fullscreen Copilot Workspace Mode */
+    .earner-inner-helper-panel.pw-console-fullscreen {
+      padding: 46px 28px 18px !important;
+      border-radius: 16px !important;
+      gap: 12px !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .consoleOvermindCompanion,
+    .earner-inner-helper-panel.pw-console-fullscreen .consoleOvermindCognition {
+      padding: 18px 24px !important;
+      font-size: 0.94rem !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-msg {
+      max-width: 960px;
+      width: 100%;
+      padding: 12px 16px;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-user {
+      border-left: 3px solid #f59e0b;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-ai {
+      border-left: 3px solid #2dd4bf;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .CompanionConsoleInputRow {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .CompanionConsoleInput {
+      font-size: 14px;
+      padding: 11px 16px;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-gravity-ad-card {
+      width: 100%;
+      margin: 6px auto 10px !important;
+      box-sizing: border-box;
+    }
+
+    .pw-console-fullscreen #pbPulseDetailsEarn,
+    .pw-console-fullscreen #pbPulseDetailsEarning {
+      opacity: 0.12 !important;
+      pointer-events: none !important;
+    }
+
+    /* Gravity AI Native Sponsored Ad Card */
+    .pw-gravity-ad-card {
+      flex-shrink: 0;
+      margin: 6px 0 10px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(14, 24, 42, 0.92), rgba(10, 32, 46, 0.88));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #e2e8f0;
+      font-size: 0.84em;
+      line-height: 1.45;
+      max-width: 960px;
+    }
+
+    .pw-gravity-ad-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-size: 0.82em;
+    }
+
+    .pw-gravity-ad-badge {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .pw-gravity-ad-brand {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .pw-gravity-ad-title {
+      color: #ffffff;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .pw-gravity-ad-body {
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .pw-gravity-ad-cta {
+      display: inline-block;
+      color: #2dd4bf;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .pw-gravity-ad-cta:hover {
+      text-decoration: underline;
     }
 
     #pbBootEntrance {
@@ -3694,6 +3932,7 @@
     await worker.start();
   </script> -->
   <script src="PBFrontpage.js"></script>
+  <script type="module" src="PulseOSWorldBridge.js"></script>
   <script src="PBSettings.js"></script>
   <script src="PBInterceptor.js"></script>
   <script src="PBRouter.js"></script>

@@ -14,9 +14,15 @@
 // ============================================================================
 
 import { jsonResponse, parseBody } from "./_shared/pulse-domains.js";
-import { saveLongTermMemoryItem } from "./_shared/belize-findings.js";
+import {
+  getSanPedroPowerSummary,
+  saveLongTermMemoryItem,
+  searchLongTermMemory
+} from "./_shared/belize-findings.js";
 
 const TAVILY_ENDPOINT = "https://api.tavily.com/search";
+const EARNER_NOISE_HOST_RE = /(?:neurolov\.tech|mellowtel\.com|olostep\.com|mellow\.tel)/i;
+const BELIZE_QUERY_RE = /(?:belize|san\s*pedro|ambergris|caye|crocsbar|crocs\s+bar|sargassum|hol\s*chan|boca\s*del\s*rio|secret\s*beach|\bbel\s+power\b)/i;
 
 function stripHtmlToText(html = "", maxChars = 700) {
   return String(html || "")
@@ -105,25 +111,31 @@ async function fetchSnippetFromUrl(rawUrl, fallbackTitle = "", timeoutMs = 4500)
 
 /**
  * Tier 1: Rank & extract snippets from PulseBrowser's realmIntelligence (Google-ranked links)
+ * Strictly excludes background earner iframes (Neurolov / Mellowtel) and REQUIRES keyword relevance
+ * so an unrelated background tab never hijacks the user's question!
  */
 async function searchViaRealmLinks(query, realmLinks = [], limit = 3) {
   if (!Array.isArray(realmLinks) || realmLinks.length === 0) return [];
+  const stopWords = new Set(["the", "and", "for", "with", "about", "what", "when", "where", "how", "are", "you", "this", "that", "from", "tell", "know"]);
   const terms = String(query || "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 2);
+    .filter((t) => t.length >= 3 && !stopWords.has(t));
+  if (terms.length === 0) return [];
 
-  // Preserve Google's original top-to-bottom rank order while boosting explicit keyword/domain matches
+  // Preserve Google's original top-to-bottom rank order while REQUIRING at least 1 real keyword match
   const ranked = realmLinks
-    .filter((item) => item && typeof item.href === "string" && isSafePublicHttpUrl(item.href))
+    .filter((item) => item && typeof item.href === "string" && isSafePublicHttpUrl(item.href) && !EARNER_NOISE_HOST_RE.test(item.href))
     .map((item, idx) => {
       const hay = `${item.href} ${item.text || ""}`.toLowerCase();
-      let score = Math.max(1, 20 - idx); // Google rank priority
+      let keywordHits = 0;
       for (const t of terms) {
-        if (hay.includes(t)) score += 12;
+        if (hay.includes(t)) keywordHits++;
       }
-      return { ...item, rank: item.rank || idx + 1, score };
+      const score = keywordHits > 0 ? keywordHits * 15 + Math.max(1, 20 - idx) : 0;
+      return { ...item, rank: item.rank || idx + 1, keywordHits, score };
     })
+    .filter((item) => item.keywordHits > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.min(limit, 3));
 
@@ -359,8 +371,51 @@ export async function handler(event = {}) {
   const usedProviders = [];
   let combined = [];
 
-  // Tier 0: Include active page realmSummary when it directly matches query terms ($0 local data)
-  if (realmSummary) {
+  // Tier 0A: Authoritative Live Supabase Belize SQL Engine FIRST for Belize queries ($0, exact database facts!)
+  if (BELIZE_QUERY_RE.test(query) || namespace === "belize") {
+    try {
+      const [belizeMem, belizePower] = await Promise.all([
+        searchLongTermMemory({ query, namespace: "belize", limit: 4, includeLiveBelize: true }),
+        /power|outage|grid|jitter|electric|bel\b/i.test(query)
+          ? getSanPedroPowerSummary({ limitHistory: 12 }).catch(() => null)
+          : Promise.resolve(null)
+      ]);
+      if (belizeMem?.liveBelize?.aiSummary) {
+        usedProviders.push("belize-sql-engine");
+        combined.push({
+          title: "Live San Pedro Belize SQL Conditions (PulseWorld Database)",
+          url: "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-LONGTERM-MEMORY?action=belize",
+          snippet: belizeMem.liveBelize.aiSummary.slice(0, 900),
+          source: "belize-sql-engine"
+        });
+      }
+      if (belizePower?.ok && Array.isArray(belizePower.zones) && belizePower.zones.length > 0) {
+        const zoneBrief = belizePower.zones
+          .map((z) => `${z.scope_name}: ${z.status} (jitter ${z.jitter_ms ?? 0}ms, dev ${((z.deviation_pct || 0) * 100).toFixed(1)}%)`)
+          .join(" | ");
+        combined.push({
+          title: "San Pedro 6-Zone Power Grid Telemetry (Supabase SQL)",
+          url: "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-LONGTERM-MEMORY?action=power",
+          snippet: zoneBrief.slice(0, 650),
+          source: "belize-sql-engine"
+        });
+      }
+      if (Array.isArray(belizeMem?.items) && belizeMem.items.length > 0) {
+        for (const item of belizeMem.items.slice(0, 3)) {
+          if (item.topic === "live_san_pedro_conditions") continue;
+          combined.push({
+            title: item.title || item.topic || "Belize Long-Term Memory",
+            url: item.source_url || "pulse://supabase-belize-memory",
+            snippet: String(item.content || "").slice(0, 520),
+            source: "belize-sql-memory"
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Tier 0B: Include active page realmSummary when it directly matches query terms AND is not earner iframe noise ($0 local data)
+  if (realmSummary && !EARNER_NOISE_HOST_RE.test(realmSummary)) {
     const qTerms = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
     const lowerSum = realmSummary.toLowerCase();
     const matchedTerms = qTerms.filter((t) => lowerSum.includes(t));

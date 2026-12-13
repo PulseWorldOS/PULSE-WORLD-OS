@@ -146,7 +146,7 @@ const externalUrlPlugin = {
 // ============================================================================
 // BUILD CONFIGURATION
 // ============================================================================
-import { existsSync, readdirSync } from "fs";
+import { copyFileSync, existsSync, readdirSync } from "fs";
 import { sep } from "path";
 
 // ============================================================================
@@ -279,7 +279,20 @@ console.log("⏱️ Build Start Time:", new Date(startTime).toLocaleTimeString()
 
 Promise.all([
   esbuild.build(kernelConfig).then(() => console.log("⚡ Kernel Build Complete")),
-  esbuild.build(worldConfig).then(() => console.log("🌎 World Build Complete")),
+  esbuild.build(worldConfig).then(() => {
+    const portWorldPath = resolve(__dirname, "PULSE-PORT/PulseOSWorld.js");
+    const extWorldPath = resolve(__dirname, "PULSE-ENGINE/PULSE-BROWSER/PulseOSWorld.js");
+    try {
+      if (existsSync(portWorldPath)) {
+        copyFileSync(portWorldPath, extWorldPath);
+        console.log("🌎 World Build Complete (+ synced to PULSE-ENGINE/PULSE-BROWSER/PulseOSWorld.js)");
+      } else {
+        console.log("🌎 World Build Complete");
+      }
+    } catch (syncErr) {
+      console.warn("⚠️ World synced to PULSE-PORT, extension copy warning:", syncErr.message);
+    }
+  }),
   esbuild.build(abilitiesConfig).then(() => console.log("🧬 Abilities Build Complete")),
   esbuild.build(touchConfig).then(() => console.log("🧬 Touch Build Complete")),
   esbuild.build(senseConfig).then(() => console.log("🧬 Senses Build Complete")),

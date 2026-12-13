@@ -1249,10 +1249,12 @@ function createPulseTouch(options = {}) {
     const state = PulseRealm.PulseGlobalNow ? PulseRealm.__PULSE_TOUCH_PULSE_STATE__ : null;
     if (state) state.lastImpulse = impulse;
 
-    // history: record impulse, then clean URL
+    // history: record impulse, then clean URL (never strip extension HTML path to "/"!)
     try {
-      history.pushState({ impulse }, "", "`${encodeURIComponent(impulse)}`");
-      history.replaceState({ impulse }, "", "/");
+      if (typeof location === "undefined" || location.protocol !== "chrome-extension:") {
+        history.pushState({ impulse }, "", `${encodeURIComponent(impulse)}`);
+        history.replaceState({ impulse }, "", "/");
+      }
     } catch {}
 
     // fire impulse hooks
@@ -1329,7 +1331,9 @@ function createPulseTouch(options = {}) {
     TouchSignals.timeline.append("world_restore", { impulse });
 
     try {
-      history.replaceState({ impulse }, "", "/");
+      if (typeof location === "undefined" || location.protocol !== "chrome-extension:") {
+        history.replaceState({ impulse }, "", "/");
+      }
     } catch {}
 
     worldEntry(impulse);
@@ -1365,9 +1369,9 @@ function createPulseTouch(options = {}) {
 
   TouchSignals.timeline.append("external_impulse_detected", { impulse });
 
-  // Safe: history exists only in browser
+  // Safe: history exists only in browser (never rewrite chrome-extension:// URL)
   try {
-    if (typeof history !== "undefined" && history.replaceState) {
+    if (typeof history !== "undefined" && history.replaceState && location.protocol !== "chrome-extension:") {
       history.replaceState({ impulse }, "", "/");
     }
   } catch {}
@@ -1387,7 +1391,7 @@ function createPulseTouch(options = {}) {
       // ⭐ ONLY react to hash links
       if (href && !href.startsWith("#")) {
          try {
-          if (typeof window !== "undefined" && typeof history !== "undefined") {
+          if (typeof window !== "undefined" && typeof history !== "undefined" && location.protocol !== "chrome-extension:") {
             history.replaceState({}, "", "/");
           }
 
@@ -1405,7 +1409,7 @@ function createPulseTouch(options = {}) {
         ev.preventDefault();
         emitImpulse(el.getAttribute("data-impulse"));
         try {
-          if (typeof window !== "undefined" && typeof history !== "undefined") {
+          if (typeof window !== "undefined" && typeof history !== "undefined" && location.protocol !== "chrome-extension:") {
             history.replaceState({}, "", "/");
           }
         } catch {}
@@ -1417,7 +1421,7 @@ function createPulseTouch(options = {}) {
         ev.preventDefault();
         emitImpulse("Go");
         try {
-          if (typeof window !== "undefined" && typeof history !== "undefined") {
+          if (typeof window !== "undefined" && typeof history !== "undefined" && location.protocol !== "chrome-extension:") {
             history.replaceState({}, "", "/");
           }
         } catch {}
@@ -1950,10 +1954,11 @@ function applyGateDecision(gateDecision, worldState) {
       worldState
     };
 
-    // Browser-only guard
+    // Browser-only guard (never redirect/reload Chrome Extension pages!)
     const isBrowser =
       typeof window !== "undefined" &&
-      typeof location !== "undefined";
+      typeof location !== "undefined" &&
+      location.protocol !== "chrome-extension:";
 
     if (isBrowser) {
       if (gateDecision.impulse) {
@@ -1994,10 +1999,11 @@ function applyGateDecision(gateDecision, worldState) {
         });
       }
 
-      // Browser-only guard
+      // Browser-only guard (never redirect Chrome Extension pages!)
       const isBrowser =
         typeof window !== "undefined" &&
-        typeof location !== "undefined";
+        typeof location !== "undefined" &&
+        location.protocol !== "chrome-extension:";
 
       if (isBrowser) {
         location.replace(gateDecision.fallbackUrl);

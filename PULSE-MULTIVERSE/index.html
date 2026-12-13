@@ -250,6 +250,22 @@ async function checkPersistentStorage(skip) {
   );
   }
 }
+function safeBase64Decode(raw) {
+  if (!raw || typeof raw !== "string") return "";
+  try {
+    let cleaned = raw.trim();
+    try { cleaned = decodeURIComponent(cleaned); } catch (_) {}
+    cleaned = cleaned.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+    if (!cleaned) return "";
+    const mod = cleaned.length % 4;
+    if (mod === 1) return "";
+    if (mod > 0) cleaned = cleaned.padEnd(cleaned.length + (4 - mod), "=");
+    return atob(cleaned);
+  } catch {
+    return "";
+  }
+}
+
 async function readPulseTouchInternal(defaults = {}) {
   const name = PULSE_TOUCH_COOKIE_NAMEX + "=";
   const raw = document.cookie.split("; ").find(c => c.startsWith(name));
@@ -258,12 +274,8 @@ async function readPulseTouchInternal(defaults = {}) {
   const value = raw.replace(name, "");
 
   try {
-    const b64 = value
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-      .padEnd(value.length + (4 - (value.length % 4)) % 4, "=");
-
-    const json = atob(b64);
+    const json = safeBase64Decode(value);
+    if (!json) return { ...defaults };
     const passport = JSON.parse(json);
 
     if (passport.PulseGlobal && typeof passport.PulseGlobal === "object") {
@@ -1621,31 +1633,43 @@ const PulsePhotoDB = (() => {
 
   async function loadPhotoAsync(key) {
     const db = await getDB();
-    const tx = db.transaction(STORE_NAME, "readonly");
-    return tx.objectStore(STORE_NAME).get(key);
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = () => resolve(typeof req.result === "string" ? req.result : null);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
   }
 
   // ⭐ synchronous getter (returns cache or null)
   function loadPhotoSync(key) {
-    return cache[key] || null;
+    return typeof cache[key] === "string" ? cache[key] : null;
   }
 
   // ⭐ warm cache on boot (non-blocking)
   (async () => {
-    const db = await getDB();
-    const tx = db.transaction(STORE_NAME, "readonly");
-    const store = tx.objectStore(STORE_NAME);
-
-    store.getAllKeys().onsuccess = async (e) => {
-      const keys = e.target.result;
-      for (const key of keys) {
-        const value = await loadPhotoAsync(key);
-        cache[key] = value;
-      }
-    };
+    try {
+      const db = await getDB();
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const keysReq = store.getAllKeys();
+      keysReq.onsuccess = async (e) => {
+        const keys = Array.isArray(e.target.result) ? e.target.result : [];
+        for (const key of keys) {
+          const value = await loadPhotoAsync(key);
+          if (typeof value === "string" && value.startsWith("data:image/")) {
+            cache[key] = value;
+          }
+        }
+      };
+    } catch (_) {}
   })();
 
-  return { savePhoto, loadPhotoSync };
+  return { savePhoto, loadPhotoSync, loadPhotoAsync };
 })();
 
 
@@ -1663,20 +1687,23 @@ const PulseIdentityStore = (() => {
     catch { return {}; }
   };
 
-  const choosePhoto = (savedPhoto, identityPhoto, realmPhoto, fallback) => {
-    const values = [savedPhoto, identityPhoto, realmPhoto];
+  const isValidPhotoSrc = (v) =>
+    typeof v === "string" && (v.startsWith("data:image/") || v.startsWith("https://") || v.startsWith("./") || v.startsWith("/"));
+
+  const choosePhoto = (savedPhoto, idbPhoto, identityPhoto, realmPhoto, fallback) => {
+    const values = [savedPhoto, idbPhoto, identityPhoto, realmPhoto];
     return values.find((value) => typeof value === "string" && value.startsWith("data:image/"))
-      || values.find((value) => typeof value === "string" && value.length > 0)
+      || values.find((value) => isValidPhotoSrc(value))
       || fallback;
   };
 
   function loadPhotos(identityData = readJSON(IDENTITY_KEY)) {
     const saved = readJSON(PHOTOS_KEY);
     const photos = {
-      photoURL: choosePhoto(saved.photoURL, identityData.photoURL, PulseRealm.PulsePhoto, DEFAULT_PHOTO),
-      aliasPhotoURL: choosePhoto(saved.aliasPhotoURL, identityData.aliasPhotoURL, PulseRealm.PulseAliasPhoto, DEFAULT_ALIAS),
-      bizphotoURL: choosePhoto(saved.bizphotoURL, identityData.bizphotoURL, PulseRealm.PulseBizPhoto, DEFAULT_BIZ),
-      bizaliasPhotoURL: choosePhoto(saved.bizaliasPhotoURL, identityData.bizaliasPhotoURL, PulseRealm.PulseBizAliasPhoto, DEFAULT_BIZ_ALIAS)
+      photoURL: choosePhoto(saved.photoURL, PulsePhotoDB.loadPhotoSync("photoURL"), identityData.photoURL, PulseRealm.PulsePhoto, DEFAULT_PHOTO),
+      aliasPhotoURL: choosePhoto(saved.aliasPhotoURL, PulsePhotoDB.loadPhotoSync("aliasPhotoURL"), identityData.aliasPhotoURL, PulseRealm.PulseAliasPhoto, DEFAULT_ALIAS),
+      bizphotoURL: choosePhoto(saved.bizphotoURL, PulsePhotoDB.loadPhotoSync("bizphotoURL"), identityData.bizphotoURL, PulseRealm.PulseBizPhoto, DEFAULT_BIZ),
+      bizaliasPhotoURL: choosePhoto(saved.bizaliasPhotoURL, PulsePhotoDB.loadPhotoSync("bizaliasPhotoURL"), identityData.bizaliasPhotoURL, PulseRealm.PulseBizAliasPhoto, DEFAULT_BIZ_ALIAS)
     };
     PulseRealm.PulsePhoto = photos.photoURL;
     PulseRealm.PulseAliasPhoto = photos.aliasPhotoURL;
@@ -1688,20 +1715,25 @@ const PulseIdentityStore = (() => {
   function savePhotos() {
     const existing = readJSON(PHOTOS_KEY);
     const photos = {
-      photoURL: PulseRealm.PulsePhoto || existing.photoURL || DEFAULT_PHOTO,
-      aliasPhotoURL: PulseRealm.PulseAliasPhoto || existing.aliasPhotoURL || DEFAULT_ALIAS,
-      bizphotoURL: PulseRealm.PulseBizPhoto || existing.bizphotoURL || DEFAULT_BIZ,
-      bizaliasPhotoURL: PulseRealm.PulseBizAliasPhoto || existing.bizaliasPhotoURL || DEFAULT_BIZ_ALIAS
+      photoURL: isValidPhotoSrc(PulseRealm.PulsePhoto) ? PulseRealm.PulsePhoto : (existing.photoURL || DEFAULT_PHOTO),
+      aliasPhotoURL: isValidPhotoSrc(PulseRealm.PulseAliasPhoto) ? PulseRealm.PulseAliasPhoto : (existing.aliasPhotoURL || DEFAULT_ALIAS),
+      bizphotoURL: isValidPhotoSrc(PulseRealm.PulseBizPhoto) ? PulseRealm.PulseBizPhoto : (existing.bizphotoURL || DEFAULT_BIZ),
+      bizaliasPhotoURL: isValidPhotoSrc(PulseRealm.PulseBizAliasPhoto) ? PulseRealm.PulseBizAliasPhoto : (existing.bizaliasPhotoURL || DEFAULT_BIZ_ALIAS)
     };
-    localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
-    
-    // ⭐ save to IndexedDB (async but non-blocking)
+
+    // Always persist to IndexedDB first (handles larger photos without 5MB localStorage limits)
     for (const [key, value] of Object.entries(photos)) {
       if (typeof value === "string" && value.startsWith("data:image/")) {
-        PulsePhotoDB.savePhoto(key, value);
+        PulsePhotoDB.savePhoto(key, value).catch(() => {});
       }
     }
-    
+
+    try {
+      localStorage.setItem(PHOTOS_KEY, JSON.stringify(photos));
+    } catch (quotaErr) {
+      console.warn("[PulseIdentityStore] localStorage photo quota tight; photos safely stored in IndexedDB:", quotaErr?.message || quotaErr);
+    }
+
     return photos;
   }
 
@@ -4159,10 +4191,23 @@ window.addEventListener("message", (event) => {
   }
 
   if (event.data?.type === "FILL_PULSE_REALM") {
-    // 1. Ensure PulseRealm exists and merge any initial keys sent by the extension
+    // 1. Ensure PulseRealm exists and merge extension keys WITHOUT wiping valid local data:image/ photos!
     PulseRealm ??= {};
+    const preservedPhotos = {
+      PulsePhoto: typeof PulseRealm.PulsePhoto === "string" && PulseRealm.PulsePhoto.startsWith("data:image/") ? PulseRealm.PulsePhoto : null,
+      PulseAliasPhoto: typeof PulseRealm.PulseAliasPhoto === "string" && PulseRealm.PulseAliasPhoto.startsWith("data:image/") ? PulseRealm.PulseAliasPhoto : null,
+      PulseBizPhoto: typeof PulseRealm.PulseBizPhoto === "string" && PulseRealm.PulseBizPhoto.startsWith("data:image/") ? PulseRealm.PulseBizPhoto : null,
+      PulseBizAliasPhoto: typeof PulseRealm.PulseBizAliasPhoto === "string" && PulseRealm.PulseBizAliasPhoto.startsWith("data:image/") ? PulseRealm.PulseBizAliasPhoto : null
+    };
     if (event.data.realm && typeof event.data.realm === "object") {
       Object.assign(PulseRealm, event.data.realm);
+      // Preserve backup recovery hints sent from New Tab extension storage (survives site-data purges!)
+      if (event.data.realm.PulseIdentityBackup && typeof event.data.realm.PulseIdentityBackup === "object") {
+        PulseRealm.PulseIdentityBackup = event.data.realm.PulseIdentityBackup;
+      }
+    }
+    for (const [pk, pv] of Object.entries(preservedPhotos)) {
+      if (pv) PulseRealm[pk] = pv;
     }
 
     // 2. Populate or update your website's PulseRealm values here
@@ -4727,17 +4772,88 @@ PulseRealm.pullIdentityByStripeId = async function(stripeID) {
   return res.json();
 };
 
-PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
+PulseRealm.CheckForHigherUpMessages = async function(stripeID, localId) {
+  const sid = stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
+  const lid = localId || PulseRealm.PulseIdentity?.id || "";
+  if (!sid && !lid) return null;
+  try {
+    const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-pulse-mode": "higherResponse" },
+      body: JSON.stringify({ action: "getHigherResponse", stripeID: sid, localId: lid })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (Array.isArray(data?.commandHistory)) {
+      PulseRealm.HigherCommandHistory = data.commandHistory;
+    }
+    return data?.HigherResponse ?? data?.HigherMessage ?? null;
+  } catch {
+    return null;
+  }
+};
+
+PulseRealm.SendHigherCommand = async function(commandText, opts = {}) {
+  const sid = opts.stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
+  const lid = opts.localId || PulseRealm.PulseIdentity?.id || "";
+  if (!commandText || (!sid && !lid)) {
+    return { ok: false, error: "Command text and a Pulse Identity (localId or stripeID) are required." };
+  }
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
-    body: JSON.stringify({ action: "getHigherResponse", stripeID })
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "higherCommand" },
+    body: JSON.stringify({
+      action: "sendHigherCommand",
+      stripeID: sid,
+      localId: lid,
+      command: String(commandText).trim(),
+      commandId: opts.commandId || undefined,
+      source: opts.source || "website"
+    })
   });
+  return res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+};
 
-  if (!res.ok) return null;
+PulseRealm.requestIdentityRelinkPin = async function(name) {
+  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "relinkPin" },
+    body: JSON.stringify({ action: "requestRelinkPin", name })
+  });
+  return res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+};
 
-  const data = await res.json();
-  return data?.HigherMessage ?? null;
+PulseRealm.relinkIdentity = async function(payload = {}) {
+  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-pulse-mode": "relinkIdentity" },
+    body: JSON.stringify({ action: "relinkIdentity", ...payload })
+  });
+  return res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+};
+
+PulseRealm.fetchGravityAds = async function(messages = [], opts = {}) {
+  try {
+    const id = PulseRealm.PulseIdentity || {};
+    const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-GRAVITY", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages,
+        placement: opts.placement || "below_response",
+        placement_id: opts.placementId || undefined,
+        gravity_context: {
+          sessionId: opts.sessionId || `pw_web_${Date.now().toString(36)}`,
+          user: { userId: id.id || id.stripeID || "pulse_guest" },
+          url: location.href,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+        }
+      })
+    });
+    return await res.json().catch(() => ({ ok: false, ads: [] }));
+  } catch {
+    return { ok: false, ads: [] };
+  }
 };
 
 
@@ -4867,6 +4983,12 @@ async function pulseSupabaseSync(options = {}) {
       PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = true;
     } else if (response.ok) {
       PulseRealm.__PULSE_SUPABASE_SYNC_SUSPENDED__ = false;
+      if (data?.recoveryToken && storedIdentity.recoveryToken !== data.recoveryToken) {
+        PulseRealm.PulseRecoveryToken = data.recoveryToken;
+        try {
+          PulseIdentityStore.save({ recoveryToken: data.recoveryToken });
+        } catch (_) {}
+      }
     }
     return { status: response.status, ...data };
   } catch (err) {
@@ -7908,13 +8030,9 @@ function readPulseTouchPassport() {
     const encoded = raw.split("=")[1];
     if (!encoded) return null;
 
-    // ⭐ v35: base64-url decode
-    const b64 = encoded
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-      .padEnd(encoded.length + (4 - (encoded.length % 4)) % 4, "=");
-
-    const json = atob(b64);
+    // ⭐ v35: safe base64-url decode (never throws InvalidCharacterError)
+    const json = safeBase64Decode(encoded);
+    if (!json) return null;
     const passport = JSON.parse(json);
 
     // ⭐ strict validation
@@ -9859,15 +9977,16 @@ function restorePageFromCookie(hashRoute) {
   console.log("%c[PULSEWORLD::COOKIE] Cookie Found → Decoding…",
               "color:#7CF0FF; font-weight:bold;");
 
-  const b64 = raw.trim().slice(name.length)
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
+  const b64 = raw.trim().slice(name.length);
 
   let data = null;
   try {
-    data = JSON.parse(atob(b64));
-    console.log("%c[PULSEWORLD::COOKIE] Cookie Decoded Successfully.",
-                "color:#00FF7F; font-weight:bold;");
+    const decoded = safeBase64Decode(b64);
+    if (decoded) {
+      data = JSON.parse(decoded);
+      console.log("%c[PULSEWORLD::COOKIE] Cookie Decoded Successfully.",
+                  "color:#00FF7F; font-weight:bold;");
+    }
   } catch (err) {
     console.warn("[PULSEWORLD::COOKIE] Failed to Decode Cookie:", err);
   }
@@ -9881,10 +10000,10 @@ function restorePageFromCookie(hashRoute) {
   console.log("[PULSEWORLD::COOKIE] DEFAULT_INDEX set to:", DEFAULT_INDEX);
 
   // ⭐ VIEWPORT RESTORE (100ms DELAY)
-  console.log("[PULSEWORLD::COOKIE] viewportScrollY in cookie =", data.viewportScrollY);
+  console.log("[PULSEWORLD::COOKIE] viewportScrollY in cookie =", data?.viewportScrollY ?? 0);
   console.log("[PULSEWORLD::COOKIE] viewport.scrollTop BEFORE restore =", viewport.scrollTop);
 
-  if (viewport && typeof data.viewportScrollY === "number") {
+  if (viewport && data && typeof data.viewportScrollY === "number") {
     console.log("[PULSEWORLD::COOKIE] Waiting 250ms before applying viewport.scrollTo...");
 
     setTimeout(() => {
@@ -12122,6 +12241,60 @@ if (CompanionConsoleSend) {
         } catch (_) {}
       }
       if (!aiSession) {
+        // Mobile / Website Remote Control Bridge -> Dispatch command to Desktop New Tab AI via Supabase!
+        const hasExtRuntime = typeof chrome !== "undefined" && Boolean(chrome.runtime?.sendMessage);
+        if (!hasExtRuntime && typeof PulseRealm.SendHigherCommand === "function") {
+          appendCompanionMessage(
+            CompanionDetailsMessage,
+            "🧠 AI Overmind",
+            "📡 Sending command to your Desktop PulseBrowser AI (waiting for reply)…",
+            { persist: false }
+          );
+          const sent = await PulseRealm.SendHigherCommand(originalText || order);
+          if (sent?.ok) {
+            const cmdId = sent.commandId;
+            let gotReply = false;
+            for (let attempt = 0; attempt < 18; attempt++) {
+              await new Promise((r) => setTimeout(r, 2500));
+              const sid = PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
+              const lid = PulseRealm.PulseIdentity?.id || "";
+              const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "getHigherResponse", stripeID: sid, localId: lid })
+              }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+              const histItem = Array.isArray(res?.commandHistory)
+                ? res.commandHistory.find((h) => h && h.id === cmdId && h.status === "completed" && h.response)
+                : null;
+              const replyText = histItem?.response || (attempt >= 1 && res?.HigherResponse ? res.HigherResponse : null);
+              if (replyText) {
+                appendCompanionMessage(CompanionDetailsMessage, "🧠 Desktop AI", replyText, { persist: true });
+                if (typeof window.__pwRenderWebGravityAd === "function") {
+                  window.__pwRenderWebGravityAd(CompanionDetailsMessage, originalText || order, replyText);
+                }
+                gotReply = true;
+                break;
+              }
+            }
+            if (!gotReply) {
+              appendCompanionMessage(
+                CompanionDetailsMessage,
+                "🧠 AI Overmind",
+                "⏳ Command queued in Supabase! Keep your Desktop PulseBrowser New Tab open and it will process and reply automatically.",
+                { persist: false }
+              );
+            }
+          } else {
+            appendCompanionMessage(
+              CompanionDetailsMessage,
+              "🧠 AI Overmind",
+              "⚠️ Sign in or sync your PulseWorld Identity first so mobile/web commands link to your Desktop AI.",
+              { persist: false }
+            );
+          }
+          return;
+        }
+
         // Seamless fallback to local Qwen/WebLLM when Chrome's experimental Gemini Nano isn't enabled
         presentFallbackPending = true;
         presentFallbackOrderText = text;
@@ -12151,6 +12324,9 @@ if (CompanionConsoleSend) {
       console.log("🧠 AI Overmind: ", response);
       setTimeout(async () => {
         appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
+        if (typeof window.__pwRenderWebGravityAd === "function") {
+          window.__pwRenderWebGravityAd(CompanionDetailsMessage, originalText || order, response);
+        }
         if (text.includes("Overmind Orders")) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       }, 300);
       swSize = await getSWSize();
@@ -12492,6 +12668,56 @@ document.addEventListener("PulseDocumentChanged", () => {
       script.async = true;
       document.head.appendChild(script);
     }
+  })();
+
+  // Gravity AI Ads: Dynamic Pixel Loader + Non-Blocking Native Ad Card Renderer (zero keys in browser!)
+  (function initPulseWorldGravity() {
+    const GRAVITY_ENDPOINT = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-GRAVITY";
+    let lastWebAdTs = 0;
+
+    window.__pwRenderWebGravityAd = async function(container, userMsg, aiMsg) {
+      if (!container || !aiMsg || String(aiMsg).length < 40) return;
+      const now = Date.now();
+      if (now - lastWebAdTs < 20000) return;
+      lastWebAdTs = now;
+      try {
+        const res = await PulseRealm.fetchGravityAds?.({
+          messages: [
+            { role: "user", content: String(userMsg || "").slice(0, 500) },
+            { role: "assistant", content: String(aiMsg || "").slice(0, 500) }
+          ],
+          placement: "below_response"
+        });
+        const ad = res?.ok && Array.isArray(res.ads) ? res.ads[0] : null;
+        if (!ad || (!ad.title && !ad.adText)) return;
+        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const card = document.createElement("div");
+        card.style.cssText = "margin:8px 0;padding:10px 12px;border-radius:10px;background:rgba(12,24,42,0.92);border:1px solid rgba(56,189,248,0.35);color:#e2e8f0;font-size:12px;line-height:1.45;";
+        card.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:10px;"><span style="color:#7dd3fc;font-weight:700;">Sponsored · Gravity AI</span><span style="color:#94a3b8;">${esc(ad.brandName || "Partner")}</span></div><div style="font-weight:700;color:#fff;margin-bottom:3px;">${esc(ad.title || "")}</div><div style="color:#cbd5e1;margin-bottom:5px;">${esc(ad.adText || "")}</div>${ad.clickUrl ? `<a href="${esc(ad.clickUrl)}" target="_blank" rel="noopener noreferrer sponsored" style="color:#2dd4bf;font-weight:600;text-decoration:none;">${esc(ad.cta || "Learn more")} ↗</a>` : ""}`;
+        container.appendChild(card);
+        container.scrollTop = container.scrollHeight;
+        if (ad.impUrl) fetch(ad.impUrl, { mode: "no-cors" }).catch(() => {});
+      } catch (_) {}
+    };
+
+    // Dynamically load Gravity conversion pixel ONLY when GRAVITY_PIXEL_ID is configured in Netlify env
+    fetch(`${GRAVITY_ENDPOINT}?action=status`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((status) => {
+        if (!status?.ok || !status.pixelId) return;
+        (function(w, d, t, u, n, a, m) {
+          w["GravityPixelObject"] = n;
+          w[n] = w[n] || function() { (w[n].q = w[n].q || []).push(arguments); };
+          w[n].l = 1 * new Date();
+          a = d.createElement(t);
+          m = d.getElementsByTagName(t)[0];
+          a.async = 1;
+          a.src = u;
+          m.parentNode.insertBefore(a, m);
+        })(window, document, "script", "https://code.trygravity.com/gr-pix.js", "gravity");
+        window.gravity("init", status.pixelId);
+      })
+      .catch(() => {});
   })();
 </script>
 <!-- <script src="./PulseNodes.js"></script>

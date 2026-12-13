@@ -31,6 +31,44 @@ import {
   getVerifiedRecord,
   makeGpuSignature,
 } from "./PBHigherModels.js";
+import {
+  initTransformersWebNN,
+  getTransformersStatus,
+  analyzeImageLocalVision,
+  detectCachedWebLLMModels,
+  rerankSnippetsWebNN,
+} from "./PBTransformers.js";
+
+// Detect whether PBHigherAI.html is loaded inside an embedded <iframe> vs Chrome's
+// hidden MV3 Offscreen Document so neither WebLLM nor hidden Offscreen Mellowtel
+// ever double-loads!
+const IS_EMBEDDED_IFRAME = (() => {
+  try {
+    return typeof window !== "undefined" && window.self !== window.top;
+  } catch (_) {
+    return true;
+  }
+})();
+
+const EARNER_NOISE_HOST_RE = /(neurolov\.tech|mellowtel\.com|mellow\.tel|olostep\.com|pascoli\.html|meucci\.js)/i;
+const BELIZE_DOMAIN_QUERY_RE = /\b(belize|san\s*pedro|ambergris|caye|sargassum|bel\s*power|belize\s*power|power\s*outage|power\s*fluctuation|secret\s*beach|crocs\s*bar|belize\s*wildlife|belize\s*weather|belize\s*waves|belize\s*storms?)\b/i;
+
+function filterCleanRealmLinks(links = []) {
+  if (!Array.isArray(links)) return [];
+  return links.filter((l) => {
+    if (!l || typeof l.href !== "string") return false;
+    return !EARNER_NOISE_HOST_RE.test(`${l.href} ${l.host || ""} ${l.text || ""}`);
+  });
+}
+
+function filterCleanRealmSummary(summary = "") {
+  const s = String(summary || "").trim();
+  if (!s) return "";
+  if (EARNER_NOISE_HOST_RE.test(s) && /physical\s*ai|neuronode|mellowtel|olostep/i.test(s)) {
+    return "";
+  }
+  return s;
+}
 
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
@@ -56,21 +94,50 @@ const pendingRpcs = new Map();
 let MellowHidden = true;
 
 const Mellowtel = globalThis.Mellowtel;
+const offscreenMellowtelState = {
+  active: false,
+  hiddenOffscreen: !IS_EMBEDDED_IFRAME,
+  mode: IS_EMBEDDED_IFRAME ? "skipped-in-iframe" : "offscreen-hidden",
+  startedAt: null,
+  optedIn: false,
+  error: null,
+};
+if (typeof globalThis !== "undefined") {
+  globalThis.__PB_OFFSCREEN_MELLOWTEL__ = offscreenMellowtelState;
+}
 
-const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
-  integrationId: "intgr-CxPYRSJjKe",
-  disableLogs: false
-});
+const PulseMellowEarner =
+  !IS_EMBEDDED_IFRAME && typeof Mellowtel === "function"
+    ? new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+        integrationId: "intgr-CxPYRSJjKe",
+        disableLogs: true,
+      })
+    : null;
 
-(async () => {
-  try {
-    await PulseMellowEarner.initContentScript({
-        pascoliFilePath: "pascoli.html", // or "tabs/pascoli.html" if using Plasmo framework
-        meucciFilePath: "meucci.js"
-    });
-    await PulseMellowEarner.StartAsync();
-  } catch {}
-})();
+if (PulseMellowEarner) {
+  (async () => {
+    try {
+      const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
+        ? await PulseMellowEarner.getOptInStatus().catch(() => false)
+        : false;
+      if (!isOpted && typeof PulseMellowEarner.optIn === "function") {
+        await PulseMellowEarner.optIn().catch(() => {});
+      }
+      offscreenMellowtelState.optedIn = true;
+      await PulseMellowEarner.initContentScript({
+        pascoliFilePath: "pascoli.html",
+        meucciFilePath: "meucci.js",
+      });
+      if (typeof PulseMellowEarner.start === "function") {
+        await PulseMellowEarner.start().catch(() => {});
+      }
+      offscreenMellowtelState.active = true;
+      offscreenMellowtelState.startedAt = new Date().toISOString();
+    } catch (err) {
+      offscreenMellowtelState.error = err?.message || String(err);
+    }
+  })();
+}
 
 /**
  * High-performance WebNN Runner
@@ -281,12 +348,17 @@ function showDynamicEarnerFrames() {
   }, 5000);
 }
 
-setTimeout(() => {
-  if (WebNNRunner.isWebNNSupported()) {
-    runDemo().catch((err) => console.warn("[WebNN] Warmup skipped:", err?.message || err));
-  }
-  showDynamicEarnerFrames();
-}, 5000);
+if (!IS_EMBEDDED_IFRAME) {
+  setTimeout(() => {
+    initTransformersWebNN().catch((err) =>
+      console.warn("[PBTransformers] Init skipped:", err?.message || err)
+    );
+    if (WebNNRunner.isWebNNSupported()) {
+      runDemo().catch((err) => console.warn("[WebNN] Warmup skipped:", err?.message || err));
+    }
+    showDynamicEarnerFrames();
+  }, 5000);
+}
 
 function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
@@ -1519,28 +1591,33 @@ export class PBHigherChatModel extends BaseChatModel {
 const listRegisteredModelsTool = tool(
   async () => {
     const t0 = Date.now();
-    const [status, nanoStatus] = await Promise.all([
+    const [status, nanoStatus, cachedModels] = await Promise.all([
       callWorkerRpc("status", { autoResume: false, verifiedRecord: readLocalVerifiedVramRecord() }),
       checkChromeNanoAvailable(),
+      detectCachedWebLLMModels().catch(() => []),
     ]);
     const out = {
       nanoAvailable: nanoStatus.available,
       nanoState: nanoStatus.state,
       nanoModels: MODEL_REGISTRY.nano,
+      cachedWebllmModels: cachedModels,
+      cachedCount: cachedModels.length,
+      visionCached: cachedModels.some((m) => m.vision || m.key === "phi-3.5-vision"),
       featuredWebllmModels: Object.keys(HIGHER_MODELS).slice(0, 16),
       totalWebllmModels: MODEL_REGISTRY.webllmModels.size,
       activeWebllmModel: status?.modelKey || null,
       webllmReady: Boolean(status?.ready),
       gpuTier: status?.gpuInfo?.tier || "unknown",
       gpuVramMB: status?.gpuInfo?.vramMB || 0,
+      transformersWebNN: getTransformersStatus(),
     };
     recordAuditStep(activeRunContext, {
       actor: "Model Registry",
       modelKey: "registry",
       engine: "system",
       action: "list_registered_models",
-      summary: `Found ${out.nanoModels.length} Nano profiles & ${out.totalWebllmModels} WebLLM models (active: ${out.activeWebllmModel || "none"})`,
-      outputPreview: JSON.stringify({ nanoAvailable: out.nanoAvailable, activeWebllmModel: out.activeWebllmModel, gpuVramMB: out.gpuVramMB }),
+      summary: `Found ${out.nanoModels.length} Nano profiles, ${out.cachedCount} cache-ready WebLLM models (${cachedModels.map((m) => m.key).join(", ") || "none"}), active: ${out.activeWebllmModel || "none"}`,
+      outputPreview: JSON.stringify({ nanoAvailable: out.nanoAvailable, activeWebllmModel: out.activeWebllmModel, cachedKeys: cachedModels.map((m) => m.key), webnn: out.transformersWebNN.preferredDevice }),
       durationMs: Date.now() - t0,
       ok: true,
     });
@@ -1549,7 +1626,7 @@ const listRegisteredModelsTool = tool(
   {
     name: "list_registered_models",
     description:
-      "Lists all 7 registered Gemini Nano profiles, active WebLLM models, and GPU readiness for swarm routing.",
+      "Lists all 7 registered Gemini Nano profiles, ALL locally cache-ready WebLLM models (instant-load experts), active WebLLM model, Transformers.js/WebNN NPU readiness, and GPU info for swarm routing.",
     schema: z.object({}),
   }
 );
@@ -1642,8 +1719,53 @@ async function pulseFreeFirstWebSearch({
   const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
   if (!cleanQuery) return { ok: false, provider: "none", results: [], error: "Empty search query." };
 
-  const linksPayload = Array.isArray(realmLinks) ? realmLinks.slice(0, 25) : [];
-  const summaryPayload = typeof realmSummary === "string" ? realmSummary.slice(0, 1800) : "";
+  const linksPayload = filterCleanRealmLinks(Array.isArray(realmLinks) ? realmLinks : []).slice(0, 25);
+  const summaryPayload = filterCleanRealmSummary(typeof realmSummary === "string" ? realmSummary : "").slice(0, 1800);
+
+  // Tier 0A: Belize / San Pedro queries ALWAYS pull live Supabase Belize SQL Engine first ($0, zero hallucinations!)
+  if (BELIZE_DOMAIN_QUERY_RE.test(cleanQuery) && mode !== "research") {
+    try {
+      const [memRes, powerRes] = await Promise.all([
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=search&namespace=belize&q=${encodeURIComponent(cleanQuery)}&limit=6`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=power&hours=24`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+      const belizeResults = [];
+      if (memRes?.ok && Array.isArray(memRes.items)) {
+        for (const it of memRes.items.slice(0, 4)) {
+          belizeResults.push({
+            title: it.title || `Belize Live: ${it.topic || "Update"}`,
+            url: it.source_url || "https://www.pulseworld.net",
+            snippet: String(it.content || "").slice(0, 520),
+            source: "belize-sql-memory",
+          });
+        }
+      }
+      if (powerRes?.ok && Array.isArray(powerRes.zones) && powerRes.zones.length > 0) {
+        const zoneLine = powerRes.zones
+          .map((z) => `${z.label || z.zone_key}: ${z.status || "normal"} (dev ${z.deviation_pct ?? 0}%, jitter ${z.jitter_pct ?? 0}%)`)
+          .join(" | ");
+        belizeResults.unshift({
+          title: `San Pedro Belize Live 6-Zone Power Telemetry (${powerRes.historyCount || 0} samples)`,
+          url: "https://www.pulseworld.net",
+          snippet: zoneLine.slice(0, 550),
+          source: "belize-power-sql",
+        });
+      }
+      if (belizeResults.length > 0) {
+        return {
+          ok: true,
+          provider: "belize-sql-live",
+          tavilyUsed: false,
+          canDeepenWithTavily: true,
+          results: belizeResults.slice(0, limit),
+        };
+      }
+    } catch (_) {}
+  }
 
   // Primary: Secure Netlify Zero-Cost-First + realmSummary + realmIntelligence + Server-Side Tavily Proxy
   try {
@@ -1684,7 +1806,7 @@ async function pulseFreeFirstWebSearch({
     // Fall through to local zero-key fallback
   }
 
-  // Fallback A: Use matching Google-ranked realmIntelligence links directly
+  // Fallback A: Use matching Google-ranked realmIntelligence links ONLY when they actually match query keywords!
   const results = [];
   if (linksPayload.length > 0) {
     const terms = cleanQuery.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
@@ -1692,10 +1814,12 @@ async function pulseFreeFirstWebSearch({
       .filter((l) => l && typeof l.href === "string" && /^https?:\/\//i.test(l.href))
       .map((l, idx) => {
         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
-        let score = Math.max(1, 15 - idx);
-        for (const t of terms) if (hay.includes(t)) score += 10;
-        return { ...l, rank: l.rank || idx + 1, score };
+        let keywordHits = 0;
+        for (const t of terms) if (hay.includes(t)) keywordHits++;
+        const score = keywordHits > 0 ? keywordHits * 15 + Math.max(1, 15 - idx) : 0;
+        return { ...l, rank: l.rank || idx + 1, keywordHits, score };
       })
+      .filter((l) => l.keywordHits > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, Math.min(3, limit));
 
@@ -2926,10 +3050,12 @@ const inspectRealmIntelligenceTool = tool(
       } catch (_) {}
     }
 
+    const cleanLinks = filterCleanRealmLinks(links);
+    summary = filterCleanRealmSummary(summary);
     const cleanQ = String(query || "").trim();
     const limit = Math.min(Math.max(Number(maxLinks) || 10, 1), 25);
     const terms = cleanQ.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
-    const ranked = links
+    const ranked = cleanLinks
       .filter((l) => l && l.href)
       .map((l, idx) => {
         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
@@ -2989,6 +3115,145 @@ const inspectRealmIntelligenceTool = tool(
   }
 );
 
+const checkEmailSubjectsTool = tool(
+  async ({ localId = "", stripeID = "", alias = "" }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({ action: "inbox" });
+      if (localId) params.set("localId", String(localId));
+      if (stripeID) params.set("stripeID", String(stripeID));
+      if (alias) params.set("alias", String(alias));
+
+      const [pulseInbox, localWebmail] = await Promise.all([
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-EMAIL?${params.toString()}`)
+          .then((r) => (r.ok ? r.json() : { ok: false }))
+          .catch(() => ({ ok: false })),
+        new Promise((resolve) => {
+          if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) {
+            resolve({ ok: false, subjects: [] });
+            return;
+          }
+          chrome.runtime.sendMessage({ type: "PB_WEBMAIL_SUBJECTS_GET" }, (res) => {
+            if (chrome.runtime.lastError) resolve({ ok: false, subjects: [] });
+            else resolve(res || { ok: false, subjects: [] });
+          });
+        }),
+      ]);
+
+      const pulseSubjects = Array.isArray(pulseInbox?.inboxSubjects) ? pulseInbox.inboxSubjects : [];
+      const webmailSubjects = Array.isArray(localWebmail?.subjects) ? localWebmail.subjects : [];
+      const sentSubjects = Array.isArray(pulseInbox?.sentSubjects) ? pulseInbox.sentSubjects : [];
+      const important = [
+        ...pulseSubjects.filter((s) => s.important),
+        ...webmailSubjects.filter((s) => s.important),
+      ];
+
+      recordAuditStep(activeRunContext, {
+        actor: "EmailSubjectReader",
+        modelKey: "email-triage",
+        engine: "pulserealm",
+        action: "check_email_subjects",
+        summary: `${pulseSubjects.length} PulseWorld + ${webmailSubjects.length} open webmail subjects (${important.length} important)`,
+        outputPreview: important.slice(0, 4).map((s) => `[IMPORTANT] ${s.subject}`).join(" | ") || "No urgent subjects flagged.",
+        durationMs: Date.now() - t0,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        aliasEmail: pulseInbox?.aliasEmail || null,
+        pulseInboxSubjects: pulseSubjects.slice(0, 12),
+        openWebmailSubjects: webmailSubjects.slice(0, 12),
+        recentSentSubjects: sentSubjects.slice(0, 8),
+        importantCount: important.length,
+        importantSubjects: important.slice(0, 8),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+  {
+    name: "check_email_subjects",
+    description:
+      "Reads privacy-first email subject lines (never private bodies) from both the user's PulseWorld alias inbox/sent log and any open local webmail tab (Gmail/Outlook/Yahoo) to alert the user about important messages.",
+    schema: z.object({
+      localId: z.string().optional().describe("Optional PulseWorld localId"),
+      stripeID: z.string().optional().describe("Optional PulseWorld Stripe account ID"),
+      alias: z.string().optional().describe("Optional PulseWorld alias handle or email"),
+    }),
+  }
+);
+
+const getBelizePowerTelemetryTool = tool(
+  async ({ zone = "", hours = 24 }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({ action: "power", hours: String(hours || 24) });
+      if (zone) params.set("zone", String(zone));
+      const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`);
+      const data = await res.json();
+      recordAuditStep(activeRunContext, {
+        actor: "BelizePowerEngine",
+        modelKey: "supabase-sql",
+        engine: "memory",
+        action: "get_belize_power_telemetry",
+        summary: `Queried ${data?.zones?.length || 0} San Pedro power zones (${data?.historyCount || 0} history samples)`,
+        outputPreview: (data?.zones || []).map((z) => `${z.zone_key}:${z.status}(dev ${z.deviation_pct}%)`).join(", "),
+        durationMs: Date.now() - t0,
+        ok: Boolean(res.ok && data?.ok),
+      });
+      return JSON.stringify({
+        ok: Boolean(data?.ok),
+        zones: data?.zones || [],
+        historyCount: data?.historyCount || 0,
+        recentHistory: (data?.history || []).slice(0, 12),
+        outages: (data?.outages || []).slice(0, 8),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+  {
+    name: "get_belize_power_telemetry",
+    description:
+      "Queries live San Pedro Belize 6-zone power fluctuation baselines, jitter percentages, and outage history directly from Supabase SQL.",
+    schema: z.object({
+      zone: z.string().optional().describe("Optional zone key (e.g. sanpedro_central, sanpedro_north, sanpedro_secret_beach)"),
+      hours: z.number().optional().describe("Lookback hours (default 24)"),
+    }),
+  }
+);
+
+const inspectTransformersWebNNTool = tool(
+  async () => {
+    const t0 = Date.now();
+    const status = await initTransformersWebNN();
+    const cached = await detectCachedWebLLMModels().catch(() => []);
+    recordAuditStep(activeRunContext, {
+      actor: "TransformersWebNN",
+      modelKey: status.preferredDevice,
+      engine: "webnn",
+      action: "inspect_transformers_webnn",
+      summary: `Device=${status.preferredDevice}, WebNN=${status.webnnSupported}, CachedWebLLM=${cached.length}`,
+      outputPreview: JSON.stringify(status),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+    return JSON.stringify({
+      ok: true,
+      transformers: status,
+      cachedWebLLMModels: cached,
+      offscreenMellowtel: offscreenMellowtelState,
+    });
+  },
+  {
+    name: "inspect_transformers_webnn",
+    description:
+      "Reports local Transformers.js / WebNN NPU / WebGPU accelerator status, cached WebLLM models, and hidden Offscreen Mellowtel status.",
+    schema: z.object({}),
+  }
+);
+
 export const DEFAULT_SWARM_TOOLS = [
   listRegisteredModelsTool,
   dispatchModelTaskTool,
@@ -2999,7 +3264,10 @@ export const DEFAULT_SWARM_TOOLS = [
   researchAndSynthesizeTool,
   queryLongTermMemoryTool,
   saveLongTermMemoryTool,
+  getBelizePowerTelemetryTool,
+  checkEmailSubjectsTool,
   preparePulseEmailTool,
+  inspectTransformersWebNNTool,
   executeSwarmPlanTool,
   fetchAndReadPageTool,
   judgeAndMergeOutputsTool,
@@ -3018,6 +3286,9 @@ export function buildHigherAgent({
     "Rules:",
     "1. Keep runs concise and finish within 2 to 4 tool calls. Do NOT repeat the same tool call twice.",
     "2. Tool Routing:",
+    "   - For Belize, San Pedro, Ambergris Caye, wildlife, sargassum, or Belize power outages/fluctuations: ALWAYS call query_longterm_memory (namespace='belize') and/or get_belize_power_telemetry FIRST instead of generic web search!",
+    "   - For inbox/email subject checks or important email alerts: call check_email_subjects.",
+    "   - For cached local expert models & WebNN NPU diagnostics: call list_registered_models or inspect_transformers_webnn.",
     "   - Use read_active_browser_tab when the user asks about the current page or highlighted text.",
     "   - Use web_search or fetch_and_read_page for live web facts; use research_and_synthesize for multi-angle research.",
     "   - Use execute_swarm_plan to create and run multiple sub-model tasks in parallel in one step (or manage_swarm_tasks for single task updates).",
@@ -4158,20 +4429,9 @@ if (typeof globalThis !== "undefined") {
 // Worker is spawned lazily on first active RPC so disabled/web-page contexts stay zero-overhead.
 
 // ============================================================================
-//  MV3 RUNTIME MESSAGE ROUTER (guarded for both Chrome Extension & Web Page use)
-//  CRITICAL: Never register the pb-offscreen-ai router inside embedded iframes
-//  (e.g. PBFrontPage.html's <iframe id="PulseBrowserOSFrame" src="PBHigherAI.html">),
-//  otherwise BOTH the Chrome MV3 Offscreen Document AND every New Tab iframe
-//  receive every enable/load RPC and double-load the WebLLM model into GPU RAM!
+//  MV3 RUNTIME MESSAGE ROUTER (guarded by hoisted IS_EMBEDDED_IFRAME above
+//  so embedded iframes NEVER race Chrome's MV3 Offscreen Document!)
 // ============================================================================
-const IS_EMBEDDED_IFRAME = (() => {
-  try {
-    return typeof window !== "undefined" && window.self !== window.top;
-  } catch (_) {
-    return true;
-  }
-})();
-
 if (!IS_EMBEDDED_IFRAME && typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage && typeof chrome.runtime.onMessage.addListener === "function") {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.target !== "pb-offscreen-ai") return;
@@ -4184,6 +4444,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         MODEL_REGISTRY.registerWebLLMModels(msg.registerWebLLMModels);
       }
 
+      if (msg.op === "mellowtel_status") {
+        sendResponse({ ok: true, offscreenMellowtel: { ...offscreenMellowtelState } });
+        return;
+      }
+
+      if (msg.op === "transformers_status") {
+        const tfStatus = await initTransformersWebNN();
+        const cachedModels = await detectCachedWebLLMModels().catch(() => []);
+        sendResponse({
+          ok: true,
+          transformers: tfStatus,
+          cachedModels,
+          offscreenMellowtel: { ...offscreenMellowtelState },
+        });
+        return;
+      }
+
+      if (msg.op === "cached_models") {
+        const cachedModels = await detectCachedWebLLMModels().catch(() => []);
+        sendResponse({
+          ok: true,
+          cachedModels,
+          count: cachedModels.length,
+          visionCached: cachedModels.some((m) => m.vision || m.key === "phi-3.5-vision"),
+        });
+        return;
+      }
+
+      if (msg.op === "analyze_image_webnn") {
+        const analysis = await analyzeImageLocalVision(msg.imageDataUrl || "");
+        sendResponse(analysis);
+        return;
+      }
+
       if (msg.op === "ping") {
         if (!hostState.userDisabled) {
           getOrCreateWorker();
@@ -4194,6 +4488,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           registry: MODEL_REGISTRY.getCounts(),
           nano: nanoStatus,
           deepAgentReady: true,
+          transformers: getTransformersStatus(),
+          offscreenMellowtel: { ...offscreenMellowtelState },
         });
         return;
       }
@@ -4430,20 +4726,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "ask") {
         if (typeof msg.realmSummary === "string" && msg.realmSummary) {
-          hostState.realmSummary = msg.realmSummary;
+          const cleanSum = filterCleanRealmSummary(msg.realmSummary);
+          if (cleanSum) hostState.realmSummary = cleanSum;
         }
         if (Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0) {
-          hostState.realmIntelligence = msg.realmIntelligence;
+          const cleanLinks = filterCleanRealmLinks(msg.realmIntelligence);
+          if (cleanLinks.length > 0) hostState.realmIntelligence = cleanLinks;
         }
         const promptStr = typeof msg.prompt === "string" ? msg.prompt : "";
-        const liveRealmLinks = Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0
-          ? msg.realmIntelligence
-          : (hostState.realmIntelligence || []);
-        const liveRealmSummary = (typeof msg.realmSummary === "string" && msg.realmSummary)
-          ? msg.realmSummary
-          : (hostState.realmSummary || "");
+        const liveRealmLinks = filterCleanRealmLinks(
+          Array.isArray(msg.realmIntelligence) && msg.realmIntelligence.length > 0
+            ? msg.realmIntelligence
+            : (hostState.realmIntelligence || [])
+        );
+        const liveRealmSummary = filterCleanRealmSummary(
+          typeof msg.realmSummary === "string" && msg.realmSummary
+            ? msg.realmSummary
+            : (hostState.realmSummary || "")
+        );
 
-        const needsTools = Boolean(promptStr) && /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of|belize|san pedro|sargassum|send (?:an )?email|email [^\s@]+@[^\s@]+|realm\s*links?|realm\s*intelligence)\b/i.test(
+        const needsTools = Boolean(promptStr) && /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of|belize|san pedro|ambergris|sargassum|power outage|power fluctuation|check (?:my )?emails?|important emails?|inbox|unread emails?|email subjects?|send (?:an )?email|email [^\s@]+@[^\s@]+|realm\s*links?|realm\s*intelligence|webnn|transformers)\b/i.test(
           promptStr
         );
         if (needsTools) {
@@ -4490,7 +4792,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 
       if (msg.op === "roster") {
-        const nanoStatus = await checkChromeNanoAvailable();
+        const [nanoStatus, cachedModels] = await Promise.all([
+          checkChromeNanoAvailable(),
+          detectCachedWebLLMModels().catch(() => []),
+        ]);
         const activeHigherKey = hostState.modelKey || lastProgressModelKey || null;
         const activeHigherEntry = activeHigherKey ? HIGHER_MODELS[activeHigherKey] : null;
         const extensionNanos = Object.entries(NANO_PROFILE_CONFIGS)
@@ -4528,7 +4833,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             role: activeHigherEntry ? activeHigherEntry.role : null,
             stage: lastProgressStage,
             webllmCatalogCount: Object.keys(HIGHER_MODELS).length,
+            cachedModels,
+            cachedCount: cachedModels.length,
           },
+          transformers: getTransformersStatus(),
+          offscreenMellowtel: { ...offscreenMellowtelState },
           isolatedAgents: [
             {
               id: "external-web-chat",

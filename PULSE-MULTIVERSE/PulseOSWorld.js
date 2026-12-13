@@ -2,7 +2,12 @@
 // ============================================================================
 // ⭐ SERVICE WORKER BOOT — UPGRADED WITH TIMING + SIGNATURE
 // ============================================================================
-if (typeof navigator !== "undefined" && navigator.serviceWorker) {
+if (
+  typeof navigator !== "undefined" &&
+  navigator.serviceWorker &&
+  typeof location !== "undefined" &&
+  location.protocol !== "chrome-extension:"
+) {
   const swStart = performance.now();
 
   navigator.serviceWorker
@@ -196,8 +201,76 @@ async function pulseRealmGetBelizeFindings(refresh = false) {
   return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
 }
 
+async function pulseRealmGetBelizePower(zone = "", hours = 24) {
+  const params = new URLSearchParams({ action: "power", hours: String(hours || 24) });
+  if (zone) params.set("zone", String(zone));
+  const res = await fetch(`${PULSE_API_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`);
+  return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+}
+
+async function pulseRealmSendSMS(argsOrPhone, messageArg, extraOpts = {}) {
+  const opts =
+    argsOrPhone && typeof argsOrPhone === "object" && !Array.isArray(argsOrPhone)
+      ? { ...argsOrPhone }
+      : { to: argsOrPhone, message: messageArg, ...extraOpts };
+
+  const identity =
+    PulseRealm.MyPulseIdentity ||
+    PulseRealm.PulseIdentity ||
+    PulseRealm.identity ||
+    {};
+
+  const to = String(opts.to || opts.phone || opts.phoneNumber || identity.phone || "").trim();
+  const message = String(opts.message || opts.body || opts.text || "").trim();
+  if (!to) {
+    return { ok: false, success: false, error: "Valid recipient phone number ('to') is required." };
+  }
+  if (!message) {
+    return { ok: false, success: false, error: "SMS message text cannot be empty." };
+  }
+
+  const endpoint = opts.endpoint || `${PULSE_API_BASE}/PULSE-SERVER-SMS`;
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      to,
+      phone: to,
+      message,
+      body: message,
+      fromName: opts.fromName || identity.name || "PulseWorld OS",
+      localId: opts.localId || identity.id || identity.localId || undefined,
+      stripeID: opts.stripeID || identity.stripeID || identity.tokenID || PulseRealm.PulseBankID || undefined
+    })
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+  return { ...data, ok: Boolean(res.ok && data?.ok !== false), status: res.status };
+}
+
+async function pulseRealmCheckInboxSubjects(opts = {}) {
+  const identity =
+    PulseRealm.MyPulseIdentity ||
+    PulseRealm.PulseIdentity ||
+    PulseRealm.identity ||
+    {};
+  const params = new URLSearchParams({ action: "inbox" });
+  const localId = opts.localId || identity.id || identity.localId || "";
+  const stripeID = opts.stripeID || identity.stripeID || identity.tokenID || PulseRealm.PulseBankID || "";
+  const alias = opts.alias || identity.aliasEmail || identity.aliasHandle || identity.name || "";
+  if (localId) params.set("localId", String(localId));
+  if (stripeID) params.set("stripeID", String(stripeID));
+  if (alias) params.set("alias", String(alias));
+  if (opts.markRead) params.set("markRead", "1");
+  const res = await fetch(`${PULSE_API_BASE}/PULSE-SERVER-EMAIL?${params.toString()}`);
+  return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+}
+
 PulseRealm.SendEmail = pulseRealmSendEmail;
 PulseRealm.sendEmail = pulseRealmSendEmail;
+PulseRealm.SendSMS = pulseRealmSendSMS;
+PulseRealm.sendSMS = pulseRealmSendSMS;
+PulseRealm.CheckInboxSubjects = pulseRealmCheckInboxSubjects;
+PulseRealm.checkInboxSubjects = pulseRealmCheckInboxSubjects;
 if (typeof PulseRealm.SendAdminAlertEmail !== "function") {
   PulseRealm.SendAdminAlertEmail = (templateId, payload = {}) =>
     pulseRealmSendEmail({ ...payload, templateId, mode: "admin" });
@@ -206,17 +279,22 @@ PulseRealm.QueryBelizeMemory = pulseRealmQueryLongTermMemory;
 PulseRealm.QueryLongTermMemory = pulseRealmQueryLongTermMemory;
 PulseRealm.SaveLongTermMemory = pulseRealmSaveLongTermMemory;
 PulseRealm.GetBelizeFindings = pulseRealmGetBelizeFindings;
-PulseRealm.__binaryOSVersion = "v30.1-IMMORTAL-OPT3";
+PulseRealm.GetBelizePower = pulseRealmGetBelizePower;
+PulseRealm.__binaryOSVersion = "v30.2-IMMORTAL-OPTB";
 PulseRealm.__binaryOSBuiltAt = typeof __PULSE_BUILD_TS__ !== "undefined" ? __PULSE_BUILD_TS__ : new Date().toISOString();
 
 export const World = {
   name:      "Pulse World OS",
-  version:   "v30.1-IMMORTAL-OPT3",
+  version:   "v30.2-IMMORTAL-OPTB",
   realm:     PulseRealm,
   signature: "PulseMultiverse-OS-Core-v3",
   builtAt:   PulseRealm.__binaryOSBuiltAt,
   ts:        Date.now(),
   SendEmail: pulseRealmSendEmail,
+  SendSMS:   pulseRealmSendSMS,
+  CheckInboxSubjects: pulseRealmCheckInboxSubjects,
+  GetBelizeFindings: pulseRealmGetBelizeFindings,
+  GetBelizePower: pulseRealmGetBelizePower,
   log:       (...args) => (PulseRealm.PulseLog   ?? console.log)(...args),
   warn:      (...args) => (PulseRealm.PulseWarn  ?? console.warn)(...args),
   error:     (...args) => (PulseRealm.PulseError ?? console.error)(...args),

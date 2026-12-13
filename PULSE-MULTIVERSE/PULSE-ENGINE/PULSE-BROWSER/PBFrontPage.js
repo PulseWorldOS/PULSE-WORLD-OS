@@ -21,7 +21,7 @@ let PulseMellowBalance = 0;
 let PulseSnapIndex = 0;
 let StreamModular = true;
 let SendHistory = null;
-let BubbleSize = "0.62rem";
+let BubbleSize = "0.82rem";
 let MinimizeStream = false;
 let aiswSize = 0;
 let aisw2Size = 0;
@@ -112,6 +112,11 @@ function syncFrontTabPulseRealm(extra = {}) {
     if (typeof PulseRealm.SendEmail !== "function") {
       PulseRealm.SendEmail = frontTabPulseRealmSendEmail;
       PulseRealm.sendEmail = frontTabPulseRealmSendEmail;
+      PulseRealm.SendSMS = frontTabPulseRealmSendSMS;
+      PulseRealm.sendSMS = frontTabPulseRealmSendSMS;
+      PulseRealm.CheckInboxSubjects = frontTabCheckInboxSubjects;
+      PulseRealm.checkInboxSubjects = frontTabCheckInboxSubjects;
+      PulseRealm.FetchGravityAds = frontTabFetchGravityAds;
       PulseRealm.PulseWorldSendAlertEmail = (templateId, payload = {}) =>
         frontTabPulseRealmSendEmail({ ...payload, templateId, mode: "admin" });
       PulseRealm.SendAdminAlertEmail = PulseRealm.PulseWorldSendAlertEmail;
@@ -131,6 +136,24 @@ function syncFrontTabPulseRealm(extra = {}) {
       PulseRealm.PulseName = MyPulseIdentity.name || PulseRealm.PulseName || null;
       PulseRealm.PulseEmail = MyPulseIdentity.email || PulseRealm.PulseEmail || null;
       PulseRealm.PulseBankID = MyPulseIdentity.tokenID || MyPulseIdentity.stripeID || PulseRealm.PulseBankID || null;
+      try {
+        const backupObj = {
+          localId: MyPulseIdentity.id || MyPulseIdentity.localId || "",
+          name: MyPulseIdentity.name || "",
+          aliasHandle: MyPulseIdentity.aliasHandle || "",
+          aliasEmail: MyPulseIdentity.aliasEmail || "",
+          emailDomain: MyPulseIdentity.emailDomain || "pulseworld.net",
+          stripeID: MyPulseIdentity.tokenID || MyPulseIdentity.stripeID || PulseRealm.PulseBankID || "",
+          recoveryToken: MyPulseIdentity.recoveryToken || PulseRealm.PulseIdentityBackup?.recoveryToken || "",
+          savedAt: new Date().toISOString()
+        };
+        if (backupObj.localId || backupObj.stripeID || backupObj.recoveryToken) {
+          PulseRealm.PulseIdentityBackup = backupObj;
+          if (typeof chrome !== "undefined" && chrome.storage?.local) {
+            chrome.storage.local.set({ PulseIdentityBackup: backupObj }, () => { void chrome.runtime.lastError; });
+          }
+        }
+      } catch (_) {}
     }
     if (typeof MyPulseBusiness !== "undefined" && MyPulseBusiness) {
       PulseRealm.MyPulseBusiness = MyPulseBusiness;
@@ -215,6 +238,14 @@ function renderPulseEmailConfirmationCard(draft, targetContainer) {
     if (result && result.ok) {
       statusEl.style.color = "#5dff9e";
       statusEl.textContent = `✅ Sent from ${result.from || fromPreview} to ${(result.to || [draft.to]).join(", ")} (Reply-To: ${result.replyTo || result.from || "alias"})`;
+      if (typeof pushSharedAIContext === "function") {
+        pushSharedAIContext({
+          source: "email",
+          modelLabel: "PulseRealm.SendEmail",
+          userText: `Send email to ${draft.to}: ${draft.subject}`,
+          assistantText: `Email sent successfully from ${result.from || fromPreview} to ${(result.to || [draft.to]).join(", ")} (Subject: "${draft.subject}", MessageId: ${result.messageId || "ok"}).`,
+        });
+      }
     } else {
       statusEl.style.color = "#ff7b7b";
       statusEl.textContent = `❌ Send failed: ${result?.error || "Unknown error"}`;
@@ -1287,6 +1318,59 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
         textInput.placeholder =
           "Ask a question (e.g. 'read this receipt'), click 🔍 Zoom / Crop, or pick a mode above...";
       }
+
+      // Auto-select & auto-activate cached Vision AI immediately on image import (no manual Load button prompt!)
+      (async () => {
+        try {
+          const cachedRes = await new Promise((resolve) => {
+            if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) {
+              resolve({ ok: false, cachedModels: [] });
+              return;
+            }
+            chrome.runtime.sendMessage({ type: "PB_HIGHER_CACHED_MODELS" }, (res) => {
+              if (chrome.runtime.lastError) resolve({ ok: false, cachedModels: [] });
+              else resolve(res || { ok: false, cachedModels: [] });
+            });
+          });
+          const cachedList = Array.isArray(cachedRes?.cachedModels) ? cachedRes.cachedModels : [];
+          const cachedVision = cachedList.find((m) => m.vision || /vision/i.test(m.key || ""));
+          const preferredVisionKey = cachedVision?.key || "phi-3.5-vision";
+
+          const selectEl = document.getElementById("higherModelSelect");
+          if (selectEl && Array.from(selectEl.options).some((o) => o.value === preferredVisionKey)) {
+            selectEl.value = preferredVisionKey;
+          }
+
+          if (cachedVision && metaEl) {
+            const badge = document.createElement("span");
+            badge.className = "pw-vision-auto-badge";
+            badge.style.cssText =
+              "margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font-size:10px;font-weight:600;";
+            badge.textContent = `⚡ Auto-Selected Cached Vision (${cachedVision.label || preferredVisionKey})`;
+            metaEl.appendChild(badge);
+
+            const activeKey = higherLastStatus?.modelKey || "";
+            if (!higherAIEnabled && typeof enableHigherAI === "function") {
+              enableHigherAI(preferredVisionKey).catch(() => {});
+            } else if (higherAIEnabled && !/vision/i.test(activeKey) && typeof switchHigherModel === "function") {
+              switchHigherModel(preferredVisionKey).catch(() => {});
+            }
+          }
+
+          // Run instant local WebNN / Canvas Vision pre-analysis in the background
+          if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage && pendingVisionDataUrl) {
+            chrome.runtime.sendMessage(
+              { type: "PB_HIGHER_ANALYZE_IMAGE_WEBNN", imageDataUrl: pendingVisionDataUrl },
+              (vRes) => {
+                if (!chrome.runtime.lastError && vRes?.ok) {
+                  pendingVisionMeta.webnnSummary = vRes.summary;
+                  pendingVisionMeta.inferredCategory = vRes.inferredCategory;
+                }
+              }
+            );
+          }
+        } catch (_) {}
+      })();
     } catch (err) {
       console.warn("Vision image load failed:", err);
     }
@@ -3023,34 +3107,226 @@ PulseRealm.pullIdentityByStripeId = async function(stripeID) {
   return res.json();
 };
 
-PulseRealm.CheckForHigherUpMessages = async function(stripeID) {
-  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-pulse-mode": "stripeLookup" },
-    body: JSON.stringify({ action: "getHigherMessage", stripeID, HostResponse })
-  });
-
-  if (!res.ok) return null;
-
-  const data = await res.json();
-  return data?.HigherMessage ?? null;
-};
-
-
-PulseRealm.sendPulseSMS = async function(payload = {}) {
-  const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SMS", {
+async function frontTabPulseRealmSendSMS(argsOrPhone, messageArg, extraOpts = {}) {
+  const opts =
+    argsOrPhone && typeof argsOrPhone === "object"
+      ? { ...argsOrPhone }
+      : { to: argsOrPhone, message: messageArg, ...extraOpts };
+  const identity = MyPulseIdentity || PulseRealm.PulseIdentity || {};
+  const to = String(opts.to || opts.phone || identity.phone || "").trim();
+  const body = String(opts.body || opts.message || opts.text || "").trim();
+  if (!to || !body) {
+    return { ok: false, error: "Phone number ('to') and message body are required for SMS." };
+  }
+  const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-SMS`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "sms" },
     body: JSON.stringify({
-      to: payload.to || payload.phone || PulseRealm.PulseIdentity?.phone || "",
-      body: payload.body || payload.message || "",
-      kind: payload.kind || "pulse_alert",
-      stripeID: payload.stripeID || PulseRealm.PulseBankID || null,
-      localId: payload.localId || PulseRealm.PulseIdentity?.id || null
+      to,
+      phone: to,
+      body,
+      message: body,
+      kind: opts.kind || "pulse_alert",
+      stripeID: opts.stripeID || PulseRealm.PulseBankID || identity.tokenID || identity.stripeID || null,
+      localId: opts.localId || identity.id || identity.localId || null
     })
   });
-  return res.json();
+  return await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+}
+
+async function frontTabCheckInboxSubjects(opts = {}) {
+  const identity = MyPulseIdentity || PulseRealm.PulseIdentity || {};
+  const params = new URLSearchParams({ action: "inbox" });
+  const localId = opts.localId || identity.id || identity.localId || PulseRealm.PulseIdentityBackup?.localId || "";
+  const stripeID = opts.stripeID || PulseRealm.PulseBankID || identity.tokenID || identity.stripeID || PulseRealm.PulseIdentityBackup?.stripeID || "";
+  const alias = opts.alias || identity.aliasEmail || identity.aliasHandle || identity.name || "";
+  if (localId) params.set("localId", String(localId));
+  if (stripeID) params.set("stripeID", String(stripeID));
+  if (alias) params.set("alias", String(alias));
+  if (opts.markRead) params.set("markRead", "1");
+
+  const [pulseInbox, localWebmail] = await Promise.all([
+    fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-EMAIL?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : { ok: false, inboxSubjects: [], sentSubjects: [] }))
+      .catch(() => ({ ok: false, inboxSubjects: [], sentSubjects: [] })),
+    new Promise((resolve) => {
+      if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) {
+        resolve({ ok: false, subjects: [] });
+        return;
+      }
+      chrome.runtime.sendMessage({ type: "PB_WEBMAIL_SUBJECTS_GET" }, (res) => {
+        if (chrome.runtime.lastError) resolve({ ok: false, subjects: [] });
+        else resolve(res || { ok: false, subjects: [] });
+      });
+    }),
+  ]);
+
+  const pulseSubjects = Array.isArray(pulseInbox?.inboxSubjects) ? pulseInbox.inboxSubjects : [];
+  const webmailSubjects = Array.isArray(localWebmail?.subjects) ? localWebmail.subjects : [];
+  const sentSubjects = Array.isArray(pulseInbox?.sentSubjects) ? pulseInbox.sentSubjects : [];
+  const importantSubjects = [
+    ...pulseSubjects.filter((s) => s && s.important),
+    ...webmailSubjects.filter((s) => s && s.important),
+  ];
+
+  return {
+    ok: true,
+    aliasEmail: pulseInbox?.aliasEmail || null,
+    inboxSubjects: pulseSubjects,
+    webmailSubjects,
+    sentSubjects,
+    unreadCount: Number(pulseInbox?.unreadCount || 0),
+    importantCount: importantSubjects.length,
+    importantSubjects,
+    summary: pulseInbox?.summary || `Checked ${pulseSubjects.length} PulseWorld & ${webmailSubjects.length} open webmail subjects (${importantSubjects.length} important).`,
+  };
+}
+
+let __pwLastGravityAdAt = 0;
+async function frontTabFetchGravityAds({ userMessage = "", assistantMessage = "", placement = "below_response" } = {}) {
+  const identity = MyPulseIdentity || PulseRealm.PulseIdentity || {};
+  const messages = [];
+  if (userMessage) messages.push({ role: "user", content: String(userMessage).slice(0, 600) });
+  if (assistantMessage) messages.push({ role: "assistant", content: String(assistantMessage).slice(0, 600) });
+  if (!messages.length) return { ok: true, ads: [] };
+
+  try {
+    const res = await fetch(`${PULSE_FRONT_API_BASE}/PULSE-SERVER-GRAVITY`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages,
+        placement,
+        userId: identity.id || identity.localId || PulseRealm.PulseBankID || undefined,
+        sessionId: "pb-console-" + (identity.id || "guest"),
+        url: "https://www.pulseworld.net",
+      }),
+    });
+    if (!res.ok) return { ok: true, ads: [] };
+    return await res.json().catch(() => ({ ok: true, ads: [] }));
+  } catch (_) {
+    return { ok: true, ads: [] };
+  }
+}
+
+function renderGravityAdCard(container, ad) {
+  if (!container || !ad || (!ad.title && !ad.adText)) return null;
+  const esc = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  const clickHref = ad.clickUrl || ad.url || "#";
+  const card = document.createElement("div");
+  card.className = "pw-gravity-ad-card";
+  card.innerHTML = `
+    <div class="pw-gravity-ad-head">
+      <span class="pw-gravity-ad-badge">Sponsored · Gravity AI</span>
+      <span class="pw-gravity-ad-brand">${esc(ad.brandName || "Partner")}</span>
+    </div>
+    <div class="pw-gravity-ad-title">${esc(ad.title || ad.brandName || "Recommended")}</div>
+    <div class="pw-gravity-ad-body">${esc(ad.adText || "")}</div>
+    ${clickHref && clickHref !== "#" ? `<a class="pw-gravity-ad-cta" href="${esc(clickHref)}" target="_blank" rel="noopener noreferrer sponsored">${esc(ad.cta || "Learn more")} ↗</a>` : ""}
+  `;
+  container.appendChild(card);
+  container.scrollTop = container.scrollHeight;
+  if (ad.impUrl) {
+    fetch(ad.impUrl, { mode: "no-cors" }).catch(() => {});
+  }
+  return card;
+}
+
+function scheduleNonBlockingGravityAd(container, { userMessage = "", assistantMessage = "" } = {}) {
+  if (!container) return;
+  const now = Date.now();
+  if (now - __pwLastGravityAdAt < 20000) return; // gentle rate limit so chat stays clean
+  if (!assistantMessage || String(assistantMessage).trim().length < 40) return;
+  __pwLastGravityAdAt = now;
+  frontTabFetchGravityAds({ userMessage, assistantMessage })
+    .then((data) => {
+      if (data?.ok && Array.isArray(data.ads) && data.ads.length > 0) {
+        renderGravityAdCard(container, data.ads[0]);
+      }
+    })
+    .catch(() => {});
+}
+
+async function renderEmailSubjectTriage(targetContainer, { announceIfEmpty = true } = {}) {
+  const res = await frontTabCheckInboxSubjects();
+  const lines = [];
+  if (res.importantCount > 0) {
+    lines.push(`🚨 **${res.importantCount} Important Email Subject(s) Detected:**`);
+    for (const s of res.importantSubjects.slice(0, 6)) {
+      lines.push(`- **[IMPORTANT]** ${s.subject} *(from ${s.fromName || s.from || "Unknown"}${s.provider ? ` · ${s.provider}` : ""})*`);
+    }
+  }
+  if (res.inboxSubjects.length > 0) {
+    lines.push(`\n📬 **PulseWorld Alias Inbox (${res.aliasEmail || "Your Alias"}):**`);
+    for (const s of res.inboxSubjects.slice(0, 6)) {
+      lines.push(`- ${s.important ? "🔴 " : "📩 "}**${s.subject}** — ${s.fromName || s.from || "Sender"}`);
+    }
+  }
+  if (res.webmailSubjects.length > 0) {
+    lines.push(`\n🌐 **Open Webmail Tab Subjects (${res.webmailSubjects.length} visible):**`);
+    for (const s of res.webmailSubjects.slice(0, 6)) {
+      lines.push(`- ${s.important ? "🔴 " : "✉️ "}**${s.subject}** — ${s.from || s.provider || "Webmail"}`);
+    }
+  }
+  if (res.sentSubjects.length > 0) {
+    lines.push(`\n📤 **Recent Sent Emails (${res.sentSubjects.length}):**`);
+    for (const s of res.sentSubjects.slice(0, 4)) {
+      lines.push(`- To \`${(s.to || []).join(", ")}\`: **${s.subject}**`);
+    }
+  }
+  if (!lines.length && !announceIfEmpty) return res;
+  const md = lines.length
+    ? lines.join("\n")
+    : `📭 No recent PulseWorld alias emails or open webmail subjects found yet.\n\n- **PulseWorld Alias:** Replies to \`${res.aliasEmail || "your-alias@pulseworld.me"}\` automatically appear here (subject-only for privacy).\n- **Personal Email (Gmail / Outlook / Yahoo):** Keep your inbox tab open in Chrome and Master AI reads visible subject lines locally without storing passwords or reading private message bodies.`;
+
+  if (targetContainer) {
+    if (targetContainer.id === "consoleOvermindCognition" && typeof appendHigherMessage === "function") {
+      appendHigherMessage(targetContainer, "📬 Email Subject Reader", md, { persist: false });
+    } else if (typeof appendCompanionMessage === "function") {
+      appendCompanionMessage(targetContainer, "📬 Email Subject Reader", md, { persist: false });
+    }
+  }
+  return { ...res, formatted: md };
+}
+
+PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
+  const sid = stripeID || PulseRealm.PulseBankID || MyPulseIdentity?.tokenID || MyPulseIdentity?.stripeID || "";
+  const lid = opts.localId || MyPulseIdentity?.id || PulseRealm.PulseIdentity?.id || PulseRealm.PulseIdentityBackup?.localId || "";
+  if (!sid && !lid) return null;
+  try {
+    const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-pulse-mode": "higherMessage" },
+      body: JSON.stringify({
+        action: "getHigherMessage",
+        stripeID: sid || undefined,
+        localId: lid || undefined,
+        HostResponse: opts.HostResponse !== undefined ? opts.HostResponse : HostResponse,
+        completedCommandId: opts.completedCommandId || undefined,
+      })
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (Array.isArray(data?.commandHistory)) {
+      PulseRealm.HigherCommandHistory = data.commandHistory;
+    }
+    if (opts.returnMeta) return data;
+    return data?.HigherMessage ?? null;
+  } catch (_) {
+    return null;
+  }
 };
+
+PulseRealm.sendPulseSMS = frontTabPulseRealmSendSMS;
+PulseRealm.SendSMS = frontTabPulseRealmSendSMS;
+PulseRealm.sendSMS = frontTabPulseRealmSendSMS;
+PulseRealm.CheckInboxSubjects = frontTabCheckInboxSubjects;
+PulseRealm.FetchGravityAds = frontTabFetchGravityAds;
 
 async function runLocalAI() {
   if (RunningAI) return; // already running
@@ -3724,17 +4000,13 @@ function appendHigherMessage(area, role, text, opts = {}) {
   if (!area) return;
   const target = area.id === "consoleOvermindCognition" ? ensureHigherConsoleContainers().history : area;
   if (!target) return;
+  const isUser = role === "user";
   const bubble = document.createElement("div");
-  bubble.className = "higherBubble";
-  bubble.id = "higherBubble";  
-  bubble.style.lineHeight = "1.4";
-  bubble.style.textAlign = "left";
-  bubble.style.wordBreak = "normal";
-  bubble.style.overflowWrap = "break-word";
-  bubble.style.margin = "3px 0";
-  bubble.style.color = "#f9f9f9";
-  const showTime = `[${new Date().toLocaleString()}]`;
-  bubble.innerHTML = (role === "user" ? `<br><font color="gold">You: ${showTime}</font> ` : `<font color="#0FF">${escapeHTML(role)}: ${showTime}</font> `) + renderAIMarkdown(text, opts) + `<br>`;
+  bubble.className = `higherBubble pw-chat-msg ${isUser ? "pw-chat-user" : "pw-chat-ai"}`;
+  bubble.style.fontSize = BubbleSize;
+  const showTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const roleLabel = isUser ? "You" : escapeHTML(role);
+  bubble.innerHTML = `<div class="pw-chat-meta"><span class="pw-chat-role">${roleLabel}</span><span class="pw-chat-time">${showTime}</span></div><div class="pw-chat-body">${renderAIMarkdown(text, opts)}</div>`;
   // Only persist real conversation turns — never save boot greetings or status banners
   if (opts.persist !== false) {
     PulseCogMemoryAIBuffer.push(bubble.outerHTML);
@@ -3745,6 +4017,10 @@ function appendHigherMessage(area, role, text, opts = {}) {
   }
   target.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
+  if (!isUser && opts.persist !== false && opts.skipGravity !== true) {
+    const lastUser = window.__pwLastUserPromptText || "";
+    scheduleNonBlockingGravityAd(target, { userMessage: lastUser, assistantMessage: String(text || "") });
+  }
 }
 
 function stopHigherThinkingWatch() {
@@ -5666,18 +5942,28 @@ document.addEventListener("click", (e) => {
 });
 
 async function appendCompanionMessage(area, role, text, opts = {}) {
+  if (!area) return;
+  const isUser = role === "user";
   const bubble = document.createElement("div");
-  const bubblebr = document.createElement("div");
+  bubble.className = `higherBubble pw-chat-msg ${isUser ? "pw-chat-user" : "pw-chat-ai"}`;
   bubble.style.fontSize = BubbleSize;
-  bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
-  const showTime = `[${new Date().toLocaleString()}]`;
-  bubblebr.innerHTML = `<br>`;
-  bubble.innerHTML = (role === "user" ? `<font color="gold">You: ${showTime}</font> ` : `<font color="#0FF">🧠 AI Prime: ${showTime}</font> `) + text + `<br><br>`;
+  const showTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const roleLabel = isUser ? "You" : (role && role !== "🧠 AI Overmind" ? escapeHTML(role) : "🧠 AI Prime");
+  const rawStr = String(text ?? "");
+  const alreadyHtml = opts.isHtml === true || /<(?:div|table|details|span\s+style|pre\s+class="pw-code-block")/i.test(rawStr);
+  const renderedBody = alreadyHtml
+    ? rawStr
+    : (typeof renderAIMarkdown === "function" ? renderAIMarkdown(rawStr, opts) : escapeHTML(rawStr));
+  bubble.innerHTML = `<div class="pw-chat-meta"><span class="pw-chat-role">${roleLabel}</span><span class="pw-chat-time">${showTime}</span></div><div class="pw-chat-body">${renderedBody}</div>`;
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
+  if (!isUser && opts.persist !== false && opts.skipGravity !== true) {
+    const lastUser = window.__pwLastUserPromptText || "";
+    scheduleNonBlockingGravityAd(area, { userMessage: lastUser, assistantMessage: rawStr });
+  }
   // Do NOT save auto-greetings — only persist once user actually chats!
   if (opts.persist === false) return;
-  PulsePalMemoryAIBuffer.push(bubble.innerHTML);
+  PulsePalMemoryAIBuffer.push(bubble.outerHTML);
   if (PulsePalMemoryAIBuffer.length > 100) {
     PulsePalMemoryAIBuffer = PulsePalMemoryAIBuffer.slice(-100);
   }
@@ -5836,13 +6122,52 @@ if (CompanionConsoleSend) {
     }
 
     let order = text;
+    window.__pwLastUserPromptText = originalText || text;
     // Strict domain/URL matcher — requires http(s):// or a genuine TLD (never matches "2.59 GB" or filenames!)
     const strictUrlRegex = /(?:https?:\/\/[^\s]+|\b(?:www\.)?[a-zA-Z0-9-]+\.(?:com|net|org|bz|io|me|biz|ai|dev|app|co|gov|edu|tv|tech|money|info|us|uk|ca)(?:\/[^\s,!?]*)?)/i;
     const match = text.match(strictUrlRegex);
     const isBunkerScanIntent = /\bbunker\s*scan\b/i.test(text);
     const emailMatch = text.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+    const isInboxCheckIntent = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?|email\s+subjects?)\b/i.test(text);
+    const smsMatch = text.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
 
     CompanionConsoleInput.value = "";
+
+    // 0b. Master AI Email Subject Reader (PulseWorld alias inbox + local open Gmail/Outlook/Yahoo subjects!)
+    if (isInboxCheckIntent && !emailMatch) {
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      await renderEmailSubjectTriage(activeContainer, { announceIfEmpty: true });
+      return;
+    }
+
+    // 0c. Direct SMS dispatch via PulseRealm.SendSMS works on BOTH consoles!
+    if (smsMatch) {
+      const toPhone = smsMatch[1].replace(/[^\d+]/g, "");
+      const smsText = (smsMatch[2] || "").replace(/^(?:saying|message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!";
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order);
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+      }
+      const smsRes = await PulseRealm.SendSMS({ to: toPhone, message: smsText });
+      const replyMsg = smsRes?.ok
+        ? `✅ **SMS Sent** to \`${toPhone}\`: "${smsText}"`
+        : `⚠️ **SMS Failed** (${toPhone}): ${smsRes?.error || "Check Twilio config in Netlify env."}`;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "📱 PulseRealm.SendSMS", replyMsg, { persist: false });
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "📱 PulseRealm.SendSMS", replyMsg, { persist: false });
+      }
+      return;
+    }
 
     // 0. Zero-Cost-First Escalation: If user replies "yes" / "more detail" to our pending Tavily offer, run Tavily deep research now!
     const isTavilyYesReply =
@@ -7400,29 +7725,34 @@ let socketsRunOnce = false;
         });
 
         isPanelFullscreen = true;
+        earnerhelperpanel.classList.add("pw-console-fullscreen");
+        const innerPanel = document.getElementById("earner-inner-helper-panel");
+        if (innerPanel) innerPanel.classList.add("pw-console-fullscreen");
         escapeMe(earnerhelperpanel);
       } else {
         // 3. Restore original state
         Object.assign(earnerhelperpanel.style, savedPanelRect);
         isPanelFullscreen = false;
+        earnerhelperpanel.classList.remove("pw-console-fullscreen");
+        const innerPanel = document.getElementById("earner-inner-helper-panel");
+        if (innerPanel) innerPanel.classList.remove("pw-console-fullscreen");
       }
-      const targetSize = isPanelFullscreen ? "1rem" : "0.62rem";
+      const targetSize = isPanelFullscreen ? "0.94rem" : "0.82rem";
+      BubbleSize = targetSize;
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
       CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
       higherChatHistory = document.getElementById("higherChatHistory");
-      // 1. Update all existing bubbles inside the area container
-      consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
-        existingBubble.style.fontSize = targetSize;
+      // Uniformly scale every chat message bubble across BOTH consoles so text is never half-small / half-big!
+      [consoleOvermindCognition, higherChatHistory, CompanionDetailsMessage].forEach((container) => {
+        if (!container) return;
+        container.style.fontSize = targetSize;
+        container.querySelectorAll(".higherBubble, .pw-chat-msg").forEach((existingBubble) => {
+          existingBubble.style.fontSize = targetSize;
+        });
       });
-      higherChatHistory.querySelectorAll(".higherBubble").forEach((existingBubble) => {
-        existingBubble.style.fontSize = targetSize;
-      });
-      CompanionDetailsMessage.querySelectorAll(".higherBubble").forEach((existingBubble) => {
-        existingBubble.style.fontSize = targetSize;
-      });
-      HigherStatusPanel.style.fontSize = targetSize;
-      aiHigherStartup.style.fontSize = targetSize;
-      aiStartup.style.fontSize = targetSize;
+      if (HigherStatusPanel) HigherStatusPanel.style.fontSize = isPanelFullscreen ? "0.84rem" : "0.76rem";
+      if (aiHigherStartup) aiHigherStartup.style.fontSize = isPanelFullscreen ? "0.88rem" : "0.78rem";
+      if (aiStartup) aiStartup.style.fontSize = isPanelFullscreen ? "0.88rem" : "0.78rem";
     };
 
     
@@ -9255,55 +9585,117 @@ setInterval(async () => {
   loadOrders();
   await pbRenderCacheList2();
   runonceNow = false;
-  HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-  if (HostMessages && HostMessages !== lastHigherMessage) {
-    const originalText = HostMessages; // keeps capitals (code!) for the Higher AI
-    const text = HostMessages;
-    let order = text;
-    const emailMatch = HostMessages.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
-    // 2. Natural-language email dispatch via PulseRealm.SendEmail works on BOTH consoles (with 1-click confirm card!)
-    if (emailMatch && !EarnDetailsHidden) {
-      if (HostMessages === lastHigherMessage) return;
+  // Persistent Website <-> New Tab Remote Command Bridge (with Command History Dedupe!)
+  if (!window.__pwInFlightHigherCmds) window.__pwInFlightHigherCmds = new Set();
+  const higherData = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID, { returnMeta: true });
+  HostMessages = higherData?.HigherMessage || null;
+  const incomingCmdId = higherData?.commandId || (HostMessages ? `msg_${String(HostMessages).trim().slice(0, 60)}` : null);
+
+  if (HostMessages && incomingCmdId && !window.__pwInFlightHigherCmds.has(incomingCmdId)) {
+    // Check persistent completed command history so refreshing New Tab NEVER repeats finished commands!
+    let completedIds = [];
+    try {
+      const savedHist = await chrome.storage.local.get(["pbCompletedHigherCommands"]);
+      if (Array.isArray(savedHist?.pbCompletedHigherCommands)) completedIds = savedHist.pbCompletedHigherCommands;
+    } catch (_) {}
+
+    if (!completedIds.includes(incomingCmdId) && HostMessages !== lastHigherMessage) {
+      window.__pwInFlightHigherCmds.add(incomingCmdId);
       lastHigherMessage = HostMessages;
-      const toAddr = emailMatch[1].trim();
-      const rest = (emailMatch[2] || "").trim();
-      const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
-      const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
-      const body = subjMatch && subjMatch[2]
-        ? subjMatch[2].trim()
-        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
-      const higherArea = document.getElementById("consoleOvermindCognition");
-      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
-      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
-        appendHigherMessage(higherArea, "user", originalText || order);
-      } else {
-        appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      }
-      await PulseRealm.SendEmail({
-        to: toAddr,
-        subject,
-        text: body,
-        requireConfirmation: true,
-        targetContainer: activeContainer
-      });
-      let pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
-      setTimeout(() => {
-        if (!runonceNow) {
-          pwemailoutbutton = document.querySelector(".pw-email-confirm-btn");
-          pwemailoutbutton.click();
-          runonceNow = true;
+      const originalText = String(HostMessages).trim();
+      const activeContainer =
+        HigherAuthorityShown && document.getElementById("consoleOvermindCognition")
+          ? document.getElementById("consoleOvermindCognition")
+          : CompanionDetailsMessage;
+
+      try {
+        if (activeContainer) {
+          if (activeContainer.id === "consoleOvermindCognition" && typeof appendHigherMessage === "function") {
+            appendHigherMessage(activeContainer, "user", `📡 [Remote Web Command] ${originalText}`);
+          } else {
+            appendCompanionMessage(activeContainer, "user", `📡 [Remote Web Command] ${originalText}`);
+          }
         }
-      }, 2000);
-      return;
-    }
-    if (!EarnDetailsHidden) {
-      console.log("Host Message: ", HostMessages);
-      appendCompanionMessage(CompanionDetailsMessage, "user", HostMessages, { persist: false });
-      // 3. Fire the wrapped prompt
-      const response = await aiSession.prompt(HostMessages);    
-      console.log("🧠 AI Overmind:", response);
-      HostResponse = response;
-      appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
+
+        let finalReply = "";
+        const emailMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+        const smsMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
+        const inboxCheck = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?)\b/i.test(originalText);
+
+        if (emailMatch) {
+          const toAddr = emailMatch[1].trim();
+          const rest = (emailMatch[2] || "").trim();
+          const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
+          const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
+          const body = subjMatch && subjMatch[2]
+            ? subjMatch[2].trim()
+            : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
+          const emailRes = await PulseRealm.SendEmail({
+            to: toAddr,
+            subject,
+            text: body,
+            requireConfirmation: false,
+            confirmed: true,
+          });
+          finalReply = emailRes?.ok
+            ? `✅ Email sent via PulseRealm.SendEmail from ${emailRes.from || "PulseWorld"} to ${toAddr} (Subject: "${subject}", MessageId: ${emailRes.messageId || "ok"}).`
+            : `❌ Email failed to ${toAddr}: ${emailRes?.error || "Unknown error"}`;
+          if (typeof pushSharedAIContext === "function") {
+            pushSharedAIContext({ source: "remote-command", modelLabel: "PulseRealm.SendEmail", userText: originalText, assistantText: finalReply });
+          }
+        } else if (smsMatch) {
+          const toPhone = smsMatch[1].replace(/[^\d+]/g, "");
+          const smsBody = (smsMatch[2] || "").replace(/^(?:saying|message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!";
+          const smsRes = await PulseRealm.SendSMS({ to: toPhone, message: smsBody });
+          finalReply = smsRes?.ok
+            ? `✅ SMS sent to ${toPhone}: "${smsBody}"`
+            : `❌ SMS failed (${toPhone}): ${smsRes?.error || "Check Twilio settings."}`;
+        } else if (inboxCheck) {
+          const triage = await renderEmailSubjectTriage(null, { announceIfEmpty: true });
+          finalReply = triage?.formatted || triage?.summary || "No new email subjects found.";
+        } else {
+          if (typeof ensureNanoSessionHealthy === "function") {
+            await ensureNanoSessionHealthy().catch(() => {});
+          }
+          if (aiSession && typeof aiSession.prompt === "function") {
+            const bridged = typeof buildNanoPromptWithSharedContext === "function"
+              ? await buildNanoPromptWithSharedContext(originalText)
+              : originalText;
+            finalReply = await aiSession.prompt(bridged);
+          } else if (typeof window.runPulseDeepAgent === "function") {
+            const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
+            finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";
+          } else {
+            finalReply = `Received remote command on Desktop New Tab: "${originalText}" (Enable Gemini Nano or Higher AI for full answers).`;
+          }
+        }
+
+        HostResponse = String(finalReply || "").slice(0, 4000);
+        if (activeContainer) {
+          if (activeContainer.id === "consoleOvermindCognition" && typeof appendHigherMessage === "function") {
+            appendHigherMessage(activeContainer, "🧠 Desktop AI Reply", HostResponse, { persist: false });
+          } else {
+            appendCompanionMessage(activeContainer, "🧠 Desktop AI Reply", HostResponse, { persist: false });
+          }
+        }
+
+        // Persist completed command ID BEFORE posting back so a refresh right after never replays it!
+        const nextCompleted = [incomingCmdId, ...completedIds.filter((id) => id !== incomingCmdId)].slice(0, 50);
+        try {
+          await chrome.storage.local.set({ pbCompletedHigherCommands: nextCompleted });
+        } catch (_) {}
+
+        // Send HigherResponse + completedCommandId back to Supabase so website receives reply and clears queue!
+        await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID, {
+          HostResponse,
+          completedCommandId: incomingCmdId,
+          returnMeta: true,
+        });
+      } catch (remoteErr) {
+        console.warn("⚠️ Remote HigherMessage execution error:", remoteErr);
+      } finally {
+        window.__pwInFlightHigherCmds.delete(incomingCmdId);
+      }
     }
   }
   HostMessages = null;
@@ -13063,6 +13455,9 @@ function CheckBackTab() {
 
     PulseBrowserRealm ??= {};
     let targetRealm = PulseBrowserRealm[realmKey] ??= {};
+    if (PulseRealm.PulseIdentityBackup) {
+      targetRealm.PulseIdentityBackup = PulseRealm.PulseIdentityBackup;
+    }
     PulseFrame = document.getElementById("PulseEarnerFrame");
 
     try {
@@ -13089,6 +13484,9 @@ function CheckBackTab() {
 
     PulseIdentityRealm ??= {};
     targetRealm = PulseIdentityRealm[realmKey] ??= {};
+    if (PulseRealm.PulseIdentityBackup) {
+      targetRealm.PulseIdentityBackup = PulseRealm.PulseIdentityBackup;
+    }
     PulseFrameA = document.getElementById("PulseEarner2Frame");
 
     try {

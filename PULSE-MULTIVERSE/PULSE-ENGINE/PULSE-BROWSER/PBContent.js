@@ -3381,11 +3381,57 @@ async function PulseBrowserDomScan() {
   cacheit(realm);
   chrome.runtime.sendMessage({ type: "PBCONTENT_REALM_CLAIM", realm });
   const authorityRealm = clone.innerHTML.slice(0, 5000);
+  const currentHostLower = String(location.hostname || "").toLowerCase();
+  const isBackgroundEarnerHost = /(?:neurolov\.tech|mellowtel\.com|olostep\.com|mellow\.tel)/i.test(currentHostLower) || /pascoli\.html/i.test(location.href || "");
+  const isEligibleRealmTab = !isInIframe() && !isBackgroundEarnerHost;
+
+  // Lightweight local webmail subject reader (reads ONLY visible subject lines + sender labels on open webmail tabs, $0, 100% local!)
+  let webmailSubjects = null;
+  if (isEligibleRealmTab && /(?:mail\.google\.com|outlook\.(?:live|office|office365)\.com|mail\.yahoo\.com|mail\.proton\.me|pulseworld\.(?:net|me))/i.test(currentHostLower)) {
+    try {
+      const extracted = [];
+      const seenSubj = new Set();
+      const pushSubj = (sender, subject, unread = false) => {
+        const s = String(subject || "").replace(/\s+/g, " ").trim().slice(0, 180);
+        const f = String(sender || "").replace(/\s+/g, " ").trim().slice(0, 90);
+        if (!s || s.length < 3) return;
+        const key = `${f.toLowerCase()}::${s.toLowerCase()}`;
+        if (seenSubj.has(key)) return;
+        seenSubj.add(key);
+        extracted.push({ from: f || "Sender", subject: s, unread: Boolean(unread), provider: currentHostLower, ts: Date.now() });
+      };
+      if (currentHostLower.includes("mail.google.com")) {
+        document.querySelectorAll("tr.zA").forEach((row) => {
+          if (extracted.length >= 15) return;
+          const subj = row.querySelector(".bog, .bqe")?.textContent || "";
+          const sender = row.querySelector(".yX .yP, .yX .zF, [email]")?.textContent || "";
+          const unread = row.classList.contains("zE");
+          pushSubj(sender, subj, unread);
+        });
+      } else if (currentHostLower.includes("outlook.")) {
+        document.querySelectorAll("[role='option'], [data-convid]").forEach((row) => {
+          if (extracted.length >= 15) return;
+          const spans = [...row.querySelectorAll("span")].map((x) => x.textContent?.trim()).filter((t) => t && t.length >= 3);
+          if (spans.length >= 2) pushSubj(spans[0], spans[1], /unread/i.test(row.getAttribute("aria-label") || ""));
+        });
+      } else if (currentHostLower.includes("mail.yahoo.com")) {
+        document.querySelectorAll("[data-test-id='message-list-item']").forEach((row) => {
+          if (extracted.length >= 15) return;
+          const sender = row.querySelector("[data-test-id='senders_list']")?.textContent || "";
+          const subj = row.querySelector("[data-test-id='message-subject']")?.textContent || "";
+          pushSubj(sender, subj, /unread/i.test(row.getAttribute("aria-label") || ""));
+        });
+      }
+      if (extracted.length > 0) webmailSubjects = extracted;
+    } catch (_) {}
+  }
+
   chrome.runtime.sendMessage({
     type: "PBAUTHORITY_REALM",
     realm: authorityRealm,
-    realmSummary,
-    realmIntelligence,
+    ...(isEligibleRealmTab ? { realmSummary, realmIntelligence } : {}),
+    ...(webmailSubjects ? { webmailSubjects } : {}),
+    isBackgroundIframe: !isEligibleRealmTab,
     assumedValue: tabValue,
     sourceOrigin: location.origin,
     ...(MyPulseIdentity ? { MyPulseIdentity } : {}),
