@@ -4093,7 +4093,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.PulseNeurolovPts) {
         PulseNeurolovPts = msg.PulseNeurolovPts;
       }
-      if (msg.PulseNeurolovDiff) {
+      if (msg.PulseNeurolovDiff && msg.PulseNeurolovDiff > 0) {
         PulseNeurolovDiff = msg.PulseNeurolovDiff;
       }
       sendResponse({ ok: true, OvermindOrders, HigherIntellect, HigherIntellectId, HigherIntellectPrompt, requestId, PulseNeurolovNode, PulseNeurolovPts, PulseNeurolovDiff });
@@ -4101,7 +4101,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       HigherIntellectId = null;
       HigherIntellectPrompt = null;
       OvermindOrders = null;
-      PulseNeurolovDiff = 0;
       break;
     }
 
