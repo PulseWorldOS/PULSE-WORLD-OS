@@ -1495,7 +1495,6 @@ setTimeout(async () => {
 }, 500); 
 
 setTimeout(async () => {
-  if (chrome) chrome.runtime.getPlatformInfo();
   await start24HourSoakTest();
 }, 1000); 
 
