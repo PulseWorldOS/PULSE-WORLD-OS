@@ -7635,9 +7635,9 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
 
   if (NewEarnings > 0) {
     if (OldEarnings === 0) {
-      appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse MellowEarner Current Earnings: <font color="gold">${currency(NewEarnings)}</font> *-->`);
+      appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse EarnBand ¢ Current Earnings: <font color="gold">${currency(NewEarnings)}</font> *-->`);
     } else {
-      appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse MellowEarner earned <font color="gold">+${currency(NewEarnings)}</font> *-->`);
+      appendEarnerMessage(CompanionMessages, "¢", `<--* Pulse EarnBand ¢ earned <font color="gold">+${currency(NewEarnings)}</font> *-->`);
     }
   }
   return data;
