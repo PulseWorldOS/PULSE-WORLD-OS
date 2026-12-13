@@ -57,7 +57,7 @@ let gpuMsg = null;
 let gpuDescription = null;
 let predictionText = "Running Stable";
 let pulseIdentityLink = "https://www.pulseworld.net?Impulse=PulseWorldInventory";
-let pulseBusinessLink = "https://www.pulseworld.biz?Impulse=PulseWorldInventory";
+let pulseBusinessLink = "https://www.pulseworld.biz";
 let pulseInventoryLink = "https://www.pulseworld.me?Impulse=PulseWorldInventory";
 let pulseBankLink = "https://www.pulseworld.net?Impulse=PulseWorldRewards";
 let pulseMellowLink = "https://mellowtel.com/dashboard";
@@ -792,7 +792,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     {
       id: "PulseEarner2Frame",
       className: "PulseEarner2Frame",
-      src: "https://www.pulseworld.me?Impulse=PulseWorldInventory"
+      src: "https://www.pulseworld.me"
     },
     {
       id: "PulseEarner3Frame",
