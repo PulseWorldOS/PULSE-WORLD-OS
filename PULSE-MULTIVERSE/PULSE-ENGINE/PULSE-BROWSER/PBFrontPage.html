@@ -3345,61 +3345,6 @@
       background: rgba(10, 10, 10, 0.85);
       font-size: 0.6rem;
     }
-
-    /* Toggle Button */
-    #evotogglebtn {
-      color: red;
-      position: fixed;
-      top: 13.2dvh;
-      left: 84.7dvw;
-      width: 42px;
-      height: 35px;
-      background: rgba(255,255,255,0.15);
-      border-radius: 8px;
-      backdrop-filter: blur(6px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      z-index: 999999999;
-      color: #0ff;
-      box-shadow:
-        0 4px 10px rgba(0,255,255,0.35),
-        inset 0 0 12px rgba(0,255,255,0.25),
-        0 0 18px rgba(0,255,255,0.45);
-
-      transform: translateZ(0); /* GPU hint */
-
-      transition:
-        transform 0.12s ease,
-        box-shadow 0.12s ease,
-        filter 0.12s ease,
-        backdrop-filter 0.15s ease;
-    }
-
-    /* Hover: lift + glow */
-    #evotogglebtn:hover {
-      align-items: center;
-      justify-content: center;
-      transform: translateY(-3px) scale(1.05);
-      box-shadow:
-        0 8px 18px rgba(0,255,255,0.55),
-        inset 0 0 14px rgba(0,255,255,0.35),
-        0 0 22px rgba(0,255,255,0.65);
-      filter: brightness(1.15);
-    }
-
-    /* Active: press inward */
-    #evotogglebtn:active {
-      align-items: center;
-      justify-content: center;
-      transform: translateY(1px) scale(0.97);
-      box-shadow:
-        0 3px 6px rgba(0,255,255,0.25),
-        inset 0 0 10px rgba(0,255,255,0.45),
-        0 0 12px rgba(0,255,255,0.35);
-      filter: brightness(0.9);
-    }
   </style>
 </head>
 <body>
@@ -3614,10 +3559,6 @@
     </div>
     <br><br>
      <div class="authority" id="authority">Trust First. Access Second. Authority Always Earned — Never Assumed!</div>
-  </div>
-
-  <div id="evotogglebtn" class="pw-toggle-btn" role="button" aria-label="Toggle PulseWorld Console">
-      <span aria-hidden="true">☰</span>
   </div>
   
   <div class="messenger-panel" id="messenger-panel">
