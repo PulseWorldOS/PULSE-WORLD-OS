@@ -1,17 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="PulseBrowser OS (Tier 2) Engine — World-Layer Performance, Proximity Identity, and Multi-Domain Integration." />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 
-   <title>Create Extension World</title>
-  <link rel="prefetch" fetchpriority="high" href="/">
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PEX/BUILD/PulseWorldExtensions-Logo.webp.pex" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PEX/BUILD/PulseWorldSplash512.png.pex" type="image/png"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PEX/BUILD/ChromeExtensionsPulseWorld.webp.pex" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldExtensions" type="video/mp4">
-
+<title>PulseWorld Extension World Builder</title>
 
 <style>
 
@@ -19,78 +12,76 @@
 margin:0;
 padding:0;
 box-sizing:border-box;
-font-family:'Segoe UI',sans-serif;
+font-family:Segoe UI,sans-serif;
 }
 
 body{
-background:
-linear-gradient(180deg,#010814,#02142d,#031b3f);
-color:white;
 height:100vh;
 overflow:hidden;
+background:
+linear-gradient(180deg,#010814,#031326,#041d44);
+color:white;
 }
 
 .wrapper{
 display:grid;
-grid-template-columns:320px 1fr 380px;
+grid-template-columns:300px 1fr 360px;
 height:100vh;
 }
 
-/* LEFT */
+/***************************
+LEFT NAV
+***************************/
 
 .sidebar{
-background:#041229;
-border-right:2px solid #18c8ff;
-padding:20px;
+background:#04111f;
+border-right:2px solid #0bcfff;
 overflow-y:auto;
+padding:20px;
 }
 
 .logo{
-font-size:28px;
+font-size:26px;
 font-weight:900;
-margin-bottom:25px;
-color:#5dd9ff;
+margin-bottom:20px;
+color:#5edcff;
 }
 
-.progress{
-margin-bottom:25px;
-}
-
-.progress div{
-padding:12px;
-margin-bottom:8px;
+.step{
+padding:14px;
+background:#07203e;
 border-radius:12px;
-background:#072041;
+margin-bottom:8px;
 cursor:pointer;
+transition:.2s;
 }
 
-.progress .active{
-background:#0fa9ff;
+.step:hover{
+background:#0b315f;
 }
 
-/* CENTER */
+.step.active{
+background:#0eb4ff;
+color:black;
+font-weight:700;
+}
 
-.center{
+/***************************
+MAIN
+***************************/
+
+.main{
 padding:25px;
 overflow-y:auto;
 }
 
-.header{
-margin-bottom:25px;
-}
-
-.header h1{
-font-size:38px;
-}
-
-.header p{
-color:#86d7ff;
-margin-top:8px;
+.panelPage{
+display:none;
 }
 
 .panel{
-background:#051b38;
-border:1px solid #18c8ff;
+background:#06172b;
+border:1px solid #13bfff;
 border-radius:20px;
 padding:25px;
 margin-bottom:20px;
@@ -98,7 +89,7 @@ margin-bottom:20px;
 
 .panel h2{
 margin-bottom:20px;
-color:#6ce3ff;
+color:#67e5ff;
 }
 
 .row{
@@ -112,55 +103,65 @@ input,
 select,
 textarea{
 width:100%;
-background:#061326;
-border:1px solid #2096ff;
+background:#02101d;
 color:white;
 padding:12px;
 border-radius:10px;
+border:1px solid #228dff;
 }
 
 textarea{
-height:120px;
+height:140px;
 resize:none;
 }
 
 .toggle{
 display:flex;
-align-items:center;
 justify-content:space-between;
-padding:15px;
-background:#061326;
+padding:16px;
+background:#081d39;
+border-radius:12px;
 margin-bottom:10px;
-border-radius:10px;
 }
 
-.checkbox{
-width:26px;
-height:26px;
-accent-color:#20d7ff;
+.launchBtn{
+width:100%;
+padding:14px;
+background:#10c8ff;
+font-size:18px;
+font-weight:800;
+border:none;
+border-radius:12px;
+cursor:pointer;
 }
 
-/* RIGHT */
+/***************************
+PREVIEW
+***************************/
 
 .preview{
-background:#041229;
-border-left:2px solid #18c8ff;
-padding:20px;
+background:#04111f;
+border-left:2px solid #0bcfff;
 overflow-y:auto;
+padding:20px;
 }
 
-.preview-card{
-border:1px solid #1fcfff;
-background:#071937;
+.previewCard{
+background:#06182e;
 border-radius:20px;
 overflow:hidden;
-margin-bottom:20px;
+border:1px solid #11c0ff;
 }
 
 .banner{
-height:150px;
+height:160px;
 background:
-linear-gradient(135deg,#00d2ff,#006cff,#bd00ff);
+linear-gradient(
+135deg,
+#00d7ff,
+#0056ff,
+#8f00ff
+);
 }
 
 .profile{
@@ -171,10 +172,9 @@ padding:20px;
 width:90px;
 height:90px;
 border-radius:20px;
-background:#0aaeff;
+background:#10c8ff;
 margin-top:-50px;
-margin-bottom:15px;
-border:4px solid #051732;
+border:4px solid #06182e;
 }
 
 .metrics{
@@ -185,58 +185,33 @@ margin-top:20px;
 }
 
 .metric{
-background:#092142;
+background:#0c2445;
 padding:10px;
 border-radius:10px;
 text-align:center;
 }
 
-.world-modules{
-display:grid;
-gap:10px;
-margin-top:20px;
-}
-
 .module{
 padding:12px;
+margin-top:10px;
+background:#0b274e;
 border-radius:10px;
-background:#092142;
-}
-
-.launch{
-width:100%;
-padding:14px;
-border:none;
-border-radius:14px;
-font-size:18px;
-font-weight:800;
-margin-top:20px;
-cursor:pointer;
-background:#18c8ff;
-color:black;
-}
-
-.badges{
-display:flex;
-gap:10px;
-margin-top:15px;
-flex-wrap:wrap;
 }
 
 .badge{
+display:inline-block;
+margin-top:10px;
+background:#0b2d59;
 padding:8px 12px;
 border-radius:50px;
-background:#0c2a52;
-font-size:12px;
 }
 
 </style>
 </head>
+
 <body>
 
 <div class="wrapper">
-
-<!-- LEFT NAVIGATION -->
 
 <div class="sidebar">
 
@@ -244,141 +219,174 @@ font-size:12px;
 PulseWorld Creator
 </div>
 
-<div class="progress">
-
-<div class="active">1. World Basics</div>
-<div>2. Marketplace Profile</div>
-<div>3. Creator Profile</div>
-<div>4. Community</div>
-<div>5. AI Assistant</div>
-<div>6. Opportunities</div>
-<div>7. Monetization</div>
-<div>8. Analytics</div>
-<div>9. Branding</div>
-<div>10. Discovery</div>
-<div>11. Verification</div>
-<div>12. Launch</div>
+<div class="step active" data-panel="basics">World Basics</div>
+<div class="step" data-panel="marketplace">Marketplace Profile</div>
+<div class="step" data-panel="creator">Creator Profile</div>
+<div class="step" data-panel="community">Community</div>
+<div class="step" data-panel="ai">AI Assistant</div>
+<div class="step" data-panel="opportunities">Opportunities</div>
+<div class="step" data-panel="monetization">Monetization</div>
+<div class="step" data-panel="analytics">Analytics</div>
+<div class="step" data-panel="branding">Branding</div>
+<div class="step" data-panel="discovery">Discovery</div>
+<div class="step" data-panel="verification">Verification</div>
+<div class="step" data-panel="launch">Launch</div>
 
 </div>
 
-</div>
+<div class="main">
 
-<!-- CENTER CONTENT -->
-
-<div class="center">
-
-<div class="header">
-
-<h1>Create Extension World</h1>
-
-<p>
-Build a full marketplace presence, community, creator profile,
-support hub, AI assistant and opportunity center.
-</p>
-
-</div>
+<div id="basics" class="panelPage">
 
 <div class="panel">
 
 <h2>World Basics</h2>
 
 <div class="row">
-<input placeholder="Extension Name">
-<input placeholder="Tagline">
+<input id="extensionName" placeholder="Extension Name">
+<input id="extensionTagline" placeholder="Tagline">
 </div>
-
-<div class="row">
-<select>
-<option>Security</option>
-<option>AI</option>
-<option>Productivity</option>
-<option>Developer Tools</option>
-<option>Marketing</option>
-</select>
 
 <input placeholder="Chrome Store URL">
+
+<br><br>
+
+<textarea placeholder="Description"></textarea>
+
 </div>
 
-<textarea placeholder="Describe your extension..."></textarea>
-
 </div>
+
+<div id="marketplace" class="panelPage">
 
 <div class="panel">
 
-<h2>Community Features</h2>
+<h2>Marketplace Profile</h2>
+
+<textarea placeholder="Long Description"></textarea>
+
+</div>
+
+</div>
+
+<div id="creator" class="panelPage">
+
+<div class="panel">
+
+<h2>Creator Profile</h2>
+
+<div class="row">
+<input placeholder="Creator Name">
+<input placeholder="Creator Website">
+</div>
+
+<textarea placeholder="Creator Story"></textarea>
+
+</div>
+
+</div>
+
+<div id="community" class="panelPage">
+
+<div class="panel">
+
+<h2>Community Setup</h2>
 
 <div class="toggle">
-<span>Public Community Chat</span>
-<input class="checkbox" type="checkbox" checked>
-</div>
-
-<div class="toggle">
-<span>Support Room</span>
-<input class="checkbox" type="checkbox" checked>
-</div>
-
-<div class="toggle">
-<span>Feature Requests</span>
-<input class="checkbox" type="checkbox" checked>
-</div>
-
-<div class="toggle">
-<span>Livestream Events</span>
-<input class="checkbox" type="checkbox">
+<span>Enable Community</span>
+<input id="communityToggle" type="checkbox" checked>
 </div>
 
 </div>
+
+</div>
+
+<div id="ai" class="panelPage">
 
 <div class="panel">
 
 <h2>AI Assistant</h2>
 
-<div class="row">
-<input placeholder="Assistant Name">
-<input placeholder="Assistant Purpose">
+<div class="toggle">
+<span>Enable AI Assistant</span>
+<input id="aiToggle" type="checkbox" checked>
 </div>
 
-<textarea placeholder="How should the AI help users?"></textarea>
+</div>
 
 </div>
+
+<div id="opportunities" class="panelPage">
 
 <div class="panel">
 
 <h2>Opportunity Center</h2>
 
 <div class="toggle">
-<span>Affiliate Program</span>
-<input class="checkbox" type="checkbox" checked>
-</div>
-
-<div class="toggle">
-<span>Referral Rewards</span>
-<input class="checkbox" type="checkbox" checked>
-</div>
-
-<div class="toggle">
-<span>Partnership Requests</span>
-<input class="checkbox" type="checkbox">
-</div>
-
-<div class="toggle">
-<span>Job Openings</span>
-<input class="checkbox" type="checkbox">
+<span>Enable Affiliates</span>
+<input id="oppToggle" type="checkbox" checked>
 </div>
 
 </div>
 
 </div>
 
-<!-- LIVE PREVIEW -->
+<div id="monetization" class="panelPage">
+<div class="panel"><h2>Monetization</h2></div>
+</div>
+
+<div id="analytics" class="panelPage">
+<div class="panel"><h2>Analytics Setup</h2></div>
+</div>
+
+<div id="branding" class="panelPage">
+
+<div class="panel">
+
+<h2>World Theme</h2>
+
+<select id="themeSelect">
+
+<option value="blue">Cyber Blue</option>
+<option value="purple">Purple Realm</option>
+<option value="gold">Gold Empire</option>
+<option value="emerald">Emerald Builder</option>
+
+</select>
+
+</div>
+
+</div>
+
+<div id="discovery" class="panelPage">
+<div class="panel"><h2>Discovery Settings</h2></div>
+</div>
+
+<div id="verification" class="panelPage">
+<div class="panel"><h2>Trust & Verification</h2></div>
+</div>
+
+<div id="launch" class="panelPage">
+
+<div class="panel">
+
+<h2>Launch Extension World</h2>
+
+<button
+id="launchWorld"
+class="launchBtn">
+🚀 Launch World
+</button>
+
+</div>
+
+</div>
+
+</div>
 
 <div class="preview">
 
-<h2 style="margin-bottom:20px;">
-Live Extension World Preview
-</h2>
-
-<div class="preview-card">
+<div class="previewCard">
 
 <div class="banner"></div>
 
@@ -386,113 +394,275 @@ Live Extension World Preview
 
 <div class="icon"></div>
 
-<h2>PulseGuard Privacy Suite</h2>
+<h2 id="previewName">
+My Extension World
+</h2>
 
-<p>
-Protect Your Privacy Everywhere
+<p id="previewTagline">
+Your tagline here
 </p>
 
-<div class="badges">
-
-<div class="badge">Verified Creator</div>
-<div class="badge">AI Assistant</div>
-<div class="badge">Affiliate Program</div>
-<div class="badge">Community</div>
-
+<div class="badge">
+Verified Creator
 </div>
 
 <div class="metrics">
 
 <div class="metric">
-<div>58k</div>
-<div>Followers</div>
+<div id="worldScore">0%</div>
+<div>World Score</div>
 </div>
 
 <div class="metric">
-<div>12k</div>
-<div>Members</div>
-</div>
-
-<div class="metric">
-<div>4.9</div>
-<div>Rating</div>
-</div>
-
-<div class="metric">
-<div>34</div>
-<div>Worlds</div>
+95%
+<div>Discovery</div>
 </div>
 
 </div>
 
-<div class="world-modules">
-
-<div class="module">
-💬 Community Chat
+<div
+id="communityModule"
+class="module">
+💬 Community
 </div>
 
-<div class="module">
+<div
+id="aiModule"
+class="module">
 🤖 AI Assistant
 </div>
 
-<div class="module">
-🚀 Opportunity Center
-</div>
-
-<div class="module">
-📊 Analytics
-</div>
-
-<div class="module">
-🎥 Demo Videos
-</div>
-
-<div class="module">
-🛠 Support Center
-</div>
-
-<div class="module">
-📰 Updates Feed
-</div>
-
-<div class="module">
-🗺 Roadmap
-</div>
-
-</div>
-
-<button class="launch">
-🚀 Launch Extension World
-</button>
-
-</div>
-
-</div>
-
-<div class="preview-card">
-<div class="profile">
-
-<h3>World Strength Score</h3>
-
-<br>
-
-<div class="metric">Profile: 95%</div>
-<br>
-
-<div class="metric">Discovery: 89%</div>
-<br>
-
-<div class="metric">Trust Score: 100%</div>
-<br>
-
-<div class="metric">Community Ready</div>
-
-</div>
+<div
+id="oppModule"
+class="module">
+🚀 Opportunities
 </div>
 
 </div>
 
 </div>
+
+</div>
+
+</div>
+
+<script>
+
+const steps =
+document.querySelectorAll('.step');
+
+const pages =
+document.querySelectorAll('.panelPage');
+
+function openPanel(id){
+
+pages.forEach(page=>{
+
+page.style.display='none';
+
+});
+
+document.getElementById(id).style.display='block';
+
+steps.forEach(s=>{
+
+s.classList.remove('active');
+
+});
+
+document
+.querySelector(
+'[data-panel="'+id+'"]'
+)
+.classList.add('active');
+
+}
+
+steps.forEach(step=>{
+
+step.addEventListener(
+'click',
+()=>{
+
+openPanel(
+step.dataset.panel
+);
+
+});
+
+});
+
+openPanel('basics');
+
+const nameInput=
+document.getElementById(
+'extensionName'
+);
+
+const tagInput=
+document.getElementById(
+'extensionTagline'
+);
+
+nameInput?.addEventListener(
+'input',
+()=>{
+
+document.getElementById(
+'previewName'
+).innerText=
+nameInput.value||
+'My Extension World';
+
+updateScore();
+
+});
+
+tagInput?.addEventListener(
+'input',
+()=>{
+
+document.getElementById(
+'previewTagline'
+).innerText=
+tagInput.value||
+'Your tagline here';
+
+updateScore();
+
+});
+
+function bindToggle(
+checkbox,
+module
+){
+
+const cb=
+document.getElementById(
+checkbox
+);
+
+const mod=
+document.getElementById(
+module
+);
+
+cb.addEventListener(
+'change',
+()=>{
+
+mod.style.display=
+cb.checked
+? 'block'
+: 'none';
+
+updateScore();
+
+});
+
+}
+
+bindToggle(
+'communityToggle',
+'communityModule'
+);
+
+bindToggle(
+'aiToggle',
+'aiModule'
+);
+
+bindToggle(
+'oppToggle',
+'oppModule'
+);
+
+document
+.getElementById(
+'themeSelect'
+)
+.addEventListener(
+'change',
+function(){
+
+const banner=
+document.querySelector(
+'.banner'
+);
+
+if(this.value==='blue')
+banner.style.background=
+'linear-gradient(135deg,#00d8ff,#0057ff,#8f00ff)';
+
+if(this.value==='purple')
+banner.style.background=
+'linear-gradient(135deg,#5500ff,#d000ff,#6f00ff)';
+
+if(this.value==='gold')
+banner.style.background=
+'linear-gradient(135deg,#ffc107,#ff9800,#ff5722)';
+
+if(this.value==='emerald')
+banner.style.background=
+'linear-gradient(135deg,#00ff95,#00c853,#00cfff)';
+
+});
+
+function updateScore(){
+
+let score=0;
+
+if(nameInput.value)
+score+=25;
+
+if(tagInput.value)
+score+=25;
+
+if(
+document.getElementById(
+'communityToggle'
+).checked
+)
+score+=15;
+
+if(
+document.getElementById(
+'aiToggle'
+).checked
+)
+score+=15;
+
+if(
+document.getElementById(
+'oppToggle'
+).checked
+)
+score+=20;
+
+document.getElementById(
+'worldScore'
+).innerText=
+score+'%';
+
+}
+
+updateScore();
+
+document
+.getElementById(
+'launchWorld'
+)
+.addEventListener(
+'click',
+()=>{
+
+alert(
+'🚀 Extension World Published Successfully!'
+);
+
+});
+
+</script>
 
 </body>
 </html>
