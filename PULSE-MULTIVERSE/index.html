@@ -192,17 +192,18 @@ function pulseClock() {
 
 function pulsepalSpeak(message) {
   pulsepaltalk = document.getElementById("pulsepal-talk");
-  pulsepaltalk.innerHTML = message;
-  vaultBtn.style.display = "none";
-  rewardsBtn.style.display = "none";
   badge = document.getElementById("pulsepal-badge");
+  if (!pulsepaltalk || !badge) return;
+  pulsepaltalk.innerHTML = message;
+  if (typeof vaultBtn !== "undefined" && vaultBtn) vaultBtn.style.display = "none";
+  if (typeof rewardsBtn !== "undefined" && rewardsBtn) rewardsBtn.style.display = "none";
   badge.classList.add("talking");
   setTimeout(() => {
     badge.classList.remove("talking");
   }, 10000); // hides after 3s
   if (!PulseRealm.CurrentHost.includes("pulseworld.biz")) {
-    vaultBtn.style.display = "flex";
-    rewardsBtn.style.display = "flex";
+    if (typeof vaultBtn !== "undefined" && vaultBtn) vaultBtn.style.display = "flex";
+    if (typeof rewardsBtn !== "undefined" && rewardsBtn) rewardsBtn.style.display = "flex";
   }
 }
 async function checkPersistentStorage(skip) {
@@ -233,6 +234,24 @@ async function checkPersistentStorage(skip) {
   PulseRealm.PulseCacheUsed = percent + "%";
   PulseRealm.PulseCacheUsedMB = usedMB;
   PulseRealm.PulseCacheQuotaGB = quotaGB;
+
+  // Immediately notify parent PulseBrowser New Tab frame once storage estimate resolves
+  // so PulseWorld / PulseIdentity / PulseBusiness MB never stay stuck on "Syncing.. MB"!
+  try {
+    if (window.parent && window.parent !== window) {
+      const payload = typeof extractCloneableRealm === "function"
+        ? extractCloneableRealm(PulseRealm)
+        : {
+            PulseCacheStore: PulseRealm.PulseCacheStore,
+            PulseCacheUsed: PulseRealm.PulseCacheUsed,
+            PulseCacheUsedMB: PulseRealm.PulseCacheUsedMB,
+            PulseCacheQuotaGB: PulseRealm.PulseCacheQuotaGB,
+            originUrl: window.location.href,
+            timestamp: Date.now()
+          };
+      window.parent.postMessage({ type: "PULSE_REALM_FILLED", realm: payload }, "*");
+    }
+  } catch (_) {}
 
   if (skip === true) {
     fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });

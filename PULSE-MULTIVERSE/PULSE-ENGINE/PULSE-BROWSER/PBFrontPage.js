@@ -1,5 +1,4 @@
-globalThis.PulseBrowserRealm=globalThis;
-let PulseBrowserRealm = globalThis.PulseBrowserRealm ?? (globalThis.PulseBrowserRealm = {});
+let PulseBrowserRealm = (globalThis.PulseBrowserRealm && globalThis.PulseBrowserRealm !== globalThis) ? globalThis.PulseBrowserRealm : (globalThis.PulseBrowserRealm = {});
 let PulseIdentityRealm = globalThis.PulseIdentityRealm ?? (globalThis.PulseIdentityRealm = {});
 let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBankingRealm = {});
 let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
@@ -824,6 +823,14 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
         iframe.setAttribute("sandbox", SHARED_SANDBOX);
         iframe.referrerPolicy = "no-referrer-when-downgrade";
         iframe.style.pointerEvents = "none";
+        iframe.addEventListener("load", () => {
+          try {
+            if (typeof FillRealms === "function") {
+              FillRealms();
+              setTimeout(() => { try { FillRealms(); } catch (_) {} }, 1500);
+            }
+          } catch (_) {}
+        });
         container.appendChild(iframe);
       }
       if (config.id === "PulseEarner2Frame") PulseFrameA = iframe;
@@ -8453,10 +8460,12 @@ async function pbRenderCacheList2() {
   predictionText = predictionText + ".";
   listEl.insertAdjacentHTML("beforeend", statsHTML);
   identityNameBiz = document.getElementById("identityNameBiz");
-  if (MyPulseBusiness) {
-    identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
-  } else {
-    identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+  if (identityNameBiz) {
+    if (MyPulseBusiness) {
+      identityNameBiz.textContent = "💼 " + (MyPulseBusiness.name || MyPulseBusiness.PulseUser || "Fellow Multiversal Drifter");
+    } else {
+      identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+    }
   }
   earnerminipanel = document.getElementById("earner-mini-panel");
   accountBalance = document.getElementById("accountBalance");
@@ -8581,6 +8590,10 @@ async function pbRenderCacheList2() {
     let frameUrl;
     try { frameUrl = new URL(PulseFrame?.src || "https://www.pulseworld.net/?Impulse=PULSE-ENGINE-BLOCK"); } catch (_) { frameUrl = new URL("https://www.pulseworld.net"); }
     let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+    if (!PulseBrowserRealm || PulseBrowserRealm === globalThis) {
+      PulseBrowserRealm = {};
+      globalThis.PulseBrowserRealm = PulseBrowserRealm;
+    }
     const targetRealm = PulseBrowserRealm[realmKey] ??= {};
     PulseFrameA = document.getElementById("PulseEarner2Frame");
     try { frameUrl = new URL(PulseFrameA?.src || "https://www.pulseworld.me"); } catch (_) { frameUrl = new URL("https://www.pulseworld.me"); }
@@ -8654,9 +8667,9 @@ async function pbRenderCacheList2() {
   }
   identityNameBiz = document.getElementById("identityNameBiz");
   if (identityNameBiz) {
-    identityNameBiz = document.getElementById("identityNameBiz");
     if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-      identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
+      const bizLabel = MyPulseBusiness?.name || PulseBrowserRealm.PulseBusiness?.PulseUser || PulseBrowserRealm.PulseBusiness?.name || "Fellow Multiversal Drifter";
+      identityNameBiz.textContent = "💼 " + bizLabel;
     } else {
       identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
     }
@@ -13501,6 +13514,7 @@ function CheckBackTab() {
       // Ensure PulseBrowserRealm is a clean object
       if (!PulseBrowserRealm || PulseBrowserRealm === globalThis) {
         PulseBrowserRealm = {};
+        globalThis.PulseBrowserRealm = PulseBrowserRealm;
       }
 
       const realmKey = REALM_MAP[hostname] || hostname.replace(/[^a-zA-Z0-9]/g, "_");
@@ -13524,13 +13538,23 @@ function CheckBackTab() {
       }
 
       identityNameBiz = document.getElementById("identityNameBiz");
-      if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
-        identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
-      } else {
-        identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+      if (identityNameBiz) {
+        if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
+          const bizLabel = MyPulseBusiness?.name || PulseBrowserRealm.PulseBusiness?.PulseUser || PulseBrowserRealm.PulseBusiness?.name || "Fellow Multiversal Drifter";
+          identityNameBiz.textContent = "💼 " + bizLabel;
+        } else {
+          identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+        }
       }
       if (!MyPulseBusiness) MyPulseBusiness = PulseBrowserRealm.PulseBusiness;
       PulsesafeStorageSet({ MyPulseBusiness });
+      if (event.data.realm?.PulseCacheUsedMB !== undefined && typeof pbRenderCacheList2 === "function") {
+        if (StorageRunning) {
+          setTimeout(() => pbRenderCacheList2().catch(() => {}), 800);
+        } else {
+          pbRenderCacheList2().catch(() => {});
+        }
+      }
       console.log(
         `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
         PulseBrowserRealm[realmKey]
@@ -13538,118 +13562,119 @@ function CheckBackTab() {
     }
   });
 
+  function sanitizeRealmForPostMessage(obj) {
+    if (!obj || typeof obj !== "object") return {};
+    const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === "function" || typeof v === "symbol") continue;
+      if (v === null || typeof v !== "object") {
+        out[k] = v;
+        continue;
+      }
+      try {
+        out[k] = structuredClone(v);
+      } catch (_) {
+        try {
+          out[k] = JSON.parse(JSON.stringify(v));
+        } catch (_) {}
+      }
+    }
+    return out;
+  }
+
   function FillRealms() {
     const earnerOverlay = document.getElementById("earner-overlay");
+    if (!PulseBrowserRealm || PulseBrowserRealm === globalThis) {
+      PulseBrowserRealm = {};
+      globalThis.PulseBrowserRealm = PulseBrowserRealm;
+    }
+    if (!PulseIdentityRealm || PulseIdentityRealm === globalThis) {
+      PulseIdentityRealm = {};
+      globalThis.PulseIdentityRealm = PulseIdentityRealm;
+    }
+    if (!PulseBusinessRealm || PulseBusinessRealm === globalThis) {
+      PulseBusinessRealm = {};
+      globalThis.PulseBusinessRealm = PulseBusinessRealm;
+    }
+    if (!PulseNeurolovRealm || PulseNeurolovRealm === globalThis) {
+      PulseNeurolovRealm = {};
+      globalThis.PulseNeurolovRealm = PulseNeurolovRealm;
+    }
+
+    // 1. PulseWorld (PulseEarnerFrame)
     PulseFrame = document.getElementById("PulseEarnerFrame");
-    let frameUrl;
-    try {
-      frameUrl = new URL(PulseFrame.src);
-    } catch (e) {
-      console.warn("Invalid PulseFrame src:", PulseFrame.src);
-      return;
+    if (PulseFrame?.src && PulseFrame.contentWindow) {
+      try {
+        const frameUrl = new URL(PulseFrame.src);
+        const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+        const targetRealm = PulseBrowserRealm[realmKey] ??= {};
+        if (PulseRealm.PulseIdentityBackup) {
+          targetRealm.PulseIdentityBackup = PulseRealm.PulseIdentityBackup;
+        }
+        PulseFrame.contentWindow.postMessage(
+          {
+            type: "FILL_PULSE_REALM",
+            realm: sanitizeRealmForPostMessage(targetRealm)
+          },
+          frameUrl.origin
+        );
+      } catch (e) {
+        console.warn("FILL_PULSE_REALM postMessage skipped (PulseEarnerFrame):", e?.message || e);
+      }
     }
 
-    let realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-    PulseBrowserRealm ??= {};
-    let targetRealm = PulseBrowserRealm[realmKey] ??= {};
-    if (PulseRealm.PulseIdentityBackup) {
-      targetRealm.PulseIdentityBackup = PulseRealm.PulseIdentityBackup;
-    }
-    PulseFrame = document.getElementById("PulseEarnerFrame");
-
-    try {
-      PulseFrame.contentWindow.postMessage(
-        {
-          type: "FILL_PULSE_REALM",
-          realm: targetRealm
-        },
-        frameUrl.origin
-      );
-     } catch (e) {
-    }
-
+    // 2. PulseIdentity (PulseEarner2Frame)
     PulseFrameA = document.getElementById("PulseEarner2Frame");
-
-    try {
-      frameUrl = new URL(PulseFrameA.src);
-    } catch (e) {
-      console.warn("Invalid PulseFrameA src:", PulseFrameA.src);
-      return;
+    if (PulseFrameA?.src && PulseFrameA.contentWindow) {
+      try {
+        const frameUrl = new URL(PulseFrameA.src);
+        const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+        const targetRealm = PulseIdentityRealm[realmKey] ??= {};
+        if (PulseRealm.PulseIdentityBackup) {
+          targetRealm.PulseIdentityBackup = PulseRealm.PulseIdentityBackup;
+        }
+        PulseFrameA.contentWindow.postMessage(
+          {
+            type: "FILL_PULSE_REALM",
+            realm: sanitizeRealmForPostMessage(targetRealm)
+          },
+          frameUrl.origin
+        );
+      } catch (e) {}
     }
 
-    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-    PulseIdentityRealm ??= {};
-    targetRealm = PulseIdentityRealm[realmKey] ??= {};
-    if (PulseRealm.PulseIdentityBackup) {
-      targetRealm.PulseIdentityBackup = PulseRealm.PulseIdentityBackup;
-    }
-    PulseFrameA = document.getElementById("PulseEarner2Frame");
-
-    try {
-      PulseFrameA.contentWindow.postMessage(
-        {
-          type: "FILL_PULSE_REALM",
-          realm: targetRealm
-        },
-        frameUrl.origin
-      );
-     } catch (e) {
-    }
-
+    // 3. PulseBusiness (PulseEarner3Frame)
     PulseFrameB = document.getElementById("PulseEarner3Frame");
-    // if (!PulseFrameB?.src) return;
-
-    try {
-      frameUrl = new URL(PulseFrameB.src);
-    } catch (e) {
-      console.warn("Invalid PulseFrameB src:", PulseFrameB?.src);
-      return;
+    if (PulseFrameB?.src && PulseFrameB.contentWindow) {
+      try {
+        const frameUrl = new URL(PulseFrameB.src);
+        const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+        const targetRealm = PulseBusinessRealm[realmKey] ??= {};
+        PulseFrameB.contentWindow.postMessage(
+          {
+            type: "FILL_PULSE_REALM",
+            realm: sanitizeRealmForPostMessage(targetRealm)
+          },
+          frameUrl.origin
+        );
+      } catch (e) {}
     }
 
-    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-    PulseBusinessRealm ??= {};
-    targetRealm = PulseBusinessRealm[realmKey] ??= {};
-    PulseFrameB = document.getElementById("PulseEarner3Frame");
-
-    try {
-      PulseFrameB.contentWindow.postMessage(
-        {
-          type: "FILL_PULSE_REALM",
-          realm: targetRealm
-        },
-        frameUrl.origin
-      );
-     } catch (e) {
-    }
-
+    // 4. Higher AI / PulseBrowserOSFrame
     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-    // if (!PulseFrameB?.src) return;
-
-    try {
-      frameUrl = new URL(PulseBrowserOSFrame.src);
-    } catch (e) {
-      console.warn("Invalid PulseBrowserOSFrame src:", PulseBrowserOSFrame?.src);
-      return;
-    }
-
-    realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
-
-    PulseNeurolovRealm ??= {};
-    targetRealm = PulseNeurolovRealm[realmKey] ??= {};
-    PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-
-    try {
-      PulseBrowserOSFrame.contentWindow.postMessage(
-        {
-          type: "FILL_PULSE_REALM",
-          realm: targetRealm
-        },
-        frameUrl.origin
-      );
-     } catch (e) {
+    if (PulseBrowserOSFrame?.src && PulseBrowserOSFrame.contentWindow) {
+      try {
+        const frameUrl = new URL(PulseBrowserOSFrame.src);
+        const realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
+        const targetRealm = PulseNeurolovRealm[realmKey] ??= {};
+        PulseBrowserOSFrame.contentWindow.postMessage(
+          {
+            type: "FILL_PULSE_REALM",
+            realm: sanitizeRealmForPostMessage(targetRealm)
+          },
+          frameUrl.origin
+        );
+      } catch (e) {}
     }
 
     // Clone DOM safely
@@ -13673,32 +13698,50 @@ function CheckBackTab() {
     
     try {
       // 4. Send the safely cloned domain slice back to the exact extension that asked
-      PulseFrame.contentWindow.postMessage(
-        {
-          type: "PULSE_PROJECTION_DISPLAY",
-          realm: clone.innerHTML
-        },
-        frameUrl.origin
-      );
+      if (PulseFrame?.src && PulseFrame.contentWindow) {
+        const projOrigin = new URL(PulseFrame.src).origin;
+        PulseFrame.contentWindow.postMessage(
+          {
+            type: "PULSE_PROJECTION_DISPLAY",
+            realm: clone.innerHTML
+          },
+          projOrigin
+        );
+      }
      } catch (e) {
     }
 
     identityNameBiz = document.getElementById("identityNameBiz");
-    if (MyPulseBusiness) {
-      identityNameBiz.textContent = "💼 " + MyPulseBusiness.name ?? "💼 Fellow Multiversal Drifter";
-    } else {
-      identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+    if (identityNameBiz) {
+      if (MyPulseBusiness) {
+        identityNameBiz.textContent = "💼 " + (MyPulseBusiness.name || MyPulseBusiness.PulseUser || "Fellow Multiversal Drifter");
+      } else {
+        identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
+      }
     }  
     if (!MyPulseBusiness) MyPulseBusiness = PulseBrowserRealm.PulseBusiness;
     PulsesafeStorageSet({ MyPulseBusiness });
   }
 
-  // 3. Send the matching realm slice once the iframe finishes loading
+  // 3. Send the matching realm slice once the iframe finishes loading AND retry cleanly until PulseCacheUsedMB syncs
   if (PulseFrame) {
     PulseFrame.addEventListener("load", () => {
       FillRealms();
+      setTimeout(FillRealms, 2000);
+      setTimeout(FillRealms, 5000);
     });
   }
+  setTimeout(FillRealms, 2500);
+  setTimeout(FillRealms, 6000);
+  setInterval(() => {
+    if (document.hidden) return;
+    const pwReady = Boolean(PulseBrowserRealm?.PulseWorld?.PulseCacheUsedMB);
+    const idReady = Boolean(PulseIdentityRealm?.PulseIdentity?.PulseCacheUsedMB);
+    const bizReady = Boolean(PulseBusinessRealm?.PulseBusiness?.PulseCacheUsedMB);
+    if (!pwReady || !idReady || !bizReady) {
+      FillRealms();
+    }
+  }, 6000);
 
   function sendToSW(msg) {
     try {
