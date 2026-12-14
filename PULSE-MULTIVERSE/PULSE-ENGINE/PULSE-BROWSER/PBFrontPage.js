@@ -1884,7 +1884,7 @@ async function loadOrders() {
       earnerOverlay.innerHTML = `${response.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
     if (response.PulseNeurolovPts) {
-      earnerminirate3panel = document.getElementById("earner-mini-rate3-panel");
+      earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
       earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
       PulseNeurolovDiff = response.PulseNeurolovPts - PulseNeurolovPts;
       PulseNeurolovPts = response.PulseNeurolovPts;
@@ -7957,7 +7957,7 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   console.log('Total Requests:', data.requestsTotal);
   const Earnings = data.earnings;
 
-  const earnerminirate2panel = document.getElementById("earner-mini-rate2-panel");
+  const earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
   console.log("Test Earnings:", Earnings);
 
   // 1. Strip '$' and commas, then convert immediately to Numbers
