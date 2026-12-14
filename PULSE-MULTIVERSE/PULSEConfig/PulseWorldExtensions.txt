@@ -563,7 +563,8 @@
             rel="noopener noreferrer">
             <span>Install from Local Server</span>
           </a>
-          <a class="btn-secondary"
+          <br>
+          <a class="btn-primary"
             href="https://www.pulseworld.net/?Impulse=PulseWorldExtMarketplace"
             target="Extensions"
             rel="noopener noreferrer">
