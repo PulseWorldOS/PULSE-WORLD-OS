@@ -323,6 +323,7 @@ async function readPulseTouchInternal(defaults = {}) {
 PulseRealm.ReadPulseTouchInternal = readPulseTouchInternal;
 detectPWA();
 checkPersistentStorage();
+fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 </script>
 </head>
 <body>
