@@ -11514,7 +11514,7 @@ function getLocalMemoryLayer() {
   // Native V8 Engine Hooks (No permissions required, works on Stable Channel)
   const heap = performance.memory;
   OurLocalMemoryLayerMB = Number(((heap.usedJSHeapSize / 1024 / 1024)));
-  console.log(`Tab Heap Memory [${PulseRealm.CurrentHost}]: `, OurLocalMemoryLayerMB);
+  console.log(`Realm Tab Heap Memory [${PulseRealm.CurrentHost}]: `, OurLocalMemoryLayerMB);
   PulseRealm.LocalMemoryLayer = OurLocalMemoryLayer;
   PulseRealm.LocalMemoryLayerMB = OurLocalMemoryLayerMB;
 
