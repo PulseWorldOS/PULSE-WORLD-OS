@@ -12609,7 +12609,7 @@ document.addEventListener("visibilitychange", () => {
     clearInterval(StarlinkGhostProtocol);
     clearInterval(SupabaseProtocol);
   } else {
-    StarlinkGhostProtocol = setInterval(() => {
+    StarlinkGhostProtocol = setInterval(async () => {
       timeClock.textContent = pulseClock();
       timeClock.style.color = "#0FF";
       speedPulse.textContent = PulseRealm.PulseSpeed;
@@ -12622,7 +12622,9 @@ document.addEventListener("visibilitychange", () => {
       loadPulseIdentityContinual();
       pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
       updateBackButtonVisibility();      
+      OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
       checkPersistentStorage();      
+      
       // CheckHostMessages();
     }, 7000);
     SupabaseProtocol = setInterval(() => {
