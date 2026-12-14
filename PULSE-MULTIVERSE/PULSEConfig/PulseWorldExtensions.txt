@@ -555,7 +555,13 @@
             href="https://chromewebstore.google.com/detail/pulseworld-os/mcbbhkdjpaakjabngfjmaeihnoilognk"
             target="Extensions"
             rel="noopener noreferrer">
-            <span>Install from Chrome Web Store</span>
+            <span>Install from Chrome Web Store (Not Currently Live)</span>
+          </a>
+          <a class="btn-primary"
+            href="https://www.pulseworld.net/pulse-engine/pulse-browser-tier2.rar"
+            target="PW Extensions"
+            rel="noopener noreferrer">
+            <span>Install from Local Server (Under Construction)</span>
           </a>
           <a class="btn-ghost"
             href="https://www.pulseworld.net/?Impulse=PulseWorldExtMarketplace"
@@ -850,54 +856,6 @@
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    (function setupTether() {
-      const box = document.getElementById("tetherBox");
-      const input = document.getElementById("tetherCode");
-      const btn = document.getElementById("tetherActivateBtn");
-      const status = document.getElementById("tetherStatus");
-
-      if (!box || !input || !btn || !status) return;
-
-      btn.addEventListener("click", () => {
-        const code = input.value.trim();
-        if (!code) {
-          status.innerHTML = 'Status: <span style="color:' + "var(--danger)" + '">TetherCode required</span>';
-          return;
-        }
-
-        // Tag the tetherCode for a 60-second loop
-        console.log("[PulseBrowserOS] TetherCode Activated:", code);
-
-        status.innerHTML =
-          'Status: <span style="color:' +
-          "var(--success)" +
-          '">Active (60s loop)</span>';
-
-        // Example: send to extension if available
-        try {
-          if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({
-              type: "PULSE_TETHER_ACTIVATE",
-              tetherCode: code,
-              ttlSeconds: 60
-            });
-          }
-        } catch (_) {
-          // ignore
-        }
-
-        // After 60 seconds, hide the tether box
-        setTimeout(() => {
-          if (box) {
-            box.style.opacity = "0";
-            box.style.transform = "translateY(4px)";
-            setTimeout(() => {
-              box.style.display = "none";
-            }, 260);
-          }
-        }, 60000);
-      });
-    })();
     
   PulseRealm.__LOAD_END = performance.now();
   console.log(`✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::EXPRESSION] Pulse World Route DUAL DOM/Network Synchronization Complete → ${(PulseRealm.__LOAD_END - PulseRealm.__DOM_START).toFixed(1)}ms`,"color:#H02FHA; font-weight:bold; font-family:monospace;");
