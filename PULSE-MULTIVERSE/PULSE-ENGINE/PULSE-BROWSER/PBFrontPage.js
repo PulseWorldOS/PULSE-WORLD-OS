@@ -11982,7 +11982,7 @@ async function setTheStage() {
   appendEarnerMessage(CompanionMessages, "<br>🔍", `"Compound interest is the eighth wonder of the world. <br> He who understands it, earns it; he who doesn't, pays it." <br>— <font color="#0FF">Attributed to Albert Einstein (1925 A.D.)</font><br>`);
   
   // [Fix] Start earner faster on tab refresh — was 6000ms, now 1000ms so it's nearly instant
-  appendEarnerMessage(CompanionMessages, "⚡", "<-- PulseEarners/EarnBand Restarting -->");
+  appendEarnerMessage(CompanionMessages, "⚡", `<-- <font color="lightgreen">PulseEarners</font><font color="gold">/</font><font color="lightgreen">EarnBand</font> Restarting -->`);
   
   setTimeout(async () => {
     chrome.runtime.getPlatformInfo();
