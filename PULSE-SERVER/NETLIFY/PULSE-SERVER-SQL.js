@@ -241,7 +241,7 @@ async function buildNameSuggestions(client, rawName) {
   return available;
 }
 
-async function findIdentityRow(client, { localId, stripeID, userID } = {}) {
+async function findIdentityRow(client, { localId, stripeID, userID, name } = {}) {
   if (userID) {
     const { data } = await client
       .from("PulseIdentity")
@@ -274,6 +274,29 @@ async function findIdentityRow(client, { localId, stripeID, userID } = {}) {
       .eq("localId", localId)
       .maybeSingle();
     if (byCol) return byCol;
+  }
+
+  if (name) {
+    const cleanName = stripTimestamp(String(name)).trim();
+    const handle = sanitizeAliasHandle(cleanName).toLowerCase();
+    if (cleanName) {
+      const { data: byName } = await client
+        .from("PulseIdentity")
+        .select("*")
+        .ilike("name", cleanName)
+        .limit(1)
+        .maybeSingle();
+      if (byName) return byName;
+    }
+    if (handle) {
+      const { data: byHandle } = await client
+        .from("PulseIdentity")
+        .select("*")
+        .ilike("attrs->>aliasHandle", handle)
+        .limit(1)
+        .maybeSingle();
+      if (byHandle) return byHandle;
+    }
   }
 
   return null;
@@ -530,17 +553,19 @@ export async function handler(event) {
     if (body.action === "sendHigherCommand") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
       const localId = String(body.localId || body.id || "").trim();
+      const nameHint = String(body.name || body.alias || "").trim();
       const commandText = String(body.command || body.message || body.HigherMessage || "").trim();
       if (!commandText) {
         return jsonResponse(400, { ok: false, error: "Command text is required." });
       }
-      if (!isValidStripeAccountId(stripeID) && !localId) {
-        return jsonResponse(400, { ok: false, error: "Valid stripeID or localId is required." });
+      if (!isValidStripeAccountId(stripeID) && !localId && !nameHint) {
+        return jsonResponse(400, { ok: false, error: "Valid stripeID, localId, or identity name is required." });
       }
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, {
         stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
-        localId: localId || null
+        localId: localId || null,
+        name: nameHint || null
       });
       if (!row?.userID) {
         return jsonResponse(404, { ok: false, found: false, error: "Identity row not found." });
@@ -581,20 +606,23 @@ export async function handler(event) {
     if (body.action === "getHigherMessage") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
       const localId = String(body.localId || body.id || "").trim();
+      const nameHint = String(body.name || body.alias || "").trim();
       const HostResponse = body.HostResponse;
+      const submitResponse = body.submitResponse === true;
       const completedCommandId = body.completedCommandId ? String(body.completedCommandId).trim() : null;
 
-      if (!isValidStripeAccountId(stripeID) && !localId) {
+      if (!isValidStripeAccountId(stripeID) && !localId && !nameHint) {
         return jsonResponse(400, {
           ok: false,
-          error: "Valid stripeID (acct_...) or localId (world-...) is required."
+          error: "Valid stripeID (acct_...), localId (world-...), or identity name is required."
         });
       }
 
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, {
         stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
-        localId: localId || null
+        localId: localId || null,
+        name: nameHint || null
       });
 
       if (!row?.userID) {
@@ -632,9 +660,13 @@ export async function handler(event) {
         pendingCommandText = String(rawHigherMessage.text);
       }
 
-      // If New Tab is submitting a finished HostResponse (or acknowledging a command), persist to HigherResponse,
-      // record it in commandHistory, and clear HigherMessage so refreshes NEVER re-run a finished command!
-      const hasHostResponse = typeof HostResponse === "string" && HostResponse.trim().length > 0;
+      // ONLY save HigherResponse & clear HigherMessage on an explicit response submission
+      // (submitResponse === true or completedCommandId) so read-only polls NEVER wipe a newly queued mobile command!
+      const hasHostResponse = (submitResponse || Boolean(completedCommandId)) && typeof HostResponse === "string" && HostResponse.trim().length > 0;
+      const shouldClearPending = Boolean(
+        (submitResponse || completedCommandId) &&
+        (!pendingCommandId || !completedCommandId || completedCommandId === pendingCommandId)
+      );
       if (hasHostResponse || completedCommandId) {
         const nowIso = new Date().toISOString();
         const targetCmdId = completedCommandId || pendingCommandId || `cmd_${Date.now()}`;
@@ -658,7 +690,7 @@ export async function handler(event) {
           });
         }
         attrs.commandHistory = history.slice(-30);
-        attrs.pendingCommand = null;
+        if (shouldClearPending) attrs.pendingCommand = null;
 
         const updatePayload = {
           attrs,
@@ -672,8 +704,7 @@ export async function handler(event) {
                 })
               }
             : {}),
-          // Clear HigherMessage once completed so a refresh NEVER repeats it!
-          ...(completedCommandId || hasHostResponse ? { HigherMessage: null } : {})
+          ...(shouldClearPending ? { HigherMessage: null } : {})
         };
         const { error: respErr } = await client
           .from("PulseIdentity")
@@ -681,7 +712,7 @@ export async function handler(event) {
           .eq("userID", row.userID);
         if (respErr) {
           console.warn("[PULSE-SQL] HigherResponse update warning:", respErr.message);
-        } else if (completedCommandId || hasHostResponse) {
+        } else if (shouldClearPending) {
           parsedMsg = null;
           pendingCommandText = null;
           pendingCommandId = null;
@@ -711,17 +742,19 @@ export async function handler(event) {
     if (body.action === "getHigherResponse") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
       const localId = String(body.localId || body.id || "").trim();
-      if (!isValidStripeAccountId(stripeID) && !localId) {
+      const nameHint = String(body.name || body.alias || "").trim();
+      if (!isValidStripeAccountId(stripeID) && !localId && !nameHint) {
         return jsonResponse(400, {
           ok: false,
-          error: "Valid stripeID (acct_...) or localId (world-...) is required."
+          error: "Valid stripeID (acct_...), localId (world-...), or identity name is required."
         });
       }
 
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, {
         stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
-        localId: localId || null
+        localId: localId || null,
+        name: nameHint || null
       });
 
       if (!row?.userID) {

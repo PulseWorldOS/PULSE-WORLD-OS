@@ -3141,10 +3141,10 @@
     .pw-chat-msg {
       display: block;
       flex-shrink: 0;
-      padding: 9px 12px;
+      padding: 7px 11px;
       border-radius: 12px;
-      margin: 4px 0 !important;
-      line-height: 1.55 !important;
+      margin: 2px 0 !important;
+      line-height: 1.45 !important;
       word-break: normal;
       overflow-wrap: break-word;
       box-sizing: border-box;
@@ -3170,7 +3170,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
       font-size: 0.74em;
       opacity: 0.9;
     }
@@ -3196,6 +3196,18 @@
     .pw-chat-body {
       color: #f1f5f9;
       font-weight: 400;
+    }
+
+    .pw-chat-body > :first-child {
+      margin-top: 0 !important;
+    }
+
+    .pw-chat-body > :last-child {
+      margin-bottom: 0 !important;
+    }
+
+    .pw-chat-body br:last-child {
+      display: none;
     }
 
     .pw-chat-body strong {

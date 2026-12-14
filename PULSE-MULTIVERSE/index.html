@@ -4774,12 +4774,13 @@ PulseRealm.pullIdentityByStripeId = async function(stripeID) {
 PulseRealm.CheckForHigherUpMessages = async function(stripeID, localId) {
   const sid = stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
   const lid = localId || PulseRealm.PulseIdentity?.id || "";
-  if (!sid && !lid) return null;
+  const nameHint = PulseRealm.PulseIdentity?.name || "";
+  if (!sid && !lid && !nameHint) return null;
   try {
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-pulse-mode": "higherResponse" },
-      body: JSON.stringify({ action: "getHigherResponse", stripeID: sid, localId: lid })
+      body: JSON.stringify({ action: "getHigherResponse", stripeID: sid || undefined, localId: lid || undefined, name: nameHint || undefined })
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -4795,16 +4796,18 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, localId) {
 PulseRealm.SendHigherCommand = async function(commandText, opts = {}) {
   const sid = opts.stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
   const lid = opts.localId || PulseRealm.PulseIdentity?.id || "";
-  if (!commandText || (!sid && !lid)) {
-    return { ok: false, error: "Command text and a Pulse Identity (localId or stripeID) are required." };
+  const nameHint = opts.name || PulseRealm.PulseIdentity?.name || "";
+  if (!commandText || (!sid && !lid && !nameHint)) {
+    return { ok: false, error: "Command text and a Pulse Identity (localId, stripeID, or name) are required." };
   }
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "higherCommand" },
     body: JSON.stringify({
       action: "sendHigherCommand",
-      stripeID: sid,
-      localId: lid,
+      stripeID: sid || undefined,
+      localId: lid || undefined,
+      name: nameHint || undefined,
       command: String(commandText).trim(),
       commandId: opts.commandId || undefined,
       source: opts.source || "website"
@@ -10057,12 +10060,13 @@ async function PulsesafeStorageGet(name, defaultValue = null) {
 
 async function appendCompanionMessage(area, role, text, opts = {}) {
   const bubble = document.createElement("div");
-  const bubblebr = document.createElement("div");
-  bubble.style.fontSize = "0.6rem";
-  bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
+  bubble.style.fontSize = "0.75rem";
+  bubble.style.lineHeight = "1.45";
+  bubble.style.marginBottom = "6px";
+  bubble.style.color = "#f9f9f9";
   const showTime = `[${new Date().toLocaleString()}]`;
-  bubblebr.innerHTML = `<br>`;
-  bubble.innerHTML = (role === "user" ? `<font color="gold">You: ${showTime}</font> ` : `<font color="#0FF">🧠 AI Prime: ${showTime}</font> `) + text + `<br><br>`;
+  const cleanText = String(text ?? "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().replace(/(?:<br\s*\/?>|\s)+$/gi, "");
+  bubble.innerHTML = (role === "user" ? `<font color="gold">You: ${showTime}</font> ` : `<font color="#0FF">🧠 AI Prime: ${showTime}</font> `) + cleanText;
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
   // Do NOT save auto-greetings — only persist once user actually chats!
@@ -11087,8 +11091,10 @@ function renderAIMarkdown(raw, opts = {}) {
   text = text.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
   text = text.replace(/\n/g, "<br>");
 
-  // 7. put the protected blocks back
-  return text.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+  // 7. put the protected blocks back & strip any trailing blank <br> lines
+  return text
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)])
+    .replace(/(?:<br\s*\/?>|\s)+$/gi, "");
 }
 
 
@@ -12257,10 +12263,11 @@ if (CompanionConsoleSend) {
               await new Promise((r) => setTimeout(r, 2500));
               const sid = PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
               const lid = PulseRealm.PulseIdentity?.id || "";
+              const nameHint = PulseRealm.PulseIdentity?.name || "";
               const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "getHigherResponse", stripeID: sid, localId: lid })
+                body: JSON.stringify({ action: "getHigherResponse", stripeID: sid || undefined, localId: lid || undefined, name: nameHint || undefined })
               }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
               const histItem = Array.isArray(res?.commandHistory)
                 ? res.commandHistory.find((h) => h && h.id === cmdId && h.status === "completed" && h.response)

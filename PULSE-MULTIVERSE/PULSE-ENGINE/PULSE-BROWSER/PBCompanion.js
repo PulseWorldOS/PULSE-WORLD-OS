@@ -2255,10 +2255,17 @@ const higherInitStoragePromise = (async () => {
 })();
 
 
-// Keep Higher AI offscreen host persistently alive during active sessions
+// Keep Higher AI & background Mellowtel offscreen host persistently alive (even across sleep/wake)
 async function keepHigherOffscreenWarm(autoResume = false) {
   await higherInitStoragePromise;
-  if (!higherEnabled || higherUserDisabled) return;
+  if (!higherEnabled || higherUserDisabled) {
+    // Keep Chrome's hidden MV3 Offscreen Document open for background Mellowtel earning
+    // WITHOUT loading WebLLM or touching GPU VRAM!
+    try {
+      await ensureHigherOffscreen();
+    } catch (_) {}
+    return;
+  }
 
   try {
     // Ensure your sendToOffscreenAI helper calls chrome.offscreen.createDocument()

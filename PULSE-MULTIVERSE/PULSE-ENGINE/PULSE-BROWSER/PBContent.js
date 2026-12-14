@@ -111,7 +111,9 @@ if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
           meucciFilePath: "meucci.js"
       });
       
-      await PulseMellowEarner.StartAsync();
+      if (typeof PulseMellowEarner.start === "function") {
+        await PulseMellowEarner.start();
+      }
     } catch {}
   })();
 }

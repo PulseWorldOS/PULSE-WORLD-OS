@@ -106,10 +106,12 @@ async function bootFullBinaryOSOnFrontPage() {
     realm.__binaryOSModule = mod;
 
     // Expose unified aliases on window / globalThis so every script and console sees the full system
+    // IMPORTANT: Never overwrite globalThis.PulseWorld because PBFrontPage.js maps
+    // PulseBrowserRealm = globalThis and stores synced pulseworld.net telemetry on PulseBrowserRealm.PulseWorld!
     globalThis.BinaryOSModule = mod;
     globalThis.BinaryOS = realm;
     globalThis.PulseWorldOS = realm;
-    globalThis.PulseWorld = mod?.World || realm;
+    globalThis.BinaryOSWorld = mod?.World || realm;
 
     console.log(
       `%c🌌 [PulseOSWorldBridge] Full BinaryOS loaded on Front Page in ${realm.__binaryOSLoadedMs}ms (${organKeys.length} PulseRealm properties | PulseUnderstanding: ${Boolean(realm.PulseUnderstanding)})`,

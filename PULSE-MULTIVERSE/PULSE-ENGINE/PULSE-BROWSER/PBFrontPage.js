@@ -3307,9 +3307,37 @@ async function renderEmailSubjectTriage(targetContainer, { announceIfEmpty = tru
 }
 
 PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
-  const sid = stripeID || PulseRealm.PulseBankID || MyPulseIdentity?.tokenID || MyPulseIdentity?.stripeID || "";
-  const lid = opts.localId || MyPulseIdentity?.id || PulseRealm.PulseIdentity?.id || PulseRealm.PulseIdentityBackup?.localId || "";
-  if (!sid && !lid) return null;
+  let savedBackup = PulseRealm.PulseIdentityBackup || null;
+  if (!savedBackup && typeof chrome !== "undefined" && chrome.storage?.local) {
+    try {
+      const s = await chrome.storage.local.get(["PulseIdentityBackup", "MyPulseIdentity"]);
+      savedBackup = s?.PulseIdentityBackup || s?.MyPulseIdentity || null;
+    } catch (_) {}
+  }
+  const sid =
+    stripeID ||
+    PulseRealm.PulseBankID ||
+    MyPulseIdentity?.tokenID ||
+    MyPulseIdentity?.stripeID ||
+    PulseIdentityRealm?.PulseIdentity?.PulseBankID ||
+    savedBackup?.stripeID ||
+    "";
+  const lid =
+    opts.localId ||
+    MyPulseIdentity?.id ||
+    PulseRealm.PulseIdentity?.id ||
+    savedBackup?.localId ||
+    savedBackup?.id ||
+    "";
+  const nameHint =
+    opts.name ||
+    MyPulseIdentity?.name ||
+    PulseRealm.PulseIdentity?.name ||
+    PulseRealm.PulseName ||
+    savedBackup?.name ||
+    "";
+  if (!sid && !lid && !nameHint) return null;
+  const isSubmitting = Boolean(opts.submitResponse || opts.completedCommandId);
   try {
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
@@ -3318,8 +3346,14 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
         action: "getHigherMessage",
         stripeID: sid || undefined,
         localId: lid || undefined,
-        HostResponse: opts.HostResponse !== undefined ? opts.HostResponse : HostResponse,
-        completedCommandId: opts.completedCommandId || undefined,
+        name: nameHint || undefined,
+        ...(isSubmitting
+          ? {
+              submitResponse: true,
+              HostResponse: opts.HostResponse !== undefined ? opts.HostResponse : HostResponse,
+              completedCommandId: opts.completedCommandId || undefined,
+            }
+          : {}),
       })
     });
     if (!res.ok) return null;
@@ -3356,7 +3390,12 @@ async function runLocalAI() {
     }
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     if (CompanionDetailsMessage && PulsePalMemoryAIBuffer.length > 0) {
-      PulsePalMemoryAIBuffer.forEach(push => { CompanionDetailsMessage.innerHTML += push; });
+      PulsePalMemoryAIBuffer.forEach(push => {
+        const cleaned = typeof push === "string"
+          ? push.replace(/(?:<br\s*\/?>|\s)+(<\/div>\s*<\/div>)$/gi, "$1").replace(/(?:<br\s*\/?>|\s)+$/gi, "")
+          : push;
+        CompanionDetailsMessage.innerHTML += cleaned;
+      });
       CompanionDetailsMessage.style.fontSize = BubbleSize;
       CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
     }
@@ -3769,7 +3808,7 @@ function pwSplitThink(raw) {
 }
 
 function renderAIMarkdown(raw, opts = {}) {
-  let text = String(raw ?? "");
+  let text = String(raw ?? "").replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const stash = [];
   const keep = (html) => "\u0000" + (stash.push(html) - 1) + "\u0000";
   const openAttr = (opts && opts.thinkOpen) ? " open" : "";
@@ -3830,8 +3869,10 @@ function renderAIMarkdown(raw, opts = {}) {
   text = text.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
   text = text.replace(/\n/g, "<br>");
 
-  // 7. put the protected blocks back
-  return text.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+  // 7. put the protected blocks back & strip any trailing blank <br> lines (zero wasted console space!)
+  return text
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)])
+    .replace(/(?:<br\s*\/?>|\s)+$/gi, "");
 }
 
 let higherHistoryHydrated = false;
@@ -5963,11 +6004,12 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
   bubble.style.fontSize = BubbleSize;
   const showTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const roleLabel = isUser ? "You" : (role && role !== "🧠 AI Overmind" ? escapeHTML(role) : "🧠 AI Prime");
-  const rawStr = String(text ?? "");
+  const rawStr = String(text ?? "").trim();
   const alreadyHtml = opts.isHtml === true || /<(?:div|table|details|span\s+style|pre\s+class="pw-code-block")/i.test(rawStr);
-  const renderedBody = alreadyHtml
+  const renderedBody = (alreadyHtml
     ? rawStr
-    : (typeof renderAIMarkdown === "function" ? renderAIMarkdown(rawStr, opts) : escapeHTML(rawStr));
+    : (typeof renderAIMarkdown === "function" ? renderAIMarkdown(rawStr, opts) : escapeHTML(rawStr))
+  ).replace(/(?:<br\s*\/?>|\s)+$/gi, "");
   bubble.innerHTML = `<div class="pw-chat-meta"><span class="pw-chat-role">${roleLabel}</span><span class="pw-chat-time">${showTime}</span></div><div class="pw-chat-body">${renderedBody}</div>`;
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
@@ -6146,6 +6188,39 @@ if (CompanionConsoleSend) {
     const smsMatch = text.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
 
     CompanionConsoleInput.value = "";
+
+    // 0a. Live Transformers.js + WebNN NPU / Cached Experts diagnostic shortcut (/webnn or /transformers)
+    if (/^\/?(?:webnn|transformers|npu)\b/i.test(text) && text.length <= 28) {
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "user", originalText || order, { persist: false });
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "user", order, { persist: false });
+      }
+      const tfRes = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({ type: "PB_HIGHER_TRANSFORMERS_STATUS" }, (r) => {
+          if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+          else resolve(r || { ok: false });
+        });
+      });
+      const tf = tfRes?.transformers || {};
+      const cached = Array.isArray(tfRes?.cachedModels) ? tfRes.cachedModels : [];
+      const mellow = tfRes?.offscreenMellowtel || {};
+      const report = [
+        `**⚡ Transformers.js + WebNN Engine Status**`,
+        `- **Active Device:** \`${tf.preferredDevice || "wasm"}\` (WebNN API: \`${tf.webnnSupported ? "ENABLED" : "off"}\`, WebGPU: \`${tf.webgpuSupported ? "READY" : "off"}\`)`,
+        `- **WebNN MLGraph:** \`${tf.webnnGraphReady ? "Compiled & Ready" : "Fallback F32"}\` (${tf.webnnBackend || "auto"})`,
+        `- **Cached Instant-Click Models (${cached.length}):** ${cached.length ? cached.map((m) => `\`${m.key}\``).join(", ") : "None detected yet"}`,
+        `- **Hidden Offscreen Mellowtel:** \`${mellow.active ? "Running in Background" : (mellow.hiddenOffscreen ? "Armed (Offscreen)" : "Standby")}\``
+      ].join("\n");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "⚡ Transformers / WebNN", report, { persist: false, skipGravity: true });
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "⚡ Transformers / WebNN", report, { persist: false, skipGravity: true });
+      }
+      return;
+    }
 
     // 0b. Master AI Email Subject Reader (PulseWorld alias inbox + local open Gmail/Outlook/Yahoo subjects!)
     if (isInboxCheckIntent && !emailMatch) {
@@ -8515,9 +8590,13 @@ async function pbRenderCacheList2() {
     try { frameUrl = new URL(PulseFrameB?.src || "https://www.pulseworld.biz"); } catch (_) { frameUrl = new URL("https://www.pulseworld.biz"); }
     realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
-    let TotalCacheUsedMB = Number(targetRealm.PulseCacheUsedMB) + Number(targetIDRealm.PulseCacheUsedMB) + Number(targetBIZRealm.PulseCacheUsedMB);
-    let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB) + Number(targetIDRealm.PulseCacheQuotaGB) + Number(targetBIZRealm.PulseCacheQuotaGB);
-    const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB) + Number(targetIDRealm.LocalMemoryLayerMB) + Number(targetBIZRealm.LocalMemoryLayerMB);
+    const pwMB = Number(targetRealm.PulseCacheUsedMB);
+    const idMB = Number(targetIDRealm.PulseCacheUsedMB);
+    const bizMB = Number(targetBIZRealm.PulseCacheUsedMB);
+    const hasAnyMB = !isNaN(pwMB) || !isNaN(idMB) || !isNaN(bizMB);
+    let TotalCacheUsedMB = hasAnyMB ? ((isNaN(pwMB) ? 0 : pwMB) + (isNaN(idMB) ? 0 : idMB) + (isNaN(bizMB) ? 0 : bizMB)) : NaN;
+    let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB || 0) + Number(targetIDRealm.PulseCacheQuotaGB || 0) + Number(targetBIZRealm.PulseCacheQuotaGB || 0);
+    const TotalMemoryMB = Number(targetRealm.LocalMemoryLayerMB || 0) + Number(targetIDRealm.LocalMemoryLayerMB || 0) + Number(targetBIZRealm.LocalMemoryLayerMB || 0);
     TotalCacheQuotaGB = TotalCacheQuotaGB.toFixed(2);
 
     if (isNaN(TotalCacheUsedMB)) {
@@ -9703,10 +9782,12 @@ setInterval(async () => {
 
         // Send HigherResponse + completedCommandId back to Supabase so website receives reply and clears queue!
         await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID, {
+          submitResponse: true,
           HostResponse,
           completedCommandId: incomingCmdId,
           returnMeta: true,
         });
+        HostResponse = null;
       } catch (remoteErr) {
         console.warn("⚠️ Remote HigherMessage execution error:", remoteErr);
       } finally {
