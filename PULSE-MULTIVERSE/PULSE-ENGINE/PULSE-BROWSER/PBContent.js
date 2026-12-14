@@ -1809,7 +1809,7 @@ async function injectHUD() {
       PulseNeurolovDiff = points - PulseNeurolovPts;
       PulseNeurolovPts = points;
       PulseNeurolovNode = nodeName;
-    }, 25000);
+    }, 5000);
   }
   
   if (location.href.includes("mellowtel.com")) {

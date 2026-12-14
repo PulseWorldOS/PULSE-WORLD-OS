@@ -1889,6 +1889,7 @@ async function loadOrders() {
       PulseNeurolovDiff = response.PulseNeurolovPts - PulseNeurolovPts;
       PulseNeurolovPts = response.PulseNeurolovPts;
       if (PulseNeurolovDiff > 0) {
+        PulseNeurolovBalance = PulseNeurolovPts;
         appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's <strong><font color="#0FF">My-NeuroNode</font> <font color="gold">$</font></strong> is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
         PulseNeurolovDiff = 0;
       }
