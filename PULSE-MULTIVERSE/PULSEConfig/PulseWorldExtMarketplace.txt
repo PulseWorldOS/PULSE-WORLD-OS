@@ -786,10 +786,7 @@ heroButtons[1].addEventListener(
 "click",
 ()=>{
 
-window.open(
-"https://www.pulseworld.net/?Impulse=PulseWorldExtMarketplace-Create",
-"ExtensionsWorld"
-);
+loadInternalPage("PulseWorldExtMarketplace-Create");
 
 });
 
