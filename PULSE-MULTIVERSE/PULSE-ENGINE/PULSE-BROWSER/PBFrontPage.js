@@ -14239,6 +14239,8 @@ function CheckBackTab() {
         }
       });
       injectPulseScreenFromMemory(true);
+      // [Fix] Immediately refresh cache display when tab becomes visible again
+      pbRenderCacheList2().catch(() => {});
       updateOverlay();
       updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
       pulseRehydrateTabs(WeLocalMemoryLayerMB);
@@ -14249,8 +14251,6 @@ function CheckBackTab() {
         injectPulseScreenFromMemory();
         pulseRehydrateTabs(WeLocalMemoryLayerMB);
       }, interval3);
-      // [Fix] Immediately refresh cache display when tab becomes visible again
-      pbRenderCacheList2().catch(() => {});
       // Force Chrome to rebuild the GPU layer
       // Add a temporary class that breaks the stale GPU layer
       // Trigger a clean compositor repaint on the root viewport without shifting layout
