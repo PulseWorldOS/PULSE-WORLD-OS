@@ -7970,11 +7970,13 @@ async function getMellowtelStats(publicKey, token, days = 30, offset = 0) {
   // 3. Update state with clean numbers
   PulseMellowBalance = CurrentEarnings;
   PulseMellowDiff = NewEarnings > 0 ? NewEarnings : 0;
+  OurassumedValue = PulseMellowBalance;
 
   if (Earnings !== undefined && Earnings !== null && earnerminirate2panel) {
     earnerminirate2panel.textContent = String(Earnings).includes("$") 
       ? Earnings 
       : `$${CurrentEarnings.toFixed(2)}`;
+      
   }
 
   if (NewEarnings > 0) {
