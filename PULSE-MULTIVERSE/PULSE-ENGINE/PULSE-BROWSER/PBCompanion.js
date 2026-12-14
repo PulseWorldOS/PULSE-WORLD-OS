@@ -1162,6 +1162,7 @@ self.addEventListener('fetch', event => {
     req.url.includes('/PULSE-PORT/') ||
     /^https:\/\/port\./i.test(req.url) ||
     req.url.includes('neurolov') ||
+    req.url.includes('mellowtel') ||
     req.url.includes('supabase') ||
     req.url.includes('speed.cloudflare.com')
   ) {
