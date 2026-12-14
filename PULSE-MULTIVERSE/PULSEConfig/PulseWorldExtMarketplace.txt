@@ -688,16 +688,404 @@ Build a presence.
 
 <script>
 
-const intro = document.getElementById('intro');
-const vid = document.getElementById('introVideo');
+/*****************************************
+INTRO VIDEO
+*****************************************/
+
+const intro = document.getElementById("intro");
+const vid   = document.getElementById("introVideo");
 
 function closeIntro(){
-    intro.classList.add('fadeOut');
+
+    if(!intro) return;
+
+    intro.classList.add("fadeOut");
+
+    setTimeout(()=>{
+        intro.style.display="none";
+    },1000);
+
 }
 
-vid.addEventListener('ended', closeIntro);
+if(vid){
 
-setTimeout(closeIntro, 6000);
+    vid.addEventListener(
+        "ended",
+        closeIntro
+    );
+
+}
+
+setTimeout(
+    closeIntro,
+    6000
+);
+
+/*****************************************
+NAVIGATION
+*****************************************/
+
+document
+.querySelectorAll(".nav a")
+.forEach(link=>{
+
+    link.addEventListener(
+        "click",
+        function(e){
+
+            e.preventDefault();
+
+            const text =
+            this.innerText;
+
+            const section =
+            [...document.querySelectorAll(".section")]
+            .find(el=>
+            el.innerText
+            .toLowerCase()
+            .includes(
+                text.toLowerCase()
+            ));
+
+            if(section){
+
+                section.scrollIntoView({
+                    behavior:"smooth"
+                });
+
+            }
+
+        });
+
+});
+
+/*****************************************
+HERO BUTTONS
+*****************************************/
+
+const heroButtons =
+document.querySelectorAll(
+".hero-buttons button"
+);
+
+if(heroButtons.length){
+
+heroButtons[0].addEventListener(
+"click",
+()=>{
+
+document
+.querySelector(".section")
+?.scrollIntoView({
+behavior:"smooth"
+});
+
+});
+
+heroButtons[1].addEventListener(
+"click",
+()=>{
+
+window.open(
+"https://www.pulseworld.net/?Impulse=PulseWorldExtMarketplace-Create",
+"ExtensionsWorld"
+);
+
+});
+
+heroButtons[2].addEventListener(
+"click",
+()=>{
+
+document
+.querySelectorAll(".section")[1]
+?.scrollIntoView({
+behavior:"smooth"
+});
+
+});
+
+}
+
+/*****************************************
+FEATURED EXTENSION CARDS
+*****************************************/
+
+document
+.querySelectorAll(".card")
+.forEach(card=>{
+
+card.addEventListener(
+"click",
+()=>{
+
+const extensionName =
+card.querySelector(
+".extension-name"
+)?.innerText;
+
+alert(
+
+"Opening Extension World:\n\n" +
+extensionName +
+"\n\nCommunity\nVideos\nAI Assistant\nOpportunities\nCreator Profile"
+
+);
+
+});
+
+});
+
+/*****************************************
+CREATOR CARDS
+*****************************************/
+
+document
+.querySelectorAll(".creator")
+.forEach(card=>{
+
+card.style.cursor="pointer";
+
+card.addEventListener(
+"click",
+()=>{
+
+const creator =
+card.querySelector("h3")
+?.innerText;
+
+alert(
+"Opening Creator Profile:\n\n" +
+creator
+);
+
+});
+
+});
+
+/*****************************************
+MARKETPLACE SEARCH BAR
+AUTO CREATE IF ADDED
+*****************************************/
+
+const search =
+document.getElementById(
+"marketplaceSearch"
+);
+
+if(search){
+
+search.addEventListener(
+"keyup",
+()=>{
+
+const value =
+search.value.toLowerCase();
+
+document
+.querySelectorAll(".card")
+.forEach(card=>{
+
+const text =
+card.innerText.toLowerCase();
+
+if(
+text.includes(value)
+){
+
+card.style.display="block";
+
+}else{
+
+card.style.display="none";
+
+}
+
+});
+
+});
+
+}
+
+/*****************************************
+LIVE STATS COUNTER
+*****************************************/
+
+function animateValue(
+element,
+start,
+end,
+duration
+){
+
+let startTime=null;
+
+function animate(time){
+
+if(!startTime)
+startTime=time;
+
+const progress =
+Math.min(
+(time-startTime)/duration,
+1
+);
+
+element.innerText =
+Math.floor(
+progress *
+(end-start)
++
+start
+).toLocaleString();
+
+if(progress<1){
+
+requestAnimationFrame(
+animate
+);
+
+}
+
+}
+
+requestAnimationFrame(
+animate
+);
+
+}
+
+document
+.querySelectorAll(".stat")
+.forEach(stat=>{
+
+const match =
+stat.innerText.match(
+/([\d,]+)/
+);
+
+if(!match) return;
+
+const value =
+parseInt(
+match[1].replace(/,/g,"")
+);
+
+stat.dataset.original =
+stat.innerHTML;
+
+const span =
+document.createElement("span");
+
+stat.innerHTML =
+stat.innerHTML.replace(
+match[1],
+'<span class="counter">0</span>'
+);
+
+const counter =
+stat.querySelector(
+".counter"
+);
+
+animateValue(
+counter,
+0,
+value,
+2000
+);
+
+});
+
+/*****************************************
+CTA LAUNCH BUTTON
+*****************************************/
+
+const createBtn =
+document.querySelector(
+".portal-btn"
+);
+
+if(createBtn){
+
+createBtn.addEventListener(
+"mouseenter",
+()=>{
+
+createBtn.style.transform =
+"scale(1.05)";
+
+});
+
+createBtn.addEventListener(
+"mouseleave",
+()=>{
+
+createBtn.style.transform =
+"scale(1)";
+
+});
+
+}
+
+/*****************************************
+MARKETPLACE FEATURES
+*****************************************/
+
+const statsData = {
+
+extensions:15482,
+creators:2388,
+worlds:620,
+members:124443
+
+};
+
+console.log(
+"PulseWorld Marketplace Loaded",
+statsData
+);
+
+/*****************************************
+KEYBOARD SHORTCUTS
+*****************************************/
+
+document.addEventListener(
+"keydown",
+e=>{
+
+if(e.key === "/"){
+
+e.preventDefault();
+
+search?.focus();
+
+}
+
+if(e.key === "Escape"){
+
+window.scrollTo({
+top:0,
+behavior:"smooth"
+});
+
+}
+
+});
+
+/*****************************************
+PAGE LOADED
+*****************************************/
+
+window.addEventListener(
+"load",
+()=>{
+
+console.log(
+"PulseWorld Extensions Marketplace Ready"
+);
+
+});
 
 </script>
 

@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+
+<title>PulseWorld Extension World Builder</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI,sans-serif;
+}
+
+body{
+height:100vh;
+overflow:hidden;
+background:
+linear-gradient(180deg,#010814,#031326,#041d44);
+color:white;
+}
+
+.wrapper{
+display:grid;
+grid-template-columns:300px 1fr 360px;
+height:100vh;
+}
+
+/***************************
+LEFT NAV
+***************************/
+
+.sidebar{
+background:#04111f;
+border-right:2px solid #0bcfff;
+overflow-y:auto;
+padding:20px;
+}
+
+.logo{
+font-size:26px;
+font-weight:900;
+margin-bottom:20px;
+color:#5edcff;
+}
+
+.step{
+padding:14px;
+background:#07203e;
+border-radius:12px;
+margin-bottom:8px;
+cursor:pointer;
+transition:.2s;
+}
+
+.step:hover{
+background:#0b315f;
+}
+
+.step.active{
+background:#0eb4ff;
+color:black;
+font-weight:700;
+}
+
+/***************************
+MAIN
+***************************/
+
+.main{
+padding:25px;
+overflow-y:auto;
+}
+
+.panelPage{
+display:none;
+}
+
+.panel{
+background:#06172b;
+border:1px solid #13bfff;
+border-radius:20px;
+padding:25px;
+margin-bottom:20px;
+}
+
+.panel h2{
+margin-bottom:20px;
+color:#67e5ff;
+}
+
+.row{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:15px;
+margin-bottom:15px;
+}
+
+input,
+select,
+textarea{
+width:100%;
+background:#02101d;
+color:white;
+padding:12px;
+border-radius:10px;
+border:1px solid #228dff;
+}
+
+textarea{
+height:140px;
+resize:none;
+}
+
+.toggle{
+display:flex;
+justify-content:space-between;
+padding:16px;
+background:#081d39;
+border-radius:12px;
+margin-bottom:10px;
+}
+
+.launchBtn{
+width:100%;
+padding:14px;
+background:#10c8ff;
+font-size:18px;
+font-weight:800;
+border:none;
+border-radius:12px;
+cursor:pointer;
+}
+
+/***************************
+PREVIEW
+***************************/
+
+.preview{
+background:#04111f;
+border-left:2px solid #0bcfff;
+overflow-y:auto;
+padding:20px;
+}
+
+.previewCard{
+background:#06182e;
+border-radius:20px;
+overflow:hidden;
+border:1px solid #11c0ff;
+}
+
+.banner{
+height:160px;
+background:
+linear-gradient(
+135deg,
+#00d7ff,
+#0056ff,
+#8f00ff
+);
+}
+
+.profile{
+padding:20px;
+}
+
+.icon{
+width:90px;
+height:90px;
+border-radius:20px;
+background:#10c8ff;
+margin-top:-50px;
+border:4px solid #06182e;
+}
+
+.metrics{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:10px;
+margin-top:20px;
+}
+
+.metric{
+background:#0c2445;
+padding:10px;
+border-radius:10px;
+text-align:center;
+}
+
+.module{
+padding:12px;
+margin-top:10px;
+background:#0b274e;
+border-radius:10px;
+}
+
+.badge{
+display:inline-block;
+margin-top:10px;
+background:#0b2d59;
+padding:8px 12px;
+border-radius:50px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="wrapper">
+
+<div class="sidebar">
+
+<div class="logo">
+PulseWorld Creator
+</div>
+
+<div class="step active" data-panel="basics">World Basics</div>
+<div class="step" data-panel="marketplace">Marketplace Profile</div>
+<div class="step" data-panel="creator">Creator Profile</div>
+<div class="step" data-panel="community">Community</div>
+<div class="step" data-panel="ai">AI Assistant</div>
+<div class="step" data-panel="opportunities">Opportunities</div>
+<div class="step" data-panel="monetization">Monetization</div>
+<div class="step" data-panel="analytics">Analytics</div>
+<div class="step" data-panel="branding">Branding</div>
+<div class="step" data-panel="discovery">Discovery</div>
+<div class="step" data-panel="verification">Verification</div>
+<div class="step" data-panel="launch">Launch</div>
+
+</div>
+
+<div class="main">
+
+<div id="basics" class="panelPage">
+
+<div class="panel">
+
+<h2>World Basics</h2>
+
+<div class="row">
+<input id="extensionName" placeholder="Extension Name">
+<input id="extensionTagline" placeholder="Tagline">
+</div>
+
+<input placeholder="Chrome Store URL">
+
+<br><br>
+
+<textarea placeholder="Description"></textarea>
+
+</div>
+
+</div>
+
+<div id="marketplace" class="panelPage">
+
+<div class="panel">
+
+<h2>Marketplace Profile</h2>
+
+<textarea placeholder="Long Description"></textarea>
+
+</div>
+
+</div>
+
+<div id="creator" class="panelPage">
+
+<div class="panel">
+
+<h2>Creator Profile</h2>
+
+<div class="row">
+<input placeholder="Creator Name">
+<input placeholder="Creator Website">
+</div>
+
+<textarea placeholder="Creator Story"></textarea>
+
+</div>
+
+</div>
+
+<div id="community" class="panelPage">
+
+<div class="panel">
+
+<h2>Community Setup</h2>
+
+<div class="toggle">
+<span>Enable Community</span>
+<input id="communityToggle" type="checkbox" checked>
+</div>
+
+</div>
+
+</div>
+
+<div id="ai" class="panelPage">
+
+<div class="panel">
+
+<h2>AI Assistant</h2>
+
+<div class="toggle">
+<span>Enable AI Assistant</span>
+<input id="aiToggle" type="checkbox" checked>
+</div>
+
+</div>
+
+</div>
+
+<div id="opportunities" class="panelPage">
+
+<div class="panel">
+
+<h2>Opportunity Center</h2>
+
+<div class="toggle">
+<span>Enable Affiliates</span>
+<input id="oppToggle" type="checkbox" checked>
+</div>
+
+</div>
+
+</div>
+
+<div id="monetization" class="panelPage">
+<div class="panel"><h2>Monetization</h2></div>
+</div>
+
+<div id="analytics" class="panelPage">
+<div class="panel"><h2>Analytics Setup</h2></div>
+</div>
+
+<div id="branding" class="panelPage">
+
+<div class="panel">
+
+<h2>World Theme</h2>
+
+<select id="themeSelect">
+
+<option value="blue">Cyber Blue</option>
+<option value="purple">Purple Realm</option>
+<option value="gold">Gold Empire</option>
+<option value="emerald">Emerald Builder</option>
+
+</select>
+
+</div>
+
+</div>
+
+<div id="discovery" class="panelPage">
+<div class="panel"><h2>Discovery Settings</h2></div>
+</div>
+
+<div id="verification" class="panelPage">
+<div class="panel"><h2>Trust & Verification</h2></div>
+</div>
+
+<div id="launch" class="panelPage">
+
+<div class="panel">
+
+<h2>Launch Extension World</h2>
+
+<button
+id="launchWorld"
+class="launchBtn">
+🚀 Launch World
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+<div class="preview">
+
+<div class="previewCard">
+
+<div class="banner"></div>
+
+<div class="profile">
+
+<div class="icon"></div>
+
+<h2 id="previewName">
+My Extension World
+</h2>
+
+<p id="previewTagline">
+Your tagline here
+</p>
+
+<div class="badge">
+Verified Creator
+</div>
+
+<div class="metrics">
+
+<div class="metric">
+<div id="worldScore">0%</div>
+<div>World Score</div>
+</div>
+
+<div class="metric">
+95%
+<div>Discovery</div>
+</div>
+
+</div>
+
+<div
+id="communityModule"
+class="module">
+💬 Community
+</div>
+
+<div
+id="aiModule"
+class="module">
+🤖 AI Assistant
+</div>
+
+<div
+id="oppModule"
+class="module">
+🚀 Opportunities
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+const steps =
+document.querySelectorAll('.step');
+
+const pages =
+document.querySelectorAll('.panelPage');
+
+function openPanel(id){
+
+pages.forEach(page=>{
+
+page.style.display='none';
+
+});
+
+document.getElementById(id).style.display='block';
+
+steps.forEach(s=>{
+
+s.classList.remove('active');
+
+});
+
+document
+.querySelector(
+'[data-panel="'+id+'"]'
+)
+.classList.add('active');
+
+}
+
+steps.forEach(step=>{
+
+step.addEventListener(
+'click',
+()=>{
+
+openPanel(
+step.dataset.panel
+);
+
+});
+
+});
+
+openPanel('basics');
+
+const nameInput=
+document.getElementById(
+'extensionName'
+);
+
+const tagInput=
+document.getElementById(
+'extensionTagline'
+);
+
+nameInput?.addEventListener(
+'input',
+()=>{
+
+document.getElementById(
+'previewName'
+).innerText=
+nameInput.value||
+'My Extension World';
+
+updateScore();
+
+});
+
+tagInput?.addEventListener(
+'input',
+()=>{
+
+document.getElementById(
+'previewTagline'
+).innerText=
+tagInput.value||
+'Your tagline here';
+
+updateScore();
+
+});
+
+function bindToggle(
+checkbox,
+module
+){
+
+const cb=
+document.getElementById(
+checkbox
+);
+
+const mod=
+document.getElementById(
+module
+);
+
+cb.addEventListener(
+'change',
+()=>{
+
+mod.style.display=
+cb.checked
+? 'block'
+: 'none';
+
+updateScore();
+
+});
+
+}
+
+bindToggle(
+'communityToggle',
+'communityModule'
+);
+
+bindToggle(
+'aiToggle',
+'aiModule'
+);
+
+bindToggle(
+'oppToggle',
+'oppModule'
+);
+
+document
+.getElementById(
+'themeSelect'
+)
+.addEventListener(
+'change',
+function(){
+
+const banner=
+document.querySelector(
+'.banner'
+);
+
+if(this.value==='blue')
+banner.style.background=
+'linear-gradient(135deg,#00d8ff,#0057ff,#8f00ff)';
+
+if(this.value==='purple')
+banner.style.background=
+'linear-gradient(135deg,#5500ff,#d000ff,#6f00ff)';
+
+if(this.value==='gold')
+banner.style.background=
+'linear-gradient(135deg,#ffc107,#ff9800,#ff5722)';
+
+if(this.value==='emerald')
+banner.style.background=
+'linear-gradient(135deg,#00ff95,#00c853,#00cfff)';
+
+});
+
+function updateScore(){
+
+let score=0;
+
+if(nameInput.value)
+score+=25;
+
+if(tagInput.value)
+score+=25;
+
+if(
+document.getElementById(
+'communityToggle'
+).checked
+)
+score+=15;
+
+if(
+document.getElementById(
+'aiToggle'
+).checked
+)
+score+=15;
+
+if(
+document.getElementById(
+'oppToggle'
+).checked
+)
+score+=20;
+
+document.getElementById(
+'worldScore'
+).innerText=
+score+'%';
+
+}
+
+updateScore();
+
+document
+.getElementById(
+'launchWorld'
+)
+.addEventListener(
+'click',
+()=>{
+
+alert(
+'🚀 Extension World Published Successfully!'
+);
+
+});
+
+</script>
+
+</body>
+</html>
