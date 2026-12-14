@@ -14251,6 +14251,8 @@ function CheckBackTab() {
         injectPulseScreenFromMemory();
         pulseRehydrateTabs(WeLocalMemoryLayerMB);
       }, interval3);
+      
+      await pbRenderCacheList2();
       // Force Chrome to rebuild the GPU layer
       // Add a temporary class that breaks the stale GPU layer
       // Trigger a clean compositor repaint on the root viewport without shifting layout
@@ -14265,7 +14267,6 @@ function CheckBackTab() {
         });
       });
 
-      await pbRenderCacheList2();
     } else {
       stopPulseLoop();
     }
