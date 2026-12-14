@@ -677,9 +677,12 @@ Don't just publish.
 Build a presence.
 </p>
 
-<button class="portal-btn">
-Create Extension World
-</button>
+<a class="portal-btn"
+  href="https://www.pulseworld.net/?Impulse=PulseWorldExtMarketplace-Create"
+  target="ExtensionsWorld"
+  rel="noopener noreferrer">
+  <span>Create Extension World</span>
+</a>
 
 </section>
 
