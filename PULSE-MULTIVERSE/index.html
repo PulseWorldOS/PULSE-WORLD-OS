@@ -3986,8 +3986,8 @@ async function loadInternalPage(name) {
     console.log("📜 PulseHistory:", H.stack, "Index:", H.index );
 
     localStorage.setItem("pulseHistory", JSON.stringify(H));
-
-    checkPersistentStorage(true);
+    checkPersistentStorage();
+    fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
     speedPulse.textContent = PulseRealm.PulseSpeed
     capability.textContent = PulseRealm.PulseCapability;
     cacheStore.textContent = PulseRealm.PulseCacheStore;
