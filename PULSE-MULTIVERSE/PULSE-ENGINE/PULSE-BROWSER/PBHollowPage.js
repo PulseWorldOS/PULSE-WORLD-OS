@@ -1724,7 +1724,7 @@ if (!online) {
       DragANDDrop(true);
     }
     earnerminipanel = document.getElementById("earner-mini-panel");
-    if (earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
+    if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -1876,7 +1876,7 @@ window.SwarmMeNow = SwarmMeNow;
 
 // Utility: load settings
 async function loadOrders() {
-  LastHistory = CompanionDetailsMessage.innerText;
+  if (CompanionDetailsMessage) LastHistory = CompanionDetailsMessage.innerText;
   consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
   chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS", MyLowerIntellect }, (response) => {
     if (chrome.runtime.lastError) return;
@@ -1921,7 +1921,7 @@ async function loadOrders() {
       PB_LOG3.change("PB_GATHER_ORDERS", OvermindMyOrders, response.OvermindOrders);
     }
   });
-  SendHistory = CompanionDetailsMessage.innerText;
+  if (CompanionDetailsMessage) SendHistory = CompanionDetailsMessage.innerText;
   if (SendHistory !== LastHistory) OvermindCrossTabSync(SendHistory);
   MyLowerIntellect = null;    
 }
@@ -7284,7 +7284,7 @@ let socketsRunOnce = false;
  async function CheckforSecurityState(details) {
   if (socketsRunOnce && !details) return;
   socketsRunOnce = true;
-  renderActiveSockets(details);
+  if (securityinnerpanel) renderActiveSockets(details);
   setTimeout(() => {
     if (securityinnerpanel) {
       securityinnerpanel = document.getElementById("security-inner-panel");
@@ -9233,8 +9233,6 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
             snapshot: null,
             memory: MyLocalMemoryLayerMB
           };
-          if (identity !== "newtab") skipcount += 1;
-          if (identity !== "newtab") renderTemporary(true, skipcount, identity, tab.url);
           continue; // ⭐ Do NOT increment PulseSnapIndex
         }
 
@@ -13497,7 +13495,7 @@ setInterval(async () => {
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
     setInterval(() => {
       earnerminipanel = document.getElementById("earner-mini-panel");
-      if (earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
+      if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
       accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
