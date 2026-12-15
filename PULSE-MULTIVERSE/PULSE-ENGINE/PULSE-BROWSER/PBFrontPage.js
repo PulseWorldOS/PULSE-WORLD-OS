@@ -613,6 +613,7 @@ PulseRealm.SearchWeb = frontTabSearchWeb;
 PulseRealm.DeepResearch = runTavilyDeepResearch;
 PulseRealm.sync = syncFrontTabPulseRealm;
 syncFrontTabPulseRealm();
+
 let assumedValue = 0;
 let ALLassumedValue = 0;
 let OurassumedValue = 0;
@@ -791,6 +792,14 @@ let PulseFrame3 = document.getElementById("PulseStreamFrame2");
 let PulseFrameA = document.getElementById("PulseEarner2Frame");
 let PulseFrameB = document.getElementById("PulseEarner3Frame");
 let SecurityPanel = document.getElementById("SecurityPanel");
+const authoritytest = document.getElementById("authoritytest");
+const aboutBtn = document.getElementById("about");
+const authorityBtn = document.getElementById("authority");
+const engageBtn = document.getElementById("engage");
+const enterBtn = document.getElementById("enter");
+const setupBtn = document.getElementById("setup");
+const enableWebNNBtn = document.getElementById("enableWebNNBtn");
+
 if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
 (function initPulseVisionInput() {
@@ -12629,13 +12638,6 @@ document.getElementById("searchengineTextbox").addEventListener("keydown", async
     // window.location.href = url;
   }
 });
-const authoritytest = document.getElementById("authoritytest");
-const aboutBtn = document.getElementById("about");
-const authorityBtn = document.getElementById("authority");
-const engageBtn = document.getElementById("engage");
-const enterBtn = document.getElementById("enter");
-const setupBtn = document.getElementById("setup");
-const enableWebNNBtn = document.getElementById("enableWebNNBtn");
 
 let hoverTimer = null;
 
