@@ -1397,15 +1397,18 @@
     }
 
     .pbWrapper {
-      margin-top: 50px;
+      margin-top: 60px;
       display: inline-block;
       width: 240px;
       height: auto;
       max-height: 350px;
       border-radius: 30px;
       box-shadow: 0 0 40px #00aaff88, 0 0 80px #00aaff44;
-      perspective: 1200px;
+      
+      /* 3. Enable 3D space for child elements & smooth tilt */
       transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
     }
 
     #pbPulseScreen {
@@ -1417,11 +1420,6 @@
       animation: pulseGlow 3.5s ease-in-out infinite;
       /* 2. Physical 3D Bezel & Recessed Screen Depth */
       border: 1px solid rgba(0, 234, 255, 0.35);
-      
-      /* 3. Enable 3D space for child elements & smooth tilt */
-      transform-style: preserve-3d;
-      transform: rotateX(2deg);
-      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
     }
 
     #pbPulseEarn {
@@ -2308,7 +2306,7 @@
 
     .module-console {
       margin-top: 5px;
-      padding: 14px;
+      padding: 8px;
       width: 900px;
       max-width: 95%;
 
