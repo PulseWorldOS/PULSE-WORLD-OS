@@ -548,14 +548,12 @@ self.addEventListener('fetch', event => {
   const isPulseHost =
     url.origin === self.location.origin ||
     /(?:^|\.)(?:pulseworld\.(?:net|me|biz|money)|binaryos\.net|booleanlogic\.net|gpuprocessing\.net|orbitalmap\.net|serviceworker\.net)$/i.test(url.hostname);
-  if (!isPulseHost) {
-    return;
-  }
 
   // Fetch current application code AND cross-origin port.* bundles (port.binaryos.net, port.pulseworld.net, etc.)
   // network-first on return visits while retaining an offline fallback — prevents stale PULSE-PORT code!
   const isPulsePortRequest =
     /^port\./i.test(url.hostname) || url.pathname.startsWith('/PULSE-PORT/');
+
   if (isPulsePortRequest ||
       (url.origin === self.location.origin &&
         (req.mode === 'navigate' || /\.(?:html|js|txt|css)$/.test(url.pathname)))) {
@@ -568,6 +566,10 @@ self.addEventListener('fetch', event => {
         return await getSharedResponse(req) || new Response('Offline', { status: 503 });
       }
     })());
+    return;
+  }
+
+  if (!isPulseHost) {
     return;
   }
 
