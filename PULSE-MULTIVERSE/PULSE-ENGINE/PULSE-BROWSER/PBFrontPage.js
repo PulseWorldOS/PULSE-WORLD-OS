@@ -3533,7 +3533,7 @@ async function runLocalAI() {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+        if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -3716,7 +3716,7 @@ ${rawPrompt}
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-      earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+      if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
       if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
         PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
         PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -3783,7 +3783,7 @@ function appendEarnerMessage(area, role, text) {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-  earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+  if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
   area.appendChild(bubble);
   area.scrollTop = area.scrollHeight;
 }
@@ -6184,7 +6184,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-    earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+    if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -6569,7 +6569,7 @@ if (CompanionConsoleSend) {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+        if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -9631,7 +9631,7 @@ setInterval(async () => {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-    earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+    if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -9757,7 +9757,7 @@ setInterval(async () => {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-    earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+    if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -9979,7 +9979,7 @@ async function pulseNotify(title, body) {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+        if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
       }
     });
     // Render cache list immediately
@@ -11856,7 +11856,7 @@ async function updateModuleIcons(settings, browser) {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-    earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+    if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
     if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -14042,7 +14042,7 @@ function CheckBackTab() {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+        if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -14164,7 +14164,7 @@ function CheckBackTab() {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+        if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
@@ -14484,7 +14484,7 @@ function CheckBackTab() {
         if (dailyRate >= 5 && dailyRate < 10) fontcolor = "lightgreen";
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
-        earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
+        if (earnerminiratepanel) earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
         if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
