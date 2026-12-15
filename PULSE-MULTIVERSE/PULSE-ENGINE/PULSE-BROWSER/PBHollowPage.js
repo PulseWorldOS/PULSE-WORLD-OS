@@ -10814,40 +10814,40 @@ setInterval(async () => {
 }, intervalB);
 
 
-chrome.tabs.onRemoved.addListener((tabId) => {
-  let removedSnapshotIndex = null;
+// chrome.tabs.onRemoved.addListener((tabId) => {
+//   let removedSnapshotIndex = null;
   
-  // Find and remove the entry
-  for (const identity in pulseTabs) {
-    const entry = pulseTabs[identity];
+//   // Find and remove the entry
+//   for (const identity in pulseTabs) {
+//     const entry = pulseTabs[identity];
 
-    if (entry.id === tabId) {
-      const realm = entry.realm;
-      removedSnapshotIndex = entry.snapshot;
+//     if (entry.id === tabId) {
+//       const realm = entry.realm;
+//       removedSnapshotIndex = entry.snapshot;
 
-      const snapshotKey = `pulse_snapshot_${realm}`;
-      chrome.storage.local.remove(snapshotKey);
+//       const snapshotKey = `pulse_snapshot_${realm}`;
+//       chrome.storage.local.remove(snapshotKey);
 
-      if (PulseSnapshotView === realm) {
+//       if (PulseSnapshotView === realm) {
         
-        PulseSnapshotView = null;
-        PulseURL = null;
-      }
+//         PulseSnapshotView = null;
+//         PulseURL = null;
+//       }
 
-      renderSnapshot(null, removedSnapshotIndex, realm, realm, 0);
+//       renderSnapshot(null, removedSnapshotIndex, realm, realm, 0);
 
-      delete pulseTabs[identity];
-      break;
-    }
-  }
-  pulseRehydrateTabs(WeLocalMemoryLayerMB);
-  FillRealms();
-  try {
-    backToOriginal();
-  } catch (err) {}
-  // injectPulseScreenFromMemory();
-  // location.reload();
-});
+//       delete pulseTabs[identity];
+//       break;
+//     }
+//   }
+//   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+//   FillRealms();
+//   try {
+//     backToOriginal();
+//   } catch (err) {}
+//   // injectPulseScreenFromMemory();
+//   // location.reload();
+// });
 
 
 function isPulseWorld(origin) {
