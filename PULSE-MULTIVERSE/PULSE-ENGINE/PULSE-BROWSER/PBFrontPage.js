@@ -12112,12 +12112,15 @@ async function AdBlockerOn() {
   });
 }
 
-// Inside your extension's UI script (popup, sidepanel, or options)
-document.getElementById('enableWebNNBtn').addEventListener('click', () => {
-  chrome.tabs.create({
-    url: 'chrome://flags/#web-machine-learning-neural-network'
-  });
-});
+if (enableWebNNBtn) {
+  // Inside your extension's UI script (popup, sidepanel, or options)
+  enableWebNNBtn.onclick = async () => {
+    chrome.tabs.create({
+      url: 'chrome://flags/#web-machine-learning-neural-network'
+    });
+  };
+}
+
 
 
 async function setTheStage() {
@@ -12632,6 +12635,7 @@ const authorityBtn = document.getElementById("authority");
 const engageBtn = document.getElementById("engage");
 const enterBtn = document.getElementById("enter");
 const setupBtn = document.getElementById("setup");
+const enableWebNNBtn = document.getElementById("enableWebNNBtn");
 
 let hoverTimer = null;
 

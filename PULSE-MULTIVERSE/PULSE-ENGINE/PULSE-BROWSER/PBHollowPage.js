@@ -9279,7 +9279,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
 chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
   let originalTabId = tabs[0].id;
   PulsesafeStorageSet({ originalTabId });
-  pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  // pulseRehydrateTabs(WeLocalMemoryLayerMB);
 });
 
 // ---------------------------------------------------------------------------
@@ -9964,9 +9964,9 @@ async function pulseNotify(title, body) {
   } catch (e) { console.warn("[Quick Load] Cache pre-render skipped:", e); }
 })();
 
-setTimeout(async () => {
-  pulseRehydrateTabs(WeLocalMemoryLayerMB);
-}, 3000);
+// setTimeout(async () => {
+//   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+// }, 3000);
 
 // ============================================================================
 // 15. PBContentDecodeWarm++ — Aggressive decode warm
@@ -10344,7 +10344,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     }
   } else if (topPanel) {
     topPanel.classList.add("electrify");
-    pulseRehydrateTabs(WeLocalMemoryLayerMB);
+    // pulseRehydrateTabs(WeLocalMemoryLayerMB);
 
     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
     if (remaining === 0) {
@@ -10361,7 +10361,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
 
   if (div) {
     div.onclick = async () => {
-      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      // pulseRehydrateTabs(WeLocalMemoryLayerMB);
       pbPreconnect([link]);
       openNamedTab(realm, link);
     };
@@ -10509,7 +10509,7 @@ async function renderTemporary(snapshot, snapIndex, realm, link) {
     }
 
   } else {
-    pulseRehydrateTabs(WeLocalMemoryLayerMB);
+    // pulseRehydrateTabs(WeLocalMemoryLayerMB);
   }
 
   if (div) {
@@ -10580,9 +10580,9 @@ async function openNamedTab(name, url, skip) {
         }
       });
       
-      setTimeout(() => {
-        pulseRehydrateTabs(WeLocalMemoryLayerMB);
-      }, 2000);
+      // setTimeout(() => {
+      //   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      // }, 2000);
       return;
     }
 
@@ -10624,9 +10624,9 @@ async function openNamedTab(name, url, skip) {
               }
             });
             
-            setTimeout(() => {
-              pulseRehydrateTabs(WeLocalMemoryLayerMB);
-            }, 2000);
+            // setTimeout(() => {
+            //   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+            // }, 2000);
             return;
           }
 
@@ -10663,9 +10663,9 @@ async function openNamedTab(name, url, skip) {
           }
         });
         
-        setTimeout(() => {
-          pulseRehydrateTabs(WeLocalMemoryLayerMB);
-        }, 2000);
+        // setTimeout(() => {
+        //   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+        // }, 2000);
         return;
       }
 
@@ -10707,9 +10707,9 @@ async function openNamedTab(name, url, skip) {
       }
     });
     
-    setTimeout(() => {
-      pulseRehydrateTabs(WeLocalMemoryLayerMB);
-    }, 2000);
+    // setTimeout(() => {
+    //   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+    // }, 2000);
     return;
   }
 
@@ -10748,9 +10748,9 @@ async function openNamedTab(name, url, skip) {
     }
   });
   
-  setTimeout(() => {
-    pulseRehydrateTabs(WeLocalMemoryLayerMB);
-  }, 2000);
+  // setTimeout(() => {
+  //   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  // }, 2000);
 }
 
 function destroyIframe(iframe) {
@@ -12113,12 +12113,14 @@ async function AdBlockerOn() {
   });
 }
 
-// Inside your extension's UI script (popup, sidepanel, or options)
-document.getElementById('enableWebNNBtn').addEventListener('click', () => {
-  chrome.tabs.create({
-    url: 'chrome://flags/#web-machine-learning-neural-network'
-  });
-});
+if (enableWebNNBtn) {
+  // Inside your extension's UI script (popup, sidepanel, or options)
+  enableWebNNBtn.onclick = async () => {
+    chrome.tabs.create({
+      url: 'chrome://flags/#web-machine-learning-neural-network'
+    });
+  };
+}
 
 
 async function setTheStage() {
@@ -12633,6 +12635,7 @@ const authorityBtn = document.getElementById("authority");
 const engageBtn = document.getElementById("engage");
 const enterBtn = document.getElementById("enter");
 const setupBtn = document.getElementById("setup");
+const enableWebNNBtn = document.getElementById("enableWebNNBtn");
 
 let hoverTimer = null;
 
@@ -13532,7 +13535,7 @@ function CheckBackTab() {
       pbPulseScreen.currentTime = 0;
       pbPulseScreen.play = false;
       injectPulseScreenFromMemory();
-      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      // pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, interval3);
 
   
@@ -13930,7 +13933,7 @@ function CheckBackTab() {
       chrome.runtime.getPlatformInfo();
       updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
       swap();
-      pulseRehydrateTabs(WeLocalMemoryLayerMB); // safe now
+      // pulseRehydrateTabs(WeLocalMemoryLayerMB); // safe now
       chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
         if (chrome.runtime.lastError) return;
         if (!response || !response.ok) {
@@ -14178,7 +14181,7 @@ function CheckBackTab() {
       });
       chrome.runtime.getPlatformInfo();
       await CheckTime();
-      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      // pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, interval);
   }
 
@@ -14356,7 +14359,7 @@ function CheckBackTab() {
     topPanel.classList.add('electrify');
     setTimeout(() => {
       topPanel.classList.remove('electrify');
-      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      // pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, 2700);
     gpuWarmExtra();
   }
@@ -14501,13 +14504,13 @@ function CheckBackTab() {
       pbRenderCacheList2().catch(() => {});
       updateOverlay();
       updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
-      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      // pulseRehydrateTabs(WeLocalMemoryLayerMB);
       const interval3 = getCharacterInterval();
       setTimeout(() => {
         pbPulseScreen.currentTime = 0;
         pbPulseScreen.play = false;
         injectPulseScreenFromMemory();
-        pulseRehydrateTabs(WeLocalMemoryLayerMB);
+        // pulseRehydrateTabs(WeLocalMemoryLayerMB);
       }, interval3);
       
       await pbRenderCacheList2();
