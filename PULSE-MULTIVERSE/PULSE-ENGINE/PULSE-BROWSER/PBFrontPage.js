@@ -8576,9 +8576,9 @@ async function pbRenderCacheList2() {
     if (percent >= 40) percentColor2 = "gold";
     if (percent >= 70) percentColor2 = "orange";
     if (percent >= 90) percentColor2 = "red";
-    if (MyLocalMemoryLayerMB >= 180) percentColor3 = "gold";
-    if (MyLocalMemoryLayerMB >= 250) percentColor3 = "orange";
-    if (MyLocalMemoryLayerMB >= 350) percentColor3 = "red";
+    if (MyLocalMemoryLayerMB >= 200) percentColor3 = "gold";
+    if (MyLocalMemoryLayerMB >= 400) percentColor3 = "orange";
+    if (MyLocalMemoryLayerMB >= 750) percentColor3 = "red";
     
     const failCount = Object.keys(fails).length;
     let u;
