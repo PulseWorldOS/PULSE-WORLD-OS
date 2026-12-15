@@ -148,6 +148,14 @@
     }
   ],
 
+  "protocol_handlers": [
+    {
+      "protocol": "web+impulse",
+      "name": "PulseBrowser OS",
+      "uriTemplate": "https://www.pulseworld.net/?Impulse=%s"
+    }
+  ],
+
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self' 'wasm-unsafe-eval'; connect-src * data: blob: ws: wss: https:; img-src * data: blob: https:; media-src * blob: https: data:; font-src * data: blob: https:; frame-src * data: blob: https:; style-src * 'unsafe-inline'; style-src-elem * 'unsafe-inline'; style-src-attr 'unsafe-inline';"
   }

@@ -490,6 +490,10 @@ function renderTavilyDeepenOfferCard(query, opts = {}) {
     yesBtn.disabled = true;
     noBtn.disabled = true;
     statusEl.textContent = "Kept at $0.";
+    setTimeout(() => {
+      const card = document.querySelector(".pulse-tavily-offer-card");
+      card.style.display = "none";
+    }, 5000);
   };
 
   container.appendChild(card);
@@ -10599,7 +10603,7 @@ async function openNamedTab(name, url, skip) {
       
       setTimeout(() => {
         pulseRehydrateTabs(WeLocalMemoryLayerMB);
-      }, 2000);
+      }, 5000);
       return;
     }
 
@@ -10643,7 +10647,7 @@ async function openNamedTab(name, url, skip) {
             
             setTimeout(() => {
               pulseRehydrateTabs(WeLocalMemoryLayerMB);
-            }, 2000);
+            }, 5000);
             return;
           }
 
@@ -10682,7 +10686,7 @@ async function openNamedTab(name, url, skip) {
         
         setTimeout(() => {
           pulseRehydrateTabs(WeLocalMemoryLayerMB);
-        }, 2000);
+        }, 5000);
         return;
       }
 
@@ -10726,7 +10730,7 @@ async function openNamedTab(name, url, skip) {
     
     setTimeout(() => {
       pulseRehydrateTabs(WeLocalMemoryLayerMB);
-    }, 2000);
+    }, 5000);
     return;
   }
 
@@ -10767,7 +10771,7 @@ async function openNamedTab(name, url, skip) {
   
   setTimeout(() => {
     pulseRehydrateTabs(WeLocalMemoryLayerMB);
-  }, 2000);
+  }, 5000);
 }
 
 function destroyIframe(iframe) {
