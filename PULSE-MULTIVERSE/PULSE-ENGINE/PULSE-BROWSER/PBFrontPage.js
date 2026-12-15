@@ -10187,77 +10187,119 @@ function makePanelDraggable(panel, handle = panel, options = {}) {
   };
 }
 
-
 async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLayerMB) {
   const bubbleId = `PulseBrowser-OS-Snapshot${snapIndex}`;
   let div = document.getElementById(bubbleId);
-  let topPanel = document.querySelector(".top-panel");
+  const topPanel = document.querySelector(".top-panel");
+
+  const targetUrl = link || realm;
+  let u;
+  try {
+    u = new URL(targetUrl);
+  } catch {
+    return null;
+  }
+
+  const host = u.hostname;
+  const PW_REALMS_VIDS = {
+    "pulseworld.net": "PulseWorldIcon.mp4",
+    "pulseworld.biz": "PulseBusinessIcon.mp4",
+    "pulseworld.me": "PulseIdentityIcon.mp4"
+  };
+
+  // Matches exact domain or subdomains (e.g., app.pulseworld.net)
+  const realmKey = Object.keys(PW_REALMS_VIDS).find(
+    domain => host === domain || host.endsWith(`.${domain}`)
+  );
+  const videoFile = realmKey ? PW_REALMS_VIDS[realmKey] : null;
+  const URLLink = realm || link;
 
   if (snapshot) {
     if (!div) {
       div = document.createElement("div");
-    } else {
-      div = document.getElementById(bubbleId);
     }
 
     div.id = bubbleId;
     div.className = bubbleId;
 
-    if (PulseStreamingLive  && link === PulseRealmSettings.externalStreamingLink) {
+    if (PulseStreamingLive && link === PulseRealmSettings.externalStreamingLink) {
       div.style.opacity = "0.35";
-    } else if (PulseAILive  && ((link === PulseRealmSettings.externalBankLink))) {
+    } else if (PulseAILive && link === PulseRealmSettings.externalBankLink) {
       div.style.opacity = "0.35";
     } else {
       div.style.opacity = "1";
     }
-    
-    let favicon = snapshot.regfavicon ?? snapshot.favicon ?? await getFavicon(link);
+
     const MemoryLayer = snapshot.tabMemory ?? WeLocalMemoryLayerMB;
     const ValueFromTab = ALLassumedValue ?? snapshot.assumedValue;
-    identityName = document.getElementById("identityName");
-    const PulseIdentity = identityName.textContent ?? snapshot.MyPulseIdentity.name ?? MyPulseIdentity.name;
-    let URLLink = null;
-    if (realm) {
-      URLLink = realm;
-    } else {
-      URLLink = link;
-    }
-
-    if (PBROWSERFAVICON_CACHE[URLLink]) {
-      PBROWSERFAVICON_CACHE[URLLink] = favicon;
-      saveCache();
-    }
+    const identityEl = document.getElementById("identityName");
+    const PulseIdentity =
+      identityEl?.textContent ||
+      snapshot.MyPulseIdentity?.name ||
+      MyPulseIdentity?.name ||
+      "";
+    const labelText = `${MemoryLayer} MB || ${currency(ValueFromTab)} || ${PulseIdentity}`;
     const osfallback = chrome.runtime.getURL("PulseOSBubble.png");
 
-    // ⭐ No inline JS — CSP-safe
-    div.innerHTML = `
-      <div class="Snapshot-Viewport">
-        <img class="Snapshot-Favicon"
-              src="${favicon}"
-              alt="${MemoryLayer} MB || ${currency(ValueFromTab)} || ${PulseIdentity}" />
-      </div>
-    `;
+    if (videoFile) {
+      const videoSrc = chrome.runtime.getURL(videoFile);
+      // ⭐ No inline JS — CSP-safe
+      div.innerHTML = `
+        <div class="Snapshot-Viewport">
+          <video class="Snapshot-Favicon"
+                 src="${videoSrc}"
+                 title="${labelText}"
+                 autoplay
+                 loop
+                 muted
+                 playsinline></video>
+        </div>
+      `;
 
-    topPanel.appendChild(div);
-
-    // ⭐ Attach fallback in JS (CSP-safe)
-    const img = div.querySelector(".Snapshot-Favicon");
-
-    img.addEventListener("error", () => {
-      if (snapshot.svg) {
-        img.src = snapshot.svg;
-      } else {
-        img.src = osfallback;
+      const vid = div.querySelector("video.Snapshot-Favicon");
+      if (vid) {
+        vid.addEventListener("error", () => {
+          const fallbackImg = document.createElement("img");
+          fallbackImg.className = "Snapshot-Favicon";
+          fallbackImg.alt = labelText;
+          fallbackImg.src = snapshot.svg || osfallback;
+          vid.replaceWith(fallbackImg);
+        }, { once: true });
       }
-    });
+    } else {
+      const favicon = snapshot.regfavicon ?? snapshot.favicon ?? await getFavicon(link);
+      if (PBROWSERFAVICON_CACHE[URLLink]) {
+        PBROWSERFAVICON_CACHE[URLLink] = favicon;
+        saveCache();
+      }
 
-    topPanel.style.backdropFilter = "blur(8px)";
-    topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
+      // ⭐ No inline JS — CSP-safe
+      div.innerHTML = `
+        <div class="Snapshot-Viewport">
+          <img class="Snapshot-Favicon"
+               src="${favicon}"
+               alt="${labelText}" />
+        </div>
+      `;
 
-  } else {
+      // ⭐ Attach fallback in JS (CSP-safe)
+      const img = div.querySelector("img.Snapshot-Favicon");
+      if (img) {
+        img.addEventListener("error", () => {
+          img.src = snapshot.svg ? snapshot.svg : osfallback;
+        }, { once: true });
+      }
+    }
+
+    if (topPanel) {
+      topPanel.appendChild(div);
+      topPanel.style.backdropFilter = "blur(8px)";
+      topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
+    }
+  } else if (topPanel) {
     topPanel.classList.add("electrify");
     pulseRehydrateTabs(WeLocalMemoryLayerMB);
-    toppanel = document.getElementById("top-panel left-panel");
+
     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
     if (remaining === 0) {
       topPanel.style.backdropFilter = "blur(24px)";
@@ -10271,57 +10313,116 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     }, 1500);
   }
 
-  let URLLink = null;
-  if (realm) {
-    URLLink = realm;
-  } else {
-    URLLink = link;
-  }
-
   if (div) {
     div.onclick = async () => {
-      // if (PulseStreamingLive  && URLLink === PulseRealmSettings.externalStreamingLink) {
-      //   pbPreconnect([link]);
-      //   PulseFrame2 = document.getElementById("PulseStreamFrame");
-      //   latestSnapshot(realm, link, PulseSnapIndex, 0);
-      //   if (displayStyle) {
-      //     PulseFrame2 = document.getElementById("PulseStreamFrame");
-      //     destroyIframe(PulseFrame2);
-      //     openNamedTab(realm, link, true);
-      //     PulseStreamingLive = false;
-      //     topPanel = document.querySelector(".top-panel");
-      //     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
-      //     if (remaining === 0) {
-      //       topPanel.style.backdropFilter = "blur(24px)";
-      //       topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
-      //     } else {
-      //       console.log(`There are ${remaining} bubbles left.`);
-      //     }
-      //   }
-        pulseRehydrateTabs(WeLocalMemoryLayerMB);
-      // } else if ((PulseRealmSettings.externalBankLink && PulseRealmSettings.externalBankLink === URLLink)) {
-      //   pbPreconnect([link]);
-      //   PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-      //   latestSnapshot(realm, link, PulseSnapIndex, 0);
-      //   if (bankdisplayStyle) {
-      //     PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
-      //     openNamedTab(realm, link);
-      //     topPanel = document.querySelector(".top-panel");
-      //     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
-      //     if (remaining === 0) {
-      //       topPanel.style.backdropFilter = "blur(24px)";
-      //       topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
-      //     } else {
-      //       console.log(`There are ${remaining} bubbles left.`);
-      //     }
-      //   }
-      // } else {
-        pbPreconnect([link]);
-        openNamedTab(realm, link);
-      // }
+      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      pbPreconnect([link]);
+      openNamedTab(realm, link);
     };
   }
+
+  return div;
 }
+
+
+// async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLayerMB) {
+//   const bubbleId = `PulseBrowser-OS-Snapshot${snapIndex}`;
+//   let div = document.getElementById(bubbleId);
+//   let topPanel = document.querySelector(".top-panel");
+//   let u;
+//   try {
+//     u = new URL(url);
+//   } catch {
+//     return null;
+//   }
+//   let host = u.hostname;
+//   const realmKey = Object.keys(PW_REALMS).find(domain => host.endsWith(domain));
+//   const PW_REALMS_VIDS = {
+//     "pulseworld.net": "PulseWorldIcon.mp4",
+//     "pulseworld.biz": "PulseBusinessIcon.mp4",
+//     "pulseworld.me": "PulseIdentityIcon.mp4"
+//   };
+//   if (snapshot) {
+//     if (!div) {
+//       div = document.createElement("div");
+//     } else {
+//       div = document.getElementById(bubbleId);
+//     }
+//     div.id = bubbleId;
+//     div.className = bubbleId;
+//     if (PulseStreamingLive  && link === PulseRealmSettings.externalStreamingLink) {
+//       div.style.opacity = "0.35";
+//     } else if (PulseAILive  && ((link === PulseRealmSettings.externalBankLink))) {
+//       div.style.opacity = "0.35";
+//     } else {
+//       div.style.opacity = "1";
+//     }
+//     let favicon = snapshot.regfavicon ?? snapshot.favicon ?? await getFavicon(link);
+//     const MemoryLayer = snapshot.tabMemory ?? WeLocalMemoryLayerMB;
+//     const ValueFromTab = ALLassumedValue ?? snapshot.assumedValue;
+//     identityName = document.getElementById("identityName");
+//     const PulseIdentity = identityName.textContent ?? snapshot.MyPulseIdentity.name ?? MyPulseIdentity.name;
+//     let URLLink = null;
+//     if (realm) {
+//       URLLink = realm;
+//     } else {
+//       URLLink = link;
+//     }
+//     if (PBROWSERFAVICON_CACHE[URLLink]) {
+//       PBROWSERFAVICON_CACHE[URLLink] = favicon;
+//       saveCache();
+//     }
+//     const osfallback = chrome.runtime.getURL("PulseOSBubble.png");
+//     // ⭐ No inline JS — CSP-safe
+//     div.innerHTML = `
+//       <div class="Snapshot-Viewport">
+//         <img class="Snapshot-Favicon"
+//               src="${favicon}"
+//               alt="${MemoryLayer} MB || ${currency(ValueFromTab)} || ${PulseIdentity}" />
+//       </div>
+//     `;
+//     topPanel.appendChild(div);
+//     // ⭐ Attach fallback in JS (CSP-safe)
+//     const img = div.querySelector(".Snapshot-Favicon");
+//     img.addEventListener("error", () => {
+//       if (snapshot.svg) {
+//         img.src = snapshot.svg;
+//       } else {
+//         img.src = osfallback;
+//       }
+//     });
+//     topPanel.style.backdropFilter = "blur(8px)";
+//     topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
+//   } else {
+//     topPanel.classList.add("electrify");
+//     pulseRehydrateTabs(WeLocalMemoryLayerMB);
+//     toppanel = document.getElementById("top-panel left-panel");
+//     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
+//     if (remaining === 0) {
+//       topPanel.style.backdropFilter = "blur(24px)";
+//       topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
+//     } else {
+//       console.log(`There are ${remaining} bubbles left.`);
+//     }
+//     setTimeout(() => {
+//       topPanel.classList.remove("electrify");
+//     }, 1500);
+//   }
+//   let URLLink = null;
+//   if (realm) {
+//     URLLink = realm;
+//   } else {
+//     URLLink = link;
+//   }
+//   if (div) {
+//     div.onclick = async () => {
+//         pulseRehydrateTabs(WeLocalMemoryLayerMB);
+//         pbPreconnect([link]);
+//         openNamedTab(realm, link);
+//       // }
+//     };
+//   }
+// }
 
 async function renderTemporary(snapshot, snapIndex, realm, link) {
   const bubbleId = `PulseBrowser-OS-Temporary${snapIndex}`;
