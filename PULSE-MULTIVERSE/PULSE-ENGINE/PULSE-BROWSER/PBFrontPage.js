@@ -9204,75 +9204,84 @@ function pulseRestoreTabs() {
   });
 }
 
-
 async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   if (document.hidden) return;
   if (document.visibilityState !== "visible") return;
+
   document.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').forEach(el => el.remove());
   document.querySelectorAll('[class^="PulseBrowser-OS-Temporary"]').forEach(el => el.remove());
+
   let skipcount = 0;
   PulseRealmSettings = await pbLoadExtensionSettings();
+
   chrome.tabs.query({}, tabs => {
     const rebuilt = {};
-    
-    PulseSnapIndex = 1; // 1–5
-    
-    // let StreamingRealm = PulseRealmSettings?.externalStreamingLink;
-    // if (typeof StreamingRealm === "string" && StreamingRealm.trim()) {
-    //   StreamingRealm = StreamingRealm.replace("https://", "").replace("www.", "");
-    //   if (PulseStreamingLive) latestSnapshot(StreamingRealm, PulseRealmSettings.externalStreamingLink, PulseSnapIndex, 0);
-    // }
+    PulseSnapIndex = 1;
+    let hasPrimaryNewTab = false;
 
     for (const tab of tabs) {
       if (!tab.url) continue;
-      if (PulseSnapIndex > 9) break; // only 5 bubbles
+      if (PulseSnapIndex > 9) break;
 
       try {
         const urlObj = new URL(tab.url);
         const identity = normalizeIdentity(urlObj);
+        const isHollowPage = tab.url.endsWith("PBHollowPage.html");
 
-        // ⭐ Skip NEW TAB — do NOT assign a bubble
-        if (identity === "newtab" || tab.url.startsWith("chrome-extension://") || tab.url.startsWith("chrome://")) {
-          rebuilt[identity] = {
+        // 1. Handle New Tab Console (Singular)
+        if (identity === "newtab" && !isHollowPage) {
+          if (!hasPrimaryNewTab) {
+            // Keep the first New Tab as the singular console
+            hasPrimaryNewTab = true;
+            rebuilt["newtab"] = {
+              id: tab.id,
+              realm: "newtab",
+              snapshot: null,
+              memory: MyLocalMemoryLayerMB
+            };
+          } else {
+            // Redirect any duplicate New Tab to the light hollow page
+            const hollowUrl = chrome.runtime.getURL("PBHollowPage.html");
+            chrome.tabs.update(tab.id, { url: hollowUrl });
+
+            skipcount += 1;
+            renderTemporary(true, skipcount, "hollow", hollowUrl);
+          }
+          continue; // Do NOT increment PulseSnapIndex
+        }
+
+        // 2. Skip internal/extension/hollow pages — do NOT assign a bubble
+        if (isHollowPage || tab.url.startsWith("chrome-extension://") || tab.url.startsWith("chrome://")) {
+          const tempKey = `${identity}_${tab.id}`;
+          rebuilt[tempKey] = {
             id: tab.id,
-            realm: identity,
+            realm: isHollowPage ? "hollow" : identity,
             snapshot: null,
             memory: MyLocalMemoryLayerMB
           };
-          if (identity !== "newtab") skipcount += 1;
-          if (identity !== "newtab") renderTemporary(true, skipcount, identity, tab.url);
-          continue; // ⭐ Do NOT increment PulseSnapIndex
+          skipcount += 1;
+          renderTemporary(true, skipcount, isHollowPage ? "hollow" : identity, tab.url);
+          continue; // Do NOT increment PulseSnapIndex
         }
 
-        // ⭐ Normal tab → assign bubble
+        // 3. Normal tab → assign bubble
         latestSnapshot(identity, urlObj, PulseSnapIndex, WeLocalMemoryLayerMB);
-
-        // if (isPulseBusiness(tab.url)) {
-        //   setTimeout(() => {
-        //     PulseFrameB = document.getElementById("PulseEarner3Frame");
-        //     PulseFrameB.src = "PulseStatus.mp4";
-        //     PulseFrameB.opacity = "1";
-        //     PulseEngine2Live = true;
-        //   }, 2000);
-        // }
-
         rebuilt[identity] = {
           id: tab.id,
           realm: identity,
           snapshot: PulseSnapIndex,
           memory: WeLocalMemoryLayerMB
         };
-
         PulseSnapIndex++;
-
       } catch (e) {
         // Skip invalid URLs
       }
     }
-    
+
     pulseTabs = rebuilt;
     PulsesafeStorageSet({ pulseTabs: rebuilt });
   });
+
   CheckFaviconChanges();
   topPanel = document.querySelector(".top-panel");
   const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
