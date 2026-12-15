@@ -1684,14 +1684,14 @@ async function DragANDDrop(skip) {
     MoveAILive(savedPositions, skip),
     MoveMessengerLive(savedPositions, skip),
   ]);
-  if (skip) earnerpanel.style.cursor = "default";
-  if (skip) earnerhelperpanel.style.cursor = "default";
-  if (skip) messengerinnerpanel.style.cursor = "default";
+  if (skip && earnerpanel) earnerpanel.style.cursor = "default";
+  if (skip && earnerhelperpanel) earnerhelperpanel.style.cursor = "default";
+  if (skip && messengerinnerpanel) messengerinnerpanel.style.cursor = "default";
 }
 
 setTimeout(() => {
-  escapeMe(earnerpanel);
-  DragANDDrop(true);
+  if (earnerpanel) escapeMe(earnerpanel);
+  if (earnerpanel) DragANDDrop(true);
 }, 50);
 
 if (!online) {
@@ -3498,8 +3498,8 @@ async function runLocalAI() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -3681,8 +3681,8 @@ ${rawPrompt}
       // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
       const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
       accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -3748,8 +3748,8 @@ function appendEarnerMessage(area, role, text) {
   bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
   bubble.innerHTML = (role === "user" ? `<font color="gold">You: </font> ` : `<font color="#0FF">${role}: </font> `) + text + `<br>`;
   const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
   accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -6149,8 +6149,8 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -6534,8 +6534,8 @@ if (CompanionConsoleSend) {
         }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -6869,8 +6869,8 @@ if (CompanionConsoleSend) {
           OurassumedValue =
             (Number(OurassumedValue) || 0) + (cleanValue || 0);
           const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
           accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -7268,12 +7268,14 @@ async function renderActiveSockets(details) {
   securityinnerpanel.innerHTML = Readable;  
   SecurityPanel.style.display = "inline-flex";
 
-  SecurityPanel.onclick = async () => {
-    securityinnerpanel = document.getElementById("security-inner-panel");
-    securityinnerpanel.style.opacity = "1";
-    securitypanel.style.opacity = "1";
-    securityinnerpanel.style.pointerEvents = "none";
-  };
+  if (SecurityPanel) {
+    SecurityPanel.onclick = async () => {
+      securityinnerpanel = document.getElementById("security-inner-panel");
+      securityinnerpanel.style.opacity = "1";
+      securitypanel.style.opacity = "1";
+      securityinnerpanel.style.pointerEvents = "none";
+    };
+  }
 }
 
 
@@ -7284,10 +7286,12 @@ let socketsRunOnce = false;
   socketsRunOnce = true;
   renderActiveSockets(details);
   setTimeout(() => {
-    securityinnerpanel = document.getElementById("security-inner-panel");
-    securityinnerpanel.style.opacity = "0";
-    securitypanel.style.opacity = "0";
-    securityinnerpanel.style.pointerEvents = "none";
+    if (securityinnerpanel) {
+      securityinnerpanel = document.getElementById("security-inner-panel");
+      securityinnerpanel.style.opacity = "0";
+      securitypanel.style.opacity = "0";
+      securityinnerpanel.style.pointerEvents = "none";
+    }
   }, 20000);
  }
 
@@ -9585,8 +9589,8 @@ setInterval(async () => {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -9711,8 +9715,8 @@ setInterval(async () => {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -9933,7 +9937,7 @@ async function pulseNotify(title, body) {
       if (response && response.ok && response.WeassumedValue) {
         OurassumedValue = response.WeassumedValue;
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -11810,7 +11814,7 @@ async function updateModuleIcons(settings, browser) {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -13992,8 +13996,8 @@ function CheckBackTab() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -14114,8 +14118,8 @@ function CheckBackTab() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -14436,8 +14440,8 @@ function CheckBackTab() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
-          // earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
+          // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
         accountBalance.textContent = earnerminirate3panel.textContent;
         accountBalanceBiz = document.getElementById("accountBalanceBiz");
