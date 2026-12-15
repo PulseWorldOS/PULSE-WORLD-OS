@@ -9427,9 +9427,11 @@ function injectPulseScreenFromMemory(play) {
         pbPulseScreen.play = false;
       }, interval3);
     } else {
-      pbPulseScreen.src = source;
-      pbPulseScreen.currentTime = 0;
-      pbPulseScreen.play = true;
+      if (pbPulseScreen.src !== source) {
+        pbPulseScreen.src = source;
+        pbPulseScreen.currentTime = 0;
+        pbPulseScreen.play = true;
+      }
     }
   });
 }
@@ -13556,10 +13558,8 @@ function CheckBackTab() {
     
     const interval3 = getCharacterInterval();
     setTimeout(() => {
-      pbPulseScreen.currentTime = 0;
-      pbPulseScreen.play = false;
-      injectPulseScreenFromMemory();
       pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      injectPulseScreenFromMemory();
     }, interval3);
 
   

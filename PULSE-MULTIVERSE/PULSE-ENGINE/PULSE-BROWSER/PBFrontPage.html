@@ -636,7 +636,7 @@
     .messenger-panel {
       position: fixed;
       margin: 14px 14px;
-      top: 35vh;
+      top: 37.5vh;
       inset-inline: 0;
       margin-inline: auto;
       height: 550px;
@@ -838,7 +838,7 @@
       border: 2px dashed rgba(255, 255, 255, 0.15);
       border-radius: 30px;
       box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
-      z-index: 5;
+      z-index: 99;
       scrollbar-color: #00eaff #0a0a0a;
       scrollbar-width: thin;
       perspective: 1200px;
@@ -1537,7 +1537,7 @@
       position: absolute;
       width: 15%;
       opacity: 0.25;
-      margin-bottom: 50px;
+      margin-bottom: 100px;
       height: auto;
       border-radius: 99px;
       object-fit: inherit;
@@ -1553,7 +1553,7 @@
       cursor: pointer;
       position: absolute;
       width: 15%;
-      margin-bottom: 140px;
+      margin-bottom: 190px;
       height: auto;
       border-radius: 99px;
       object-fit: inherit;
@@ -3450,8 +3450,15 @@
     }
 
     #pw-loading-logo {
-      width: 440px;
-      height: 440px;
+      width: 240px;
+      height: 240px;
+      border-radius: 40px;
+      animation: pwDigitalExplosion 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #pw-loading-logo2 {
+      width: 240px;
+      height: 240px;
       border-radius: 40px;
       animation: pwDigitalExplosion 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
