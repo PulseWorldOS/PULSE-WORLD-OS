@@ -10246,7 +10246,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
       // ⭐ No inline JS — CSP-safe
       div.innerHTML = `
         <div class="Snapshot-Viewport">
-          <video class="Snapshot-Favicon"
+          <video class="Snapshot-FaviconTool"
                  src="${videoSrc}"
                  title="${labelText}"
                  autoplay
@@ -10478,28 +10478,6 @@ async function openNamedTab(name, url, skip) {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   
-  // if (PulseFrame2 && !skip && StreamModular) {
-  //   if (PulseRealmSettings.externalStreamingLink && PulseRealmSettings.externalStreamingLink === url) {
-  //     MinimizeOverride = false;
-  //     PulseStreamingLive = true;
-  //     let realm = url;
-  //     realm = realm.replace("https://","");
-  //     realm = realm.replace("www.","");
-  //     PulseFrame2 = document.getElementById("PulseStreamFrame");
-  //     latestSnapshot(realm, url, PulseSnapIndex, 0);
-  //     if (!displayStyle) {
-  //       if (!PulseFrame2.src.includes(url)) PulseFrame2.src = url;
-  //       PulseFrame2.style.display = "block";
-  //       displayStyle = true;
-  //       return;
-  //     } else {
-  //       if (!PulseFrame2.src.includes(url)) PulseFrame2.src = url;
-  //       PulseFrame2.style.display = "none";
-  //       displayStyle = false;
-  //       return;
-  //     }
-  //   }
-  // }
   showPWLoader();
   const identity = normalizeIdentity(url);
   name = identity;
@@ -11207,13 +11185,13 @@ async function fetchAndStoreIcon(host, iconUrl) {
 
     const blob = await response.blob();
 
-    // ⭐ Fallback if blob is empty
-    if (!blob || blob.size === 0) {
-      console.warn("Empty favicon blob, falling back:", osfallback);
-      PBROWSERFAVICON_CACHE[host] = osfallback;
-      saveCache();
-      return osfallback;
-    }
+    // // ⭐ Fallback if blob is empty
+    // if (!blob || blob.size === 0) {
+    //   console.warn("Empty favicon blob, falling back:", osfallback);
+    //   PBROWSERFAVICON_CACHE[host] = osfallback;
+    //   saveCache();
+    //   return osfallback;
+    // }
 
     // // ⭐ Decode-test the blob
     // const valid = await isBlobValidImage(blob);
