@@ -664,12 +664,27 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
-    entranceVideo.style.pointerEvents = "auto";
-    mediaWrapper2.style.opacity = "1";
-    entranceVideo.style.opacity = "1";
-    entranceVideo.style.display = "block";
-    entranceVideo.currentTime = 0;
-    entranceVideo.play();
+    setTimeout(() => {
+      entranceVideo.style.pointerEvents = "auto";
+      mediaWrapper2.style.opacity = "1";
+      entranceVideo.style.opacity = "1";
+      entranceVideo.style.display = "block";
+      entranceVideo.currentTime = 0;
+      entranceVideo.play();
+      setTimeout(() => {
+        try {
+          // Stop playback immediately
+          entranceVideo.pause();
+          entranceVideo.currentTime = 0;
+        } catch (err) {
+          console.warn("entranceVideo pause error:", err);
+        }
+
+        // Hide the video membrane
+        entranceVideo.style.opacity = "0";
+        entranceVideo.style.display = "none";
+      }, 5200);
+    }, 5200);
   };
 
   shopBtn2.onclick = () => {
@@ -679,12 +694,27 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
-    entranceVideo.style.pointerEvents = "auto";
-    mediaWrapper2.style.opacity = "1";
-    entranceVideo.style.opacity = "1";
-    entranceVideo.style.display = "block";
-    entranceVideo.currentTime = 0;
-    entranceVideo.play();
+    setTimeout(() => {
+      entranceVideo.style.pointerEvents = "auto";
+      mediaWrapper2.style.opacity = "1";
+      entranceVideo.style.opacity = "1";
+      entranceVideo.style.display = "block";
+      entranceVideo.currentTime = 0;
+      entranceVideo.play();
+      setTimeout(() => {
+        try {
+          // Stop playback immediately
+          entranceVideo.pause();
+          entranceVideo.currentTime = 0;
+        } catch (err) {
+          console.warn("entranceVideo pause error:", err);
+        }
+
+        // Hide the video membrane
+        entranceVideo.style.opacity = "0";
+        entranceVideo.style.display = "none";
+      }, 5200);
+    }, 5200);
   };
 
   shopBtn3.onclick = () => {
@@ -694,12 +724,27 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
-    entranceVideo.style.pointerEvents = "auto";
-    mediaWrapper2.style.opacity = "1";
-    entranceVideo.style.opacity = "1";
-    entranceVideo.style.display = "block";
-    entranceVideo.currentTime = 0;
-    entranceVideo.play();
+    setTimeout(() => {
+      entranceVideo.style.pointerEvents = "auto";
+      mediaWrapper2.style.opacity = "1";
+      entranceVideo.style.opacity = "1";
+      entranceVideo.style.display = "block";
+      entranceVideo.currentTime = 0;
+      entranceVideo.play();
+      setTimeout(() => {
+        try {
+          // Stop playback immediately
+          entranceVideo.pause();
+          entranceVideo.currentTime = 0;
+        } catch (err) {
+          console.warn("entranceVideo pause error:", err);
+        }
+
+        // Hide the video membrane
+        entranceVideo.style.opacity = "0";
+        entranceVideo.style.display = "none";
+      }, 5200);
+    }, 5200);
   };
 
   shopBtn4.onclick = () => {
@@ -709,12 +754,27 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
-    entranceVideo.style.pointerEvents = "auto";
-    mediaWrapper2.style.opacity = "1";
-    entranceVideo.style.opacity = "1";
-    entranceVideo.style.display = "block";
-    entranceVideo.currentTime = 0;
-    entranceVideo.play();
+    setTimeout(() => {
+      entranceVideo.style.pointerEvents = "auto";
+      mediaWrapper2.style.opacity = "1";
+      entranceVideo.style.opacity = "1";
+      entranceVideo.style.display = "block";
+      entranceVideo.currentTime = 0;
+      entranceVideo.play();
+      setTimeout(() => {
+        try {
+          // Stop playback immediately
+          entranceVideo.pause();
+          entranceVideo.currentTime = 0;
+        } catch (err) {
+          console.warn("entranceVideo pause error:", err);
+        }
+
+        // Hide the video membrane
+        entranceVideo.style.opacity = "0";
+        entranceVideo.style.display = "none";
+      }, 5200);
+    }, 5200);
   };
 
   shopBtn5.onclick = () => {
