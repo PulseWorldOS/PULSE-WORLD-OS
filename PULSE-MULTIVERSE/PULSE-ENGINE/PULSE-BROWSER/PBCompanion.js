@@ -1618,7 +1618,7 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
   if (/^impulse:\/\//i.test(url)) {
     const route = url.replace(/^impulse:\/\//i, '');
     chrome.tabs.update(tabId, {
-      url: `https://pulseworld.net{encodeURIComponent(route)}`
+      url: `https://pulseworld.net${encodeURIComponent(route)}`
     });
     return;
   }
@@ -1630,7 +1630,7 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
     if (/^impulse:\/\//i.test(query.trim())) {
       const route = query.trim().replace(/^impulse:\/\//i, '');
       chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net{encodeURIComponent(route)}`
+        url: `https://pulseworld.net${encodeURIComponent(route)}`
       });
     }
   } catch (e) {
@@ -5836,7 +5836,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (/^impulse:\/\//i.test(url)) {
     const route = url.replace(/^impulse:\/\//i, '');
     chrome.tabs.update(tabId, {
-      url: `https://pulseworld.net{encodeURIComponent(route)}`
+      url: `https://pulseworld.net${encodeURIComponent(route)}`
     });
     return;
   }
@@ -5848,7 +5848,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     if (/^impulse:\/\//i.test(query.trim())) {
       const route = query.trim().replace(/^impulse:\/\//i, '');
       chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net{encodeURIComponent(route)}`
+        url: `https://pulseworld.net${encodeURIComponent(route)}`
       });
     }
   } catch (e) {
