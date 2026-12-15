@@ -12209,6 +12209,11 @@ if (CompanionConsoleSend) {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
     const text = CompanionConsoleInput.value.trim();
+    const hasExplicitRequest =
+      /\b(website request|site request|give me the (link|url|website|site)|share the (link|url|website|site)|open|go to|visit|pull up)\b/i.test(text);
+    const hasQuestionCue =
+      /\b(what|how|why|can|does|do|is|are|where|when|should|would|could)\b/i.test(text) ||
+      /\?\s*$/.test(text.trim());
     
     // Check if an image is attached/pasted BEFORE returning on empty text!
     const hasPendingVisionImage = Boolean(
@@ -12238,7 +12243,7 @@ if (CompanionConsoleSend) {
       if (text.includes("overmind orders")) {
         order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      } else if (text.includes("website request") || match) {
+      } else if (hasExplicitRequest || (match && !hasQuestionCue)) {
         // Finds any URL starting with http:// or https:// until a space or the end of the text
         // const urlRegex = /https?:\/\/[^\s]+/i;
         // const match = text.match(urlRegex);

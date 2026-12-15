@@ -6164,6 +6164,11 @@ if (CompanionConsoleSend) {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
     const text = CompanionConsoleInput.value.trim();
+    const hasExplicitRequest =
+      /\b(website request|site request|give me the (link|url|website|site)|share the (link|url|website|site)|open|go to|visit|pull up)\b/i.test(text);
+    const hasQuestionCue =
+      /\b(what|how|why|can|does|do|is|are|where|when|should|would|could)\b/i.test(text) ||
+      /\?\s*$/.test(text.trim());
     
     // Check if an image is attached/pasted BEFORE returning on empty text!
     const hasPendingVisionImage = Boolean(
@@ -6335,7 +6340,7 @@ if (CompanionConsoleSend) {
     }
 
     // 2c. Website / Domain lookup works on BOTH consoles at $0 free-first + offers "Reply yes for Tavily details"!
-    if (!/^\/swarm\b/i.test(text) && (/website request/i.test(text) || match)) {
+    if (!/^\/swarm\b/i.test(text) && (hasExplicitRequest || (match && !hasQuestionCue))) {
       let texturl = match ? match[0] : text.replace(/website request/i, "").trim();
       console.log("🌐 Live Website Request ($0 Free-First):", texturl);
       const higherArea = document.getElementById("consoleOvermindCognition");
@@ -6353,7 +6358,7 @@ if (CompanionConsoleSend) {
       if (/overmind orders/i.test(text)) {
         order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
-      } else if (/website request/i.test(text) || match) {
+      } else if (hasExplicitRequest || (match && !hasQuestionCue)) {
         let texturl = match ? match[0] : text.replace(/website request/i, "").trim();
         console.log("🌐 Live Website Request:", texturl);
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
