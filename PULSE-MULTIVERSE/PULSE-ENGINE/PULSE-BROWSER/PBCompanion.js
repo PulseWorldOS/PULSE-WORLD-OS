@@ -611,6 +611,8 @@ self.addEventListener("install", event => {
     "PBFrontPage.html",
     "PBPopup.html",
     "PBSettings.html",
+    "PBHollowPage.html",
+    "PBHollowPage.js",
     "PulseWorldAuthority.html",
     "PBFrontPage.js",
     "PBDevOverlay.js",

@@ -66,6 +66,7 @@ let pulseEngineLink = "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK";
 let WasmSuccess = false;
 let timeProof = null;
 let authoritylink = chrome.runtime.getURL("PulseWorldAuthority.html");
+let authoritytestlink = chrome.runtime.getURL("PBHollowPage.html");
 let searchEngineActiveLink = null;
 let bootVideoRun1 = false;
 let CompanionMessage = null;
@@ -12625,7 +12626,7 @@ document.getElementById("searchengineTextbox").addEventListener("keydown", async
     // window.location.href = url;
   }
 });
-
+const authoritytest = document.getElementById("authoritytest");
 const aboutBtn = document.getElementById("about");
 const authorityBtn = document.getElementById("authority");
 const engageBtn = document.getElementById("engage");
@@ -12684,6 +12685,15 @@ if (authorityBtn) {
   authorityBtn.addEventListener("click", async () => {
     openNamedTab("PulseWorldAuthority", authoritylink);
     await PBUniversalBoost.warmOrigin(authoritylink);
+  });
+}
+
+
+if (authoritytest) {
+  // Click logic stays the same
+  authoritytest.addEventListener("click", async () => {
+    openNamedTab("PulseWorldNewTab", authoritytestlink);
+    await PBUniversalBoost.warmOrigin(authoritytestlink);
   });
 }
 

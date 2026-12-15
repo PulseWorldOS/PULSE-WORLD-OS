@@ -1,0 +1,3776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseBrowser OS [Console]</title>
+  <link rel="preconnect" href="https://www.pulseworld.net" crossorigin>
+  <link rel="preconnect" href="https://www.pulseworld.me" crossorigin>
+  <link rel="preconnect" href="https://www.pulseworld.biz" crossorigin>
+  <link rel="preconnect" href="https://www.pulseworld.money" crossorigin>
+  <link rel="preconnect" href="https://port.binaryos.net" crossorigin>
+  <link rel="preconnect" href="https://www.binaryos.net" crossorigin>
+  <!-- Preload Logo -->
+  <link rel="preload" fetchpriority="high" as="video" href="PulseWorldOS.mp4" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="PulseEarn.mp4" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="PulseStatus.mp4" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="PulseStatus2.mp4" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="PulsePalDetails.mp4" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="PulseMessenger.mp4" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="ChooseYourCharacter.mp4" type="video/mp4">
+  <link rel="preload" as="image" href="PulseWorldEntrancePulseGPUPulseEarn.png" />
+  <link rel="preload" as="image" href="PulseWorldSplash512.png" />
+  <link rel="preload" as="image" href="PulseOSBubbles.png" />
+  <link rel="preload" as="image" href="PulseMessengerDisplay.webp" />  
+  <link rel="preload" as="image" href="PulseMessengerWorlds.webp" />  
+  <link rel="preload" as="image" href="PulseMessengerConsole.webp" />
+  <link rel="preload" as="image" href="PulseMessengerTalk.webp" />
+  <link rel="preload" as="image" href="PulseMessengerWallet.webp" />
+  <link rel="preload" as="image" href="PulseMessengerDiscover.webp" />
+  <link rel="preload" as="image" href="PulseEarnerAttach.webp" />
+  <link rel="preload" as="image" href="PulseEarnerAttach3.webp" />
+  <link rel="preload" as="image" href="PulseResume.webp" />
+  <link rel="preload" as="image" href="PulseStop.webp" />
+  <link rel="preload" as="image" href="PulseReset.webp" />
+  <link rel="preload" as="image" href="ReCog.webp" />
+  <link rel="preload" as="image" href="ReCognitive.webp" />
+  <link rel="preload" as="image" href="PulseBrowser-Bunker.webp" />
+
+  <style>
+    html {
+      width: 100%;
+      height: 100%;
+      overflow: clip;
+    }
+
+    body {
+      margin: 0;
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      overflow: clip;
+      overflow-x: clip;
+      background: radial-gradient(circle at center, #0a0a0a 0%, #000 100%);
+      font-family: Arial, sans-serif;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    a {
+      cursor: pointer;
+    }
+
+    .nebula {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      background-image: url("PulseWorldEntrancePulseGPUPulseEarn.png");
+      background-size: cover;
+      background-position: center;
+      filter: brightness(0.75);
+      transition: opacity 1.5s ease-in-out;
+      animation: drift 45s linear infinite;
+      pointer-events: none;
+      z-index: -3;
+    }
+
+    @keyframes drift {
+      0% { transform: translate(-4%, -4%) scale(1.1); }
+      50% { transform: translate(4%, 4%) scale(1.15); }
+      100% { transform: translate(-4%, -4%) scale(1.1); }
+    }
+
+    .core {
+      text-align: center;
+      margin: 0 auto;
+      animation: fadeIn 2s ease forwards;
+      opacity: 0;
+      min-width: min(900px, calc(100vw - 40px));
+      max-width: 95vw;
+      margin-left: clamp(20px, 12vw, 240px);
+      margin-right: clamp(20px, 12vw, 240px);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    #pulse-frame-container {
+      position: fixed;
+      inset: 0;
+      width: 0;
+      height: 0;
+      overflow: visible;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+    
+    .side-panel {
+      position: fixed;
+      margin: 14px 14px;
+      top: 0;
+      bottom: 0;
+      width: clamp(280px, 12vw, 350px);
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(12px);
+      border-left: 1px solid rgba(255, 255, 255, 0.15);
+      border-right: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 20px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      word-wrap: break-word;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .left-panel {
+      left: 0;
+      padding: 0px 4px;
+      top: 290px;
+    }
+
+    .right-panel {
+      right: 0;    
+      padding: 0px 6px;
+    }
+    
+    .top-panel {
+      position: fixed;
+      margin: 14px 14px;
+      top: 0;
+      height: 280px;
+      width: clamp(280px, 12vw, 350px);
+
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(24px);
+
+      background-image: url("PulseOSBubbles.png");
+      background-repeat: no-repeat;
+      background-size: 55%;        /* 1/3 the size */
+      background-position: center; /* centered perfectly */
+
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .earner-panel {
+      position: fixed;
+      margin: 14px 4px;
+      top: 0;
+      left: 310px;
+      height: 300px;
+      width: clamp(520px, 12vw, 520px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(24px);
+      font-size: 0.8rem;
+      border-radius: 30px;
+      border: 1px solid rgba(0, 255, 200, 0.25);
+      box-shadow:
+        /* Outer drop shadow lifting the panel off the page */
+        0 25px 50px -12px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(0, 234, 255, 0.2),
+        /* Top edge specular highlight (catches overhead light) */
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        /* Bottom edge inner shadow (creates physical thickness) */
+        inset 0 -6px 12px rgba(0, 0, 0, 0.8),
+        /* Deep inner vignette to sink the screen inward */
+        inset 0 0 40px rgba(0, 0, 0, 0.9);
+      z-index: 10;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .earner-mini-rate-panel {
+      top: 27.6vh;
+      position: fixed;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      left: 20px;
+      display: flex;
+      height: 18px;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 13;
+      
+    }
+
+    .earner-mini-rate2-panel {
+      top: 27.6vh;
+      font-style: italic;
+      position: fixed;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      inset-inline: 0;
+      margin-inline: auto;
+      height: 18px;      
+      width: clamp(71px, 12vw, 76px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 13;
+      
+    }
+    
+    .earner-mini-rate3-panel {
+      top: 27.6vh;
+      font-style: italic;
+      position: fixed;
+      margin: 4px 4px;
+      color: gold;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 18px;
+      right: 30px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 13;
+     
+    }
+
+    .enableWebNNBtn {
+      position: absolute;
+      top: 0px;
+      right: 90px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 1rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .earner-mini-panel {
+      position: absolute;
+      top: 0px;
+      right: 20px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 1rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .earner-mini-bank-panel {
+      position: absolute;
+      top: 0px;
+      left: 0px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      width: clamp(20px, 12vw, 25px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .earner-mini-engine-panel {
+      position: absolute;
+      top: 0px;
+      left: 68px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      width: clamp(20px, 12vw, 25px);
+      display: block;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .earner-mini-bunker-panel {
+      position: absolute;
+      top: 0px;
+      left: 18px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 24px;
+      width: clamp(30px, 12vw, 35px);
+      display: block;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.8rem;
+      
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .searchquery {
+      position: absolute;
+      top: 10px;
+      left: 68px;
+      height: 24px;
+      width: clamp(30px, 12vw, 35px);
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .edit-inner-panel {
+      position: absolute;
+      top: 75px;
+      right: 24px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 25px;
+      width: 25px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .exit-inner-panel {
+      position: absolute;
+      top: 16px;
+      right: 22px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      width: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .PulseMessengerWorlds {
+      position: absolute;
+      bottom: 8px;
+      left: 320px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      height: 35px;
+      width: 140px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .PulseMessengerWallet {
+      position: absolute;
+      bottom: 8px;
+      left: 745px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      height: 35px;
+      width: 140px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .PulseMessengerMessages {
+      position: absolute;
+      bottom: 8px;
+      left: 180px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      height: 35px;
+      width: 140px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .HomeMessenger {
+      position: absolute;
+      bottom: 8px;
+      left: 38px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      height: 35px;
+      width: 140px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .NotifyMessenger {
+      position: absolute;
+      bottom: 8px;
+      left: 605px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      height: 35px;
+      width: 140px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .DiscoverMessenger {
+      position: absolute;
+      bottom: 8px;
+      left: 460px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      height: 35px;
+      width: 135px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .maximizeBtn {
+      position: absolute;
+      top: 16px;
+      right: 45px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      width: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      
+      z-index: 5;
+    }
+
+    .minimizeBtn {
+      position: absolute;
+      top: 16px;
+      right: 68px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      width: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      
+      z-index: 5;
+    }
+    
+    .earner-mini-wallet-panel {
+      position: absolute;
+      top: 0px;
+      left: 34px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 20px;
+      width: clamp(20px, 12vw, 25px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(64px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+
+    .earner-inner-panel {
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      font-size: 0.8rem;
+      text-align: center;
+      display: flex;
+      border-radius: 30px;
+      justify-content: center;
+      align-items: center;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      /* 2. Physical 3D Bezel & Recessed Screen Depth */
+      border: 1px solid rgba(0, 234, 255, 0.35);
+      box-shadow:
+        /* Outer drop shadow lifting the panel off the page */
+        0 25px 50px -12px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(0, 234, 255, 0.2),
+        /* Top edge specular highlight (catches overhead light) */
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        /* Bottom edge inner shadow (creates physical thickness) */
+        inset 0 -6px 12px rgba(0, 0, 0, 0.8),
+        /* Deep inner vignette to sink the screen inward */
+        inset 0 0 40px rgba(0, 0, 0, 0.9);
+      
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    
+    .messenger-panel {
+      position: fixed;
+      margin: 14px 14px;
+      top: 35vh;
+      inset-inline: 0;
+      margin-inline: auto;
+      height: 550px;
+      width: 930px;
+      display: flex;
+      opacity: 0;
+      pointer-events: auto;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.8rem;
+      border-radius: 30px;
+      z-index: 13;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .security-panel {
+      position: fixed;
+      margin: 14px 14px;
+      top: 12px;
+      left: 330px;
+      height: 220px;
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: auto;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.8rem;
+      border-radius: 30px;
+      /* 2. Physical 3D Bezel & Recessed Screen Depth */
+      border: 1px solid rgba(0, 234, 255, 0.35);
+      box-shadow:
+        /* Outer drop shadow lifting the panel off the page */
+        0 25px 50px -12px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(0, 234, 255, 0.2),
+        /* Top edge specular highlight (catches overhead light) */
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        /* Bottom edge inner shadow (creates physical thickness) */
+        inset 0 -6px 12px rgba(0, 0, 0, 0.8),
+        /* Deep inner vignette to sink the screen inward */
+        inset 0 0 40px rgba(0, 0, 0, 0.9);
+      z-index: 13;
+      pointer-events: none;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .messenger-inner-panel {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 30px;
+      font-size: 0.8rem;
+      z-index: 11;
+      text-align: center;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      
+      /* 1. Multi-layered background: lighting overlay + your console image */
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(0, 234, 255, 0.18) 0%, transparent 60%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.45) 100%),
+        url("PulseMessengerConsole.webp");
+      background-size: cover;
+      background-position: center;
+
+      /* 2. Physical 3D Bezel & Recessed Screen Depth */
+      border: 1px solid rgba(0, 234, 255, 0.35);
+      box-shadow:
+        /* Outer drop shadow lifting the panel off the page */
+        0 25px 50px -12px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(0, 234, 255, 0.2),
+        /* Top edge specular highlight (catches overhead light) */
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        /* Bottom edge inner shadow (creates physical thickness) */
+        inset 0 -6px 12px rgba(0, 0, 0, 0.8),
+        /* Deep inner vignette to sink the screen inward */
+        inset 0 0 40px rgba(0, 0, 0, 0.9);
+      
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      
+      pointer-events: auto;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+    }
+
+    /* 5. Float inner text/elements forward in Z-space */
+    .messenger-inner-panel > * {
+      transform: translateZ(24px);
+      z-index: 3;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .security-inner-panel {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      padding: 6px;
+      border-radius: 30px;
+      pointer-events: none;
+      font-size: 0.6rem;
+      z-index: 11;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: white;
+      /* 1. Multi-layered background: lighting overlay + your console image */
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(0, 234, 255, 0.18) 0%, transparent 60%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0.45) 100%),
+        url("PulseSecurity.webp");
+      background-size: contain;
+      background-position: center;
+      /* 2. Physical 3D Bezel & Recessed Screen Depth */
+      border: 3px dashed red;
+      box-shadow:
+        /* Outer drop shadow lifting the panel off the page */
+        0 25px 50px -12px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(0, 234, 255, 0.2),
+        /* Top edge specular highlight (catches overhead light) */
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        /* Bottom edge inner shadow (creates physical thickness) */
+        inset 0 -6px 12px rgba(0, 0, 0, 0.8),
+        /* Deep inner vignette to sink the screen inward */
+        inset 0 0 40px rgba(0, 0, 0, 0.9);
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      word-break: normal;
+      pointer-events: auto;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+    }
+
+    /* 5. Float inner text/elements forward in Z-space */
+    .security-inner-panel > * {
+      transform: translateZ(24px);
+      z-index: 3;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    /* ⭐ Big favicon */
+    .MessengerMessage {
+      min-width: 90%;
+      margin-top: 10px;
+      min-height: 320px;
+      max-height: 320px;
+      overflow-y: auto;
+      padding: 6px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      font-size: 12px;
+    }
+
+    /* ⭐ Big favicon */
+    .CompanionMessage {
+      min-width: 90%;
+      margin-top: 10px;
+      min-height: 220px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding: 6px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      font-size: 12px;
+    }
+
+    .earner-helper-panel {
+      position: fixed;
+      margin: 14px 4px;
+      top: 0;
+      right: 310px;
+      height: 350px;
+      width: clamp(520px, 12vw, 520px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(24px);
+      font-size: 0.8rem;
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 30px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.45);
+      z-index: 5;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .earner-inner-helper-panel {
+      width: 100%;
+      height: 100%;
+      padding: 36px 10px 10px;
+      box-sizing: border-box;
+      z-index: 5;
+      font-size: 0.8rem;
+      justify-content: flex-start;
+      align-items: stretch;
+      border-radius: 18px;
+      background: var(--pw-console-bg);
+      display: flex;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      word-break: normal;
+      text-align: left;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid rgba(0, 255, 200, 0.25);
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      box-shadow:
+        /* Outer drop shadow lifting the panel off the page */
+        0 25px 50px -12px rgba(0, 0, 0, 0.85),
+        0 0 25px rgba(0, 234, 255, 0.2),
+        /* Top edge specular highlight (catches overhead light) */
+        inset 0 2px 3px rgba(255, 255, 255, 0.35),
+        /* Bottom edge inner shadow (creates physical thickness) */
+        inset 0 -6px 12px rgba(0, 0, 0, 0.8),
+        /* Deep inner vignette to sink the screen inward */
+        inset 0 0 40px rgba(0, 0, 0, 0.9);
+      
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .ai-overlay {
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      padding: 4px 12px !important;
+    }
+
+    @keyframes Reveal {
+      0% { opacity: 0; transform: translateY(35px); }
+      60% { opacity: 1; transform: translateY(-35px); }
+      100% { opacity: 0; transform: translateY(-180px); }
+    }
+    
+    .hotkey {
+      text-decoration: underline;
+    }
+
+    .PulseBrowser-OS-Snapshot1 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloatDrifter 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 10px;
+      left: 10px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot2 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloatMinion 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 30px;
+      left: 100px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot3 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloatHeartbeat 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 20px;
+      left: 190px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot4 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleRenegade2 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 100px;
+      left: 30px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot5 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloat 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 110px;
+      left: 110px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot6 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleRenegade 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 120px;
+      left: 190px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot7 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloatMinion 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 180px;
+      left: 30px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot8 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloatOrbit 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 190px;
+      left: 110px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Snapshot9 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+
+      animation: bubbleFloatExplorer 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 205px;
+      left: 190px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseEarnerFrame {
+      position: fixed;
+      top: 42dvh;
+      left: 18dvw;
+      width: 105px;
+      height: 105px;
+      object-fit: inherit;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(16px);
+      border: 0px;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 12;
+      opacity: 0;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+      cursor: progress;
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(12deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseEarner2Frame {
+      position: fixed;
+      top: 38.4dvh;
+      left: 27dvw;
+      width: 105px;
+      height: 105px;
+      object-fit: inherit;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(16px);
+      border: 0px;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 12;
+      opacity: 0;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseEarner3Frame {
+      position: fixed;
+      top: 38.4dvh;
+      left: 36.2dvw;
+      width: 105px;
+      height: 105px;
+      object-fit: inherit;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(16px);
+      border: 0px;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 12;
+      opacity: 0;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowserOSFrame {
+      object-fit: contain;
+      position: fixed;
+      bottom: 21dvh;
+      inset-inline: 0;
+      margin-inline: auto;
+      width: 1250px;
+      height: 650px;
+      border-radius: 40px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      border: 4px dashed #0FF;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 12;
+      display: none;
+      cursor: pointer;
+      opacity: 1;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseStreamFrame {
+      object-fit: inherit;
+      position: fixed;
+      bottom: 26dvh;
+      margin: 0 auto;
+      width: 1250px;
+      height: 650px;
+      border-radius: 40px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      border: 4px dashed red;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 12;
+      display: none;
+      cursor: pointer;
+      opacity: 1;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseStreamFrame2 {
+      object-fit: inherit;
+      position: fixed;
+      bottom: 26dvh;
+      inset-inline: 0;
+      margin-inline: auto;
+      width: 1250px;
+      height: 650px;
+      border-radius: 40px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      border: 4px dashed red;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 12;
+      display: none;
+      cursor: pointer;
+      opacity: 1;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+
+      scrollbar-color: #00eaff #0a0a0a;
+      scrollbar-width: thin;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Temporary2 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 35;
+      animation: bubbleFloatExplorer 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 105px;
+      right: 740px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .PulseBrowser-OS-Temporary1 {
+      position: fixed;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #000000aa;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 10;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      opacity: 35;
+      animation: bubbleFloatExplorer 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+
+      top: 105px;
+      left: 730px;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    /* ⭐ Viewport layer */
+    .Snapshot-Viewport {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* ⭐ Big favicon */
+    .Snapshot-Favicon {
+      border-radius: 40px;
+      width: 70%;      /* adjust size here */
+      height: 70%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+    }
+
+    /* ⭐ Big favicon */
+    .Snapshot-FaviconTool {
+      border-radius: 40px;
+      width: 90%;      /* adjust size here */
+      height: 90%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+    }
+
+    /* ⭐ Big favicon */
+    .Snapshot-Favicon2 {
+      border-radius: 40px;
+      width: 145%;      /* adjust size here */
+      height: 145%;
+      object-fit: contain;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+    }
+
+    .PulseBrowser-OS-Snapshot1.electrify,
+    .PulseBrowser-OS-Snapshot2.electrify,
+    .PulseBrowser-OS-Snapshot3.electrify,
+    .PulseBrowser-OS-Snapshot4.electrify,
+    .PulseBrowser-OS-Snapshot5.electrify,
+    .PulseBrowser-OS-Snapshot6.electrify,
+    .PulseBrowser-OS-Snapshot7.electrify,
+    .PulseBrowser-OS-Snapshot8.electrify,
+    .PulseBrowser-OS-Snapshot9.electrify,
+    .PulseBrowser-OS-Temporary1.electrify,
+    .PulseBrowser-OS-Temporary2.electrify {
+      animation: bubbleElectrify 3.2s ease-out;
+      background: radial-gradient(circle at 50% 50%, #0a0a0a 0%, #000 70%);
+      box-shadow:
+        0 0 4px rgba(0, 150, 255, 0.7),
+        0 0 10px rgba(0, 200, 255, 0.6),
+        inset 0 0 6px rgba(0, 180, 255, 0.8);
+      filter: brightness(1.35) contrast(1.3) saturate(1.7);
+    }
+
+    .top-panel.electrify {
+      box-shadow:
+        0 0 4px rgba(0, 150, 255, 0.7),
+        0 0 10px rgba(0, 200, 255, 0.6),
+        inset 0 0 6px rgba(0, 180, 255, 0.8);
+    }
+
+    .pbWrapper {
+      margin-top: 50px;
+      display: inline-block;
+      width: 240px;
+      height: auto;
+      max-height: 350px;
+      border-radius: 30px;
+      box-shadow: 0 0 40px #00aaff88, 0 0 80px #00aaff44;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    #pbPulseScreen {
+      width: 100%;
+      height: auto;
+      z-index: 10;
+      max-height: 350px;
+      border-radius: inherit;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+      /* 2. Physical 3D Bezel & Recessed Screen Depth */
+      border: 1px solid rgba(0, 234, 255, 0.35);
+      
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    #pbPulseEarn {
+      z-index: 11;
+      cursor: pointer;
+      position: absolute;
+      width: 25%;
+      opacity: 0.25;
+      margin-bottom: 20px;
+      height: auto;
+      border-radius: 99px;
+      object-fit: inherit;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+      animation: pulseGlow 3.5s ease-in-out infinite;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    #pbPulseEarning {
+      z-index: 10;
+      cursor: pointer;
+      position: absolute;
+      width: 25%;
+      margin-bottom: 20px;
+      height: auto;
+      border-radius: 99px;
+      object-fit: inherit;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+      animation: bubbleFloatMinionette 1s ease-in-out,
+                pulseGlow 3.5s ease-in-out infinite;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+    #pbPulseDetailsEarn {
+      z-index: 11;
+      cursor: pointer;
+      position: absolute;
+      width: 25%;
+      opacity: 0.25;
+      margin-bottom: 20px;
+      height: auto;
+      border-radius: 99px;
+      object-fit: inherit;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+      animation: pulseGlow 3.5s ease-in-out infinite;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    #pbPulseDetails {
+      position: absolute;
+      top: 0px;
+      right: 5px;
+      margin: 4px 4px;
+      color: #0FF;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      height: 24px;
+      width: clamp(30px, 12vw, 35px);
+      display: block;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.8rem;
+      
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    #pbPulseDetailsEarning {
+      z-index: 10;
+      cursor: pointer;
+      position: absolute;
+      width: 25%;
+      margin-bottom: 20px;
+      height: auto;
+      border-radius: 99px;
+      object-fit: inherit;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+      animation: bubbleFloatMinionette2 1s ease-in-out,
+                pulseGlow 3.5s ease-in-out infinite;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+    @keyframes bubbleFloatMinionette {
+      0%   { transform: translate(70px, 72px); }
+      8%   { transform: translate(82px, 83px); }
+      20%  { transform: translate(108px, 104px); }
+      24%  { transform: translate(127px, 111px); }
+      48%  { transform: translate(134px, 111px); }
+      64%  { transform: translate(153px, 111px); }
+      80%  { transform: translate(177px, 111px); }
+      100% { transform: translate(190px, 111px); }
+    }
+    
+    @keyframes bubbleFloatMinionette2 {
+      0%   { transform: translate(-70px, 72px); }
+      8%   { transform: translate(-82px, 81px); }
+      20%  { transform: translate(-108px, 81px); }
+      24%  { transform: translate(-127px, 81px); }
+      48%  { transform: translate(-134px, 81px); }
+      64%  { transform: translate(-153px, 81px); }
+      80%  { transform: translate(-177px, 81px); }
+      100% { transform: translate(-190px, 81px); }
+    }
+
+    #pbPulseMessenger {
+      z-index: 11;
+      cursor: pointer;
+      position: absolute;
+      width: 15%;
+      opacity: 0.25;
+      margin-bottom: 50px;
+      height: auto;
+      border-radius: 99px;
+      object-fit: inherit;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+      animation: pbPulseMessengerFrame2 10s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    #pbPulseMessengered {
+      z-index: 10;
+      cursor: pointer;
+      position: absolute;
+      width: 15%;
+      margin-bottom: 140px;
+      height: auto;
+      border-radius: 99px;
+      object-fit: inherit;
+      filter: drop-shadow(0 0 10px #00aaffaa);
+      animation: pbPulseMessengerFrame 0.75s ease-in-out,
+                pulseGlow 3.5s ease-in-out infinite;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    @keyframes pbPulseMessengerFrame {
+      0%   { transform: translate(0px, -267px); }
+      8%   { transform: translate(0px, -333px); }
+      20%  { transform: translate(0px, -356px); }
+      24%  { transform: translate(0px, -401px); }
+      48%  { transform: translate(0px, -431px); }
+      64%  { transform: translate(0px, -471px); }
+      80%  { transform: translate(0px, -511px); }
+      100% { transform: translate(0px, -540px); }
+    }
+
+    @keyframes pbPulseMessengerFrame2 {
+      0%   { transform: translate(2px, -555px); }
+      8%   { transform: translate(9px, -551px); }
+      20%  { transform: translate(6px, -555px); }
+      30%  { transform: translate(3px, -552px); }
+      45%  { transform: translate(1px, -555px); }
+      54%  { transform: translate(-1px, -552px); }
+      64%  { transform: translate(-3px, -552px); }
+      80%  { transform: translate(-6px, -555px); }
+      90% { transform: translate(-9px, -551px); }
+      100% { transform: translate(2px, -555px); }
+    }
+
+    @keyframes bubbleElectrify {
+      0%   { transform: translate(0px, 0px) scale(1); }
+      20%  { transform: translate(6px, -6px) scale(1.05); }
+      40%  { transform: translate(-6px, 6px) scale(0.95); }
+      60%  { transform: translate(8px, 4px) scale(1.07); }
+      80%  { transform: translate(-4px, -8px) scale(0.93); }
+      100% { transform: translate(0px, 0px) scale(1); }
+    }
+
+    @keyframes bubbleFloat {
+      0%   { transform: translate(0px, 0px); }
+      10%  { transform: translate(3px, -2px); }
+      20%  { transform: translate(-2px, 4px); }
+      30%  { transform: translate(4px, 3px); }
+      40%  { transform: translate(-3px, -4px); }
+      50%  { transform: translate(2px, 5px); }
+      60%  { transform: translate(-4px, 2px); }
+      70%  { transform: translate(3px, -3px); }
+      80%  { transform: translate(-2px, 4px); }
+      90%  { transform: translate(4px, -1px); }
+      100% { transform: translate(0px, 0px); }
+    }
+
+    @keyframes bubbleFloatDrifter {
+      0%   { transform: translate(0px, 0px); }
+      12%  { transform: translate(2px, -1px); }
+      25%  { transform: translate(-3px, 2px); }
+      38%  { transform: translate(4px, 1px); }
+      52%  { transform: translate(-2px, -3px); }
+      67%  { transform: translate(3px, 3px); }
+      82%  { transform: translate(-1px, 2px); }
+      100% { transform: translate(0px, 0px); }
+    }
+    @keyframes bubbleFloatExplorer {
+      0%   { transform: translate(0px, 0px); }
+      10%  { transform: translate(6px, -8px); }
+      20%  { transform: translate(-5px, 4px); }
+      35%  { transform: translate(6px, 2px); }
+      50%  { transform: translate(-4px, -5px); }
+      65%  { transform: translate(8px, 3px); }
+      80%  { transform: translate(-3px, 8px); }
+      100% { transform: translate(0px, 0px); }
+    }
+    @keyframes bubbleRenegade {
+      0%   { transform: translate(0px, 0px); }
+      10%  { transform: translate(14px, -15px); }
+      20%  { transform: translate(-15px, 14px); }
+      35%  { transform: translate(16px, -12px); }
+      50%  { transform: translate(14px, 15px); }
+      65%  { transform: translate(10px, 10px); }
+      80%  { transform: translate(-16px, -18px); }
+      100% { transform: translate(10px, 10px); }
+    }
+    @keyframes bubbleRenegade2 {
+      0%   { transform: translate(7px, 10px); }
+      10%  { transform: translate(-10px, -15px); }
+      20%  { transform: translate(-12px, 14px); }
+      35%  { transform: translate(12px, 12px); }
+      50%  { transform: translate(-10px, -15px); }
+      65%  { transform: translate(8px, 10px); }
+      80%  { transform: translate(-12px, -18px); }
+      100% { transform: translate(8px, 10px); }
+    }
+    @keyframes bubbleFloatMinion {
+      0%   { transform: translate(0px, 2px); }
+      8%   { transform: translate(2px, -3px); }
+      16%  { transform: translate(-1px, 8px); }
+      24%  { transform: translate(7px, 1px); }
+      32%  { transform: translate(-2px, -2px); }
+      48%  { transform: translate(4px, 3px); }
+      64%  { transform: translate(-3px, 1px); }
+      80%  { transform: translate(8px, -4px); }
+      100% { transform: translate(0px, 0px); }
+    }
+    @keyframes bubbleFloatHeartbeat {
+      0%   { transform: translate(0px, 0px) scale(1); }
+      20%  { transform: translate(2px, -2px) scale(1.03); }
+      40%  { transform: translate(-3px, 3px) scale(0.98); }
+      60%  { transform: translate(14px, 11px) scale(1.04); }
+      80%  { transform: translate(-12px, -13px) scale(0.99); }
+      100% { transform: translate(10px, 10px) scale(1); }
+    }
+    @keyframes bubbleFloatOrbit {
+      0%   { transform: translate(0px, 0px); }
+      25%  { transform: translate(4px, 2px); }
+      50%  { transform: translate(0px, 4px); }
+      75%  { transform: translate(-4px, 2px); }
+      100% { transform: translate(0px, 0px); }
+    }
+
+    .logo {
+      width: 240px;
+      height: 240px;
+      border-radius: 30px;
+      box-shadow: 0 0 40px #00aaff88, 0 0 80px #00aaff44;
+      animation: pulseGlow 3.5s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0% { box-shadow: 0 0 40px #00aaff88, 0 0 80px #00aaff44; }
+      50% { box-shadow: 0 0 70px #00ccffcc, 0 0 120px #00ccff66; }
+      100% { box-shadow: 0 0 40px #00aaff88, 0 0 80px #00aaff44; }
+    }
+
+    .title {
+      font-size: 2.8rem;
+      font-weight: bold;
+      margin-top: 15px;
+      letter-spacing: 1px;
+      text-shadow: 0 0 12px #00aaff;
+      animation: titleReveal 1.8s ease forwards;
+      opacity: 0;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes titleReveal {
+      0% { opacity: 0; transform: translateY(20px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .subtitle {
+      margin-top: 8px;
+      font-size: 1.1rem;
+      opacity: 0;
+      animation: subtitleReveal 2.5s ease forwards;
+      animation-delay: 1.2s;
+      text-shadow: 0 0 8px #00aaff88;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes subtitleReveal {
+      to { opacity: 0.85; }
+    }
+
+    .subsubtitle {
+      margin-top: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      color: white;
+      box-shadow: 0 0 25px rgba(0, 150, 255, 0.25);
+      animation: subsubtitleReveal 2.5s ease forwards;
+      animation-delay: 1.6s;
+      text-shadow: 0 0 18px #00aaff88;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes subsubtitleReveal {
+      to { opacity: 0.85; }
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .search {
+      margin-top: 8px;
+      padding: 6px 14px;
+      background: grey;
+      color: black;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+      box-shadow: 0 0 20px #00aaff88;
+      animation: buttonReveal 3s ease forwards;
+      opacity: 0;
+      text-decoration: none;
+      display: inline-block;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes buttonReveal {
+      to { opacity: 1; }
+    }
+
+    .pulse-gpu-reset {
+      /* Any GPU-affecting property works */
+      transform: translateZ(0) !important;
+      opacity: 0.9999 !important; /* forces repaint */
+    }
+
+
+    .search:hover {
+      background: #33bbffcc;
+      box-shadow: 0 0 30px #33bbffcc;
+      transform: scale(1.05);
+    }
+    /* FIXED BUTTON — now an anchor */
+    .text {
+      width: 20px;
+      height: 20px;
+      margin-right: 8px;
+      padding: 2px;
+      border-radius: 40px;
+      border: 2px solid black;
+      background-color: red;
+      box-shadow: 0 0 12px rgba(0, 150, 255, 0.3);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+    .videos {
+      width: 20px;
+      height: 20px;
+      margin-right: 2px;
+      padding: 2px;
+      border-radius: 40px;
+      border: 2px solid black;
+      background-color: black;
+      box-shadow: 0 0 12px rgba(0, 150, 255, 0.3);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+    .images {
+      width: 20px;
+      height: 20px;
+      margin-right: 2px;
+      padding: 2px;
+      border-radius: 40px;
+      border: 2px solid black;
+      background-color: black;
+      box-shadow: 0 0 12px rgba(0, 150, 255, 0.3);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+    .navigate {
+      width: 20px;
+      height: 20px;
+      display: none;
+      margin-right: 2px;
+      padding: 2px;
+      border-radius: 40px;
+      border: 2px solid black;
+      background-color: black;
+      box-shadow: 0 0 12px rgba(0, 150, 255, 0.3);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+    /* FIXED BUTTON — now an anchor */
+    .searchus {
+      margin-top: 8px;
+      padding: 6px 14px;
+      background: grey;
+      color: black;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+      box-shadow: 0 0 20px #00aaff88;
+      animation: buttonReveal 3s ease forwards;
+      opacity: 0;
+      text-decoration: none;
+      display: inline-block;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes buttonReveal {
+      to { opacity: 1; }
+    }
+
+    .searchus:hover {
+      background: #33bbffcc;
+      box-shadow: 0 0 30px #33bbffcc;
+      transform: scale(1.05);
+    }
+
+    #timerBtn {
+      position: fixed;
+      z-index: 99999999;
+      font-size: 20px;
+      font-weight: 600;
+      padding: 3px 6px;
+      bottom: 1.5dvh;
+      right: 1dvw;
+      border-radius: 6px;
+      border: none;
+      background: rgba(0,0,0,0.0);
+      color: #0ff;
+      display: flex;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, 
+                  box-shadow 0.12s ease, 
+                  filter 0.12s ease,
+                  backdrop-filter 0.15s ease;
+      backdrop-filter: none;
+    }
+    #driftBtn:hover {
+      transform: scale(1.03);
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .enter {
+      margin-top: 30px;
+      padding: 14px 34px;
+      background: linear-gradient(135deg, #000, #0a0a0a);
+      color: white;
+      border-radius: 10px;
+      font-size: 1.3rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: 1px solid white;
+      text-decoration: none;
+      display: inline-block;
+
+      /* Glow + reveal */
+      box-shadow:
+        0 0 20px #00aaff88,
+        inset 0 0 12px rgba(255,255,255,0.08);
+      animation: buttonReveal 1.8s ease forwards;
+      opacity: 0;
+      position: relative;
+      overflow: hidden;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    /* Fade-in */
+    @keyframes buttonReveal {
+      to { opacity: 1; }
+    }
+
+    /* Gleam sweep */
+    .enter::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 120%;
+      height: 100%;
+      background: linear-gradient(
+        120deg,
+        transparent 0%,
+        rgba(255,255,255,0.25) 50%,
+        transparent 100%
+      );
+      transform: skewX(-20deg);
+      transition: 0.6s ease;
+    }
+
+    /* Hover: gleam + glow + lift */
+    .enter:hover {
+      background: linear-gradient(135deg, #003300, #005500);
+      box-shadow:
+        0 0 30px #33bbffcc,
+        inset 0 0 18px rgba(255,255,255,0.15);
+      transform: scale(1.06);
+    }
+
+    .enter:hover::before {
+      left: 120%;
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .engage {
+      height: 23px;
+      margin-top: 8px;
+      padding: 6px 14px;
+      background: green;
+      color: white;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 0 20px #00aaff88;
+      animation: buttonReveal 3s ease forwards;
+      opacity: 0;
+      text-decoration: none;
+      display: inline-block;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes buttonReveal {
+      to { opacity: 1; }
+    }
+
+    .engage:hover {
+      background: #33bbff;
+      box-shadow: 0 0 30px #33bbffcc;
+      transform: scale(1.05);
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .access {
+      margin-top: 8px;
+      padding: 6px 14px;
+      background: green;
+      color: white;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 0 20px #00aaff88;
+      animation: buttonReveal 3s ease forwards;
+      opacity: 0;
+      text-decoration: none;
+      display: inline-block;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes buttonReveal {
+      to { opacity: 1; }
+    }
+
+    .access:hover {
+      background: gold;
+      color: black;
+      box-shadow: 0 0 30px #33bbffcc;
+      transform: scale(1.05);
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .setup {
+      height: 23px;
+      margin-top: 8px;
+      padding: 6px 14px;
+      background: grey;
+      color: white;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      box-shadow: 0 0 20px #00aaff88;
+      animation: buttonReveal 3s ease forwards;
+      opacity: 0;
+      text-decoration: none;
+      display: inline-block;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    @keyframes buttonReveal {
+      to { opacity: 1; }
+    }
+
+    .setup:hover {
+      background: gold;
+      color: black;
+      box-shadow: 0 0 30px #33bbffcc;
+      transform: scale(1.05);
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .start {
+      bottom: 1px;
+      right: 18px;
+      margin-top: 8px;
+      color: white;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      /* box-shadow: 0 0 20px #00aaff88; */
+      position: fixed;
+    }
+
+    /* FIXED BUTTON — now an anchor */
+    .about {
+      bottom: 1px;
+      left: 16px;
+      margin-top: 8px;
+      color: white;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      /* box-shadow: 0 0 20px #00aaff88; */
+      position: fixed;
+    }
+
+    .accountBalance {
+      position: absolute;
+      right: 6px;
+      top: 25px;
+      margin: 2px auto;
+      color: #0FF;
+      text-align: center;
+      width: 73px;
+      border-radius: 40px;
+      padding: 2px 0px;
+      border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px);
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .accountBalanceBiz {
+      position: absolute;
+      right: 6px;
+      top: 45px;
+      margin: 2px auto;
+      color: gold;
+      text-align: center;
+      width: 73px;
+      border-radius: 40px;
+      padding: 2px 0px;
+      border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px);
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .identityName {
+      margin: 1px auto;
+      color: white;
+      margin-right: 80px;
+      text-align: center;
+      width: 200px;
+      border-radius: 40px;
+      padding: 1px 1px;
+      border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px);
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .identityNameBiz {
+      margin: 1px auto;
+      color: white;
+      margin-right: 80px;
+      text-align: center;
+      width: 200px;
+      border-radius: 40px;
+      padding: 1px 1px;
+      border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px);
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .authority {
+      bottom: 10px;
+      /* TRUE CENTERING WITH NO LEFT/RIGHT */
+      inset-inline: 0;
+      margin-inline: auto;
+      margin-top: 6px;
+      color: white;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      cursor: pointer;
+      border: none;
+      /* box-shadow: 0 0 20px #00aaff88; */
+      position: fixed;
+    }
+
+    .HigherAuthority {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 2px;
+      font-size: 15px;
+    }
+
+    .SwitchPanel {
+      width: 20px;      /* adjust size here */
+      height: 20px;
+      display: inline-flex;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 2px;
+      font-size: 0.7rem;
+    }
+
+    .shimmer {
+      position: absolute;
+      width: 400%;
+      border-radius: 40px;
+      height: 400%;
+      background: linear-gradient(120deg, transparent 0%, #00aaff22 50%, transparent 100%);
+      animation: shimmerMove 6s linear infinite;
+      z-index: -2;
+    }
+
+    @keyframes shimmerMove {
+      0% { transform: translateX(-100%) translateY(-100%); }
+      100% { transform: translateX(100%) translateY(100%); }
+    }
+
+    .search-engine-textbox {
+      min-height: 60px;
+      
+      width: 650px;
+      max-width: 95%;
+      background: rgba(10, 10, 10, 0.85);
+      color: #eee;
+
+      font-size: 24px;
+      font-weight: 500;
+      line-height: 1.4;
+
+      padding: 16px 20px;
+      border-radius: 12px;
+
+      border: 2px solid #333;
+      outline: none;
+      
+      box-shadow: 0 0 18px rgba(0, 150, 255, 0.25);
+      backdrop-filter: blur(4px);
+
+      /* Smooth typing */
+      caret-color: #4af;
+
+      /* Allow typing */
+      white-space: pre-wrap;
+    }
+
+    .search-engine-textbox:focus {
+      border-color: #4af;
+      box-shadow: 0 0 28px rgba(68, 170, 255, 0.45);
+    }
+
+    /* ============================
+      SEARCH AREA
+      ============================ */
+
+    .search-area {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .search-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+
+
+    .navigate:hover,
+    .images:hover,
+    .videos:hover,
+    .text:hover {
+      transform: scale(1.15);
+      background: rgba(0, 150, 255, 0.4);
+      box-shadow: 0 0 18px rgba(0, 150, 255, 0.6);
+    }
+
+    /* ============================
+      MAIN BUTTON GROUPS
+      ============================ */
+
+    .main-links,
+    .business-links,
+    .identity-links {
+      margin-top: 12px;
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+    }
+
+    /* ============================
+      MODULE CONSOLE
+      ============================ */
+
+    .module-console {
+      margin-top: 15px;
+      padding: 20px;
+      width: 900px;
+      max-width: 95%;
+
+      background: rgba(0, 0, 0, 0.55);
+      border: 2px solid #00aaff55;
+      border-radius: 16px;
+
+      box-shadow: 0 0 25px rgba(0, 150, 255, 0.25);
+      backdrop-filter: blur(6px);
+
+      margin-left: auto;
+      margin-right: auto;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .search-console {
+      margin-top: 18px;
+      width: 650px;
+      height: 140px;
+      max-width: 95%;
+
+     
+      border-radius: 16px;
+
+      
+      backdrop-filter: blur(0px);
+
+      margin-left: auto;
+      margin-right: auto;
+      perspective: 1200px;
+      transform-style: preserve-3d;
+    }
+
+    .module-setting {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      text-shadow: 0 0 10px #00aaff;
+    }
+
+    .earner-mini-bank-panel:hover,
+    .enableWebNNBtn:hover,
+    .earner-mini-engine-panel:hover,
+    .earner-mini-wallet-panel:hover,
+    .earner-mini-rate-panel:hover,
+    .earner-mini-rate2-panel:hover,
+    .earner-mini-rate3-panel:hover,
+    .earner-mini-panel:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(1.08);
+    }
+
+    .clear-caches:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(2);
+    }
+
+    .clear-caches {
+      width: 30px;      /* adjust size here */
+      height: 30px;
+      bottom: 6px;
+      border-radius: 40px;
+      position: fixed;
+      right: 0;
+      display: inline-flex;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 2px;
+      font-size: 0.7rem;
+    }
+
+    .SecurityPanel:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(2);
+    }
+
+    .SecurityPanel {
+      width: 30px;      /* adjust size here */
+      height: 30px;
+      border-radius: 12px;
+      display: none;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.7rem;
+    }
+
+    .MemoryWipe:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(2);
+    }
+
+    .MemoryWipe {
+      width: 30px;      /* adjust size here */
+      height: 30px;
+      border-radius: 40px;
+      bottom: 6px;
+      position: fixed;
+      left: 120px;
+      display: inline-flex;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 2px;
+      font-size: 0.7rem;
+    }
+
+    .PBBunker {
+      width: 30px;      /* adjust size here */
+      height: 30px;
+      border-radius: 40px;
+      display: inline-flex;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 2px;
+      font-size: 0.7rem;
+    }
+
+    .disable-sw:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(2);
+    }
+
+    .disable-sw {
+      width: 30px;      /* adjust size here */
+      height: 30px;
+      bottom: 6px;
+      border-radius: 40px;
+      position: fixed;
+      left: 0;
+      display: inline-flex;
+      flex-shrink: 0;
+      font-weight: bold;
+      cursor: pointer;
+      margin-left: 2px;
+      font-size: 0.7rem;
+    }
+
+    .module-setting2 {
+      position: absolute;
+      top: -12px;
+      left: -12px;
+      font-size: 0.7rem;
+      font-weight: bold;
+      text-shadow: 0 0 10px #00aaff;
+    }
+
+    .module-title {
+      font-size: 1.4rem;
+      font-weight: bold;
+      margin-bottom: 16px;
+      text-shadow: 0 0 10px #00aaff;
+    }
+
+    .security-title {
+      position: relative;
+      top: 0;
+      font-size: 1rem;
+      font-weight: bold;
+      text-shadow: 0 0 10px #00aaff;
+    }
+
+    .module-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .module-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      background: #111;
+      color: #fff;
+      border-radius: 20px;
+      border: 2px solid #00aaff88;
+
+      font-size: 1rem;
+      font-weight: bold;
+      text-decoration: none;
+
+      box-shadow: 0 0 12px rgba(0, 150, 255, 0.3);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+    .module-btnF {
+      display: flex;
+      padding: 6px 10px;
+      background: #1a1a1d;
+      color: #fff;
+      border-radius: 10px;
+      border: 2px solid #00aaff88;
+
+      font-size: 1rem;
+      font-weight: bold;
+      text-decoration: none;
+
+      box-shadow: 0 0 12px rgba(0, 150, 255, 0.3);
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transform: rotateX(2deg);
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    }
+
+    .module-btnF:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(1.08);
+    }
+    .module-btn:hover {
+      background: #003344;
+      box-shadow: 0 0 22px rgba(0, 150, 255, 0.6);
+      transform: scale(1.08);
+    }
+    
+    .PulseWorldIcon {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .PulseBusinessIcon {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .PulseIdentityIcon {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .module-icon {
+      width: 28px;
+      height: 28px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .module-iconF {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+
+    .module-label {
+      font-size: 18px;
+    }
+
+    .module-labelF {
+      font-size: 15px;
+    }
+/* 
+    .CompanionConsolePanel {
+      border-radius: 18px;
+      padding: 14px;
+      background: var(--pw-console-bg);
+      box-shadow:
+        0 0 24px rgba(0, 0, 0, 0.85),
+        0 0 12px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1px solid rgba(0, 255, 200, 0.25);
+    } */
+
+    .CompanionConsoleTitle {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--pw-gold);
+    }
+
+    .CognitionTitle {
+      display: none;
+      margin-bottom: 2px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: #0FF;
+    }
+
+    .consoleOvermindCognition {
+      display: none;
+      flex: 1;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 0;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleMessagesCompanion {
+      position: absolute;
+      top: 0;
+      left: 25px;
+      height: 395px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleMessages2Companion {
+      position: absolute;
+      top: 0;
+      right: 20px;
+      height: 445px;
+      width: 218px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleNotificationCompanion {
+      position: absolute;
+      top: 0;
+      left: 265px;
+      height: 400px;
+      width: 410px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleHomeCompanion {
+      position: absolute;
+      top: 0;
+      left: 25px;
+      height: 395px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleHomeCompanion2 {
+      position: absolute;
+      top: 0;
+      right: 25px;
+      height: 395px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleDiscoverHomeCompanion {
+      position: absolute;
+      top: 0;
+      left: 25px;
+      height: 395px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleNotifyHomeCompanion {
+      position: absolute;
+      top: 0;
+      left: 16px;
+      height: 405px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleNotify2HomeCompanion {
+      position: absolute;
+      top: 0;
+      right: 16px;
+      height: 225px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleNotify3HomeCompanion {
+      position: absolute;
+      top: 225px;
+      right: 16px;
+      height: 135px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleNotify4HomeCompanion {
+      position: absolute;
+      top: 360px;
+      right: 16px;
+      height: 85px;
+      width: 242px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleMessengerCompanion {
+      position: absolute;
+      top: 0;
+      left: 278px;
+      height: 395px;
+      width: 410px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleDiscoverCompanion {
+      position: absolute;
+      top: 0;
+      left: 270px;
+      height: 410px;
+      width: 410px;
+      margin-bottom: 30px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .consoleDiscover2Companion {
+      position: absolute;
+      top: 0;
+      right: 15px;
+      height: 200px;
+      width: 233px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    
+    .consoleDiscover3Companion {
+      position: absolute;
+      top: 200px;
+      right: 15px;
+      height: 240px;
+      width: 233px;
+      margin-bottom: 35px;
+      z-index: 99999999999;
+      box-sizing: border-box;
+      opacity: 0;
+      margin-top: 55px;
+      pointer-events: none;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .DiscoverTitle {
+      margin-bottom: 2px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: #0FF;
+    }
+    
+    .MessengerTitle {
+      margin-bottom: 2px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: #0FF;
+    }
+
+    .CompanionTitle {
+      margin-bottom: 2px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: #0FF;
+    }
+       
+    .aiHigherStartup {
+      margin-bottom: 2px;
+      text-align: center;
+      font-size: 8px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: white;
+    }
+
+    .aiStartup {
+      margin-bottom: 2px;
+      text-align: center;
+      font-size: 8px;
+      font-weight: bold;
+      letter-spacing: 0.12em;
+      color: white;
+    }
+
+    .consoleOvermindCompanion {
+      flex: 1;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 0;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: radial-gradient(circle at top, rgba(0, 255, 200, 0.06), rgba(0, 0, 0, 0.95));
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.8);
+      text-align: left;
+      line-height: 1.4;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    /* BUTTONS */
+    .consoleOvermindCompanionSend {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #f5d27a, #c89a3a);
+      color: #050608;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow:
+        0 0 12px rgba(245, 210, 122, 0.65),
+        0 4px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .CompanionFullBtn {
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .CompanionMiniBtn {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .CompanionConsoleInputRowMain {
+      display: flex;
+      width: 280px;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .CompanionConsoleInputRow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      flex-shrink: 0;
+      box-sizing: border-box;
+    }
+
+    .earner-inner-helper-panel .CompanionConsoleInput {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+      margin-bottom: 0px;
+      padding: 8px 12px;
+    }
+
+    .CompanionConsoleInput {
+      flex: 1;
+      width: 280px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(9, 15, 28, 0.94);
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      font-size: 13px;
+      outline: none;
+      margin-bottom: 8px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .CompanionConsoleInput:focus {
+      border-color: rgba(0, 255, 200, 0.65);
+      box-shadow: 0 0 0 2px rgba(0, 255, 200, 0.16);
+    }
+
+    /* ============================================================================
+       COPILOT-STYLE AI CONSOLE & FULLSCREEN UI UPGRADE
+       Crisp uniform typography, clean message cards, zero raw markdown/size clash
+       ============================================================================ */
+    .earner-inner-helper-panel {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif !important;
+      background: linear-gradient(180deg, rgba(8, 14, 26, 0.96) 0%, rgba(5, 9, 18, 0.98) 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.28) !important;
+    }
+
+    .consoleOvermindCompanion,
+    .consoleOvermindCognition {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif !important;
+      font-size: 0.72rem;
+      line-height: 1.55 !important;
+      padding: 10px 12px !important;
+      background: linear-gradient(180deg, rgba(10, 18, 34, 0.92), rgba(4, 8, 16, 0.96)) !important;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .aiStartup,
+    .aiHigherStartup {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif !important;
+      font-size: 0.78rem !important;
+      font-weight: 500 !important;
+      letter-spacing: 0.02em !important;
+      color: #cbd5e1 !important;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      margin-bottom: 6px !important;
+      line-height: 1.45;
+    }
+
+    .pw-chat-msg {
+      display: block;
+      flex-shrink: 0;
+      padding: 7px 11px;
+      border-radius: 12px;
+      margin: 2px 0 !important;
+      line-height: 1.45 !important;
+      word-break: normal;
+      overflow-wrap: break-word;
+      box-sizing: border-box;
+      transition: background 0.15s ease;
+    }
+
+    .pw-chat-user {
+      background: linear-gradient(135deg, rgba(30, 58, 138, 0.34), rgba(15, 23, 42, 0.72));
+      border: 1px solid rgba(96, 165, 250, 0.32);
+      color: #f8fafc;
+      margin-left: 10% !important;
+    }
+
+    .pw-chat-ai {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(45, 212, 191, 0.22);
+      color: #e2e8f0;
+      margin-right: 4% !important;
+    }
+
+    .pw-chat-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 2px;
+      font-size: 0.74em;
+      opacity: 0.9;
+    }
+
+    .pw-chat-user .pw-chat-role {
+      color: #fcd34d;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .pw-chat-ai .pw-chat-role {
+      color: #38bdf8;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .pw-chat-time {
+      color: #94a3b8;
+      font-size: 0.92em;
+      font-weight: 500;
+    }
+
+    .pw-chat-body {
+      color: #f1f5f9;
+      font-weight: 400;
+    }
+
+    .pw-chat-body > :first-child {
+      margin-top: 0 !important;
+    }
+
+    .pw-chat-body > :last-child {
+      margin-bottom: 0 !important;
+    }
+
+    .pw-chat-body br:last-child {
+      display: none;
+    }
+
+    .pw-chat-body strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .pw-chat-body code {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      color: #67e8f9;
+    }
+
+    .pw-chat-body ul, .pw-chat-body ol {
+      margin: 6px 0 6px 18px;
+      padding: 0;
+    }
+
+    .pw-chat-body li {
+      margin-bottom: 3px;
+    }
+
+    /* Fullscreen Copilot Workspace Mode */
+    .earner-inner-helper-panel.pw-console-fullscreen {
+      padding: 46px 28px 18px !important;
+      border-radius: 16px !important;
+      gap: 12px !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .consoleOvermindCompanion,
+    .earner-inner-helper-panel.pw-console-fullscreen .consoleOvermindCognition {
+      padding: 18px 24px !important;
+      font-size: 0.94rem !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-msg {
+      max-width: 960px;
+      width: 100%;
+      padding: 12px 16px;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-user {
+      border-left: 3px solid #f59e0b;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-ai {
+      border-left: 3px solid #2dd4bf;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .CompanionConsoleInputRow {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .CompanionConsoleInput {
+      font-size: 14px;
+      padding: 11px 16px;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-gravity-ad-card {
+      width: 100%;
+      margin: 6px auto 10px !important;
+      box-sizing: border-box;
+    }
+
+    .pw-console-fullscreen #pbPulseDetailsEarn,
+    .pw-console-fullscreen #pbPulseDetailsEarning {
+      opacity: 0.12 !important;
+      pointer-events: none !important;
+    }
+
+    /* Gravity AI Native Sponsored Ad Card */
+    .pw-gravity-ad-card {
+      flex-shrink: 0;
+      margin: 6px 0 10px;
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(14, 24, 42, 0.92), rgba(10, 32, 46, 0.88));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #e2e8f0;
+      font-size: 0.84em;
+      line-height: 1.45;
+      max-width: 960px;
+    }
+
+    .pw-gravity-ad-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-size: 0.82em;
+    }
+
+    .pw-gravity-ad-badge {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .pw-gravity-ad-brand {
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .pw-gravity-ad-title {
+      color: #ffffff;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .pw-gravity-ad-body {
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .pw-gravity-ad-cta {
+      display: inline-block;
+      color: #2dd4bf;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .pw-gravity-ad-cta:hover {
+      text-decoration: underline;
+    }
+
+    #pbBootEntrance {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+
+      /* ALWAYS RENDER */
+      display: block;
+      visibility: visible;
+      opacity: 1;
+
+      /* NEVER LET ANYTHING COVER IT */
+      z-index: 999999999;
+
+      /* FORCE GPU COMPOSITING */
+      will-change: transform, opacity;
+      transform: translateZ(0);
+
+      /* YOUR STYLE */
+      filter: brightness(1.25) contrast(1.15) saturate(1.25)
+              drop-shadow(0 0 25px #0ff);
+    }
+
+    #PulseMessengerVideo {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      display: none;
+      visibility: visible;
+      opacity: 1;
+
+      /* NEVER LET ANYTHING COVER IT */
+      z-index: 999999999;
+
+      /* FORCE GPU COMPOSITING */
+      will-change: transform, opacity;
+      transform: translateZ(0);
+
+      /* YOUR STYLE */
+      filter: brightness(1.25) contrast(1.15) saturate(1.25)
+              drop-shadow(0 0 25px #0ff);
+    }
+
+    #pw-loading {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 40px;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999999;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    /* PulseWorld Digital Explosion Reveal */
+    @keyframes pwDigitalExplosion {
+      0% {
+        transform: scale(0.1);
+        filter: blur(20px) brightness(0.2);
+        opacity: 0;
+      }
+      20% {
+        transform: scale(0.25);
+        filter: blur(12px) brightness(0.4);
+        opacity: 1;
+      }
+      40% {
+        transform: scale(0.5);
+        filter: blur(6px) brightness(0.7);
+      }
+      60% {
+        transform: scale(0.8);
+        filter: blur(3px) brightness(1);
+      }
+      80% {
+        transform: scale(1.05);
+        filter: blur(1px) brightness(1.2);
+      }
+      100% {
+        transform: scale(1);
+        filter: drop-shadow(0 0 20px #00ffc8);
+      }
+    }
+
+    #pw-loading-logo {
+      width: 440px;
+      height: 440px;
+      border-radius: 40px;
+      animation: pwDigitalExplosion 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .pulsepal-talk {
+      position: absolute;
+      max-width: 400px;
+      width: 380px;
+      /* ⭐ FULLY OPAQUE SOLID GRADIENT */
+      background: linear-gradient(135deg, #00e6c3 0%, #cfa300 100%);
+      transform: translate(-50px, -26px);
+      color: #000000;
+      font-weight: 700;
+      font-size: 11px;
+      line-height: 1.3;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+      padding: 8px 10px;
+      border-radius: 16px;
+      z-index: 999999;
+      /* ⭐ REMOVE ALL FADING / GLOW / TRANSPARENCY */
+      box-shadow: none;
+      word-wrap: break-word;
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* ⭐ SOLID TAIL — NO TRANSPARENCY */
+    .pulsepal-talk::after {
+      content: "";
+      position: absolute;
+      bottom: -14px;
+      left: 35px;
+      width: 0;
+      height: 0;
+
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+
+      /* FULLY OPAQUE */
+      border-top: 14px solid #00e6c3;
+    }
+
+    .worldnet {
+      border-radius: 40px;
+      background: #000000aa;
+      backdrop-filter: blur(16px);
+      border: 1px dashed #0FF;
+      box-shadow: 0 0 30px #00aaff88, 0 0 60px #00aaff44;
+      z-index: 10;
+      cursor: pointer;
+      opacity: 0;
+      animation: bubbleFloatExplorer 15s ease-in-out infinite,
+                pulseGlow 3.5s ease-in-out infinite;
+    }
+
+    .PulseClaw {
+      position: absolute;
+      bottom: -13.9vh;
+      left: 30px;
+      opacity: 1;
+      width: 80px;
+      height: 140px;
+      border-radius: 40px;
+    }
+
+    .PulseClaw2 {
+      position: absolute;
+      bottom: -14.1vh;
+      inset-inline: 0;
+      margin-inline: auto;
+      opacity: 1;
+      width: 80px;
+      height: 140px;
+      border-radius: 40px;
+    }
+
+    .PulseClaw3 {
+      position: absolute;
+      bottom: -14vh;
+      right: 50px;
+      opacity: 1;
+      width: 80px;
+      height: 140px;
+      border-radius: 40px;
+    }
+    
+    .identityLogin {
+      top: 80px;
+      right: 70px;
+      position: absolute;
+      margin: 2px auto;
+      color: white;
+      text-align: center;
+      align-items: center;
+      height: 15px;
+      width: 120px;
+      border-radius: 40px;
+      padding: 2px 2px;
+      background: rgba(10, 10, 10, 0.85);
+      font-size: 0.6rem;
+    }
+
+    .identityPicture {
+      position: absolute;
+      top: 75px;
+      right: 193px;
+      opacity: 1;
+      width: 65px;
+      height: 65px;
+      border-radius: 40px;
+    }
+
+    
+    .miniidentityPicture {
+      position: absolute;
+      top: 138px;
+      left: 30px;
+      opacity: 1;
+      width: 40px;
+      height: 40px;
+      border-radius: 40px;
+    }
+
+    
+    .miniidentityLogin {
+      top: 140px;
+      left: 75px;
+      position: absolute;
+      margin: 2px auto;
+      color: white;
+      text-align: center;
+      align-items: center;
+      height: 15px;
+      width: 120px;
+      border-radius: 40px;
+      padding: 2px 2px;
+      background: rgba(10, 10, 10, 0.85);
+      font-size: 0.6rem;
+    }
+
+
+    .middleidentityPicture {
+      position: absolute;
+      top: 67px;
+      left: 280px;
+      opacity: 1;
+      width: 40px;
+      height: 40px;
+      border-radius: 40px;
+    }
+
+    
+    .middleidentityLogin {
+      top: 65px;
+      left: 320px;
+      position: absolute;
+      margin: 2px auto;
+      color: white;
+      text-align: center;
+      align-items: center;
+      height: 15px;
+      width: 120px;
+      border-radius: 40px;
+      padding: 2px 2px;
+      background: rgba(10, 10, 10, 0.85);
+      font-size: 0.6rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- PulseWorld Boot Fade -->
+  <div id="pw-loading">
+    <img src="PulseWorldSplash512.png" id="pw-loading-logo">
+  </div>
+  <video id="pbBootEntrance" class="pbBootEntrance" src="ChooseYourCharacter.mp4" autoplay muted playsinline aria-label="pbBootEntrance"></video>
+  <button id="timerBtn" aria-label="Timer" role="button">10</button>
+  <div class="nebula" id="nebula"></div>
+  <div class="shimmer"></div>  
+  <div class="top-panel left-panel" id="top-panel left-panel">
+    <!-- Left panel content -->
+  </div>
+  
+
+  <div class="core">
+    <div class="pbWrapper" id="pbWrapper">
+      <video id="pbPulseScreen" class="pbPulseScreen" src="PulseWorldOS.mp4" autoplay muted playsinline aria-label="pbPulseScreen"></video>
+    </div>
+    <!-- Logo + Title -->
+    <!-- <img class="logo" src="PulseWorldSplash512.png" alt="PulseWorld Logo" /> -->
+
+    <div class="title" id="title">PulseBrowser OS</div>
+    <div class="subtitle" id="subtitle">
+      Unified Internet • Temporal OS • Accelerated Routing • Immortal Runtime • Perpetual Freshness
+    </div>
+    
+    <!-- Search Area -->
+    <div class="search-console">
+      <div class="module-setting2">Warm-Nova</div>
+      <div class="search-area" id="search-area">
+        <div class="search-row">
+          <div id="searchengineTextbox"
+              class="search-engine-textbox"
+              contenteditable="true"
+              role="textbox"
+              aria-label="Search Engine TextBox"></div>
+        </div>
+
+        <div class="search-actions">
+          <!-- Intent Icons -->
+          <img src="PulseSecurity.webp" class="SecurityPanel" id="SecurityPanel">
+          <a class="navigate" id="navigate">🔗</a>
+          <a class="images" id="images">🖼️</a>
+          <a class="videos" id="videos">🎬</a>
+          <a class="text" id="text">📄</a>
+          <a class="search" id="search">🔍 Pulse Search Engine</a>
+          <a class="searchus" id="searchus">Who We Are? 🧑</a>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Main Navigation Buttons -->
+    <div class="main-links">
+      <div class="engage" id="engage">
+        <span class="PulseBusinessIcon" id="PulseBusinessIcon">💼</span> PulseBusiness
+      </div>
+      <div class="enter" id="enter">
+        <span class="PulseWorldIcon" id="PulseWorldIcon">🌐</span> Enter PulseWorld
+      </div>
+      <div class="setup" id="setup">
+        <span class="PulseIdentityIcon" id="PulseIdentityIcon">🧑‍🎨</span> PulseIdentity
+      </div>
+    </div>
+
+    <div id="pbWarmContainer" style="display:none"></div>
+
+    <!-- ⭐ PulseBrowser Modules Console -->
+    <div class="module-console">
+      <div class="module-setting">Warm-Galaxy</div>
+      <div class="module-title">Your PulseBrowser OS Accelerated Modules</div>
+
+      <div class="module-row">
+
+        <a class="module-btn" id="moduleBank">
+          <span class="module-icon" id="moduleBankIcon">🏦</span>
+          <span class="module-label">
+            <span class="hotkey">B</span>anking
+          </span>
+        </a>
+
+        <a class="module-btn" id="moduleEmail">
+          <span class="module-icon" id="moduleEmailIcon">📧</span>
+          <span class="module-label">
+            <span class="hotkey">M</span>ail
+          </span>
+        </a>
+
+        <a class="module-btn" id="moduleSocial">
+          <span class="module-icon" id="moduleSocialIcon">🎭</span>
+          <span class="module-label">
+            <span class="hotkey">S</span>ocial
+          </span>
+        </a>
+
+        <a class="module-btn" id="moduleWork">
+          <span class="module-icon" id="moduleWorkIcon">💼</span>
+          <span class="module-label">
+            <span class="hotkey">W</span>ork
+          </span>
+        </a>
+
+        <a class="module-btn" id="moduleStream">
+          <span class="module-icon" id="moduleStreamIcon">📺</span>
+          <span class="module-label">
+            <span class="hotkey">T</span>V/Movies
+          </span>
+        </a>
+
+        <a class="module-btn" id="moduleShopping">
+          <span class="module-icon" id="moduleShoppingIcon">💳</span>
+          <span class="module-label">
+            <span class="hotkey">E</span>-Comm
+          </span>
+        </a>
+
+        <a class="module-btnF" id="moduleFav1">
+          <span class="module-labelF" id="moduleFav1Link">Realm 1 </span>
+          <span class="module-iconF" id="moduleFav1Icon">⚡</span>
+        </a>
+
+        <a class="module-btnF" id="moduleFav2">
+          <span class="module-labelF" id="moduleFav2Link">Realm 2 </span>
+          <span class="module-iconF" id="moduleFav2Icon">⚡</span>
+        </a>
+
+        <a class="module-btnF" id="moduleFav3">
+          <span class="module-labelF" id="moduleFav3Link">Realm 3 </span>
+          <span class="module-iconF" id="moduleFav3Icon">⚡</span>
+        </a>
+
+        <a class="module-btnF" id="moduleFav4">
+          <span class="module-labelF" id="moduleFav4Link">Realm 4 </span>
+          <span class="module-iconF" id="moduleFav4Icon">⚡</span>
+        </a>
+
+        <a class="module-btnF" id="moduleFav5">
+          <span class="module-labelF" id="moduleFav5Link">Realm 5 </span>
+          <span class="module-iconF" id="moduleFav5Icon">⚡</span>
+        </a>
+
+        <a class="module-btnF" id="moduleFav6">
+          <span class="module-labelF" id="moduleFav6Link">Realm 6 </span>
+          <span class="module-iconF" id="moduleFav6Icon">⚡</span>
+        </a>
+      </div>
+      <div class="subsubtitle" id="subsubtitle">
+        We keep your Worlds Warm and Running — every Realm you set Stays Accelerated, Ready, and Offline‑Capable!
+      </div>
+    </div>
+    <br><br>
+     <div class="authority" id="authority">Trust First. Access Second. Authority Always Earned — Never Assumed!</div>
+  </div>
+  
+  <div class="about" id="about">About PulseBrowser OS</div>
+  <div class="start" id="start">Origin Consensus: 10/29/1969 10:30:00 PM</div>
+  <!-- <audio id="BrowserHeartbeat" src="PulseHeartbeat.mp3" autoplay muted aria-label="PulseWorld Browser Heartbeat"></audio> -->
+  
+  <script src="PBHollowPage.js"></script>
+  <script src="PBSettings.js"></script>
+  <script src="PBInterceptor.js"></script>
+  <script src="PBRouter.js"></script>
+  <script src="PBDevTools.js"></script>
+  <script src="PBDevOverlay.js"></script>
+
+</body>
+
+</html>
