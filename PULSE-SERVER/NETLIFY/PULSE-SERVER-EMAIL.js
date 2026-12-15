@@ -133,7 +133,77 @@ async function resolveSavedIdentityAlias({ localId, stripeID, alias }) {
   }
 }
 
-async function logSentSubjectMetadata(savedAlias, { toList, subject, fromEmail, messageId }) {
+function isOwnerAdminEmail(address = "", savedAlias = null) {
+  const configured = String(
+    process.env.PULSE_ADMIN_EMAILS ||
+      process.env.ADMIN_FALLBACK_EMAIL ||
+      "aldwynfox101@gmail.com,aiovermind@pulseworld.net,aiovermindprime@pulseworld.net,admin@pulseworld.net"
+  )
+    .toLowerCase()
+    .split(/[;,\s]+/)
+    .filter(Boolean);
+  const candidates = [
+    String(address || "").trim().toLowerCase(),
+    String(savedAlias?.attrs?.userEmail || "").trim().toLowerCase(),
+    String(savedAlias?.attrs?.email || "").trim().toLowerCase(),
+    String(savedAlias?.attrs?.aliasEmail || "").trim().toLowerCase()
+  ].filter(Boolean);
+  return candidates.some((c) => configured.includes(c));
+}
+
+async function logCommandAuditSql({
+  commandType = "email_send",
+  savedAlias = null,
+  fromAddress = "",
+  toList = [],
+  subject = "",
+  status = "sent",
+  messageBody = "",
+  meta = {}
+}) {
+  try {
+    const supabase = getSupabaseAdmin();
+    const toCsv = (Array.isArray(toList) ? toList : [])
+      .map((r) => (typeof r === "string" ? r : r?.email))
+      .filter(Boolean)
+      .slice(0, 10)
+      .join(", ");
+    const ownerFlag =
+      isOwnerAdminEmail(fromAddress, savedAlias) ||
+      (Array.isArray(toList) && toList.some((r) => isOwnerAdminEmail(r?.email || r, null)));
+    await supabase.from("pulse_command_audit").insert({
+      command_type: commandType,
+      user_id: savedAlias?.userID ? String(savedAlias.userID) : (savedAlias?.attrs?.localId || null),
+      user_name: savedAlias?.name || savedAlias?.aliasHandle || null,
+      from_address: String(fromAddress || "").slice(0, 200) || null,
+      to_address: toCsv.slice(0, 500) || null,
+      subject: String(subject || "(No Subject)").trim().slice(0, 240),
+      status: String(status || "sent").slice(0, 40),
+      is_owner_email: ownerFlag,
+      // Privacy-first: ONLY hold full message body when it involves the owner/admin email!
+      message_body: ownerFlag ? String(messageBody || "").slice(0, 12000) : null,
+      meta: meta && typeof meta === "object" ? meta : {}
+    });
+    return true;
+  } catch (err) {
+    // Non-blocking until pulse_command_audit SQL migration is run
+    console.warn("[PULSE-EMAIL] pulse_command_audit insert skipped:", err?.message || err);
+    return false;
+  }
+}
+
+async function logSentSubjectMetadata(savedAlias, { toList, subject, fromEmail, messageId, textBody = "" }) {
+  // Always attempt global SQL audit log (even if sender has no savedAlias row yet)
+  await logCommandAuditSql({
+    commandType: "email_send",
+    savedAlias,
+    fromAddress: fromEmail,
+    toList,
+    subject,
+    status: "sent",
+    messageBody: textBody,
+    meta: { messageId: messageId || null }
+  });
   if (!savedAlias?.userID) return false;
   try {
     const supabase = getSupabaseAdmin();
@@ -241,6 +311,34 @@ export async function handler(event) {
     } catch (inboxErr) {
       console.error("❌ [PULSE-EMAIL] inbox error:", inboxErr);
       return jsonResponse(500, { ok: false, error: inboxErr.message });
+    }
+  }
+
+  // Admin-gated global command & email audit log reader (?action=audit)
+  if (body.action === "audit") {
+    const adminSecret = process.env.PULSE_ADMIN_KEY || process.env.INBOUND_EMAIL_SECRET || "";
+    const providedSecret =
+      event.headers?.["x-pulse-admin-key"] ||
+      event.headers?.["X-Pulse-Admin-Key"] ||
+      body.adminKey ||
+      "";
+    if (!adminSecret || providedSecret !== adminSecret) {
+      return jsonResponse(403, { ok: false, error: "Admin authorization required for pulse_command_audit." });
+    }
+    try {
+      const supabase = getSupabaseAdmin();
+      const limit = Math.min(Math.max(Number(body.limit) || 50, 1), 200);
+      const includeBody = body.includeBody === true || body.includeBody === "true" || body.includeBody === "1";
+      const cols = includeBody
+        ? "id, created_at, command_type, user_id, user_name, from_address, to_address, subject, status, is_owner_email, message_body, meta"
+        : "id, created_at, command_type, user_id, user_name, from_address, to_address, subject, status, is_owner_email, meta";
+      let q = supabase.from("pulse_command_audit").select(cols).order("created_at", { ascending: false }).limit(limit);
+      if (body.commandType) q = q.eq("command_type", String(body.commandType));
+      const { data, error } = await q;
+      if (error) return jsonResponse(500, { ok: false, error: error.message });
+      return jsonResponse(200, { ok: true, count: (data || []).length, rows: data || [] });
+    } catch (auditErr) {
+      return jsonResponse(500, { ok: false, error: auditErr.message });
     }
   }
 
@@ -409,7 +507,8 @@ export async function handler(event) {
       toList,
       subject,
       fromEmail,
-      messageId: brevoData.messageId || null
+      messageId: brevoData.messageId || null,
+      textBody
     });
 
     return jsonResponse(200, {

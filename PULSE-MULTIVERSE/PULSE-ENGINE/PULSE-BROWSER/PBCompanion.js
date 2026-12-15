@@ -5502,7 +5502,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       (async () => {
         try {
           const hasRealUserChat = (buf) =>
-            Array.isArray(buf) && buf.some((entry) => typeof entry === "string" && entry.includes("You:"));
+            Array.isArray(buf) && buf.some((entry) =>
+              typeof entry === "string" && (
+                entry.includes("pw-chat-user") ||
+                entry.includes('data-role="user"') ||
+                entry.includes(">You<") ||
+                entry.includes("You:")
+              )
+            );
 
           if (msg.forceClearPal) {
             PulsePalMemoryAIBuffer = [];

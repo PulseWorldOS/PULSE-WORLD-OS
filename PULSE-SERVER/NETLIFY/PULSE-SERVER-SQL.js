@@ -594,6 +594,28 @@ export async function handler(event) {
       if (upErr) {
         return jsonResponse(500, { ok: false, error: upErr.message });
       }
+      // Privacy-first SQL command audit trail (non-blocking until pulse_command_audit table exists)
+      try {
+        const ownerEmails = String(
+          process.env.PULSE_ADMIN_EMAILS ||
+            process.env.ADMIN_FALLBACK_EMAIL ||
+            "aldwynfox101@gmail.com,aiovermind@pulseworld.net"
+        ).toLowerCase();
+        const userEmail = String(row.email || attrs.userEmail || attrs.email || "").toLowerCase();
+        const isOwner = Boolean(userEmail && ownerEmails.includes(userEmail));
+        await client.from("pulse_command_audit").insert({
+          command_type: "higher_command",
+          user_id: String(row.userID),
+          user_name: stripTimestamp(row.name || attrs.name || "") || null,
+          from_address: userEmail || null,
+          to_address: "desktop-bunker",
+          subject: commandText.slice(0, 140),
+          status: "queued",
+          is_owner_email: isOwner,
+          message_body: isOwner ? commandText.slice(0, 4000) : null,
+          meta: { commandId, source: String(body.source || "website") }
+        });
+      } catch (_) {}
       return jsonResponse(200, {
         ok: true,
         queued: true,

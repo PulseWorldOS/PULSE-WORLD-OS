@@ -660,7 +660,14 @@ let aiSession = null;
 let PulsePalMemoryAIBuffer = [];
 let PulseCogMemoryAIBuffer = [];
 function hasRealUserChat(buf) {
-  return Array.isArray(buf) && buf.some((entry) => typeof entry === "string" && entry.includes("You:"));
+  return Array.isArray(buf) && buf.some((entry) =>
+    typeof entry === "string" && (
+      entry.includes("pw-chat-user") ||
+      entry.includes('data-role="user"') ||
+      entry.includes(">You<") ||
+      entry.includes("You:")
+    )
+  );
 }
 let identityNameBiz = document.getElementById("identityNameBiz");
 let workMode = "Internal";
@@ -4065,6 +4072,7 @@ function appendHigherMessage(area, role, text, opts = {}) {
   const isUser = role === "user";
   const bubble = document.createElement("div");
   bubble.className = `higherBubble pw-chat-msg ${isUser ? "pw-chat-user" : "pw-chat-ai"}`;
+  bubble.dataset.role = isUser ? "user" : "ai";
   bubble.style.fontSize = BubbleSize;
   const showTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const roleLabel = isUser ? "You" : escapeHTML(role);
@@ -6008,6 +6016,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
   const isUser = role === "user";
   const bubble = document.createElement("div");
   bubble.className = `higherBubble pw-chat-msg ${isUser ? "pw-chat-user" : "pw-chat-ai"}`;
+  bubble.dataset.role = isUser ? "user" : "ai";
   bubble.style.fontSize = BubbleSize;
   const showTime = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   const roleLabel = isUser ? "You" : (role && role !== "🧠 AI Overmind" ? escapeHTML(role) : "🧠 AI Prime");
@@ -13554,37 +13563,70 @@ function CheckBackTab() {
       if (!MyPulseBusiness) MyPulseBusiness = PulseBrowserRealm.PulseBusiness;
       PulsesafeStorageSet({ MyPulseBusiness });
       if (event.data.realm?.PulseCacheUsedMB !== undefined && typeof pbRenderCacheList2 === "function") {
-        if (StorageRunning) {
-          setTimeout(() => pbRenderCacheList2().catch(() => {}), 800);
-        } else {
-          pbRenderCacheList2().catch(() => {});
+        const nowRender = Date.now();
+        if (!window.__lastRealmCacheRenderAt || nowRender - window.__lastRealmCacheRenderAt > 2500) {
+          window.__lastRealmCacheRenderAt = nowRender;
+          if (StorageRunning) {
+            setTimeout(() => pbRenderCacheList2().catch(() => {}), 800);
+          } else {
+            pbRenderCacheList2().catch(() => {});
+          }
         }
       }
       console.log(
-        `FILL_PULSE_REALM: PulseBrowserRealm.${realmKey} filled by ${hostname}:`,
-        PulseBrowserRealm[realmKey]
+        `FILL_PULSE_REALM: ${realmKey} (${hostname}) -> ${event.data.realm?.PulseCacheUsedMB ?? "?"} MB`
       );
     }
   });
 
   function sanitizeRealmForPostMessage(obj) {
     if (!obj || typeof obj !== "object") return {};
+    // Keep handshake payload tiny (~1 KB) — never clone hundreds of BinaryOS / DOM keys back into iframes!
+    const ALLOW_KEYS = [
+      "PulseIdentityBackup", "PulseUser", "PulseBankID", "PulseName",
+      "PulseEmail", "PulseAlias", "PulseEmailDomain", "PulseCountry",
+      "PulseCacheUsedMB", "PulseCacheQuotaGB", "originUrl", "timestamp"
+    ];
     const out = {};
-    for (const [k, v] of Object.entries(obj)) {
-      if (typeof v === "function" || typeof v === "symbol") continue;
+    for (const k of ALLOW_KEYS) {
+      const v = obj[k];
+      if (v === undefined || typeof v === "function" || typeof v === "symbol") continue;
       if (v === null || typeof v !== "object") {
         out[k] = v;
         continue;
       }
       try {
-        out[k] = structuredClone(v);
-      } catch (_) {
-        try {
-          out[k] = JSON.parse(JSON.stringify(v));
-        } catch (_) {}
-      }
+        const s = JSON.stringify(v);
+        if (s && s.length <= 16384) out[k] = JSON.parse(s);
+      } catch (_) {}
     }
     return out;
+  }
+
+  let lastProjectionSentAt = 0;
+  let lastProjectionLen = 0;
+  function sendProjectionDisplayThrottled(frameEl) {
+    try {
+      if (document.hidden || !frameEl?.src || !frameEl.contentWindow) return;
+      const now = Date.now();
+      if (now - lastProjectionSentAt < 60000) return;
+      const clone = document.documentElement.cloneNode(true);
+      ["audio", "iframe", "script"].forEach(tag =>
+        clone.querySelectorAll(tag).forEach(el => el.remove())
+      );
+      const html = clone.innerHTML;
+      if (html.length === lastProjectionLen && lastProjectionSentAt > 0) {
+        lastProjectionSentAt = now;
+        return;
+      }
+      lastProjectionSentAt = now;
+      lastProjectionLen = html.length;
+      const projOrigin = new URL(frameEl.src).origin;
+      frameEl.contentWindow.postMessage(
+        { type: "PULSE_PROJECTION_DISPLAY", realm: html },
+        projOrigin
+      );
+    } catch (_) {}
   }
 
   function FillRealms() {
@@ -13682,39 +13724,21 @@ function CheckBackTab() {
       } catch (e) {}
     }
 
-    // Clone DOM safely
-    const clone = document.documentElement.cloneNode(true);
-    ["audio", "iframe"].forEach(tag =>
-      clone.querySelectorAll(tag).forEach(el => el.remove())
-    );
-
-    // innerText ignores <script> tags and only reads visible, rendered text
-    const visibleText = document.body.innerText;
+    // Check node ready banner without cloning the full DOM on every FillRealms call
+    const visibleText = document.body?.innerText || "";
     const readyRegex = /\bnode\s+"([^"]+)"\s+ready\b/i;
     const match = visibleText.match(readyRegex);
 
-    // Ensure it found a real node name and not a template variable name
     if (match && match[1] !== "devName") {
-      const isReady = true;
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
-      earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
-    }
-    
-    try {
-      // 4. Send the safely cloned domain slice back to the exact extension that asked
-      if (PulseFrame?.src && PulseFrame.contentWindow) {
-        const projOrigin = new URL(PulseFrame.src).origin;
-        PulseFrame.contentWindow.postMessage(
-          {
-            type: "PULSE_PROJECTION_DISPLAY",
-            realm: clone.innerHTML
-          },
-          projOrigin
-        );
+      if (earnerOverlay) {
+        earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
       }
-     } catch (e) {
     }
+
+    // Throttled (max once per 60s) so www.pulseworld.net localStorage is never spammed with 500 KB clones!
+    sendProjectionDisplayThrottled(PulseFrame);
 
     identityNameBiz = document.getElementById("identityNameBiz");
     if (identityNameBiz) {
@@ -13733,19 +13757,20 @@ function CheckBackTab() {
     PulseFrame.addEventListener("load", () => {
       FillRealms();
       setTimeout(FillRealms, 2000);
-      setTimeout(FillRealms, 5000);
     });
   }
   setTimeout(FillRealms, 2500);
-  setTimeout(FillRealms, 6000);
-  setInterval(() => {
+  let fillRealmsRetries = 0;
+  const fillRealmsRetryTimer = setInterval(() => {
     if (document.hidden) return;
     const pwReady = Boolean(PulseBrowserRealm?.PulseWorld?.PulseCacheUsedMB);
     const idReady = Boolean(PulseIdentityRealm?.PulseIdentity?.PulseCacheUsedMB);
     const bizReady = Boolean(PulseBusinessRealm?.PulseBusiness?.PulseCacheUsedMB);
-    if (!pwReady || !idReady || !bizReady) {
-      FillRealms();
+    if ((pwReady && idReady && bizReady) || ++fillRealmsRetries >= 8) {
+      clearInterval(fillRealmsRetryTimer);
+      return;
     }
+    FillRealms();
   }, 6000);
 
   function sendToSW(msg) {
@@ -13766,19 +13791,7 @@ function CheckBackTab() {
     intervalId2 = null;
     intervalId = setInterval(async () => {
       PulseFrame = document.getElementById("PulseEarnerFrame");
-      let frameUrl = new URL(PulseFrame.src);
-      const clone = document.documentElement.cloneNode(true);
-      ["audio", "iframe"].forEach(tag =>
-        clone.querySelectorAll(tag).forEach(el => el.remove())
-      );
-      // 4. Send the safely cloned domain slice back to the exact extension that asked
-      PulseFrame.contentWindow.postMessage(
-        {
-          type: "PULSE_PROJECTION_DISPLAY",
-          realm: clone.innerHTML
-        },
-        frameUrl.origin
-      );
+      sendProjectionDisplayThrottled(PulseFrame);
       chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
         if (chrome.runtime.lastError) return;
         if (response.time && isValid(response.time)) {
@@ -13902,19 +13915,7 @@ function CheckBackTab() {
     intervalId = null;
     intervalId2 = setInterval(async () => {
       PulseFrame = document.getElementById("PulseEarnerFrame");
-      let frameUrl = new URL(PulseFrame.src);
-      const clone = document.documentElement.cloneNode(true);
-      ["audio", "iframe"].forEach(tag =>
-        clone.querySelectorAll(tag).forEach(el => el.remove())
-      );
-      // 4. Send the safely cloned domain slice back to the exact extension that asked
-      PulseFrame.contentWindow.postMessage(
-        {
-          type: "PULSE_PROJECTION_DISPLAY",
-          realm: clone.innerHTML
-        },
-        frameUrl.origin
-      );
+      // Skip DOM cloning while tab is hidden/backgrounded to keep RAM flat!
       // ---------------------------------------------------------------------------
       // 1. KERNEL HANDSHAKE
       // ---------------------------------------------------------------------------

@@ -114,7 +114,10 @@ const PulseMellowEarner =
       })
     : null;
 
-if (PulseMellowEarner) {
+// Run hidden Offscreen Mellowtel ONLY inside the single MV3 Offscreen Document
+// (never inside PBFrontPage's embedded PBHigherAI.html iframe, and never call start()
+// which belongs strictly to PBCompanion.js background SW initBackground()!).
+if (!IS_EMBEDDED_IFRAME && PulseMellowEarner) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
@@ -128,10 +131,6 @@ if (PulseMellowEarner) {
         pascoliFilePath: "pascoli.html",
         meucciFilePath: "meucci.js",
       });
-     
-      if (typeof PulseMellowEarner.start === "function") {
-        await PulseMellowEarner.start().catch(() => {});
-      }
       offscreenMellowtelState.active = true;
       offscreenMellowtelState.startedAt = new Date().toISOString();
     } catch (err) {
@@ -328,12 +327,19 @@ async function runDemo() {
 
 function resolveDynamicPulseFrames() {
   if (typeof document === "undefined") return;
+  PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
   PulseFrameD = PulseFrameD || document.getElementById("PulseBrowserOSFrame2");
   PulseFrameE = PulseFrameE || document.getElementById("PulseBrowserOSFrame3");
 }
 
 function showDynamicEarnerFrames() {
+  // ONLY populate the 3 visual earner iframes inside the visible embedded PBFrontPage panel!
+  // Never spawn 3 invisible duplicate Neurolov/Mellowtel WebGPU frames inside Chrome's hidden Offscreen Document (~1 GB RAM saved!).
+  if (!IS_EMBEDDED_IFRAME) return;
   resolveDynamicPulseFrames();
+  if (PulseFrameC && !PulseFrameC.getAttribute("src")) {
+    PulseFrameC.src = "https://neurolov.tech/app/#my-neuronode";
+  }
   if (PulseFrameD) {
     PulseFrameD.style.opacity = "1";
     PulseFrameD.style.zIndex = "11";
@@ -1326,7 +1332,7 @@ export class PBHigherChatModel extends BaseChatModel {
         [
           "You have access to tools.",
           'To call a tool, respond ONLY with valid single-line JSON: {"tool_calls":[{"name":"tool_name","args":{...}}]}',
-          "Use ONLY the tool names listed below (use web_search/fetch_and_read_page for live web data, read_active_browser_tab for the open page, swarm_scratchpad_memory to save notes, and dispatch/crew/plan tools to delegate to Nano or WebLLM models).",
+          "Use ONLY the tool names listed below (use web_search/fetch_and_read_page for live web data, read_active_browser_tab/inspect_realm_intelligence for open page context, query_longterm_memory/save_longterm_memory for Belize & saved SQL knowledge, dispatch_model_task/run_parallel_model_crew/execute_swarm_plan to chain 2-3 cached Nano & WebLLM specialist models, and prepare_pulse_email to email the final AI report to one or multiple recipients).",
           "Escape newlines inside JSON strings as \\n. Do not add markdown fences or extra text around a tool call.",
           "When all tool calls are finished, reply with a concise plain-text final answer (NEVER raw JSON).",
           `Available tools:\n${JSON.stringify(toolSpecs)}`,
@@ -2991,16 +2997,22 @@ const saveLongTermMemoryTool = tool(
 
 const preparePulseEmailTool = tool(
   async ({ to, subject, text, cc = "" }) => {
+    const rawToList = Array.isArray(to) ? to.join(", ") : String(to || "").trim();
+    const recipients = rawToList
+      .split(/[;,]+/)
+      .map((addr) => addr.trim())
+      .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
     const draft = {
       id: `email_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      to: String(to || "").trim(),
+      to: recipients.join(", "),
+      recipients,
       cc: String(cc || "").trim(),
-      subject: String(subject || "Message from PulseWorld OS").trim(),
+      subject: String(subject || "PulseWorld AI Swarm Report").trim(),
       text: String(text || "").trim(),
       ts: Date.now(),
     };
-    if (!draft.to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.to)) {
-      return JSON.stringify({ ok: false, error: "Valid recipient email address is required." });
+    if (!recipients.length) {
+      return JSON.stringify({ ok: false, error: "At least one valid recipient email address is required (comma-separated supported for multiple recipients)." });
     }
     if (!draft.text) {
       return JSON.stringify({ ok: false, error: "Email body text is required." });
@@ -3020,18 +3032,18 @@ const preparePulseEmailTool = tool(
       ok: true,
       status: "awaiting_user_confirmation",
       draft,
-      note: "Draft card sent to the PulseBrowser console. Ask the user to click 'Confirm & Send Email' to dispatch it via PulseRealm.SendEmail.",
+      note: `Draft card sent to the PulseBrowser console for ${recipients.length} recipient(s) (${draft.to}). Ask the user to click 'Confirm & Send Email' to dispatch it via PulseRealm.SendEmail.`,
     });
   },
   {
     name: "prepare_pulse_email",
     description:
-      "Prepares an outbound email draft for PulseRealm.SendEmail and displays a 1-click Confirm & Send card to the user (never sends without explicit confirmation).",
+      "Prepares an outbound email draft (for one or multiple comma-separated recipients, e.g. user + partner) containing AI research or Swarm task results, and displays a 1-click Confirm & Send card via PulseRealm.SendEmail.",
     schema: z.object({
-      to: z.string().describe("Recipient email address"),
+      to: z.string().describe("Recipient email address(es), comma-separated if sending to multiple people"),
       subject: z.string().describe("Clear email subject line"),
-      text: z.string().describe("Plain-text email body"),
-      cc: z.string().optional().describe("Optional CC email address"),
+      text: z.string().describe("Plain-text email body or synthesized Swarm report"),
+      cc: z.string().optional().describe("Optional CC email address(es)"),
     }),
   }
 );

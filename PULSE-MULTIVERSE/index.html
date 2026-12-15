@@ -235,20 +235,19 @@ async function checkPersistentStorage(skip) {
   PulseRealm.PulseCacheUsedMB = usedMB;
   PulseRealm.PulseCacheQuotaGB = quotaGB;
 
-  // Immediately notify parent PulseBrowser New Tab frame once storage estimate resolves
-  // so PulseWorld / PulseIdentity / PulseBusiness MB never stay stuck on "Syncing.. MB"!
+  // Immediately notify parent PulseBrowser New Tab frame with ONLY tiny primitive storage telemetry
+  // (never clone all of window/PulseRealm on every 7s tick!).
   try {
     if (window.parent && window.parent !== window) {
-      const payload = typeof extractCloneableRealm === "function"
-        ? extractCloneableRealm(PulseRealm)
-        : {
-            PulseCacheStore: PulseRealm.PulseCacheStore,
-            PulseCacheUsed: PulseRealm.PulseCacheUsed,
-            PulseCacheUsedMB: PulseRealm.PulseCacheUsedMB,
-            PulseCacheQuotaGB: PulseRealm.PulseCacheQuotaGB,
-            originUrl: window.location.href,
-            timestamp: Date.now()
-          };
+      const payload = {
+        PulseCacheStore: PulseRealm.PulseCacheStore,
+        PulseCacheUsed: PulseRealm.PulseCacheUsed,
+        PulseCacheUsedMB: PulseRealm.PulseCacheUsedMB,
+        PulseCacheQuotaGB: PulseRealm.PulseCacheQuotaGB,
+        LocalMemoryLayerMB: typeof OurLocalMemoryLayerMB === "number" ? OurLocalMemoryLayerMB : undefined,
+        originUrl: window.location.href,
+        timestamp: Date.now()
+      };
       window.parent.postMessage({ type: "PULSE_REALM_FILLED", realm: payload }, "*");
     }
   } catch (_) {}
@@ -3071,9 +3070,18 @@ let pwErrors = [];
       const children = document.createElement("div");
       children.className = "pw-tree-children";
 
-      buildObjectChildren(obj, children);
+      let childrenBuilt = !collapsed;
+      if (childrenBuilt) {
+        buildObjectChildren(obj, children);
+      }
 
-      header.onclick = () => tree.classList.toggle("open");
+      header.onclick = () => {
+        if (!childrenBuilt) {
+          childrenBuilt = true;
+          try { buildObjectChildren(obj, children); } catch {}
+        }
+        tree.classList.toggle("open");
+      };
 
       tree.appendChild(header);
       tree.appendChild(children);
@@ -3198,15 +3206,37 @@ let pwErrors = [];
 
     // ============================================================
     // CORE ADD (LOG / WARN / ERROR / GROUP / OBJECT)
+    // Memory-safe: skips hidden iframe DOM trees, lazy-builds object children on expand,
+    // and caps evoLogBox at 200 entries so tabs never grow to 50,000+ DOM nodes!
     // ============================================================
+    const PW_MAX_EVO_DOM_LINES = 200;
+    const PW_MAX_EVO_ARR_LINES = 250;
+    let pwDomLineSeq = 0;
+
+    function pruneEvoLogBox() {
+      if (!evoLogBox) return;
+      while (evoLogBox.childElementCount > PW_MAX_EVO_DOM_LINES) {
+        evoLogBox.removeChild(evoLogBox.firstElementChild);
+      }
+    }
+
+    function pushCappedLog(arr, item) {
+      arr.push(item);
+      if (arr.length > PW_MAX_EVO_ARR_LINES) arr.splice(0, arr.length - PW_MAX_EVO_ARR_LINES);
+    }
+
     function add(type, args = [], style = "") {
       try {
+        // Inside background PulseBrowser iframes (#PulseEarnerFrame etc.), nobody can view
+        // the hidden EVO DOM console — skip creating tens of thousands of DOM nodes!
+        if (isInIframe()) return { index: pwDomLineSeq++, type };
+
         const safeArgs = Array.isArray(args) ? args : [String(args)];
         const objIndex = safeArgs.findIndex(isObject);
 
         if (!evoLogBox || !evoConsole) return;
 
-        // TREE MODE (objects)
+        // TREE MODE (objects) — LAZY-BUILD children only when user expands!
         if (objIndex !== -1) {
           const obj = safeArgs[objIndex];
 
@@ -3255,13 +3285,18 @@ let pwErrors = [];
           const children = document.createElement("div");
           children.className = "pw-tree-children";
 
-          try {
-            buildObjectChildren(obj, children);
-          } catch {
-            children.appendChild(document.createTextNode("[error building children]"));
-          }
-
-          header.onclick = () => tree.classList.toggle("open");
+          let built = false;
+          header.onclick = () => {
+            if (!built) {
+              built = true;
+              try {
+                buildObjectChildren(obj, children);
+              } catch {
+                children.appendChild(document.createTextNode("[error building children]"));
+              }
+            }
+            tree.classList.toggle("open");
+          };
 
           tree.appendChild(header);
           tree.appendChild(children);
@@ -3271,8 +3306,9 @@ let pwErrors = [];
             : evoLogBox;
 
           parent.appendChild(tree);
+          if (parent === evoLogBox) pruneEvoLogBox();
 
-          const index = evoConsole.querySelectorAll(".pw-log-line, .pw-tree, .pw-group").length - 1;
+          const index = pwDomLineSeq++;
           return { index, type };
         }
 
@@ -3303,8 +3339,9 @@ let pwErrors = [];
           : evoLogBox;
 
         parent.appendChild(line);
+        if (parent === evoLogBox) pruneEvoLogBox();
 
-        const index = evoConsole.querySelectorAll(".pw-log-line, .pw-tree, .pw-group").length - 1;
+        const index = pwDomLineSeq++;
         return { index, type };
 
       } catch (err) {
@@ -3361,8 +3398,8 @@ let pwErrors = [];
 
       const lineObj = add("LOG",a);
 
-      pwLineArray.push(lineObj);
-      pwLinesLog.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesLog, lineObj);
 
       updatePWFooter();
     };
@@ -3376,8 +3413,8 @@ let pwErrors = [];
 
       const lineObj = add("WARN",a,"color:#ff0;");
 
-      pwLineArray.push(lineObj);
-      pwLinesWarn.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesWarn, lineObj);
 
       updatePWFooter();
     };
@@ -3391,8 +3428,8 @@ let pwErrors = [];
 
         const lineObj = add("ERROR",a,"color:#f33;font-weight:bold;");
 
-        pwLineArray.push(lineObj);
-        pwLinesError.push(lineObj);
+        pushCappedLog(pwLineArray, lineObj);
+        pushCappedLog(pwLinesError, lineObj);
 
         updatePWFooter();
       } catch(err) {
@@ -3409,8 +3446,8 @@ let pwErrors = [];
 
       const lineObj = add("INFO",a);
 
-      pwLineArray.push(lineObj);
-      pwLinesLog.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesLog, lineObj);
 
       updatePWFooter();
     };
@@ -3424,8 +3461,8 @@ let pwErrors = [];
 
       const lineObj = add("DEBUG",a);
 
-      pwLineArray.push(lineObj);
-      pwLinesLog.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesLog, lineObj);
 
       updatePWFooter();
     };
@@ -3439,8 +3476,8 @@ let pwErrors = [];
 
       const lineObj = add("TABLE",[data]);
 
-      pwLineArray.push(lineObj);
-      pwLinesLog.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesLog, lineObj);
 
       updatePWFooter();
     };
@@ -3451,6 +3488,7 @@ let pwErrors = [];
 
       pwGroupCount++;
       G.apply(console,a);
+      if (isInIframe()) return;
 
       const g = createGroup(a, false);
       groupStack.push(g);
@@ -3464,13 +3502,14 @@ let pwErrors = [];
 
 
       parent.appendChild(g.group);
+      if (parent === evoLogBox) pruneEvoLogBox();
 
-      const index = evoConsole.querySelectorAll(".pw-log-line, .pw-group").length;
+      const index = pwDomLineSeq++;
 
       const lineObj = { index, type: "GROUP" };
 
-      pwLineArray.push(lineObj);
-      pwLinesGroup.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesGroup, lineObj);
 
       updatePWFooter();
     };
@@ -3480,6 +3519,7 @@ let pwErrors = [];
       if (__pwIsGhostLine(a)) return;   // GHOST FILTER
 
       GC.apply(console,a);
+      if (isInIframe()) return;
 
       const g = createGroup(a, true);
       groupStack.push(g);
@@ -3493,13 +3533,14 @@ let pwErrors = [];
 
 
       parent.appendChild(g.group);
+      if (parent === evoLogBox) pruneEvoLogBox();
 
-      const index = evoConsole.querySelectorAll(".pw-log-line, .pw-group").length;
+      const index = pwDomLineSeq++;
 
       const lineObj = { index, type: "GROUP" };
 
-      pwLineArray.push(lineObj);
-      pwLinesGroup.push(lineObj);
+      pushCappedLog(pwLineArray, lineObj);
+      pushCappedLog(pwLinesGroup, lineObj);
 
       updatePWFooter();
     };
@@ -3875,17 +3916,19 @@ async function loadInternalPage(name) {
         ButtonsNeedRestored = true;
         html = TabDomProjection;
         TabDomProjectionBoolean = true;
-        setInterval(() => {
-          // 2. Read it back and assign it to viz (note the capital HTML)
-          const savedHtml = localStorage.getItem("TabDomProjection");
-          if (savedHtml !== null && (PulseRealm.CurrentHost.includes("pulseworld.net") && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge")))) {
-            ButtonsNeedRestored = true;
-            TabDomProjection = savedHtml;
-            html = TabDomProjection
-            TabDomProjectionBoolean = true;
-            if (viewport.innerHTML !== html) viewport.innerHTML = html;
-          }
-        }, 16000);
+        if (!window.__pwTabDomProjTimer) {
+          window.__pwTabDomProjTimer = setInterval(() => {
+            // 2. Read it back and assign it to viz (note the capital HTML)
+            const savedHtml = localStorage.getItem("TabDomProjection");
+            if (savedHtml !== null && (PulseRealm.CurrentHost.includes("pulseworld.net") && (PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldDomain") || PulseRealm.__PULSE_CURRENT_PAGE__.includes("PulseWorldChallenge")))) {
+              ButtonsNeedRestored = true;
+              TabDomProjection = savedHtml;
+              html = TabDomProjection
+              TabDomProjectionBoolean = true;
+              if (viewport.innerHTML !== html) viewport.innerHTML = html;
+            }
+          }, 16000);
+        }
       }
       viewport.style.opacity = "1";
       viewport.style.pointerEvents = "auto";
@@ -4162,24 +4205,35 @@ function pulsePrefixDown(event) {
     console.log("[PulseBrowser] HTTPS prefix clicked.");
 }
 
-// Helper to strip functions, DOM nodes, and circular references (like globalThis)
+// Explicit allowlist of lightweight PulseRealm telemetry & identity keys for cross-frame sync
+// (prevents cloning 700+ BinaryOS / window / DOM properties (~700 KB) on every handshake!).
+const ALLOW_REALM_SYNC_KEYS = [
+  "PulseCacheStore", "PulseCacheUsed", "PulseCacheUsedMB", "PulseCacheQuotaGB",
+  "LocalMemoryLayerMB", "PulseIdentity", "PulseIdentityBackup", "PulseBusiness",
+  "PulseUser", "PulseName", "PulseBankID", "PulseEmail", "PulseEmailDomain",
+  "PulseAlias", "PulseAliasEmail", "PulseCountry", "PulseRole", "PulseWorldRole",
+  "PulseSpeed", "PulseSpeedX", "PulseCapability", "CurrentHost", "PWAMode",
+  "__PULSE_CURRENT_PAGE__", "originUrl", "timestamp"
+];
 function extractCloneableRealm(sourceObj) {
   const clean = {};
-  for (const [key, value] of Object.entries(sourceObj)) {
-    // Skip self-references or window references
-    if (value === globalThis || value === window || value === sourceObj) continue;
+  if (!sourceObj || typeof sourceObj !== "object") return clean;
+  for (const key of ALLOW_REALM_SYNC_KEYS) {
+    const value = sourceObj[key];
+    if (value === undefined || value === globalThis || value === window || value === sourceObj) continue;
 
-    // Keep only JSON-safe primitives, plain objects, and arrays
-    if (
-      value === null ||
-      ["string", "number", "boolean"].includes(typeof value) ||
-      (typeof value === "object" && !(value instanceof Node))
-    ) {
+    if (value === null || typeof value === "number" || typeof value === "boolean") {
+      clean[key] = value;
+    } else if (typeof value === "string") {
+      if (value.length <= 16384) clean[key] = value;
+    } else if (typeof value === "object" && !(value instanceof Node)) {
       try {
-        structuredClone(value); // Verify browser can clone this property
-        clean[key] = value;
+        const serialized = JSON.stringify(value);
+        if (serialized && serialized.length <= 32768) {
+          clean[key] = JSON.parse(serialized);
+        }
       } catch {
-        // Skip uncloneable properties (functions, proxies, symbols)
+        // Skip uncloneable or circular properties
       }
     }
   }
@@ -10099,7 +10153,14 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
 }
 
 const hasRealUserChat = (buf) =>
-            Array.isArray(buf) && buf.some((entry) => typeof entry === "string" && entry.includes("You:"));
+  Array.isArray(buf) && buf.some((entry) =>
+    typeof entry === "string" && (
+      entry.includes("pw-chat-user") ||
+      entry.includes('data-role="user"') ||
+      entry.includes(">You<") ||
+      entry.includes("You:")
+    )
+  );
 
 async function runLocalAI() {
   if (RunningAI) return; // already running
@@ -12613,30 +12674,37 @@ document.addEventListener("visibilitychange", () => {
     clearInterval(PBIntervalFast);
     clearInterval(StarlinkGhostProtocol);
     clearInterval(SupabaseProtocol);
+    StarlinkGhostProtocol = null;
+    SupabaseProtocol = null;
   } else {
+    // Always clear any existing timers first so tab switches NEVER stack duplicate intervals!
+    if (StarlinkGhostProtocol) { clearInterval(StarlinkGhostProtocol); StarlinkGhostProtocol = null; }
+    if (SupabaseProtocol) { clearInterval(SupabaseProtocol); SupabaseProtocol = null; }
+    const ghostPeriodMs = isInIframe() ? 30000 : 10000;
     StarlinkGhostProtocol = setInterval(async () => {
-      timeClock.textContent = pulseClock();
-      timeClock.style.color = "#0FF";
-      speedPulse.textContent = PulseRealm.PulseSpeed;
-      speedPulseX.textContent = PulseRealm.PulseSpeedX;
-      cacheStore.textContent = PulseRealm.PulseCacheStore;
-      cachePercent.textContent = PulseRealm.PulseCacheUsed;
-      capability.textContent = PulseRealm.PulseCapability;
+      if (timeClock) {
+        timeClock.textContent = pulseClock();
+        timeClock.style.color = "#0FF";
+      }
+      if (speedPulse) speedPulse.textContent = PulseRealm.PulseSpeed;
+      if (speedPulseX) speedPulseX.textContent = PulseRealm.PulseSpeedX;
+      if (cacheStore) cacheStore.textContent = PulseRealm.PulseCacheStore;
+      if (cachePercent) cachePercent.textContent = PulseRealm.PulseCacheUsed;
+      if (capability) capability.textContent = PulseRealm.PulseCapability;
       if (pulseBootPanel) pulseBootPanel.classList.add("fade-out");
-      pulseStreamGhost();
-      loadPulseIdentityContinual();
-      pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
-      updateBackButtonVisibility();      
+      if (!isInIframe()) {
+        pulseStreamGhost();
+        loadPulseIdentityContinual();
+        pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
+        updateBackButtonVisibility();
+      }
       OurLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
-      checkPersistentStorage();      
-      
-      // CheckHostMessages();
-    }, 7000);
+      checkPersistentStorage(true);
+    }, ghostPeriodMs);
     SupabaseProtocol = setInterval(() => {
       console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
       pulseSupabaseSync();
-      // CheckHostMessages();
-    }, 30000);
+    }, 60000);
   }
 });
 
