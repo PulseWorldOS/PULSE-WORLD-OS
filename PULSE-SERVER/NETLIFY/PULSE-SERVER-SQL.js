@@ -596,13 +596,16 @@ export async function handler(event) {
       }
       // Privacy-first SQL command audit trail (non-blocking until pulse_command_audit table exists)
       try {
-        const ownerEmails = String(
-          process.env.PULSE_ADMIN_EMAILS ||
-            process.env.ADMIN_FALLBACK_EMAIL ||
-            "aldwynfox101@gmail.com,aiovermind@pulseworld.net"
-        ).toLowerCase();
-        const userEmail = String(row.email || attrs.userEmail || attrs.email || "").toLowerCase();
-        const isOwner = Boolean(userEmail && ownerEmails.includes(userEmail));
+        const ownerList = [
+          process.env.PULSE_ADMIN_EMAILS || "",
+          process.env.ADMIN_FALLBACK_EMAIL || ""
+        ]
+          .join(",")
+          .toLowerCase()
+          .split(/[;,\s]+/)
+          .filter(Boolean);
+        const userEmail = String(row.email || attrs.userEmail || attrs.email || "").trim().toLowerCase();
+        const isOwner = Boolean(userEmail && ownerList.includes(userEmail));
         await client.from("pulse_command_audit").insert({
           command_type: "higher_command",
           user_id: String(row.userID),

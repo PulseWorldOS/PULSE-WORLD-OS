@@ -3393,26 +3393,7 @@ async function runLocalAI() {
   
   try {
     await hydrateHigherHistoryOnce();
-    const SessionAI = await chrome.storage.local.get(["PulsePalMemoryAIBuffer"]);
-    const rawPalSaved = Array.isArray(SessionAI.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
-    // Only restore if the user actually started a conversation (never restore greeting-only buffers)
-    const palHasUserChat = hasRealUserChat(rawPalSaved);
-    PulsePalMemoryAIBuffer = palHasUserChat ? rawPalSaved : [];
-    if (!palHasUserChat && rawPalSaved.length > 0) {
-      PulsesafeStorageSet({ PulsePalMemoryAIBuffer: [] });
-      chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearPal: true }, () => { void chrome.runtime.lastError; });
-    }
-    CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
-    if (CompanionDetailsMessage && PulsePalMemoryAIBuffer.length > 0) {
-      PulsePalMemoryAIBuffer.forEach(push => {
-        const cleaned = typeof push === "string"
-          ? push.replace(/(?:<br\s*\/?>|\s)+(<\/div>\s*<\/div>)$/gi, "$1").replace(/(?:<br\s*\/?>|\s)+$/gi, "")
-          : push;
-        CompanionDetailsMessage.innerHTML += cleaned;
-      });
-      CompanionDetailsMessage.style.fontSize = BubbleSize;
-      CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
-    }
+    await hydrateCompanionHistoryOnce();
     let CompanionTitle = document.getElementById("CompanionTitle");
     if (CompanionTitle && !CompanionTitle.innerHTML) {
       const showTime = `[${new Date().toLocaleString()}]`;
@@ -3539,18 +3520,37 @@ async function runLocalAI() {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
         }
-        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
           PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
         }
       });
       
-      // 1. Initialize the session using the modern nested outputs architecture
-      await initializeExoskeleton();
+      // 1. Initialize the session seeded with recent Dual-AI conversation memory so Prime Nano remembers prior chats after reload!
+      const bootCtx = await fetchSharedAIContext({ maxChars: 1400 });
+      await initializeExoskeleton(bootCtx.formatted || "");
+      if (bootCtx.latestTs) lastNanoSyncedContextTs = bootCtx.latestTs;
+    }
+
+    // If real user conversation history was already restored, keep Nano's context window clean for the user's chat (skip redundant boot essay).
+    if (hasRealUserChat(PulsePalMemoryAIBuffer)) {
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+      const CompanionTitle = document.getElementById("CompanionTitle");
+      if (CompanionTitle && !CompanionTitle.innerHTML) {
+        CompanionTitle.style.marginBottom = "6px";
+        CompanionTitle.style.textAlign = "center";
+        CompanionTitle.innerHTML = "🧠 AI Overmind Prime " + `[${new Date().toLocaleString()}]`;
+      }
+      if (CompanionDetailsMessage) {
+        CompanionDetailsMessage.style.fontSize = BubbleSize;
+        CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+      }
+      RunningAI = false;
+      return;
     }
 
     // 2. Wrap the prompt to strictly enforce identity and character limits at execution time
@@ -3703,11 +3703,11 @@ ${rawPrompt}
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
       earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-      if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+      if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
         PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
         PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
       }
-      if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+      if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
         PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
         PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
       }
@@ -4035,6 +4035,47 @@ function ensureHigherConsoleContainers() {
   }
 
   return { area, statusPanel, history };
+}
+
+let companionHistoryHydrated = false;
+let companionHydratePromise = null;
+async function hydrateCompanionHistoryOnce() {
+  if (companionHistoryHydrated) return;
+  if (companionHydratePromise) return companionHydratePromise;
+  companionHydratePromise = (async () => {
+    try {
+      const SessionAI = await chrome.storage.local.get(["PulsePalMemoryAIBuffer"]);
+      const rawPalSaved = Array.isArray(SessionAI.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
+      const palHasUserChat = hasRealUserChat(rawPalSaved);
+      const saved = palHasUserChat ? rawPalSaved : [];
+      if (!palHasUserChat && rawPalSaved.length > 0) {
+        PulsesafeStorageSet({ PulsePalMemoryAIBuffer: [] });
+        chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearPal: true }, () => { void chrome.runtime.lastError; });
+      }
+      if (saved.length > 0 && saved.length > PulsePalMemoryAIBuffer.length) {
+        PulsePalMemoryAIBuffer = saved.slice(-100);
+      }
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+      if (
+        CompanionDetailsMessage &&
+        !CompanionDetailsMessage.querySelector(".pw-chat-msg, .higherBubble") &&
+        PulsePalMemoryAIBuffer.length > 0
+      ) {
+        const html = PulsePalMemoryAIBuffer.map((push) =>
+          typeof push === "string"
+            ? push.replace(/(?:<br\s*\/?>|\s)+(<\/div>\s*<\/div>)$/gi, "$1").replace(/(?:<br\s*\/?>|\s)+$/gi, "")
+            : push
+        ).join("");
+        CompanionDetailsMessage.insertAdjacentHTML("beforeend", html);
+        CompanionDetailsMessage.style.fontSize = BubbleSize;
+        CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+      }
+      companionHistoryHydrated = true;
+    } catch (_) {
+      companionHistoryHydrated = true;
+    }
+  })();
+  return companionHydratePromise;
 }
 
 async function hydrateHigherHistoryOnce() {
@@ -5895,6 +5936,7 @@ async function initHigherAIConsoleOnTabStart(autoEnableIfSupported = false) {
   if (higherInitInFlight) return higherInitInFlight;
   higherInitInFlight = (async () => {
     await hydrateHigherHistoryOnce();
+    await hydrateCompanionHistoryOnce();
     renderHigherStatusPanel(null, "Checking AI status…");
 
     // Deliver any reply that finished while the tab was reloading/closed
@@ -6013,6 +6055,9 @@ document.addEventListener("click", (e) => {
 
 async function appendCompanionMessage(area, role, text, opts = {}) {
   if (!area) return;
+  if (opts.persist !== false && !companionHistoryHydrated) {
+    try { await hydrateCompanionHistoryOnce(); } catch (_) {}
+  }
   const isUser = role === "user";
   const bubble = document.createElement("div");
   bubble.className = `higherBubble pw-chat-msg ${isUser ? "pw-chat-user" : "pw-chat-ai"}`;
@@ -6040,6 +6085,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     PulsePalMemoryAIBuffer = PulsePalMemoryAIBuffer.slice(-100);
   }
   PulsesafeStorageSet({ PulsePalMemoryAIBuffer });
+  try { chrome.storage.local.set({ PulsePalMemoryAIBuffer }); } catch (_) {}
   chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
@@ -6125,11 +6171,11 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
     }
-    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
       PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
     }
@@ -6412,15 +6458,13 @@ if (CompanionConsoleSend) {
         userText: originalText || order,
         assistantText: response,
       });
-      setTimeout(async () => {
-        appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
-        if (queuedNanoTavilyOffer) {
-          const offer = queuedNanoTavilyOffer;
-          queuedNanoTavilyOffer = null;
-          renderTavilyDeepenOfferCard(offer.query, { provider: offer.provider, targetContainer: CompanionDetailsMessage });
-        }
-        if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
-      }, 300);
+      await appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
+      if (queuedNanoTavilyOffer) {
+        const offer = queuedNanoTavilyOffer;
+        queuedNanoTavilyOffer = null;
+        renderTavilyDeepenOfferCard(offer.query, { provider: offer.provider, targetContainer: CompanionDetailsMessage });
+      }
+      if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       swSize = await getSWSize();
       aiswSize = await getSWAISize();
       aisw2Size = await getSWAI2Size();
@@ -6512,11 +6556,11 @@ if (CompanionConsoleSend) {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
         }
-        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
           PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
         }
       });
@@ -9563,11 +9607,11 @@ setInterval(async () => {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
     }
-    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
       PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
     }
@@ -9689,11 +9733,11 @@ setInterval(async () => {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
     }
-    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
       PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
     }
@@ -11788,11 +11832,11 @@ async function updateModuleIcons(settings, browser) {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
     earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
       PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
     }
-    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+    if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
       PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
       PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
     }
@@ -13970,11 +14014,11 @@ function CheckBackTab() {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
         }
-        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
           PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
         }
@@ -14092,11 +14136,11 @@ function CheckBackTab() {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
         }
-        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
           PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
         }
@@ -14412,11 +14456,11 @@ function CheckBackTab() {
         if (dailyRate >= 3 && dailyRate < 5) fontcolor = "orange";
         if (dailyRate <= 3 && dailyRate !== 0) fontcolor = "red";
         earnerminiratepanel.innerHTML = `<font color=${fontcolor}>~${currency(dailyRate)}</font>/Day`;
-        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (PulsePalMemoryAIBuffer.length !== response.PulsePalMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulsePalMemoryAIBuffer) && (response.PulsePalMemoryAIBuffer.length > PulsePalMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulsePalMemoryAIBuffer, response.PulsePalMemoryAIBuffer);
           PulsePalMemoryAIBuffer = response.PulsePalMemoryAIBuffer;
         }
-        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (PulseCogMemoryAIBuffer.length !== response.PulseCogMemoryAIBuffer.length)) {
+        if (hasRealUserChat(response.PulseCogMemoryAIBuffer) && (response.PulseCogMemoryAIBuffer.length > PulseCogMemoryAIBuffer.length)) {
           PB_LOG3.change("PBAI_SESSION", PulseCogMemoryAIBuffer, response.PulseCogMemoryAIBuffer);
           PulseCogMemoryAIBuffer = response.PulseCogMemoryAIBuffer;
         }

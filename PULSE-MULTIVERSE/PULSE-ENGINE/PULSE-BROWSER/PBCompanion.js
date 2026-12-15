@@ -5515,8 +5515,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             PulsePalMemoryAIBuffer = [];
             safeStorageSet({ PulsePalMemoryAIBuffer });
           } else if (hasRealUserChat(msg.PulsePalMemoryAIBuffer)) {
-            PulsePalMemoryAIBuffer = msg.PulsePalMemoryAIBuffer.slice(-100);
-            safeStorageSet({ PulsePalMemoryAIBuffer });
+            if (!hasRealUserChat(PulsePalMemoryAIBuffer) || msg.PulsePalMemoryAIBuffer.length >= PulsePalMemoryAIBuffer.length) {
+              PulsePalMemoryAIBuffer = msg.PulsePalMemoryAIBuffer.slice(-100);
+              safeStorageSet({ PulsePalMemoryAIBuffer });
+            }
           } else if (!hasRealUserChat(PulsePalMemoryAIBuffer)) {
             const SessionAI = await chrome.storage.local.get(["PulsePalMemoryAIBuffer"]);
             const storedPal = Array.isArray(SessionAI.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
@@ -5530,8 +5532,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             PulseCogMemoryAIBuffer = [];
             safeStorageSet({ PulseCogMemoryAIBuffer });
           } else if (hasRealUserChat(msg.PulseCogMemoryAIBuffer)) {
-            PulseCogMemoryAIBuffer = msg.PulseCogMemoryAIBuffer.slice(-100);
-            safeStorageSet({ PulseCogMemoryAIBuffer });
+            if (!hasRealUserChat(PulseCogMemoryAIBuffer) || msg.PulseCogMemoryAIBuffer.length >= PulseCogMemoryAIBuffer.length) {
+              PulseCogMemoryAIBuffer = msg.PulseCogMemoryAIBuffer.slice(-100);
+              safeStorageSet({ PulseCogMemoryAIBuffer });
+            }
           } else if (!hasRealUserChat(PulseCogMemoryAIBuffer)) {
             const HigherSessionAI = await chrome.storage.local.get(["PulseCogMemoryAIBuffer"]);
             const storedCog = Array.isArray(HigherSessionAI.PulseCogMemoryAIBuffer) ? HigherSessionAI.PulseCogMemoryAIBuffer : [];

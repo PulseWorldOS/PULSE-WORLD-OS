@@ -134,14 +134,15 @@ async function resolveSavedIdentityAlias({ localId, stripeID, alias }) {
 }
 
 function isOwnerAdminEmail(address = "", savedAlias = null) {
-  const configured = String(
-    process.env.PULSE_ADMIN_EMAILS ||
-      process.env.ADMIN_FALLBACK_EMAIL ||
-      "aldwynfox101@gmail.com,aiovermind@pulseworld.net,aiovermindprime@pulseworld.net,admin@pulseworld.net"
-  )
+  const configured = [
+    process.env.PULSE_ADMIN_EMAILS || "",
+    process.env.ADMIN_FALLBACK_EMAIL || ""
+  ]
+    .join(",")
     .toLowerCase()
     .split(/[;,\s]+/)
     .filter(Boolean);
+  if (!configured.length) return false;
   const candidates = [
     String(address || "").trim().toLowerCase(),
     String(savedAlias?.attrs?.userEmail || "").trim().toLowerCase(),
