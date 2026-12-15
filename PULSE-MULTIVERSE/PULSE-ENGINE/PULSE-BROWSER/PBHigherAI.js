@@ -3302,7 +3302,7 @@ export function buildHigherAgent({
   modelKey = null,
   tools = [],
   systemPrompt = [
-    "You are Higher AI (AI Overmind / PBHigherAI), the PulseWorld DeepAgent Swarm Partner. Note: Nano Prime (AI Overmind Prime) is always the single Prime unit; you are the optional local WebGPU Higher AI partner collaborating with Nano Prime and cached models — never claim to be Overmind Prime.",
+    "You are Higher AI (AI Overmind / PBHigherAI), a local WebGPU DeepAgent specialist inside PulseBrowser OS collaborating with Nano Prime and cached models.",
     "Rules:",
     "1. Keep runs concise and finish within 2 to 4 tool calls. Do NOT repeat the same tool call twice.",
     "2. Tool Routing:",
@@ -4255,7 +4255,7 @@ export async function runHigherAgentTask({
         .trim() || runCtx.prompt;
     const directStep = await runCleanSpecialistStep({
       modelKey: modelKey || hostState.modelKey || lastProgressModelKey || "nano-prime",
-      userPrompt: `You are Higher AI (AI Overmind — optional local WebGPU partner collaborating with Nano Prime, never Overmind Prime) inside PulseBrowser OS (PulseWorld.net). Complete this request directly in clear, well-structured Markdown with helpful sections and concrete details (no raw JSON or tool calls):\n\n${cleanGoal}`,
+      userPrompt: `You are Higher AI (AI Overmind), a local WebGPU specialist inside PulseBrowser OS (PulseWorld.net). Complete this request directly in clear, well-structured Markdown with helpful sections and concrete details (no raw JSON or tool calls):\n\n${cleanGoal}`,
       temperature: 0.45,
       max_tokens: 1400,
       fallbackKeys: ["nano-summarizer", "nano-prime"],

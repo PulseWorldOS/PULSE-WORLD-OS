@@ -2485,7 +2485,7 @@ async function runHigherAI(MyLowerIntellect, id) {
   } catch (err) {
     console.error("🧠 AI Overmind error:", err);
     const msgErr = err && err.message ? err.message : String(err);
-    if (/device|lost|disposed|not loaded/i.test(msgErr)) {
+    if (/mapAsync|GPUBuffer|unmapped|mapping|device|lost|disposed|not loaded|aborted/i.test(msgErr)) {
       higherEnginePromise = null;
       higherEngineInstance = null;
       higherEngineReady = false;

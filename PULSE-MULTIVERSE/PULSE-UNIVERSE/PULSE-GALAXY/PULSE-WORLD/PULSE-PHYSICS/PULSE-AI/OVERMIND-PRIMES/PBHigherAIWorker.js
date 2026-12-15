@@ -451,8 +451,13 @@ function broadcastProgress(p) {
   post({ kind: "progress", progress: p });
 }
 
+function isGpuBufferOrDeviceError(errMsg) {
+  return /mapAsync|GPUBuffer|unmapped|mapping|webgpu|device|lost|disposed|not loaded|aborted|DXGI|out[- ]of[- ]memory/i.test(String(errMsg || ""));
+}
+
 async function unloadCurrentEngine() {
   const prev = activeEngine;
+  const wasGenerating = generating;
   activeEngine = null;
   enginePromise = null;
   loadingModelKey = null;
@@ -463,6 +468,10 @@ async function unloadCurrentEngine() {
     try {
       if (typeof prev.interruptGenerate === "function") prev.interruptGenerate();
     } catch (_) {}
+    // Allow any in-flight WebGPU GPUBuffer.mapAsync() call to unwind before unmapping/unloading
+    if (wasGenerating) {
+      await new Promise((r) => setTimeout(r, 180));
+    }
     try {
       if (typeof prev.unload === "function") await prev.unload();
     } catch (_) {}
@@ -680,11 +689,15 @@ async function startEngineLoad(modelKey) {
 
 async function unloadCurrentEngineInternalExceptPromise() {
   const prev = activeEngine;
+  const wasGenerating = generating;
   activeEngine = null;
   if (prev) {
     try {
       if (typeof prev.interruptGenerate === "function") prev.interruptGenerate();
     } catch (_) {}
+    if (wasGenerating) {
+      await new Promise((r) => setTimeout(r, 180));
+    }
     try {
       if (typeof prev.unload === "function") await prev.unload();
     } catch (_) {}
@@ -837,7 +850,7 @@ function pwLooksDegenerateVisionCutoff(text, userPlainPrompt, finishReason = nul
   return false;
 }
 
-async function runAsk(id, promptText, sharedContext = "", recentTurns = []) {
+async function runAsk(id, promptText, sharedContext = "", recentTurns = [], isRecoveryRetry = false) {
   if (!enabled) {
     post({
       kind: "reply",
@@ -1111,13 +1124,30 @@ async function runAsk(id, promptText, sharedContext = "", recentTurns = []) {
     });
   } catch (err) {
     generating = false;
-    phase = ready ? "ready" : "error";
     const errMsg = err && err.message ? err.message : String(err);
-    if (/device|lost|disposed|not loaded|aborted/i.test(errMsg)) {
-      enginePromise = null;
-      activeEngine = null;
-      ready = false;
+    const isGpuErr = isGpuBufferOrDeviceError(errMsg);
+    const isBufferMapErr = /mapAsync|GPUBuffer|unmapped|mapping/i.test(errMsg);
+    if (isGpuErr) {
+      await unloadCurrentEngine();
+      // Auto-recover transparently once when Chrome WebGPU unmaps a GPUBuffer mid-decode so the session never dies!
+      if (isBufferMapErr && !isRecoveryRetry && enabled && !userDisabled) {
+        try {
+          post({
+            kind: "stream",
+            id,
+            modelKey: chosenKey,
+            modelLabel: entry.label,
+            phase: "loading",
+            text: "🔄 WebGPU buffer reset detected — recovering model from local cache and retrying automatically…",
+          });
+          await new Promise((r) => setTimeout(r, 250));
+          return await runAsk(id, promptText, "", [], true);
+        } catch (retryErr) {
+          console.warn("[PBHigherAIWorker] GPUBuffer auto-recovery failed:", retryErr);
+        }
+      }
     }
+    phase = ready ? "ready" : "error";
     const safePromptSummary = Array.isArray(promptText)
       ? (extractPromptText(promptText) || "[Vision Image Prompt]")
       : (promptText || null);
@@ -1290,13 +1320,11 @@ async function runChatCompletion(payload) {
     };
   } catch (err) {
     generating = false;
-    phase = ready ? "ready" : "error";
     const errMsg = err && err.message ? err.message : String(err);
-    if (/device|lost|disposed|not loaded|aborted/i.test(errMsg)) {
-      enginePromise = null;
-      activeEngine = null;
-      ready = false;
+    if (isGpuBufferOrDeviceError(errMsg)) {
+      await unloadCurrentEngine();
     }
+    phase = ready ? "ready" : "error";
     throw err;
   }
 }
