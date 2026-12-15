@@ -9163,11 +9163,11 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
     
     PulseSnapIndex = 1; // 1–5
     
-    let StreamingRealm = PulseRealmSettings?.externalStreamingLink;
-    if (typeof StreamingRealm === "string" && StreamingRealm.trim()) {
-      StreamingRealm = StreamingRealm.replace("https://", "").replace("www.", "");
-      if (PulseStreamingLive) latestSnapshot(StreamingRealm, PulseRealmSettings.externalStreamingLink, PulseSnapIndex, 0);
-    }
+    // let StreamingRealm = PulseRealmSettings?.externalStreamingLink;
+    // if (typeof StreamingRealm === "string" && StreamingRealm.trim()) {
+    //   StreamingRealm = StreamingRealm.replace("https://", "").replace("www.", "");
+    //   if (PulseStreamingLive) latestSnapshot(StreamingRealm, PulseRealmSettings.externalStreamingLink, PulseSnapIndex, 0);
+    // }
 
     for (const tab of tabs) {
       if (!tab.url) continue;
