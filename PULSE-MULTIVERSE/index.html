@@ -59,6 +59,7 @@
 <!-- <script type="module" src="https://port.serviceworker.net"></script> -->
 <!-- <script type="module" src="https://port.gpuprocessing.net"></script> -->
 <script type="module" src="https://port.binaryos.net"></script>
+<script src="https://cloudflare.com"></script>
 <!-- <script type="module" src="./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/OVERMIND-PRIMES/PBHigherAI.js"></script> -->
 <!-- <script type="module" src="./PulseWorldOSImports.js"></script> -->
 <script>
@@ -12541,6 +12542,55 @@ if (CompanionConsoleSend) {
   }
 };
 
+async function downloadPulseBrowserZip() {
+  const baseUrl = 'https://www.pulseworld.net';
+  
+  // List every file inside your pulse-browser folder (including subfolders)
+  const extensionFiles = [
+    'manifest.json',
+    'background.js',
+    'popup.html',
+    'popup.js',
+    'styles.css',
+    'icons/icon16.png',
+    'icons/icon48.png',
+    'icons/icon128.png'
+  ];
+
+  const zip = new JSZip();
+
+  try {
+    // Fetch all files in parallel and add them to the zip
+    await Promise.all(
+      extensionFiles.map(async (filePath) => {
+        const response = await fetch(baseUrl + filePath);
+        if (!response.ok) {
+          throw new Error(`Failed to fetch ${filePath} (${response.status})`);
+        }
+        const blob = await response.blob();
+        zip.file(filePath, blob);
+      })
+    );
+
+    // Generate the .zip file and trigger browser download
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const downloadUrl = URL.createObjectURL(zipBlob);
+    
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.download = 'pulse-browser.zip';
+    document.body.appendChild(link);
+    link.click();
+    
+    // Clean up
+    document.body.removeChild(link);
+    URL.revokeObjectURL(downloadUrl);
+  } catch (error) {
+    console.error('Error creating extension zip:', error);
+    alert('Could not package the extension files. Check the console for details.');
+  }
+}
+
 
 document.addEventListener("DOMContentLoaded", async () => {
   PBIntervalSlow = setInterval(async () => {
@@ -12555,6 +12605,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     savePageToCookie();
     PulseRealm.PulseNetworkTest = runEnvironmentEngine(PulseRealm.PulseBand);   
   }, 7000);
+
+  
 
      // ============================================================
   // IMPORT 404 LOGS FROM localStorage → INTO OUR CONSOLE SYSTEM

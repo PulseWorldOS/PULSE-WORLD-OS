@@ -30,6 +30,11 @@
 import * as esbuild from "esbuild";
 import { fileURLToPath } from "url";
 import { dirname, resolve } from "path";
+// 1. Add these imports near the top of esbuild.config.mjs:
+import { execSync } from "child_process";
+import { createWriteStream, mkdirSync, rmSync } from "fs";
+// Replace `import archiver from "archiver";` with these two lines:
+
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +45,20 @@ const invokedScript = process.env.npm_lifecycle_event || "direct";
 console.log("🔍 Build Invocation:", invokedScript);
 console.log("🔧 Invocation Source:", invokedScript === "direct" ? "node" : "npm script");
 console.log("🧭 Build Surface: PULSE-MULTIVERSE / IMMORTAL++ Deterministic Layer\n");
+
+function zipExtensionFolder() {
+  const sourceDir = resolve(__dirname, "PULSE-ENGINE/PULSE-BROWSER");
+  const outZipPath = resolve(__dirname, "PULSE-ENGINE/pulse-browser.zip");
+
+  rmSync(outZipPath, { force: true });
+
+  execSync(
+    `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZipPath}' -Force"`
+  );
+
+  console.log(`📦 Extension Zipped: ${outZipPath}`);
+}
+
 
 // ============================================================================
 // PLUGIN: Node/esbuild stub — intercepts Node-only packages in browser bundles
@@ -298,7 +317,9 @@ Promise.all([
   esbuild.build(senseConfig).then(() => console.log("🧬 Senses Build Complete")),
   esbuild.build(evoConfig).then(() => console.log("🧬 Evolution Build Complete")),
 ])
-  .then(() => {
+  .then(async () => {
+     // Runs AFTER PulseOSWorld.js has been copied into PULSE-ENGINE/PULSE-BROWSER/
+    await zipExtensionFolder();
     const endTime = Date.now();
     console.log("\n✅ PULSE-WORLD BUILD COMPLETE");
     console.log("   PULSE-PORT/PulseOSSpeed.js    → port.serviceworker.net (speed)");
@@ -307,6 +328,9 @@ Promise.all([
     console.log("   PULSE-PORT/PulseOSTouch.js → port.booleanlogic.net (touch)");
     console.log("   PULSE-PORT/PulseOSSenses.js → port.orbitalmap.net (satellites)");
     console.log("   PULSE-PORT/PulseOSEvolution.js → port.pulseworld.net (evolution)");
+    console.log("⏱️ Total Build Time:", (endTime - startTime) + "ms\n");
+    console.log("\n✅ PULSE-WORLD BUILD & EXTENSION ZIP COMPLETE");
+    console.log("   Download URL → https://www.pulseworld.net/");
     console.log("⏱️ Total Build Time:", (endTime - startTime) + "ms\n");
   })
   .catch((err) => {
