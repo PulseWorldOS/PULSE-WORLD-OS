@@ -9290,7 +9290,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   CheckFaviconChanges();
   topPanel = document.querySelector(".top-panel");
   const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
-  if (remaining === 0) {
+  if (remaining === 0 && topPanel) {
     topPanel.style.backdropFilter = "blur(24px)";
     topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
   } else {

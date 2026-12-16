@@ -9275,7 +9275,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   CheckFaviconChanges();
   topPanel = document.querySelector(".top-panel");
   const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
-  if (remaining === 0) {
+  if (remaining === 0 && topPanel) {
     topPanel.style.backdropFilter = "blur(24px)";
     topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
   } else {
@@ -14575,9 +14575,9 @@ function CheckBackTab() {
           if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
           // if (earnerminipanel) earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
-        accountBalance.textContent = earnerminirate3panel.textContent;
+        if (accountBalance) accountBalance.textContent = earnerminirate3panel.textContent;
         accountBalanceBiz = document.getElementById("accountBalanceBiz");
-        accountBalanceBiz.textContent = earnerminirate2panel.textContent;
+        if (accountBalanceBiz) accountBalanceBiz.textContent = earnerminirate2panel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -14609,9 +14609,9 @@ function CheckBackTab() {
         ServiceWorkerOnline = response.ServiceWorkerOnline;
         if ((realmSummary !== response.realmSummary) || !realmSummary) realmSummary = response.realmSummary;
         if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) realmIntelligence = response.realmIntelligence;
-        if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
+        if (CompanionMessage && CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
-        if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
+        if (CompanionMessage && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
         if (disablesw && !ServiceWorkerOnline) {
           if (disablesw) disablesw.src = "PulseResume.webp";
         } else {
