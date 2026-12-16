@@ -1902,16 +1902,16 @@ async function loadOrders() {
     }
     if (response.PulseNeurolovNode) {
       const earnerOverlay = document.getElementById("earner-overlay");
-      earnerOverlay.innerHTML = `${response.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
+      if (earnerOverlay) earnerOverlay.innerHTML = `${response.PulseNeurolovNode} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
     if (response.PulseNeurolovPts) {
       earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
-      earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
+      if (earnerminirate3panel) earnerminirate3panel.textContent = response.PulseNeurolovPts + " pts";
       PulseNeurolovDiff = response.PulseNeurolovPts - PulseNeurolovPts;
       PulseNeurolovPts = response.PulseNeurolovPts;
       if (PulseNeurolovDiff > 0 && PulseNeurolovBalance < PulseNeurolovPts) {
         PulseNeurolovBalance = PulseNeurolovPts;
-        appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's <strong><font color="#0FF">My-NeuroNode</font> <font color="gold">$</font></strong> is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
+        if (CompanionMessages) appendEarnerMessage(CompanionMessages, "🤖", `<-- Pulse's <strong><font color="#0FF">My-NeuroNode</font> <font color="gold">$</font></strong> is Generating Points: <font color="#0FF">+${PulseNeurolovDiff} pts</font> -->`);
         PulseNeurolovDiff = 0;
       }
     }
@@ -8384,7 +8384,7 @@ async function CheckEarnState() {
       const isReady = true;
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
-      earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
+      if (earnerOverlay) earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
     }
 
     if (!EarnHidden) {
@@ -9639,7 +9639,7 @@ setInterval(async () => {
     if (CompanionMessages && CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessages && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-    if (!ServiceWorkerOnline && disablesw) {
+    if (disablesw && !ServiceWorkerOnline) {
       disablesw.src = "PulseResume.webp";
     } else {
       disablesw.src = "PulseStop.webp";
@@ -11991,7 +11991,7 @@ async function updateModuleIcons(settings, browser) {
     if (CompanionMessage && CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-    if (!ServiceWorkerOnline && disablesw) {
+    if (disablesw && !ServiceWorkerOnline) {
       disablesw.src = "PulseResume.webp";
     } else {
       disablesw.src = "PulseStop.webp";
@@ -13992,7 +13992,7 @@ function CheckBackTab() {
       const nodeName = match[1]; // e.g., "PULSE-ENGINE"
       console.log(`Node ${nodeName} is ready!`);
       if (earnerOverlay) {
-        earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
+        if (earnerOverlay) earnerOverlay.innerHTML = `${nodeName} <span class="overlayengine" id="overlayengine"><span style="color: gold;" class="overlayeng" id="overlayeng"><strong>$</strong></span> - 🌐 Engine Overlay</span>`;
       }
     }
 
@@ -14292,7 +14292,7 @@ function CheckBackTab() {
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-        if (!ServiceWorkerOnline && disablesw) {
+        if (disablesw && !ServiceWorkerOnline) {
           disablesw.src = "PulseResume.webp";
         } else {
           disablesw.src = "PulseStop.webp";
@@ -14612,7 +14612,7 @@ function CheckBackTab() {
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-        if (!ServiceWorkerOnline && disablesw) {
+        if (disablesw && !ServiceWorkerOnline) {
           disablesw.src = "PulseResume.webp";
         } else {
           disablesw.src = "PulseStop.webp";
