@@ -1604,8 +1604,8 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
     // Case A: Chrome treats impulse://PulseWorldBank as a direct unknown-scheme navigation
     if (/^impulse:\/\//i.test(url)) {
       const route = url.replace(/^impulse:\/\//i, '');
-      chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net?impulse=${encodeURIComponent(route)}`
+      chrome.tabs.update(activeInfo.tabId, {
+        url: `https://www.pulseworld.net?impulse=${encodeURIComponent(route)}`
       });
       return;
     }
@@ -1616,8 +1616,8 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
       const query = parsed.searchParams.get('q') || '';
       if (/^impulse:\/\//i.test(query.trim())) {
         const route = query.trim().replace(/^impulse:\/\//i, '');
-        chrome.tabs.update(tabId, {
-          url: `https://pulseworld.net?impulse=${encodeURIComponent(route)}`
+        chrome.tabs.update(activeInfo.tabId, {
+          url: `https://www.pulseworld.net?impulse=${encodeURIComponent(route)}`
         });
       }
     } catch (e) {
@@ -5815,7 +5815,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     if (/^impulse:\/\//i.test(url)) {
       const route = url.replace(/^impulse:\/\//i, '');
       chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net${encodeURIComponent(route)}`
+        url: `https://www.pulseworld.net?impulse=${encodeURIComponent(route)}`
       });
       return;
     }
@@ -5827,7 +5827,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       if (/^impulse:\/\//i.test(query.trim())) {
         const route = query.trim().replace(/^impulse:\/\//i, '');
         chrome.tabs.update(tabId, {
-          url: `https://pulseworld.net${encodeURIComponent(route)}`
+          url: `https://www.pulseworld.net?impulse=${encodeURIComponent(route)}`
         });
       }
     } catch (e) {
