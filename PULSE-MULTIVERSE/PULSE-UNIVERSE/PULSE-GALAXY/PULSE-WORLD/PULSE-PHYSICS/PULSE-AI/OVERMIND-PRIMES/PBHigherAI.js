@@ -38,7 +38,9 @@ import {
   detectCachedWebLLMModels,
   rerankSnippetsWebNN,
 } from "./PBTransformers.js";
-
+const SiteName = location.href;
+const SiteOrigin = location.origin;
+const SiteHash = location.hash ?? SiteName;
 // Detect whether PBHigherAI.html is loaded inside an embedded <iframe> vs Chrome's
 // hidden MV3 Offscreen Document so neither WebLLM nor hidden Offscreen Mellowtel
 // ever double-loads!
@@ -117,7 +119,9 @@ const PulseMellowEarner =
 // Run hidden Offscreen Mellowtel ONLY inside the single MV3 Offscreen Document
 // (never inside PBFrontPage's embedded PBHigherAI.html iframe, and never call start()
 // which belongs strictly to PBCompanion.js background SW initBackground()!).
-if (PulseMellowEarner) {
+console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
+console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
+if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
