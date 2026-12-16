@@ -117,7 +117,6 @@ let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
 let PulseFrameE = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame3") : null;
-let PulseFrameF = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame4") : null;
 let worker = null;
 let rpcSeq = 0;
 let lastProgressStage = null;
@@ -369,7 +368,6 @@ function resolveDynamicPulseFrames() {
   PulseFrameC = PulseFrameC || document.getElementById("PulseBrowserOSFrame");
   PulseFrameD = PulseFrameD || document.getElementById("PulseBrowserOSFrame2");
   PulseFrameE = PulseFrameE || document.getElementById("PulseBrowserOSFrame3");
-  PulseFrameF = PulseFrameF || document.getElementById("PulseBrowserOSFrame4");
 }
 
 function showDynamicEarnerFrames() {
@@ -385,18 +383,12 @@ function showDynamicEarnerFrames() {
     PulseFrameD.style.zIndex = "11";
     PulseFrameD.src = "https://mellowtel.com/dashboard";
   }
-
-  if (PulseFrameE) {
-    PulseFrameE.style.opacity = "1";
-    PulseFrameE.style.zIndex = "11";
-    PulseFrameE.src = "https://compute.tech/earn";
-  }
     
   setTimeout(() => {
-    if (PulseFrameF) {
-      PulseFrameF.style.opacity = "0";
-      PulseFrameF.style.zIndex = "11";
-      PulseFrameF.src = "https://neurolov.tech/app/#our-neuronode";
+    if (PulseFrameE) {
+      PulseFrameE.style.opacity = "1";
+      PulseFrameE.style.zIndex = "11";
+      PulseFrameE.src = "https://neurolov.tech/app/#our-neuronode";
     }
   }, 5000);
 }
