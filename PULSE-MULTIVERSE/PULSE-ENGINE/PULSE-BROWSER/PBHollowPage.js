@@ -12264,7 +12264,7 @@ if (enableWebNNBtn) {
 async function setTheStage() {
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseBrowserSettings = await getSettings();
-  runRequest();  
+  // runRequest();  
 
   const PB_HOMES = [
     "https://www.pulseworld.me",
@@ -12300,6 +12300,7 @@ async function setTheStage() {
   setInterval(pbRefreshWarmDocument, interval); 
    
   document.addEventListener("keydown", (e) => {
+    if (!CompanionDetailsMessage || !CompanionConsoleInput) return;
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const searchArea = document.getElementById("searchengineTextbox");
@@ -12355,10 +12356,10 @@ async function setTheStage() {
   });
 
   updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
-  appendEarnerMessage(CompanionMessages, "<br>🔍", `"Compound interest is the eighth wonder of the world. <br> He who understands it, earns it; he who doesn't, pays it." <br>— <font color="#0FF">Attributed to Albert Einstein (1925 A.D.)</font><br>`);
+  if (CompanionMessages) appendEarnerMessage(CompanionMessages, "<br>🔍", `"Compound interest is the eighth wonder of the world. <br> He who understands it, earns it; he who doesn't, pays it." <br>— <font color="#0FF">Attributed to Albert Einstein (1925 A.D.)</font><br>`);
   
   // [Fix] Start earner faster on tab refresh — was 6000ms, now 1000ms so it's nearly instant
-  appendEarnerMessage(CompanionMessages, "⚡", `<-- <font color="lightgreen">PulseEarners</font><font color="gold">/</font><font color="lightgreen">EarnBand</font> Restarting -->`);
+  if (CompanionMessages) appendEarnerMessage(CompanionMessages, "⚡", `<-- <font color="lightgreen">PulseEarners</font><font color="gold">/</font><font color="lightgreen">EarnBand</font> Restarting -->`);
   
   setTimeout(async () => {
     chrome.runtime.getPlatformInfo();
@@ -13425,125 +13426,125 @@ document.getElementById("moduleFav6").addEventListener("click", async () => {
     await PBUniversalBoost.warmOrigin(link);
 });
 
-document.getElementById("clear-caches").addEventListener("click", async () => {
-  // Ask user if they want to clear caches
-  const confirmClear = confirm(
-    "PulseBrowser OS: Would you like to clear PulseWorld cache files?"
-  );
+// document.getElementById("clear-caches").addEventListener("click", async () => {
+//   // Ask user if they want to clear caches
+//   const confirmClear = confirm(
+//     "PulseBrowser OS: Would you like to clear PulseWorld cache files?"
+//   );
 
-  if (confirmClear) {
-    // Tell background to clear caches
-    chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_PULSE_CACHES" });
+//   if (confirmClear) {
+//     // Tell background to clear caches
+//     chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_PULSE_CACHES" });
 
-    // Now ask about local storage
-    const confirmClear2 = confirm(
-      "PulseBrowser OS: Caches cleared.\n\nWould you also like to clear PulseWorld local storage? Your Settings are Secure!"
-    );
+//     // Now ask about local storage
+//     const confirmClear2 = confirm(
+//       "PulseBrowser OS: Caches cleared.\n\nWould you also like to clear PulseWorld local storage? Your Settings are Secure!"
+//     );
 
-    if (confirmClear2) {
-      chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_LOCAL_STORAGE" });
-    }
-  } else {
-    // Now ask about local storage
-    const confirmClear2 = confirm(
-      "PulseBrowser OS: Would you like to clear PulseWorld local storage? Your Settings are Secure!"
-    );
+//     if (confirmClear2) {
+//       chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_LOCAL_STORAGE" });
+//     }
+//   } else {
+//     // Now ask about local storage
+//     const confirmClear2 = confirm(
+//       "PulseBrowser OS: Would you like to clear PulseWorld local storage? Your Settings are Secure!"
+//     );
 
-    if (confirmClear2) {
-      chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_LOCAL_STORAGE" });
-    }
-  }
+//     if (confirmClear2) {
+//       chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_LOCAL_STORAGE" });
+//     }
+//   }
 
-  // Re-render after everything
-  setTimeout(async () => {
-    MyLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
-    chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer  }, (response) => {
-      if (chrome.runtime.lastError) return;
-      if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-      if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-    });
-    await pbRenderCacheList2();
-  }, 500);
-});
+//   // Re-render after everything
+//   setTimeout(async () => {
+//     MyLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
+//     chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer  }, (response) => {
+//       if (chrome.runtime.lastError) return;
+//       if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+//       if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+//     });
+//     await pbRenderCacheList2();
+//   }, 500);
+// });
 
-const MemoryWipe = document.getElementById("MemoryWipe");
-if (MemoryWipe) {
-  MemoryWipe.addEventListener("click", async () => {
-    const Before = pbPulseDetailsEarn.src;
-    const BeforeOpacity = pbPulseDetailsEarn.style.opacity;
+// const MemoryWipe = document.getElementById("MemoryWipe");
+// if (MemoryWipe) {
+//   MemoryWipe.addEventListener("click", async () => {
+//     const Before = pbPulseDetailsEarn.src;
+//     const BeforeOpacity = pbPulseDetailsEarn.style.opacity;
     
-    // Ask user if they want to clear caches
-    const confirmClear = confirm(
-      "PulseBrowser OS: Clear your Higher Intellect Files from your Browser?"
-    );
+//     // Ask user if they want to clear caches
+//     const confirmClear = confirm(
+//       "PulseBrowser OS: Clear your Higher Intellect Files from your Browser?"
+//     );
 
-    if (confirmClear) {
-      chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_PULSE_CACHES_HIGHER" });
-      pbPulseDetailsEarn.src = "PulseCacheFiles.mp4";
-      pbPulseDetailsEarn.style.opacity = "1";
-      pbPulseDetailsEarn.play();
-      setTimeout(() => {
-        pbPulseDetailsEarn.src = Before;
-        pbPulseDetailsEarn.style.opacity = BeforeOpacity;
-      }, 5000);
-    }
+//     if (confirmClear) {
+//       chrome.runtime.sendMessage({ type: "PULSE_OS_CLEAR_PULSE_CACHES_HIGHER" });
+//       pbPulseDetailsEarn.src = "PulseCacheFiles.mp4";
+//       pbPulseDetailsEarn.style.opacity = "1";
+//       pbPulseDetailsEarn.play();
+//       setTimeout(() => {
+//         pbPulseDetailsEarn.src = Before;
+//         pbPulseDetailsEarn.style.opacity = BeforeOpacity;
+//       }, 5000);
+//     }
 
-    // Ask user if they want to clear caches
-    const confirmClear2 = confirm(
-      "PulseBrowser OS: Clear your Higher Intellect Memories and Conversations?"
-    );
+//     // Ask user if they want to clear caches
+//     const confirmClear2 = confirm(
+//       "PulseBrowser OS: Clear your Higher Intellect Memories and Conversations?"
+//     );
 
-    if (confirmClear2) {
-      wipeHigherMemory();
-      pbPulseDetailsEarn.src = "BrainWipe.mp4";
-      pbPulseDetailsEarn.style.opacity = "1";
-      pbPulseDetailsEarn.play();
-      setTimeout(() => {
-        pbPulseDetailsEarn.src = Before;
-        pbPulseDetailsEarn.style.opacity = BeforeOpacity;
-      }, 5000);
-    }
+//     if (confirmClear2) {
+//       wipeHigherMemory();
+//       pbPulseDetailsEarn.src = "BrainWipe.mp4";
+//       pbPulseDetailsEarn.style.opacity = "1";
+//       pbPulseDetailsEarn.play();
+//       setTimeout(() => {
+//         pbPulseDetailsEarn.src = Before;
+//         pbPulseDetailsEarn.style.opacity = BeforeOpacity;
+//       }, 5000);
+//     }
 
-    // Re-render after everything
-    setTimeout(async () => {
-      MyLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
-      chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer  }, (response) => {
-        if (chrome.runtime.lastError) return;
-        if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-        if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-      });
-      await pbRenderCacheList2();
-    }, 500);
-    initHigherAIConsoleOnTabStart(false);
-  });
+//     // Re-render after everything
+//     setTimeout(async () => {
+//       MyLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
+//       chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer  }, (response) => {
+//         if (chrome.runtime.lastError) return;
+//         if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+//         if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+//       });
+//       await pbRenderCacheList2();
+//     }, 500);
+//     initHigherAIConsoleOnTabStart(false);
+//   });
 
-}
+// }
 
-const disablesw = document.getElementById("disable-sw");
+// const disablesw = document.getElementById("disable-sw");
 
-disablesw.addEventListener("click", async () => {
-  // If a SW exists → turn it OFF
-  if (ServiceWorkerOnline) {
-    chrome.runtime.sendMessage({ type: "PB_COMPANION_PAUSE" });
-    ServiceWorkerOnline = false;
-    disablesw.src = "PulseResume.webp";
-    await pbRenderCacheList2();
-    console.log("Service Worker PAUSED");
-    return;
-  }
+// disablesw.addEventListener("click", async () => {
+//   // If a SW exists → turn it OFF
+//   if (ServiceWorkerOnline) {
+//     chrome.runtime.sendMessage({ type: "PB_COMPANION_PAUSE" });
+//     ServiceWorkerOnline = false;
+//     disablesw.src = "PulseResume.webp";
+//     await pbRenderCacheList2();
+//     console.log("Service Worker PAUSED");
+//     return;
+//   }
 
-  // If no SW exists → turn it ON
-  try {
-    console.log("Turning Service Worker back Online!");
-    chrome.runtime.sendMessage({ type: "PB_COMPANION_RESUME" });
-    ServiceWorkerOnline = true;
-    disablesw.src = "PulseStop.webp";
-    await pbRenderCacheList2();
-    console.log("Service Worker RESUMED");
-  } catch (e) {
-    console.error("Service Worker Failed:", e);
-  }
-});
+//   // If no SW exists → turn it ON
+//   try {
+//     console.log("Turning Service Worker back Online!");
+//     chrome.runtime.sendMessage({ type: "PB_COMPANION_RESUME" });
+//     ServiceWorkerOnline = true;
+//     disablesw.src = "PulseStop.webp";
+//     await pbRenderCacheList2();
+//     console.log("Service Worker RESUMED");
+//   } catch (e) {
+//     console.error("Service Worker Failed:", e);
+//   }
+// });
 
 
 function backToOriginal() {
@@ -13620,7 +13621,7 @@ setInterval(async () => {
   } else {
     titlediv.textContent = "PulseBrowser OS";
     earnerminipanel = document.getElementById("earner-mini-panel");
-    if (earnerminipanel.textContent === "$0.000" || !earnerminipanel) document.title = "PulseBrowser OS [Console]";
+    if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = "PulseBrowser OS [Console]";
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -14396,7 +14397,7 @@ function CheckBackTab() {
     PulseRealmSettings = settings;
     PulseBrowserSettings = await getSettings();
     
-    runRequest();
+    // runRequest();
 
     const PB_HOMES = [
       "https://www.pulseworld.me",
