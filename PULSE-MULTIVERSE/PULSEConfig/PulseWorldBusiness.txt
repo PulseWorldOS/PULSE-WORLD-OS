@@ -698,40 +698,32 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
-        handrailVideo.style.pointerEvents = "auto";
-        mediaWrapper5.style.opacity = "1";
-        handrailVideo.style.opacity = "1";
-        handrailVideo.style.display = "block";
-        handrailVideo.currentTime = 0;
-        handrailVideo.play();
+      entranceVideo.style.pointerEvents = "auto";
+      mediaWrapper2.style.opacity = "1";
+      entranceVideo.style.opacity = "1";
+      entranceVideo.style.display = "block";
+      entranceVideo.currentTime = 0;
+      entranceVideo.play();
       setTimeout(() => {
-        entranceVideo.style.pointerEvents = "auto";
-        mediaWrapper2.style.opacity = "1";
-        entranceVideo.style.opacity = "1";
-        entranceVideo.style.display = "block";
-        entranceVideo.currentTime = 0;
-        entranceVideo.play();
-        setTimeout(() => {
-          try {
-            // Stop playback immediately
-            entranceVideo.pause();
-            entranceVideo.currentTime = 0;
-            stairsVideo.pause();
-            stairsVideo.currentTime = 0;
-            handrailVideo.pause();
-            handrailVideo.currentTime = 0;
-          } catch (err) {
-            console.warn("entranceVideo/stairsVideo/handrailVideo pause error:", err);
-          }
+        try {
+          // Stop playback immediately
+          entranceVideo.pause();
+          entranceVideo.currentTime = 0;
+          stairsVideo.pause();
+          stairsVideo.currentTime = 0;
+          handrailVideo.pause();
+          handrailVideo.currentTime = 0;
+        } catch (err) {
+          console.warn("entranceVideo/stairsVideo/handrailVideo pause error:", err);
+        }
 
-          // Hide the video membrane
-          entranceVideo.style.opacity = "0";
-          entranceVideo.style.display = "none";
-          stairsVideo.style.opacity = "0";
-          stairsVideo.style.display = "none";
-          handrailVideo.style.opacity = "0";
-          handrailVideo.style.display = "none";
-        }, 5200);
+        // Hide the video membrane
+        entranceVideo.style.opacity = "0";
+        entranceVideo.style.display = "none";
+        stairsVideo.style.opacity = "0";
+        stairsVideo.style.display = "none";
+        handrailVideo.style.opacity = "0";
+        handrailVideo.style.display = "none";
       }, 5200);
     }, 5200);
   };
@@ -778,28 +770,36 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
-      entranceVideo.style.pointerEvents = "auto";
-      mediaWrapper2.style.opacity = "1";
-      entranceVideo.style.opacity = "1";
-      entranceVideo.style.display = "block";
-      entranceVideo.currentTime = 0;
-      entranceVideo.play();
+      handrailVideo.style.pointerEvents = "auto";
+      mediaWrapper5.style.opacity = "1";
+      handrailVideo.style.opacity = "1";
+      handrailVideo.style.display = "block";
+      handrailVideo.currentTime = 0;
+      handrailVideo.play();
       setTimeout(() => {
-        try {
-          // Stop playback immediately
-          entranceVideo.pause();
-          entranceVideo.currentTime = 0;
-          stairsVideo.pause();
-          stairsVideo.currentTime = 0;
-        } catch (err) {
-          console.warn("entranceVideo/stairsVideo pause error:", err);
-        }
+        entranceVideo.style.pointerEvents = "auto";
+        mediaWrapper2.style.opacity = "1";
+        entranceVideo.style.opacity = "1";
+        entranceVideo.style.display = "block";
+        entranceVideo.currentTime = 0;
+        entranceVideo.play();
+        setTimeout(() => {
+          try {
+            // Stop playback immediately
+            entranceVideo.pause();
+            entranceVideo.currentTime = 0;
+            stairsVideo.pause();
+            stairsVideo.currentTime = 0;
+          } catch (err) {
+            console.warn("entranceVideo/stairsVideo pause error:", err);
+          }
 
-        // Hide the video membrane
-        entranceVideo.style.opacity = "0";
-        entranceVideo.style.display = "none";
-        stairsVideo.style.opacity = "0";
-        stairsVideo.style.display = "none";
+          // Hide the video membrane
+          entranceVideo.style.opacity = "0";
+          entranceVideo.style.display = "none";
+          stairsVideo.style.opacity = "0";
+          stairsVideo.style.display = "none";
+        }, 5200);
       }, 5200);
     }, 5200);
   };
