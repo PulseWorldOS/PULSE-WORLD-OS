@@ -9640,9 +9640,9 @@ setInterval(async () => {
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessages && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
     if (disablesw && !ServiceWorkerOnline) {
-      disablesw.src = "PulseResume.webp";
+      if (disablesw) disablesw.src = "PulseResume.webp";
     } else {
-      disablesw.src = "PulseStop.webp";
+      if (disablesw) disablesw.src = "PulseStop.webp";
     }
     if ((response.CompanionMessage === "<-- Running a PulseEarner WASM Test Job -->")) {
       try {
@@ -10243,7 +10243,7 @@ function makePanelDraggable(panel, handle = panel, options = {}) {
 async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLayerMB) {
   const bubbleId = `PulseBrowser-OS-Snapshot${snapIndex}`;
   let div = document.getElementById(bubbleId);
-  const topPanel = document.querySelector(".top-panel");
+  topPanel = document.querySelector(".top-panel");
 
   const targetUrl = link || realm;
   let u;
@@ -11992,9 +11992,9 @@ async function updateModuleIcons(settings, browser) {
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
     if (disablesw && !ServiceWorkerOnline) {
-      disablesw.src = "PulseResume.webp";
+      if (disablesw) disablesw.src = "PulseResume.webp";
     } else {
-      disablesw.src = "PulseStop.webp";
+      if (disablesw) disablesw.src = "PulseStop.webp";
     }
     if ((response.CompanionMessage === "<-- Running a PulseEarner WASM Test Job -->")) {
       try {
@@ -14293,9 +14293,9 @@ function CheckBackTab() {
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
         if (disablesw && !ServiceWorkerOnline) {
-          disablesw.src = "PulseResume.webp";
+          if (disablesw) disablesw.src = "PulseResume.webp";
         } else {
-          disablesw.src = "PulseStop.webp";
+          if (disablesw) disablesw.src = "PulseStop.webp";
         }
         if ((response.CompanionMessage === "<-- Running a PulseEarner WASM Test Job -->")) {
           try {
@@ -14487,9 +14487,9 @@ function CheckBackTab() {
       }, 3000);
     });
     topPanel = document.querySelector(".top-panel");
-    topPanel.classList.add('electrify');
+    if (topPanel) topPanel.classList.add('electrify');
     setTimeout(() => {
-      topPanel.classList.remove('electrify');
+      if (topPanel) topPanel.classList.remove('electrify');
       // pulseRehydrateTabs(WeLocalMemoryLayerMB);
     }, 2700);
     gpuWarmExtra();
@@ -14613,9 +14613,9 @@ function CheckBackTab() {
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
         if (disablesw && !ServiceWorkerOnline) {
-          disablesw.src = "PulseResume.webp";
+          if (disablesw) disablesw.src = "PulseResume.webp";
         } else {
-          disablesw.src = "PulseStop.webp";
+          if (disablesw) disablesw.src = "PulseStop.webp";
         }
         if ((response.CompanionMessage === "<-- Running a PulseEarner WASM Test Job -->")) {
           try {
