@@ -9274,7 +9274,8 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   });
   CheckFaviconChanges();
   topPanel = document.querySelector(".top-panel");
-  const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
+  let remaining = null;
+  if (topPanel) remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
   if (remaining === 0 && topPanel) {
     topPanel.style.backdropFilter = "blur(24px)";
     topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
@@ -10353,7 +10354,8 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     topPanel.classList.add("electrify");
     // pulseRehydrateTabs(WeLocalMemoryLayerMB);
 
-    const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
+    let remaining = null;
+  if (topPanel) remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
     if (remaining === 0) {
       topPanel.style.backdropFilter = "blur(24px)";
       topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";

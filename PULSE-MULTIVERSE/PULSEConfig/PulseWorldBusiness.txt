@@ -10,6 +10,11 @@
      ============================================================ -->
 <link rel="prefetch" fetchpriority="high" href="/">
 <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PEX/BUILD/PulseWorldOSMarketplace-White.png.pex" type="image/png"/>
+<link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" type="video/mp4">
+<link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail" type="video/mp4">
+<link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" type="video/mp4">
+<link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldRealm" type="video/mp4">
+<link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldRealmChange" type="video/mp4">
 
 <style>
   /* ============================================================
