@@ -5372,7 +5372,7 @@ async function disableHigherAI() {
     });
   });
   const area = document.getElementById("consoleOvermindCognition");
-  if (area) appendHigherMessage(area, "🌐 Overmind", "AI disabled. Model unloaded to free memory.", { persist: false });
+  if (area) appendHigherMessage(area, "🌐 Overmind", "Higher AI's Falling Asleep. Model Unloaded to Free Memory!", { persist: false });
   pbRenderCacheList2().catch(() => {});
 }
 
