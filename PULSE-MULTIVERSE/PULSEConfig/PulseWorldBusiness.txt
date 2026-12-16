@@ -718,12 +718,12 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         }
 
         // Hide the video membrane
-        entranceVideo.style.opacity = "0";
-        entranceVideo.style.display = "none";
+        // entranceVideo.style.opacity = "0";
+        // entranceVideo.style.display = "none";
         stairsVideo.style.opacity = "0";
         stairsVideo.style.display = "none";
-      }, 5200);
-    }, 5200);
+      }, 4900);
+    }, 4900);
   };
 
   shopBtn2.onclick = () => {
@@ -752,12 +752,12 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         }
 
         // Hide the video membrane
-        entranceVideo.style.opacity = "0";
-        entranceVideo.style.display = "none";
+        // entranceVideo.style.opacity = "0";
+        // entranceVideo.style.display = "none";
         stairsVideo.style.opacity = "0";
         stairsVideo.style.display = "none";
-      }, 5200);
-    }, 5200);
+      }, 4900);
+    }, 4900);
   };
 
   shopBtn3.onclick = () => {
@@ -768,7 +768,6 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
-      stairsVideo.style.opacity = "0";
       handrailVideo.style.pointerEvents = "auto";
       mediaWrapper5.style.opacity = "1";
       handrailVideo.style.opacity = "1";
@@ -776,7 +775,6 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
       handrailVideo.currentTime = 0;
       handrailVideo.play();
       setTimeout(() => {
-        handrailVideo.style.opacity = "0";
         entranceVideo.style.pointerEvents = "auto";
         mediaWrapper2.style.opacity = "1";
         entranceVideo.style.opacity = "1";
@@ -795,15 +793,15 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
           }
 
           // Hide the video membrane
-          entranceVideo.style.opacity = "0";
-          entranceVideo.style.display = "none";
+          // entranceVideo.style.opacity = "0";
+          // entranceVideo.style.display = "none";
           stairsVideo.style.opacity = "0";
           stairsVideo.style.display = "none";
           handrailVideo.style.opacity = "0";
           handrailVideo.style.display = "none";
-        }, 5200);
-      }, 5200);
-    }, 5200);
+        }, 4900);
+      }, 4900);
+    }, 4900);
   };
 
   shopBtn4.onclick = () => {
@@ -814,7 +812,6 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
-        stairsVideo.style.opacity = "0";
         handrailVideo.style.pointerEvents = "auto";
         mediaWrapper5.style.opacity = "1";
         handrailVideo.style.opacity = "1";
@@ -822,7 +819,6 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         handrailVideo.currentTime = 0;
         handrailVideo.play();
       setTimeout(() => {
-        handrailVideo.style.opacity = "0";
         entranceVideo.style.pointerEvents = "auto";
         mediaWrapper2.style.opacity = "1";
         entranceVideo.style.opacity = "1";
@@ -843,15 +839,15 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
           }
 
           // Hide the video membrane
-          entranceVideo.style.opacity = "0";
-          entranceVideo.style.display = "none";
+          // entranceVideo.style.opacity = "0";
+          // entranceVideo.style.display = "none";
           stairsVideo.style.opacity = "0";
           stairsVideo.style.display = "none";
           handrailVideo.style.opacity = "0";
           handrailVideo.style.display = "none";
-        }, 5200);
-      }, 5200);
-    }, 5200);
+        }, 4900);
+      }, 4900);
+    }, 4900);
   };
 
   shopBtn5.onclick = () => {
@@ -936,8 +932,8 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         // Hide the video membrane
         realmVideo2.style.opacity = "0";
         realmVideo2.style.display = "none";
-      }, 5200);
-    }, 5200);
+      }, 4900);
+    }, 4900);
   };
 
   function pulsepalSpeak(message) {
