@@ -9284,6 +9284,12 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   }
 }
 
+// chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
+//   let originalTabId = tabs[0].id;
+//   PulsesafeStorageSet({ originalTabId });
+//   // pulseRehydrateTabs(WeLocalMemoryLayerMB);
+// });
+
 // ---------------------------------------------------------------------------
 // 1. KERNEL HANDSHAKE
 // ---------------------------------------------------------------------------
@@ -10948,6 +10954,15 @@ setInterval(async () => {
   await pbRenderCacheList2();
 }, intervalB);
 
+
+
+function backToOriginal() {
+  chrome.storage.local.get("originalTabId", data => {
+    if (data.originalTabId) {
+      chrome.tabs.update(data.originalTabId, { active: true });
+    }
+  });
+}
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   // let removedSnapshotIndex = null;
@@ -13541,14 +13556,6 @@ document.getElementById("moduleFav6").addEventListener("click", async () => {
 //   }
 // });
 
-
-function backToOriginal() {
-  chrome.storage.local.get("originalTabId", data => {
-    if (data.originalTabId) {
-      chrome.tabs.update(data.originalTabId, { active: true });
-    }
-  });
-}
 
 function getSyncInterval2() {
   const base = 1200;
