@@ -3,6 +3,7 @@ let PulseIdentityRealm = globalThis.PulseIdentityRealm ?? (globalThis.PulseIdent
 let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBankingRealm = {});
 let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
 let PulseNeurolovRealm = globalThis.PulseNeurolovRealm ?? (globalThis.PulseNeurolovRealm = {});
+const disablesw = document.getElementById("disable-sw");
 let ActiveWebSocketsAIResponse = null;
 let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
@@ -9655,7 +9656,7 @@ setInterval(async () => {
     if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-    if (!ServiceWorkerOnline) {
+    if (!ServiceWorkerOnline && disablesw) {
       disablesw.src = "PulseResume.webp";
     } else {
       disablesw.src = "PulseStop.webp";
@@ -11877,7 +11878,7 @@ async function updateModuleIcons(settings, browser) {
     if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
     if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-    if (!ServiceWorkerOnline) {
+    if (!ServiceWorkerOnline && disablesw) {
       disablesw.src = "PulseResume.webp";
     } else {
       disablesw.src = "PulseStop.webp";
@@ -13414,8 +13415,6 @@ if (MemoryWipe) {
 
 }
 
-const disablesw = document.getElementById("disable-sw");
-
 disablesw.addEventListener("click", async () => {
   // If a SW exists → turn it OFF
   if (ServiceWorkerOnline) {
@@ -14183,7 +14182,7 @@ function CheckBackTab() {
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-        if (!ServiceWorkerOnline) {
+        if (!ServiceWorkerOnline && disablesw) {
           disablesw.src = "PulseResume.webp";
         } else {
           disablesw.src = "PulseStop.webp";
@@ -14503,7 +14502,7 @@ function CheckBackTab() {
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-        if (!ServiceWorkerOnline) {
+        if (!ServiceWorkerOnline && disablesw) {
           disablesw.src = "PulseResume.webp";
         } else {
           disablesw.src = "PulseStop.webp";

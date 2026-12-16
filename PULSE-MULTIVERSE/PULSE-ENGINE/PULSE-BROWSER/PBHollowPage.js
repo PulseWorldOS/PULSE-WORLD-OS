@@ -3476,7 +3476,7 @@ async function runLocalAI() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -3659,7 +3659,7 @@ ${rawPrompt}
         MyPulseIdentity = response.MyPulseIdentity;
         PulsesafeStorageSet({ MyPulseIdentity }); 
         identityName = document.getElementById("identityName");
-        identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+        if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
         console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
         identityrunonce = true;
         let identitySQL = document.getElementById("identitySQL");
@@ -6126,7 +6126,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -6513,7 +6513,7 @@ if (CompanionConsoleSend) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -7721,7 +7721,7 @@ let socketsRunOnce = false;
       const PulseTech2 = await chrome.storage.local.get(["MyPulseBusiness"]);
       MyPulseBusiness = PulseTech2.MyPulseBusiness ?? {};
       console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseBusiness);
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       identityLogin = document.getElementById("identityLogin");
       identityPicture = document.getElementById("identityPicture");
       miniidentityLogin = document.getElementById("miniidentityLogin");
@@ -9564,7 +9564,7 @@ setInterval(async () => {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -9635,10 +9635,10 @@ setInterval(async () => {
     ServiceWorkerOnline = response.ServiceWorkerOnline;
     if ((realmSummary !== response.realmSummary) || !realmSummary) { realmSummary = response.realmSummary; syncFrontTabPulseRealm(); }
     if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) { realmIntelligence = response.realmIntelligence; syncFrontTabPulseRealm(); }
-    if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
+    if (CompanionMessages && CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
-    if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-    if (!ServiceWorkerOnline) {
+    if (CompanionMessages && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
+    if (!ServiceWorkerOnline && disablesw) {
       disablesw.src = "PulseResume.webp";
     } else {
       disablesw.src = "PulseStop.webp";
@@ -9690,7 +9690,7 @@ setInterval(async () => {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -11919,7 +11919,7 @@ async function updateModuleIcons(settings, browser) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -11987,10 +11987,10 @@ async function updateModuleIcons(settings, browser) {
     ServiceWorkerOnline = response.ServiceWorkerOnline;
     if ((realmSummary !== response.realmSummary) || !realmSummary) { realmSummary = response.realmSummary; syncFrontTabPulseRealm(); }
     if ((realmIntelligence !== response.realmIntelligence) || !realmIntelligence) { realmIntelligence = response.realmIntelligence; syncFrontTabPulseRealm(); }
-    if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
+    if (CompanionMessage && CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
     // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
-    if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-    if (!ServiceWorkerOnline) {
+    if (CompanionMessage && CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
+    if (!ServiceWorkerOnline && disablesw) {
       disablesw.src = "PulseResume.webp";
     } else {
       disablesw.src = "PulseStop.webp";
@@ -13584,8 +13584,8 @@ const nebula = document.getElementById("nebula");
   }, { once: true });
 });
 
-setTimeout(runLocalAI, 3000);
-setTimeout(initWebGPUCompute, 500);
+// setTimeout(runLocalAI, 3000);
+// setTimeout(initWebGPUCompute, 500);
 
 window.addEventListener("blur", () => {
   userInteracted = true;
@@ -14098,7 +14098,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -14220,7 +14220,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -14291,7 +14291,7 @@ function CheckBackTab() {
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-        if (!ServiceWorkerOnline) {
+        if (!ServiceWorkerOnline && disablesw) {
           disablesw.src = "PulseResume.webp";
         } else {
           disablesw.src = "PulseStop.webp";
@@ -14543,7 +14543,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          if (identityName) identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -14611,7 +14611,7 @@ function CheckBackTab() {
         if (CompanionMessage !== response.CompanionMessage) appendEarnerMessage(CompanionMessages, "🌐", response.CompanionMessage);
         // if (CompanionMessage !== response.CompanionMessage) earnerinnerpanel.innerHTML = earnerinnerpanel.innerHTML + `<div id="CompanionMessage" class="CompanionMessage">` + response.CompanionMessage + `</div>`;
         if (CompanionMessage !== response.CompanionMessage) CompanionMessage = response.CompanionMessage;
-        if (!ServiceWorkerOnline) {
+        if (!ServiceWorkerOnline && disablesw) {
           disablesw.src = "PulseResume.webp";
         } else {
           disablesw.src = "PulseStop.webp";
@@ -14632,7 +14632,6 @@ function CheckBackTab() {
       injectPulseScreenFromMemory(true);
       // [Fix] Immediately refresh cache display when tab becomes visible again
       pbRenderCacheList2().catch(() => {});
-      updateOverlay();
       updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
       // pulseRehydrateTabs(WeLocalMemoryLayerMB);
       const interval3 = getCharacterInterval();
