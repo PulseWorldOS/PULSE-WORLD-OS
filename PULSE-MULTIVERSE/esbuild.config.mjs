@@ -29,11 +29,9 @@
 
 import * as esbuild from "esbuild";
 import { fileURLToPath } from "url";
-import { dirname, resolve } from "path";
-// 1. Add these imports near the top of esbuild.config.mjs:
+import { dirname, resolve, sep } from "path";
+import { copyFileSync, existsSync, readdirSync, createWriteStream, mkdirSync, rmSync } from "fs";
 import { execSync } from "child_process";
-import { createWriteStream, mkdirSync, rmSync } from "fs";
-// Replace `import archiver from "archiver";` with these two lines:
 
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -178,11 +176,6 @@ const externalUrlPlugin = {
   },
 };
 
-// ============================================================================
-// BUILD CONFIGURATION
-// ============================================================================
-import { copyFileSync, existsSync, readdirSync } from "fs";
-import { sep } from "path";
 
 // ============================================================================
 // PLUGIN: Linux Case-Insensitive Relative Resolver (Windows/macOS → Netlify Linux)
@@ -344,7 +337,6 @@ Promise.all([
     console.log("   PULSE-PORT/PulseOSTouch.js → port.booleanlogic.net (touch)");
     console.log("   PULSE-PORT/PulseOSSenses.js → port.orbitalmap.net (satellites)");
     console.log("   PULSE-PORT/PulseOSEvolution.js → port.pulseworld.net (evolution)");
-    console.log("⏱️ Total Build Time:", (endTime - startTime) + "ms\n");
     console.log("\n✅ PULSE-WORLD BUILD & EXTENSION ZIP COMPLETE");
     console.log("   Download URL → https://www.pulseworld.net/");
     console.log("⏱️ Total Build Time:", (endTime - startTime) + "ms\n");
