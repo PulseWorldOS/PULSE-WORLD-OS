@@ -1586,7 +1586,12 @@ export class PBHigherChatModel extends BaseChatModel {
           engine: res?.engine || "webllm",
           action: "final summary",
           summary: "Delivered final plain-text answer",
-          outputPreview: String(aiMsg.content || "").slice(0, 260),
+          outputPreview: (() => {
+            const raw = String(aiMsg.content || "").replace(/\s+/g, " ").trim();
+            if (raw.length <= 420) return raw;
+            const cut = raw.slice(0, 420).replace(/\s+\S*$/, "").replace(/[*_`(\[]+$/, "").trim();
+            return cut + "…";
+          })(),
           durationMs: stepMs,
           ok: true,
         });
@@ -4765,7 +4770,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             : (hostState.realmSummary || "")
         );
 
-        const needsTools = Boolean(promptStr) && /\b(search the web|look up|google|current tab|this page|selected text|highlighted|latest news|today's|weather|price of|belize|san pedro|ambergris|sargassum|power outage|power fluctuation|check (?:my )?emails?|important emails?|inbox|unread emails?|email subjects?|send (?:an )?email|email [^\s@]+@[^\s@]+|realm\s*links?|realm\s*intelligence|webnn|transformers)\b/i.test(
+        const needsTools = Boolean(promptStr) && /\b(search the web|look up|read (?:the )?(?:current tab|this page)|selected text|highlighted text|latest news|price of|belize|san pedro|ambergris|sargassum|power outage|power fluctuation|check (?:my )?emails?|important emails?|inbox|unread emails?|email subjects?|send (?:an )?email|email [^\s@]+@[^\s@]+|realm\s*links?|realm\s*intelligence)\b/i.test(
           promptStr
         );
         if (needsTools) {
