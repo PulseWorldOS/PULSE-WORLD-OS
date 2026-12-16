@@ -2,7 +2,7 @@
 const params2 = new URLSearchParams(location.search);
 const origin2 = params2.get("from");
 let authorityRealm = null;
-
+window.location.hash = PulseRealm.PulseIdentity.id;
 // async function latestSnapshot(realm, container, html) {
 //   const snapshotKey = `pulse_snapshot_${realm}`;
 //   chrome.storage.local.get(snapshotKey, (items) => {
