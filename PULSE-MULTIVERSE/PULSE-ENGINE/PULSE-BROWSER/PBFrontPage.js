@@ -9588,50 +9588,74 @@ function getLocalMemoryLayer() {
   };
 }
 
+let pwSleepReminderInFlight = false;
+const PW_SLEEP_SLOTS = new Set(["10:00 PM", "12:00 AM", "2:00 AM"]);
+
 async function CheckTime() {
-  const nowTime = new Date().toLocaleTimeString("en-US", {
+  if (EarnDetailsHidden || pwSleepReminderInFlight) return;
+
+  const now = new Date();
+  const nowTime = now.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true
   });
-  
-  let dayRan = new Date().toLocaleTimeString();
-  if (dayRan !== runOnceDay && runOnceTime) {
-    runOnceTime = false;
+  if (!PW_SLEEP_SLOTS.has(nowTime)) return;
+
+  // Calendar date key (YYYY-MM-DD) + slot so each time fires STRICTLY ONCE per day across tabs & reloads
+  const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const slotKey = `${dateKey}|${nowTime}`;
+  const storageKey = "pwSleepReminderFiredSlots";
+
+  let firedMap = {};
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) firedMap = JSON.parse(raw) || {};
+  } catch (_) {}
+  if (firedMap[slotKey]) return;
+
+  // Also check chrome.storage.local so multiple open tabs never duplicate the same daily reminder
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const store = await chrome.storage.local.get([storageKey]);
+      const sharedMap = (store && store[storageKey] && typeof store[storageKey] === "object") ? store[storageKey] : {};
+      if (sharedMap[slotKey]) {
+        firedMap[slotKey] = sharedMap[slotKey];
+        try { localStorage.setItem(storageKey, JSON.stringify(firedMap)); } catch (_) {}
+        return;
+      }
+      firedMap = { ...sharedMap, ...firedMap };
+    }
+  } catch (_) {}
+
+  // Lock immediately BEFORE awaiting AI so rapid timer ticks can never re-enter
+  pwSleepReminderInFlight = true;
+  runOnceDay = dateKey;
+  runOnceTime = true;
+  firedMap[slotKey] = Date.now();
+  // Keep only today's keys so storage stays tiny
+  for (const k of Object.keys(firedMap)) {
+    if (!k.startsWith(dateKey + "|")) delete firedMap[k];
   }
-  
-  if (((nowTime === "10:00 PM")) && !runOnceTime && !EarnDetailsHidden) {
-    runOnceDay = dayRan;
-    runOnceTime = true;
-    let order = "Please Help Remind Aldwyn to Take a Break every once in a while, its " + nowTime;
-    // appendCompanionMessage(CompanionDetailsMessage, "user", order);
+  try { localStorage.setItem(storageKey, JSON.stringify(firedMap)); } catch (_) {}
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      chrome.storage.local.set({ [storageKey]: firedMap });
+    }
+  } catch (_) {}
+
+  try {
+    if (!aiSession) return;
+    const order = "Please Help Remind Aldwyn to Take a Break and get some rest, its " + nowTime;
     const response = await aiSession.prompt(order);
     console.log("🧠 AI Overmind: ", response);
-    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
-  } else if (((nowTime === "12:00 AM")) && !runOnceTime && !EarnDetailsHidden) {
-    runOnceDay = dayRan;
-    runOnceTime = true;
-    let order = "Please Help Remind Aldwyn to Take a Break every once in a while, its " + nowTime;
-    // appendCompanionMessage(CompanionDetailsMessage, "user", order);
-    const response = await aiSession.prompt(order);
-    console.log("🧠 AI Overmind: ", response);
-    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
-  } else if (((nowTime === "2:00 AM")) && !runOnceTime && !EarnDetailsHidden) {
-    runOnceDay = dayRan;
-    runOnceTime = true;
-    let order = "Please Help Remind Aldwyn to Take a Break every once in a while, its " + nowTime;
-    // appendCompanionMessage(CompanionDetailsMessage, "user", order);
-    const response = await aiSession.prompt(order);
-    console.log("🧠 AI Overmind: ", response);
-    appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
-  // } else if ((nowTime === "10:00 AM") && !runOnceTime && !EarnDetailsHidden) {
-  //   runOnceDay = dayRan;
-  //   runOnceTime = true;
-  //   let order = "Please Help me Understand Why my System uses System Awake Power but, its " + nowTime + " and it still seems to Sleep every night. I use chrome.power.releaseKeepAwake and chrome.runtime.getPlatformInfo but still seems to sleep? Or is it also cause i push the sleep button at night.";
-  //   // appendCompanionMessage(CompanionDetailsMessage, "user", order);
-  //   const response = await aiSession.prompt(order);
-  //   console.log("🧠 AI Overmind: ", response);
-  //   appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
+    if (CompanionDetailsMessage && typeof appendCompanionMessage === "function") {
+      appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response, { persist: false });
+    }
+  } catch (err) {
+    console.warn("[CheckTime] Sleep reminder skipped:", err?.message || err);
+  } finally {
+    pwSleepReminderInFlight = false;
   }
 }
 

@@ -50,27 +50,60 @@ function zipExtensionFolder() {
   const outZip2Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-copy.zip");
   const outZip3Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-tier2.zip");
 
-  rmSync(outZipPath, { force: true });
+  if (!existsSync(sourceDir)) {
+    console.warn("⚠️ Extension source folder not found, skipping zip:", sourceDir);
+    return;
+  }
 
-  execSync(
-    `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZipPath}' -Force"`
-  );
+  let zippedFresh = false;
+  const tmpZipPath = resolve(__dirname, "PULSE-ENGINE/.pulse-browser.tmp.zip");
+  rmSync(tmpZipPath, { force: true });
 
-  rmSync(outZip2Path, { force: true });
+  if (process.platform === "win32") {
+    try {
+      execSync(
+        `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${tmpZipPath}' -Force"`,
+        { stdio: "pipe" }
+      );
+      zippedFresh = existsSync(tmpZipPath);
+    } catch (winErr) {
+      console.warn("⚠️ PowerShell Compress-Archive failed:", winErr.message);
+    }
+  } else {
+    // Linux / macOS / Netlify Ubuntu: try fast native `zip`, then python3 zipfile fallback
+    try {
+      execSync(`zip -rq "${tmpZipPath}" . -x "*.DS_Store" "_metadata/*"`, {
+        cwd: sourceDir,
+        stdio: "pipe",
+      });
+      zippedFresh = existsSync(tmpZipPath);
+    } catch (_) {
+      try {
+        execSync(
+          `python3 -c "import os, zipfile; src=os.path.abspath('${sourceDir.replace(/'/g, "\\'")}'); dst=os.path.abspath('${tmpZipPath.replace(/'/g, "\\'")}'); z=zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED);\nfor r,ds,fs in os.walk(src):\n ds[:]=[d for d in ds if d!='_metadata']\n for f in fs:\n  if f=='.DS_Store': continue\n  p=os.path.join(r,f); z.write(p, os.path.relpath(p,src))\nz.close()"`,
+          { stdio: "pipe" }
+        );
+        zippedFresh = existsSync(tmpZipPath);
+      } catch (pyErr) {
+        console.warn("⚠️ Native zip/python3 unavailable on build host — keeping existing pre-built extension zips:", pyErr.message);
+      }
+    }
+  }
 
-  execSync(
-    `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZip2Path}' -Force"`
-  );
+  if (zippedFresh) {
+    rmSync(outZipPath, { force: true });
+    copyFileSync(tmpZipPath, outZipPath);
+    rmSync(tmpZipPath, { force: true });
+  }
 
-  rmSync(outZip3Path, { force: true });
-
-  execSync(
-    `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZip3Path}' -Force"`
-  );
-
-  console.log(`📦 Extension Zipped: ${outZipPath}`);
-  console.log(`📦 Extension Zipped: ${outZip2Path}`);
-  console.log(`📦 Extension Zipped: ${outZip3Path}`);
+  if (existsSync(outZipPath)) {
+    // Build ONCE, copy twice (3x faster on Windows & Linux!)
+    copyFileSync(outZipPath, outZip2Path);
+    copyFileSync(outZipPath, outZip3Path);
+    console.log(`📦 Extension Zipped (${zippedFresh ? "fresh" : "cached"}): ${outZipPath}`);
+    console.log(`📦 Extension Copied: ${outZip2Path}`);
+    console.log(`📦 Extension Copied: ${outZip3Path}`);
+  }
 }
 
 
