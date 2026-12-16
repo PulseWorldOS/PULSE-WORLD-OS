@@ -1838,6 +1838,15 @@ async function injectHUD() {
     }, 2000);
     // }
   }
+
+  if (location.href.includes("compute.tech")) {
+    const startBtn = Array.from(document.querySelectorAll('button'))
+    .find(btn => btn.textContent.trim() === 'Start earning');
+
+    if (startBtn) {
+      startBtn.click();
+    }
+  }
   
   const vid = document.getElementById("video");
   setTimeout(() => {
