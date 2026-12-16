@@ -70,6 +70,39 @@ function filterCleanRealmSummary(summary = "") {
   return s;
 }
 
+
+function isChrome(origin) {
+  return origin.includes("chrome:");
+}
+
+// ---------------------------------------------------------------------------
+// DOMAIN CLASSIFIER
+// ---------------------------------------------------------------------------
+function IsPartner(origin) {
+  return origin.includes("fordfamilyretail")
+      || origin.includes("peacesmokeshop")
+      || origin.includes("crocsbar")
+      || origin.includes("peace-smokeshop")
+      || origin.includes("peacesmoke-shop")
+      || origin.includes("chromewebstore")
+      || origin.includes("fordfamilydistribution")
+      || origin.includes("peace-smoke-shop")
+      || origin.includes("fordfamilymanagement");
+}
+
+function isPulseWorld(origin) {
+  return origin.includes("pulseworld.net")
+      || origin.includes("orbitalmap.net")
+      || ((origin.includes("mcbbhkdjpaakjabngfjmaeihnoilognk") || origin.includes("opfhikeeenmhpcbcigjfnbfhedidmhgf") || origin.includes("kkidimiknkgfkjplagaohacidaagcbjg")) && (origin.includes("chromewebstore") || origin.includes("chrome")))
+      || origin.includes("booleanlogic.net")
+      || origin.includes("binaryos.net")
+      || origin.includes("serviceworker.net")
+      || origin.includes("gpuprocessing.net")
+      || origin.includes("pulseworld.me")
+      || origin.includes("pulseworld.money")
+      || origin.includes("pulseworld.biz");
+}
+
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
 const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
@@ -117,7 +150,10 @@ const PulseMellowEarner =
 // Run hidden Offscreen Mellowtel ONLY inside the single MV3 Offscreen Document
 // (never inside PBFrontPage's embedded PBHigherAI.html iframe, and never call start()
 // which belongs strictly to PBCompanion.js background SW initBackground()!).
-if (PulseMellowEarner) {
+
+console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
+console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
+if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"

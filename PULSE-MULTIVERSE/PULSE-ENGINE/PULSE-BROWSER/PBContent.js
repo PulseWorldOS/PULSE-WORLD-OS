@@ -70,6 +70,21 @@ function isChrome(origin) {
   return origin.includes("chrome:");
 }
 
+// ---------------------------------------------------------------------------
+// DOMAIN CLASSIFIER
+// ---------------------------------------------------------------------------
+function IsPartner(origin) {
+  return origin.includes("fordfamilyretail")
+      || origin.includes("peacesmokeshop")
+      || origin.includes("crocsbar")
+      || origin.includes("peace-smokeshop")
+      || origin.includes("peacesmoke-shop")
+      || origin.includes("chromewebstore")
+      || origin.includes("fordfamilydistribution")
+      || origin.includes("peace-smoke-shop")
+      || origin.includes("fordfamilymanagement");
+}
+
 function isPulseWorld(origin) {
   return origin.includes("pulseworld.net")
       || origin.includes("orbitalmap.net")
@@ -2593,21 +2608,6 @@ const PB_HOME = [
   "www.orbitalmap.net",
   "www.pulseworld.net"
 ];
-
-// ---------------------------------------------------------------------------
-// DOMAIN CLASSIFIER
-// ---------------------------------------------------------------------------
-function IsPartner(origin) {
-  return origin.includes("fordfamilyretail")
-      || origin.includes("peacesmokeshop")
-      || origin.includes("crocsbar")
-      || origin.includes("peace-smokeshop")
-      || origin.includes("peacesmoke-shop")
-      || origin.includes("chromewebstore")
-      || origin.includes("fordfamilydistribution")
-      || origin.includes("peace-smoke-shop")
-      || origin.includes("fordfamilymanagement");
-}
 
 // ---------------------------------------------------------------------------
 // HOME UNIVERSE (Your 9 domains)
