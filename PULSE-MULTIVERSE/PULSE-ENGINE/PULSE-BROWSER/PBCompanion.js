@@ -1605,7 +1605,7 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
     if (/^impulse:\/\//i.test(url)) {
       const route = url.replace(/^impulse:\/\//i, '');
       chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net${encodeURIComponent(route)}`
+        url: `https://pulseworld.net?impulse=${encodeURIComponent(route)}`
       });
       return;
     }
@@ -1617,7 +1617,7 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
       if (/^impulse:\/\//i.test(query.trim())) {
         const route = query.trim().replace(/^impulse:\/\//i, '');
         chrome.tabs.update(tabId, {
-          url: `https://pulseworld.net${encodeURIComponent(route)}`
+          url: `https://pulseworld.net?impulse=${encodeURIComponent(route)}`
         });
       }
     } catch (e) {
