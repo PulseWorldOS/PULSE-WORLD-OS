@@ -722,8 +722,6 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         entranceVideo.style.display = "none";
         stairsVideo.style.opacity = "0";
         stairsVideo.style.display = "none";
-        handrailVideo.style.opacity = "0";
-        handrailVideo.style.display = "none";
       }, 5200);
     }, 5200);
   };
@@ -770,6 +768,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
+      stairsVideo.style.opacity = "0";
       handrailVideo.style.pointerEvents = "auto";
       mediaWrapper5.style.opacity = "1";
       handrailVideo.style.opacity = "1";
@@ -777,6 +776,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
       handrailVideo.currentTime = 0;
       handrailVideo.play();
       setTimeout(() => {
+        handrailVideo.style.opacity = "0";
         entranceVideo.style.pointerEvents = "auto";
         mediaWrapper2.style.opacity = "1";
         entranceVideo.style.opacity = "1";
@@ -799,6 +799,8 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
           entranceVideo.style.display = "none";
           stairsVideo.style.opacity = "0";
           stairsVideo.style.display = "none";
+          handrailVideo.style.opacity = "0";
+          handrailVideo.style.display = "none";
         }, 5200);
       }, 5200);
     }, 5200);
@@ -812,6 +814,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
+        stairsVideo.style.opacity = "0";
         handrailVideo.style.pointerEvents = "auto";
         mediaWrapper5.style.opacity = "1";
         handrailVideo.style.opacity = "1";
@@ -819,6 +822,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
         handrailVideo.currentTime = 0;
         handrailVideo.play();
       setTimeout(() => {
+        handrailVideo.style.opacity = "0";
         entranceVideo.style.pointerEvents = "auto";
         mediaWrapper2.style.opacity = "1";
         entranceVideo.style.opacity = "1";
