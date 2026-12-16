@@ -3,7 +3,7 @@ let PulseIdentityRealm = globalThis.PulseIdentityRealm ?? (globalThis.PulseIdent
 let PulseBankingRealm = globalThis.PulseBankingRealm ?? (globalThis.PulseBankingRealm = {});
 let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusinessRealm = {});
 let PulseNeurolovRealm = globalThis.PulseNeurolovRealm ?? (globalThis.PulseNeurolovRealm = {});
-const disablesw = document.getElementById("disable-sw");
+let disablesw = document.getElementById("disable-sw");
 let ActiveWebSocketsAIResponse = null;
 let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
