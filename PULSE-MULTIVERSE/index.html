@@ -10789,6 +10789,7 @@ async function CheckEarnDetailsState() {
 
 (async function PulseLife() {
   console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
+  savePulseIdentityToHistory();
   // await start24HourSoakTest();
   setTimeout(() => {
     requestAnimationFrame(() => {
@@ -12263,6 +12264,24 @@ async function disableHigherAI() {
   const area = document.getElementById("consoleOvermindCognition");
   if (area) appendHigherMessage(area, "🌐 Overmind", "AI disabled. Model unloaded to free memory.", { persist: false });
 }
+
+function savePulseIdentityToHistory() {
+  const pulseId = window.PulseRealm?.PulseIdentity?.id;
+  if (!pulseId) return; // Exit if ID isn't ready yet
+
+  // Parse the current URL safely
+  const url = new URL(window.location.href);
+
+  // Avoid duplicate history entries if the exact ID is already in the URL
+  if (url.searchParams.get('pulseId') === String(pulseId)) return;
+
+  // Add or update the query parameter
+  url.searchParams.set('pulseId', pulseId);
+
+  // Push the new URL into browser history without reloading the page
+  window.history.pushState({ pulseId }, '', url.toString());
+}
+
 
 if (CompanionConsoleSend) {
   CompanionConsoleSend.onclick = async () => {
