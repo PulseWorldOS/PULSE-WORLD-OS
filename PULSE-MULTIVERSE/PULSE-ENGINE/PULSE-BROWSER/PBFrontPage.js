@@ -9390,7 +9390,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
         }
 
         // 2. Skip internal/extension/hollow pages — do NOT assign a bubble
-        if (!isHollowPage || tab.url.startsWith("chrome-extension://") || tab.url.startsWith("chrome://")) {
+        if (!isHollowPage && (tab.url.startsWith("chrome-extension://") || tab.url.startsWith("chrome://"))) {
           const tempKey = `${identity}_${tab.id}`;
           rebuilt[tempKey] = {
             id: tab.id,
