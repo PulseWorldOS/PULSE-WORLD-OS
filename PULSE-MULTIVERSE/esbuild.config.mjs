@@ -333,9 +333,9 @@ Promise.all([
   esbuild.build(senseConfig).then(() => console.log("🧬 Senses Build Complete")),
   esbuild.build(evoConfig).then(() => console.log("🧬 Evolution Build Complete")),
 ])
-  .then(async () => {
+  .then(() => {
      // Runs AFTER PulseOSWorld.js has been copied into PULSE-ENGINE/PULSE-BROWSER/
-    await zipExtensionFolder();
+    zipExtensionFolder();
     const endTime = Date.now();
     console.log("\n✅ PULSE-WORLD BUILD COMPLETE");
     console.log("   PULSE-PORT/PulseOSSpeed.js    → port.serviceworker.net (speed)");
