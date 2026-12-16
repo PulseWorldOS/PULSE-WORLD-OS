@@ -3978,7 +3978,7 @@ async function runDemoExampleSelection(demoId) {
       ]);
       const zones = Array.isArray(powerRes?.zones) ? powerRes.zones : [];
       const preview = zones.length
-        ? zones.slice(0, 3).map((z) => `- **${z.zone_key}**: status \`${z.status}\`, jitter \`${z.jitter_pct ?? 0}%\``).join("\n")
+        ? zones.slice(0, 3).map((z) => `- **${z.scope_name || z.scope_id || z.zone_key || "San Pedro"}**: status \`${z.status}\`, jitter \`${z.jitter_ms ?? 0}ms\`, deviation \`${z.deviation_pct != null ? (Number(z.deviation_pct) * 100).toFixed(1) + "%" : "0%"}\``).join("\n")
         : "- Live Belize Supabase power & environment feeds connected.";
       const sampleEmailCmd = "send email to you@example.com subject: Belize Live Process Report body: San Pedro power zones checked and live.";
       if (input) { input.value = sampleEmailCmd; input.focus(); }

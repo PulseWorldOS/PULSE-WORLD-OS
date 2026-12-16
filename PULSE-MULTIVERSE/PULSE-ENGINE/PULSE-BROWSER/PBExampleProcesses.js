@@ -80,7 +80,7 @@
         `Live Belize Feeds Active: ${envKeys}`,
         `San Pedro Power Zones Monitored: ${zoneCount}`,
         powerRes?.zones?.[0]
-          ? `Latest Zone Snapshot (${powerRes.zones[0].zone_key}): status=${powerRes.zones[0].status}, jitter=${powerRes.zones[0].jitter_pct ?? "0"}%`
+          ? `Latest Zone Snapshot (${powerRes.zones[0].scope_name || powerRes.zones[0].scope_id || "San Pedro"}): status=${powerRes.zones[0].status}, jitter=${powerRes.zones[0].jitter_ms ?? 0}ms, deviation=${powerRes.zones[0].deviation_pct != null ? (Number(powerRes.zones[0].deviation_pct) * 100).toFixed(1) + "%" : "0%"}`
           : "Power telemetry connected via Supabase pulse_belize_power_zones.",
       ].join("\n");
     }
