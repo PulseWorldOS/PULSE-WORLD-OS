@@ -1569,7 +1569,7 @@ function pbDomainClass(url) {
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
   const tab = await chrome.tabs.get(activeInfo.tabId);
-  let url = activeInfo.url || tab.url;
+  let url = tab.url;
   if (url.includes("http")) {
     chrome.sidePanel.setOptions({
       tabId: activeInfo.tabId,
@@ -5777,7 +5777,7 @@ async function pbHandleRequest(details) {
 // ============================================================================
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== "complete" || !tab.url) return;
-  let url = changeInfo.url || tab.url || '';
+  let url = tab.url;
   if (url.includes("http")) {
     chrome.sidePanel.setOptions({
       tabId,
