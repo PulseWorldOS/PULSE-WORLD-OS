@@ -72,6 +72,39 @@ function filterCleanRealmSummary(summary = "") {
   return s;
 }
 
+
+function isChrome(origin) {
+  return origin.includes("chrome:");
+}
+
+// ---------------------------------------------------------------------------
+// DOMAIN CLASSIFIER
+// ---------------------------------------------------------------------------
+function IsPartner(origin) {
+  return origin.includes("fordfamilyretail")
+      || origin.includes("peacesmokeshop")
+      || origin.includes("crocsbar")
+      || origin.includes("peace-smokeshop")
+      || origin.includes("peacesmoke-shop")
+      || origin.includes("chromewebstore")
+      || origin.includes("fordfamilydistribution")
+      || origin.includes("peace-smoke-shop")
+      || origin.includes("fordfamilymanagement");
+}
+
+function isPulseWorld(origin) {
+  return origin.includes("pulseworld.net")
+      || origin.includes("orbitalmap.net")
+      || ((origin.includes("mcbbhkdjpaakjabngfjmaeihnoilognk") || origin.includes("opfhikeeenmhpcbcigjfnbfhedidmhgf") || origin.includes("kkidimiknkgfkjplagaohacidaagcbjg")) && (origin.includes("chromewebstore") || origin.includes("chrome")))
+      || origin.includes("booleanlogic.net")
+      || origin.includes("binaryos.net")
+      || origin.includes("serviceworker.net")
+      || origin.includes("gpuprocessing.net")
+      || origin.includes("pulseworld.me")
+      || origin.includes("pulseworld.money")
+      || origin.includes("pulseworld.biz");
+}
+
 const WORKER_RPC_TIMEOUT_MS = 120000;
 const STATUS_RPC_TIMEOUT_MS = 3000;
 const SWARM_TASKS_STORAGE_KEY = "pulseSwarmTasks_v1";
@@ -119,6 +152,7 @@ const PulseMellowEarner =
 // Run hidden Offscreen Mellowtel ONLY inside the single MV3 Offscreen Document
 // (never inside PBFrontPage's embedded PBHigherAI.html iframe, and never call start()
 // which belongs strictly to PBCompanion.js background SW initBackground()!).
+
 console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
 console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
 if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
@@ -4790,8 +4824,41 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           return;
         }
 
-        // Inject compact free realmSummary + top Google-ranked realmIntelligence links into WebLLM context when relevant ($0 cost!)
+        // Inject compact free realmSummary + top Google-ranked realmIntelligence links + $0 Free-First live web search
+        // whenever the user asks a "current / who is / latest / today / 2025 / 2026 / president / news" question!
         let enrichedSharedContext = typeof msg.sharedContext === "string" ? msg.sharedContext : "";
+        const needsFreeLiveWeb =
+          Boolean(promptStr) &&
+          /\b(current|currently|right now|today|today's|as of now|who is|who's|who are|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|score|stock|weather|news|what happened|when is|where is|hours for)\b/i.test(
+            promptStr
+          );
+        if (needsFreeLiveWeb) {
+          try {
+            const wsRes = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-WEBSEARCH", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                query: promptStr.slice(0, 260),
+                mode: "free",
+                maxResults: 3,
+                realmLinks: liveRealmLinks.slice(0, 12),
+                realmSummary: liveRealmSummary.slice(0, 600),
+              }),
+            }).then((r) => r.json());
+            if (wsRes?.ok && Array.isArray(wsRes.results) && wsRes.results.length > 0) {
+              const liveFacts = wsRes.results
+                .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`)
+                .join("\n")
+                .slice(0, 1400);
+              const liveBlock =
+                `[LIVE VERIFIED WEB SEARCH RESULTS (${wsRes.provider || "free-web"} — $0 cost, MUST USE AS GROUND TRUTH OVER OLDER TRAINING DATA)]\n` +
+                liveFacts;
+              enrichedSharedContext = enrichedSharedContext
+                ? `${liveBlock}\n\n${enrichedSharedContext}`
+                : liveBlock;
+            }
+          } catch (_) {}
+        }
         if (promptStr && (liveRealmLinks.length > 0 || liveRealmSummary)) {
           const realmParts = [];
           if (liveRealmSummary) {

@@ -6015,9 +6015,9 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     } catch (_) {}
   }
 
-  // 4) Zero-cost free-first web lookup if user asks to search/look up something factual (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
+  // 4) Zero-cost free-first web lookup whenever user asks about current/live facts (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
   queuedNanoTavilyOffer = null;
-  if (/\b(search|look up|what is|who is|tell me about|find info|latest news|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
+  if (/\b(search|look up|what is|who is|who's|who are|current|currently|right now|today|today's|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|news|price|weather|score|stock|tell me about|find info|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
     try {
       const ws = await PulseRealm.SearchWeb(cleanOrder, {
         mode: "free",
@@ -6027,8 +6027,8 @@ async function buildNanoPromptWithSharedContext(userOrder) {
       });
       if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
         contextBlocks.push(
-          `[FREE-FIRST WEB CONTEXT (${ws.provider || "free web"} — $0 cost)]\n` +
-          ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1100)
+          `[LIVE VERIFIED FREE-FIRST WEB CONTEXT (${ws.provider || "free web"} — $0 cost, MUST USE AS GROUND TRUTH OVER OLDER TRAINING DATA)]\n` +
+          ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1300)
         );
         if (!ws.tavilyUsed) {
           queuedNanoTavilyOffer = { query: cleanOrder, provider: ws.provider || "realmIntelligence + free web" };
