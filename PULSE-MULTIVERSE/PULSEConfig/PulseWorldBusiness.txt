@@ -947,6 +947,14 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
+    setTimeout(() => {
+      handrailVideo2.style.pointerEvents = "auto";
+      mediaWrapper6.style.opacity = "1";
+      handrailVideo2.style.opacity = "1";
+      handrailVideo2.style.display = "block";
+      handrailVideo2.currentTime = 0;
+      handrailVideo2.play();
+    }, 4900);
   };
 
   stairsBtn2.onclick = () => {
@@ -956,6 +964,14 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.style.display = "block";
     stairsVideo.currentTime = 0;
     stairsVideo.play();
+    setTimeout(() => {
+      handrailVideo2.style.pointerEvents = "auto";
+      mediaWrapper6.style.opacity = "1";
+      handrailVideo2.style.opacity = "1";
+      handrailVideo2.style.display = "block";
+      handrailVideo2.currentTime = 0;
+      handrailVideo2.play();
+    }, 4900);
   };
 
   realmBtn.onclick = () => {
