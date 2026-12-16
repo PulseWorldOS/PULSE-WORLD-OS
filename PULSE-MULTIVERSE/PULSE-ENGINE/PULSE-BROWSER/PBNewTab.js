@@ -14166,7 +14166,7 @@ function CheckBackTab() {
       await CheckTime();
     }, interval);
 
-    setTimeout(pulseRehydrateTabs, 1000);
+    setTimeout(pulseRehydrateTabs, 500);
   }
 
   function stopPulseLoop() {
