@@ -654,6 +654,40 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     };
   }
 
+  if (handrailVideo) {
+    handrailVideo.onclick = async () => {
+     
+      try {
+        // Stop playback immediately
+        handrailVideo.pause();
+        handrailVideo.currentTime = 0;
+      } catch (err) {
+        console.warn("handrailVideo pause error:", err);
+      }
+
+      // Hide the video membrane
+      handrailVideo.style.opacity = "0";
+      handrailVideo.style.display = "none";
+    };
+  }
+
+  if (handrailVideo2) {
+    handrailVideo2.onclick = async () => {
+     
+      try {
+        // Stop playback immediately
+        handrailVideo2.pause();
+        handrailVideo2.currentTime = 0;
+      } catch (err) {
+        console.warn("handrailVideo2 pause error:", err);
+      }
+
+      // Hide the video membrane
+      handrailVideo2.style.opacity = "0";
+      handrailVideo2.style.display = "none";
+    };
+  }
+
   if (entranceVideo) {
     entranceVideo.onclick = async () => {
      
