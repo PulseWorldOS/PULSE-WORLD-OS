@@ -67,7 +67,7 @@ let pulseEngineLink = "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK";
 let WasmSuccess = false;
 let timeProof = null;
 let authoritylink = chrome.runtime.getURL("PulseWorldAuthority.html");
-let authoritytestlink = chrome.runtime.getURL("PBHollowPage.html");
+let authoritytestlink = chrome.runtime.getURL("PBNewTab.html");
 let searchEngineActiveLink = null;
 let bootVideoRun1 = false;
 let CompanionMessage = null;
@@ -9368,7 +9368,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
       try {
         const urlObj = new URL(tab.url);
         const identity = normalizeIdentity(urlObj);
-        const isHollowPage = tab.url.endsWith("PBHollowPage.html");
+        const isHollowPage = tab.url.endsWith("PBNewTab.html");
 
         // 1. Handle New Tab Console (Singular)
         if (identity === "newtab" && !isHollowPage) {
@@ -9383,7 +9383,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
             };
           } else {
             // Redirect any duplicate New Tab to the light hollow page
-            const hollowUrl = chrome.runtime.getURL("PBHollowPage.html");
+            const hollowUrl = chrome.runtime.getURL("PBNewTab.html");
             chrome.tabs.update(tab.id, { url: hollowUrl });
 
             skipcount += 1;
