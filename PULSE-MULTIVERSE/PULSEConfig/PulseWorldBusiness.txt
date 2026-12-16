@@ -598,6 +598,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const mediaWrapper2 = document.getElementById("media-wrapper2");
   const mediaWrapper3 = document.getElementById("media-wrapper3");
   const mediaWrapper4 = document.getElementById("media-wrapper4");
+  const mediaWrapper5 = document.getElementById("media-wrapper4");
   const stairsVideo = document.getElementById("stairsVideo");
   const handrailVideo = document.getElementById("handrailVideo");
   const realmVideo = document.getElementById("realmVideo");
