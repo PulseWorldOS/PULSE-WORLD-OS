@@ -12,6 +12,7 @@
 <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PEX/BUILD/PulseWorldOSMarketplace-White.png.pex" type="image/png"/>
 <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" type="video/mp4">
 <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail" type="video/mp4">
+<link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail2" type="video/mp4">
 <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" type="video/mp4">
 <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldRealm" type="video/mp4">
 <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseWorldRealmChange" type="video/mp4">
@@ -116,6 +117,15 @@
   }
 
   .media-wrapper5 {
+    position: relative;
+    overflow: hidden;
+    justify-self: center;
+    border-radius: 12px;
+    background: #000;
+    opacity: 0;
+  }
+
+  .media-wrapper6 {
     position: relative;
     overflow: hidden;
     justify-self: center;
@@ -472,6 +482,20 @@
     animation: panelFade 5s ease-in-out;
   }
 
+  #handrailVideo2 {
+    position: fixed;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    object-fit: cover;
+    z-index: 99999999;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 1.2s ease-out;
+    filter: brightness(1.25) contrast(1.15) saturate(1.25) drop-shadow(0 0 25px #0ff);
+    animation: panelFade 5s ease-in-out;
+  }
+
   #stairsVideo {
     position: fixed;
     inset: 0;
@@ -540,8 +564,11 @@
   <div id="media-wrapper" class="media-wrapper">
     <video id="stairsVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldStairs" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldStairs"></video>
   </div>
-   <div id="media-wrapper5" class="media-wrapper5">
+  <div id="media-wrapper5" class="media-wrapper5">
     <video id="handrailVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldBusinessHandRail"></video>
+  </div>
+  <div id="media-wrapper6" class="media-wrapper6">
+    <video id="handrail2Video" src="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail2" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldBusinessHandRail2"></video>
   </div>
   <div id="media-wrapper2" class="media-wrapper2">
     <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldEntrance"></video>
@@ -599,8 +626,10 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
   const mediaWrapper3 = document.getElementById("media-wrapper3");
   const mediaWrapper4 = document.getElementById("media-wrapper4");
   const mediaWrapper5 = document.getElementById("media-wrapper5");
+  const mediaWrapper6 = document.getElementById("media-wrapper6");
   const stairsVideo = document.getElementById("stairsVideo");
   const handrailVideo = document.getElementById("handrailVideo");
+  const handrailVideo2 = document.getElementById("handrailVideo2");
   const realmVideo = document.getElementById("realmVideo");
   const realmVideo2 = document.getElementById("realmVideo2");
   const stairsBtn2 = document.getElementById("stairsBtn2");
@@ -711,10 +740,8 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
           entranceVideo.currentTime = 0;
           stairsVideo.pause();
           stairsVideo.currentTime = 0;
-          handrailVideo.pause();
-          handrailVideo.currentTime = 0;
         } catch (err) {
-          console.warn("entranceVideo/stairsVideo/handrailVideo pause error:", err);
+          console.warn("entranceVideo/stairsVideo pause error:", err);
         }
 
         // Hide the video membrane
@@ -812,12 +839,12 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.currentTime = 0;
     stairsVideo.play();
     setTimeout(() => {
-        handrailVideo.style.pointerEvents = "auto";
+        handrailVideo2.style.pointerEvents = "auto";
         mediaWrapper5.style.opacity = "1";
-        handrailVideo.style.opacity = "1";
-        handrailVideo.style.display = "block";
-        handrailVideo.currentTime = 0;
-        handrailVideo.play();
+        handrailVideo2.style.opacity = "1";
+        handrailVideo2.style.display = "block";
+        handrailVideo2.currentTime = 0;
+        handrailVideo2.play();
       setTimeout(() => {
         entranceVideo.style.pointerEvents = "auto";
         mediaWrapper2.style.opacity = "1";
@@ -832,10 +859,10 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
             entranceVideo.currentTime = 0;
             stairsVideo.pause();
             stairsVideo.currentTime = 0;
-            handrailVideo.pause();
-            handrailVideo.currentTime = 0;
+            handrailVideo2.pause();
+            handrailVideo2.currentTime = 0;
           } catch (err) {
-            console.warn("entranceVideo/stairsVideo/handrailVideo pause error:", err);
+            console.warn("entranceVideo/stairsVideo/handrailVideo2 pause error:", err);
           }
 
           // Hide the video membrane
@@ -843,8 +870,8 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
           // entranceVideo.style.display = "none";
           stairsVideo.style.opacity = "0";
           stairsVideo.style.display = "none";
-          handrailVideo.style.opacity = "0";
-          handrailVideo.style.display = "none";
+          handrailVideo2.style.opacity = "0";
+          handrailVideo2.style.display = "none";
         }, 4900);
       }, 4900);
     }, 4900);
