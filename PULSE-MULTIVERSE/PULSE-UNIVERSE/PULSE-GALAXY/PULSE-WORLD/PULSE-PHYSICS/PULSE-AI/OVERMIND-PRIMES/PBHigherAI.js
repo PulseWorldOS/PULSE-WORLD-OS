@@ -117,7 +117,7 @@ const PulseMellowEarner =
 // Run hidden Offscreen Mellowtel ONLY inside the single MV3 Offscreen Document
 // (never inside PBFrontPage's embedded PBHigherAI.html iframe, and never call start()
 // which belongs strictly to PBCompanion.js background SW initBackground()!).
-if (!IS_EMBEDDED_IFRAME && PulseMellowEarner) {
+if (PulseMellowEarner) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
