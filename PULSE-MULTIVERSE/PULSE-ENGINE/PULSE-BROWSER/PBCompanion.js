@@ -1569,7 +1569,7 @@ function pbDomainClass(url) {
 
 chrome.tabs.onActivated.addListener(async (activeInfo) => {
   const tab = await chrome.tabs.get(activeInfo.tabId);
-  let url = tab.url;
+  let url = activeInfo.url || tab.url;
   if (url.includes("http")) {
     chrome.sidePanel.setOptions({
       tabId: activeInfo.tabId,
@@ -1600,6 +1600,29 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
     PulseRealmState.lastTitle = title;
     PulseRealmState.navHistory.push(url);
     PB_LOG2.event("PBNAV_EVENT", url);
+    
+    // Case A: Chrome treats impulse://PulseWorldBank as a direct unknown-scheme navigation
+    if (/^impulse:\/\//i.test(url)) {
+      const route = url.replace(/^impulse:\/\//i, '');
+      chrome.tabs.update(tabId, {
+        url: `https://pulseworld.net${encodeURIComponent(route)}`
+      });
+      return;
+    }
+
+    // Case B: Chrome turns "impulse://PulseWorldBank" into a Google Search query (?q=impulse%3A%2F%2F...)
+    try {
+      const parsed = new URL(url);
+      const query = parsed.searchParams.get('q') || '';
+      if (/^impulse:\/\//i.test(query.trim())) {
+        const route = query.trim().replace(/^impulse:\/\//i, '');
+        chrome.tabs.update(tabId, {
+          url: `https://pulseworld.net${encodeURIComponent(route)}`
+        });
+      }
+    } catch (e) {
+      // Ignore non-standard URLs
+    }
   }
 
   // Temporal navigation warm
@@ -1612,29 +1635,6 @@ chrome.tabs.onActivated.addListener(async (activeInfo) => {
   // Universal boost warm-path
   if (typeof PBUniversalBoost2?.warmTab === "function") {
     PBUniversalBoost2.warmTab(tab);
-  }
-  
-  // Case A: Chrome treats impulse://PulseWorldBank as a direct unknown-scheme navigation
-  if (/^impulse:\/\//i.test(url)) {
-    const route = url.replace(/^impulse:\/\//i, '');
-    chrome.tabs.update(tabId, {
-      url: `https://pulseworld.net${encodeURIComponent(route)}`
-    });
-    return;
-  }
-
-  // Case B: Chrome turns "impulse://PulseWorldBank" into a Google Search query (?q=impulse%3A%2F%2F...)
-  try {
-    const parsed = new URL(url);
-    const query = parsed.searchParams.get('q') || '';
-    if (/^impulse:\/\//i.test(query.trim())) {
-      const route = query.trim().replace(/^impulse:\/\//i, '');
-      chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net${encodeURIComponent(route)}`
-      });
-    }
-  } catch (e) {
-    // Ignore non-standard URLs
   }
 });
 
@@ -5777,7 +5777,7 @@ async function pbHandleRequest(details) {
 // ============================================================================
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== "complete" || !tab.url) return;
-  let url = tab.url;
+  let url = changeInfo.url || tab.url;
   if (url.includes("http")) {
     chrome.sidePanel.setOptions({
       tabId,
@@ -5811,6 +5811,28 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     PulseRealmState.lastTitle = title;
     PulseRealmState.navHistory.push(url);
     PB_LOG2.event("PBNAV_EVENT", url);
+    // Case A: Chrome treats impulse://PulseWorldBank as a direct unknown-scheme navigation
+    if (/^impulse:\/\//i.test(url)) {
+      const route = url.replace(/^impulse:\/\//i, '');
+      chrome.tabs.update(tabId, {
+        url: `https://pulseworld.net${encodeURIComponent(route)}`
+      });
+      return;
+    }
+
+    // Case B: Chrome turns "impulse://PulseWorldBank" into a Google Search query (?q=impulse%3A%2F%2F...)
+    try {
+      const parsed = new URL(url);
+      const query = parsed.searchParams.get('q') || '';
+      if (/^impulse:\/\//i.test(query.trim())) {
+        const route = query.trim().replace(/^impulse:\/\//i, '');
+        chrome.tabs.update(tabId, {
+          url: `https://pulseworld.net${encodeURIComponent(route)}`
+        });
+      }
+    } catch (e) {
+      // Ignore non-standard URLs
+    }
   }
 
   // Temporal navigation warm
@@ -5830,29 +5852,6 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
     if (url) pbAccelerate(url);
     PulseRealmState.warmPathsTriggered += 1;
     PulseRealmState.lastWarmOrigin = origin;
-  }
-
-  // Case A: Chrome treats impulse://PulseWorldBank as a direct unknown-scheme navigation
-  if (/^impulse:\/\//i.test(url)) {
-    const route = url.replace(/^impulse:\/\//i, '');
-    chrome.tabs.update(tabId, {
-      url: `https://pulseworld.net${encodeURIComponent(route)}`
-    });
-    return;
-  }
-
-  // Case B: Chrome turns "impulse://PulseWorldBank" into a Google Search query (?q=impulse%3A%2F%2F...)
-  try {
-    const parsed = new URL(url);
-    const query = parsed.searchParams.get('q') || '';
-    if (/^impulse:\/\//i.test(query.trim())) {
-      const route = query.trim().replace(/^impulse:\/\//i, '');
-      chrome.tabs.update(tabId, {
-        url: `https://pulseworld.net${encodeURIComponent(route)}`
-      });
-    }
-  } catch (e) {
-    // Ignore non-standard URLs
   }
 });
 
