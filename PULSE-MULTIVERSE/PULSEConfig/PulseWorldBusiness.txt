@@ -815,6 +815,8 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
             entranceVideo.currentTime = 0;
             stairsVideo.pause();
             stairsVideo.currentTime = 0;
+            handrailVideo.pause();
+            handrailVideo.currentTime = 0;
           } catch (err) {
             console.warn("entranceVideo/stairsVideo pause error:", err);
           }
@@ -840,7 +842,7 @@ log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pu
     stairsVideo.play();
     setTimeout(() => {
         handrailVideo2.style.pointerEvents = "auto";
-        mediaWrapper5.style.opacity = "1";
+        mediaWrapper6.style.opacity = "1";
         handrailVideo2.style.opacity = "1";
         handrailVideo2.style.display = "block";
         handrailVideo2.currentTime = 0;
