@@ -3917,9 +3917,18 @@ let presentFallbackOrderText = "";
 
 function getDeepAgentToolbarHTML() {
   return `
-    <div id="higherSwarmToolbar" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
+    <div id="higherSwarmToolbar" style="position:relative;display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,255,200,0.18);">
       <span style="font-size:${BubbleSize};color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
-      <button id="higherSwarmDemoBtn" type="button" title="Run a live Multi-AI Concert (Security Nano + Active Overmind + Analyst Nano, or Phi-3.5 + Nano Math if an image is attached)" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo</button>
+      <div style="position:relative;display:inline-block;">
+        <button id="higherSwarmDemoBtn" type="button" title="Pick a live EXAMPLE PROCESS demo to run and mimic" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo ▾</button>
+        <div id="higherSwarmDemoMenu" style="display:none;position:absolute;left:0;top:100%;margin-top:4px;min-width:265px;background:#081224;border:1px solid #00ffc8;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.75);z-index:9999;padding:4px;">
+          <button type="button" data-demo-id="concert" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">🐝 Multi-AI Concert Demo (/notes.md)</button>
+          <button type="button" data-demo-id="sms" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">📱 Example 1: Send SMS (PulseRealm.SendSMS)</button>
+          <button type="button" data-demo-id="email_process" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">📧 Example 2: Email Live Belize Process Result</button>
+          <button type="button" data-demo-id="signal_router" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">📡 Example 3: Signal Router &lt;-&gt; Bunker Link</button>
+          <button type="button" data-demo-id="swarm_email" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">⚡ Example 4: 3-Step Multi-Cache Swarm -&gt; Email</button>
+        </div>
+      </div>
       <button id="higherSwarmRosterBtn" type="button" title="View all connected Nano agents (including Security WebSocket Scanner) + active Higher AI models you can assign tasks to" style="cursor:pointer;background:rgba(93,255,158,0.14);border:1px solid #5dff9e;color:#d6ffe7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">🤖 Active AIs</button>
       <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /swarm_report.md or /receipt_analysis.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📄 Files</button>
       <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📊 AI Report</button>
@@ -3928,22 +3937,148 @@ function getDeepAgentToolbarHTML() {
   `;
 }
 
+async function runDemoExampleSelection(demoId) {
+  const area = document.getElementById("consoleOvermindCognition");
+  const input = document.getElementById("CompanionConsoleInput");
+  const postNote = (title, body) => {
+    if (area && typeof appendHigherMessage === "function") {
+      appendHigherMessage(area, title, body, { persist: false, skipGravity: true });
+    }
+  };
+
+  if (demoId === "concert") {
+    await window.SwarmMeNow();
+    return;
+  }
+
+  if (demoId === "sms") {
+    const sampleCmd = "send sms to +15551234567 saying San Pedro Belize power monitor is online!";
+    if (input) { input.value = sampleCmd; input.focus(); }
+    postNote(
+      "📱 EXAMPLE PROCESS 1 — Send SMS",
+      [
+        "**Chat command prefilled below** (edit phone number & hit Send):",
+        `\`${sampleCmd}\``,
+        "",
+        "**Code skeleton** (`PBExampleProcesses.js` — search `EXAMPLE PROCESS 1`):",
+        "```js",
+        'await window.PulseExampleProcesses.exampleSendSMS({ to: "+15551234567", message: "San Pedro power monitor online!" });',
+        "```"
+      ].join("\n")
+    );
+    return;
+  }
+
+  if (demoId === "email_process") {
+    postNote("📧 EXAMPLE PROCESS 2 — Running Live Belize Process…", "Fetching live Belize environment & San Pedro power telemetry to format an email-ready process report…");
+    try {
+      const [belizeRes, powerRes] = await Promise.all([
+        window.PulseRealm?.GetBelizeFindings ? window.PulseRealm.GetBelizeFindings().catch(() => null) : null,
+        window.PulseRealm?.GetBelizePower ? window.PulseRealm.GetBelizePower().catch(() => null) : null,
+      ]);
+      const zones = Array.isArray(powerRes?.zones) ? powerRes.zones : [];
+      const preview = zones.length
+        ? zones.slice(0, 3).map((z) => `- **${z.zone_key}**: status \`${z.status}\`, jitter \`${z.jitter_pct ?? 0}%\``).join("\n")
+        : "- Live Belize Supabase power & environment feeds connected.";
+      const sampleEmailCmd = "send email to you@example.com subject: Belize Live Process Report body: San Pedro power zones checked and live.";
+      if (input) { input.value = sampleEmailCmd; input.focus(); }
+      postNote(
+        "📧 EXAMPLE PROCESS 2 — Email Live Process Result",
+        [
+          "**Live Process Output Ready to Email:**",
+          preview,
+          "",
+          "**Code skeleton** (`PBExampleProcesses.js` — search `EXAMPLE PROCESS 2`):",
+          "```js",
+          'await window.PulseExampleProcesses.exampleEmailProcessResult({ to: "you@example.com, partner@example.com", topic: "San Pedro Live Report" });',
+          "```"
+        ].join("\n")
+      );
+    } catch (e) {
+      postNote("📧 EXAMPLE PROCESS 2", `⚠️ Error running preview: ${e?.message || e}`);
+    }
+    return;
+  }
+
+  if (demoId === "signal_router") {
+    const uid = (typeof MyPulseIdentity === "object" && (MyPulseIdentity?.userID || MyPulseIdentity?.id)) || "world-your-id-here";
+    postNote(
+      "📡 EXAMPLE PROCESS 3 — Signal Router <-> Desktop Bunker Link",
+      [
+        `Detected local PulseWorld Identity ID: \`${uid}\` (always link mobile & desktop via your synced PulseWorld ID/handle, never Stripe ID).`,
+        "",
+        "**How the real 2-way SQL relay works:**",
+        "1. Mobile/Web calls `PULSE-SERVER-SQL` (`action: \"queueHigherCommand\"`) -> writes to `PulseIdentity.HigherMessage`.",
+        "2. Desktop Bunker polls & executes it -> writes the live AI answer to `PulseIdentity.HigherResponse`.",
+        "3. Mobile/Web polls `pollHigherResponse` until `status === \"done\"`.",
+        "",
+        "**Code skeleton** (`PBExampleProcesses.js` — search `EXAMPLE PROCESS 3`):",
+        "```js",
+        `await window.PulseExampleProcesses.exampleSignalRouterToBunker({ userID: "${uid}", commandText: "Check San Pedro power status", pollForReply: true });`,
+        "```"
+      ].join("\n")
+    );
+    return;
+  }
+
+  if (demoId === "swarm_email") {
+    showHigherThinking("⚡ Running EXAMPLE PROCESS 4 (Multi-Cache 3-Step Swarm)…");
+    try {
+      const res = await window.PulseExampleProcesses.exampleMultiCacheSwarmToEmail({
+        topic: "San Pedro Belize power & environment summary",
+        recipients: "",
+      });
+      hideHigherThinking();
+      postNote(
+        "⚡ EXAMPLE PROCESS 4 — Multi-Cache 3-Step Swarm Complete",
+        [
+          `**Cached Instant-Load Models Detected:** ${res?.cachedModelKeys?.length ? res.cachedModelKeys.map((k) => `\`${k}\``).join(", ") : "Using Nano Planner"}`,
+          "",
+          res?.swarmResult?.text || "Swarm finished.",
+          "",
+          "**To also email this exact Swarm report automatically** (`PBExampleProcesses.js` — search `EXAMPLE PROCESS 4`):",
+          "```js",
+          'await window.PulseExampleProcesses.exampleMultiCacheSwarmToEmail({ topic: "San Pedro Belize report", recipients: "you@example.com, partner@example.com" });',
+          "```"
+        ].join("\n")
+      );
+    } catch (e) {
+      hideHigherThinking();
+      postNote("⚡ EXAMPLE PROCESS 4", `⚠️ Swarm example error: ${e?.message || e}`);
+    }
+  }
+}
+
 function wireDeepAgentToolbarButtons() {
   const demoBtn = document.getElementById("higherSwarmDemoBtn");
+  const demoMenu = document.getElementById("higherSwarmDemoMenu");
   const rosterBtn = document.getElementById("higherSwarmRosterBtn");
   const filesBtn = document.getElementById("higherSwarmFilesBtn");
   const reportBtn = document.getElementById("higherSwarmReportBtn");
   const composeBtn = document.getElementById("higherSwarmComposeBtn");
 
-  if (demoBtn) {
-    demoBtn.onclick = async () => {
-      demoBtn.disabled = true;
-      try {
-        await window.SwarmMeNow();
-      } finally {
-        demoBtn.disabled = false;
-      }
+  if (demoBtn && demoMenu) {
+    demoBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      demoMenu.style.display = demoMenu.style.display === "block" ? "none" : "block";
     };
+    demoMenu.querySelectorAll("button[data-demo-id]").forEach((itemBtn) => {
+      itemBtn.onmouseenter = () => { itemBtn.style.background = "rgba(0,255,200,0.16)"; };
+      itemBtn.onmouseleave = () => { itemBtn.style.background = "transparent"; };
+      itemBtn.onclick = async (ev) => {
+        ev.stopPropagation();
+        demoMenu.style.display = "none";
+        demoBtn.disabled = true;
+        try {
+          await runDemoExampleSelection(itemBtn.getAttribute("data-demo-id"));
+        } finally {
+          demoBtn.disabled = false;
+        }
+      };
+    });
+    document.addEventListener("click", () => {
+      if (demoMenu) demoMenu.style.display = "none";
+    });
   }
   if (rosterBtn) {
     rosterBtn.onclick = async () => {
@@ -6234,8 +6369,13 @@ if (CompanionConsoleSend) {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
     const text = CompanionConsoleInput.value.trim();
+    const strictUrlRegex = /(?:https?:\/\/[^\s]+|\b(?:www\.)?[a-zA-Z0-9-]+\.(?:com|net|org|bz|io|me|biz|ai|dev|app|co|gov|edu|tv|tech|money|info|us|uk|ca)(?:\/[^\s,!?]*)?)/i;
+    const match = text.match(strictUrlRegex);
+    // Only treat as a website lookup when an actual URL/domain is present OR user explicitly starts with "website request <target>"
+    // (Prevents normal sentences containing words like "open" or "go to" from being treated as https:// URLs!)
     const hasExplicitRequest =
-      /\b(website request|site request|give me the (link|url|website|site)|share the (link|url|website|site)|open|go to|visit|pull up)\b/i.test(text);
+      /^(?:website|site)\s+request\s+\S+/i.test(text) ||
+      (Boolean(match) && /\b(website request|site request|give me the (link|url|website|site)|share the (link|url|website|site)|open|go to|visit|pull up)\b/i.test(text));
     const hasQuestionCue =
       /\b(what|how|why|can|does|do|is|are|where|when|should|would|could)\b/i.test(text) ||
       /\?\s*$/.test(text.trim());
@@ -6261,9 +6401,6 @@ if (CompanionConsoleSend) {
 
     let order = text;
     window.__pwLastUserPromptText = originalText || text;
-    // Strict domain/URL matcher — requires http(s):// or a genuine TLD (never matches "2.59 GB" or filenames!)
-    const strictUrlRegex = /(?:https?:\/\/[^\s]+|\b(?:www\.)?[a-zA-Z0-9-]+\.(?:com|net|org|bz|io|me|biz|ai|dev|app|co|gov|edu|tv|tech|money|info|us|uk|ca)(?:\/[^\s,!?]*)?)/i;
-    const match = text.match(strictUrlRegex);
     const isBunkerScanIntent = /\bbunker\s*scan\b/i.test(text);
     const emailMatch = text.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     const isInboxCheckIntent = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?|email\s+subjects?)\b/i.test(text);
