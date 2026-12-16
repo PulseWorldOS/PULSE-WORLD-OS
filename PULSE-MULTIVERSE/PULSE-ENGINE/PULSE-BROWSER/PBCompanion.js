@@ -5777,7 +5777,7 @@ async function pbHandleRequest(details) {
 // ============================================================================
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== "complete" || !tab.url) return;
-  const url = changeInfo.url || tab.url || '';
+  let url = changeInfo.url || tab.url || '';
   if (url.includes("http")) {
     chrome.sidePanel.setOptions({
       tabId,
