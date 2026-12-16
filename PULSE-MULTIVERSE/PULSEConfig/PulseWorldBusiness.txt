@@ -568,7 +568,7 @@
     <video id="handrailVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldBusinessHandRail"></video>
   </div>
   <div id="media-wrapper6" class="media-wrapper6">
-    <video id="handrail2Video" src="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail2" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldBusinessHandRail2"></video>
+    <video id="handrailVideo2" src="./_EXPRESSIONS/_VIDEOS/PulseWorldBusinessHandRail2" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldBusinessHandRail2"></video>
   </div>
   <div id="media-wrapper2" class="media-wrapper2">
     <video id="entranceVideo" src="./_EXPRESSIONS/_VIDEOS/PulseWorldEntrance" autoplay muted style="display:block;width: 100%;height: 100%;" aria-label="PulseWorldEntrance"></video>
