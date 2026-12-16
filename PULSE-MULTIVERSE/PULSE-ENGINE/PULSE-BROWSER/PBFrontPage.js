@@ -9385,15 +9385,12 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
             // Redirect any duplicate New Tab to the light hollow page
             const hollowUrl = chrome.runtime.getURL("PBNewTab.html");
             chrome.tabs.update(tab.id, { url: hollowUrl });
-
-            skipcount += 1;
-            renderTemporary(true, skipcount, "hollow", hollowUrl);
           }
           continue; // Do NOT increment PulseSnapIndex
         }
 
         // 2. Skip internal/extension/hollow pages — do NOT assign a bubble
-        if (isHollowPage || tab.url.startsWith("chrome-extension://") || tab.url.startsWith("chrome://")) {
+        if (tab.url.startsWith("chrome-extension://") || tab.url.startsWith("chrome://")) {
           const tempKey = `${identity}_${tab.id}`;
           rebuilt[tempKey] = {
             id: tab.id,
