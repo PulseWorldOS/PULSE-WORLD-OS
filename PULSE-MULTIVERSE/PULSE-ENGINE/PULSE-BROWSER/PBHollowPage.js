@@ -1709,7 +1709,7 @@ if (!online) {
 } else {
   if (titlediv) titlediv.textContent = "PulseBrowser OS";
   earnerminipanel = document.getElementById("earner-mini-panel");
-  if (earnerminipanel && (earnerminipanel.textContent === "$0.000" || !earnerminipanel)) document.title = "PulseBrowser OS [Console]";
+  if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = "PulseBrowser OS [Console]";
   accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
