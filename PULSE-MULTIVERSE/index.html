@@ -4260,7 +4260,7 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "PULSE_PROJECTION_DISPLAY") {
     TabDomProjectionBoolean = true;
     TabDomProjection = event.data.realm;
-    localStorage.setItem("TabDomProjection", TabDomProjection);
+    if (!TabDomProjectionBoolean) localStorage.setItem("TabDomProjection", TabDomProjection);
   }
 
   if (event.data?.type === "FILL_PULSE_REALM") {
