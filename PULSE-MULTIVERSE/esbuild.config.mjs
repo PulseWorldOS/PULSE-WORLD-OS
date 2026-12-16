@@ -49,6 +49,8 @@ console.log("🧭 Build Surface: PULSE-MULTIVERSE / IMMORTAL++ Deterministic Lay
 function zipExtensionFolder() {
   const sourceDir = resolve(__dirname, "PULSE-ENGINE/PULSE-BROWSER");
   const outZipPath = resolve(__dirname, "PULSE-ENGINE/pulse-browser.zip");
+  const outZip2Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-copy.zip");
+  const outZip3Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-tier2.zip");
 
   rmSync(outZipPath, { force: true });
 
@@ -56,7 +58,21 @@ function zipExtensionFolder() {
     `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZipPath}' -Force"`
   );
 
+  rmSync(outZip2Path, { force: true });
+
+  execSync(
+    `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZip2Path}' -Force"`
+  );
+
+  rmSync(outZip3Path, { force: true });
+
+  execSync(
+    `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${outZip3Path}' -Force"`
+  );
+
   console.log(`📦 Extension Zipped: ${outZipPath}`);
+  console.log(`📦 Extension Zipped: ${outZip2Path}`);
+  console.log(`📦 Extension Zipped: ${outZip3Path}`);
 }
 
 
