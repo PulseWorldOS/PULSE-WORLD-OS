@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseWorld OS — Trust System & AI Trial Chamber</title>
+  <style>
+    :root {
+      --bg-void: #05080f;
+      --bg-chamber: #0b1120;
+      --bg-panel: rgba(15, 23, 42, 0.78);
+      --border-subtle: rgba(56, 189, 248, 0.18);
+      --border-gold: rgba(245, 158, 11, 0.45);
+      --accent-cyan: #38bdf8;
+      --accent-gold: #f59e0b;
+      --accent-emerald: #10b981;
+      --accent-rose: #f43f5e;
+      --accent-violet: #a855f7;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --glass: backdrop-filter: blur(14px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.12), transparent 45%),
+        radial-gradient(circle at 15% 80%, rgba(168, 85, 247, 0.08), transparent 40%),
+        radial-gradient(circle at 85% 80%, rgba(245, 158, 11, 0.08), transparent 40%),
+        var(--bg-void);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ===== TOP OS BAR ===== */
+    .os-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      background: rgba(5, 8, 15, 0.9);
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .os-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      font-size: 0.95rem;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 12px var(--accent-emerald);
+      animation: pulse 2s infinite;
+    }
+
+    .os-telemetry {
+      display: flex;
+      gap: 18px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .os-telemetry span b {
+      color: var(--accent-cyan);
+    }
+
+    /* ===== MAIN COURTROOM GRID ===== */
+    .chamber {
+      display: grid;
+      grid-template-columns: 260px 1fr 290px;
+      gap: 18px;
+      padding: 20px 24px;
+      flex: 1;
+      max-width: 1680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1200px) {
+      .chamber {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      padding-bottom: 8px;
+    }
+
+    /* ===== PLACEHOLDER BUBBLES (For future Images / Videos) ===== */
+    .avatar-bubble {
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.16), transparent 60%),
+        linear-gradient(145deg, #1e293b, #0f172a);
+      border: 2px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.35s ease;
+      cursor: pointer;
+    }
+
+    .avatar-bubble::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+
+    .avatar-bubble.speaking {
+      transform: scale(1.06);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.55);
+    }
+
+    .avatar-bubble.judge-bubble {
+      width: 112px;
+      height: 112px;
+      border-color: var(--border-gold);
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.25);
+    }
+
+    .avatar-bubble.judge-bubble.speaking {
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 38px rgba(245, 158, 11, 0.65);
+    }
+
+    .avatar-bubble.jury-bubble {
+      width: 58px;
+      height: 58px;
+    }
+
+    .avatar-bubble.security-bubble {
+      width: 54px;
+      height: 54px;
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .bubble-icon {
+      font-size: 1.6rem;
+      line-height: 1;
+    }
+
+    .bubble-tag {
+      font-size: 0.55rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    /* ===== LEFT COLUMN: SECURITY & BAILIFFS ===== */
+    .security-unit {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.05);
+      border: 1px solid rgba(16, 185, 129, 0.16);
+    }
+
+    .security-info h4 {
+      font-size: 0.85rem;
+      color: #e2e8f0;
+    }
+
+    .security-info p {
+      font-size: 0.72rem;
+      color: var(--accent-emerald);
+      font-family: ui-monospace, monospace;
+    }
+
+    .guard-log {
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 10px;
+      padding: 10px;
+      height: 180px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .guard-log div span {
+      color: var(--accent-emerald);
+    }
+
+    /* ===== CENTER COLUMN: BENCH, COUNSEL & TRANSCRIPT BUBBLES ===== */
+    .center-stage {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .bench-card {
+      background:
+        linear-gradient(180deg, rgba(245, 158, 11, 0.08), rgba(15, 23, 42, 0.85));
+      border: 1px solid var(--border-gold);
+      border-radius: 20px;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .judge-meta h2 {
+      font-size: 1.25rem;
+      color: var(--accent-gold);
+      letter-spacing: 0.02em;
+    }
+
+    .judge-meta p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .phase-badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    /* ===== LIVE TALKING BUBBLE ARENA ===== */
+    .dialogue-arena {
+      background: rgba(7, 11, 22, 0.82);
+      border: 1px solid var(--border-subtle);
+      border-radius: 18px;
+      padding: 20px;
+      min-height: 360px;
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .speech-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .speech-row.right {
+      flex-direction: row-reverse;
+    }
+
+    .speech-row.center {
+      justify-content: center;
+    }
+
+    .bubble-card {
+      max-width: 78%;
+      padding: 13px 16px;
+      border-radius: 18px;
+      position: relative;
+      line-height: 1.48;
+      font-size: 0.9rem;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+    }
+
+    .bubble-card.judge {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 18px;
+      max-width: 88%;
+    }
+
+    .bubble-card.prosecutor {
+      background: rgba(244, 63, 94, 0.11);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble-card.defense {
+      background: rgba(56, 189, 248, 0.11);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-bottom-right-radius: 4px;
+    }
+
+    .bubble-card.juror {
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-bottom-left-radius: 4px;
+    }
+
+    .bubble-card.verdict {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid var(--accent-emerald);
+      text-align: center;
+      max-width: 90%;
+    }
+
+    .speaker-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .speaker-name .time {
+      font-weight: 400;
+      color: var(--text-muted);
+      font-family: ui-monospace, monospace;
+      font-size: 0.65rem;
+    }
+
+    /* ===== PROMPT ORCHESTRATION CONSOLE ===== */
+    .prompt-console {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .console-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-input {
+      flex: 1;
+      min-width: 240px;
+      background: rgba(5, 8, 15, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--text-main);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .case-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .btn {
+      padding: 11px 18px;
+      border-radius: 12px;
+      border: none;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: transform 0.15s, box-shadow 0.2s;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #020617;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .mode-select {
+      background: rgba(5, 8, 15, 0.85);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+    }
+
+    /* ===== RIGHT COLUMN: JURY CAM & JURY BOX ===== */
+    .jury-cam {
+      background: #020617;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      border-radius: 14px;
+      padding: 10px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cam-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: ui-monospace, monospace;
+      font-size: 0.65rem;
+      color: var(--accent-rose);
+      margin-bottom: 8px;
+    }
+
+    .rec-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-rose);
+      margin-right: 5px;
+      animation: pulse 1.2s infinite;
+    }
+
+    .cam-feed {
+      height: 118px;
+      border-radius: 10px;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.02) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(circle at center, #0f172a, #020617);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+    }
+
+    .jury-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .juror-pod {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 6px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      text-align: center;
+      transition: all 0.25s;
+    }
+
+    .juror-pod.voted-trust {
+      border-color: var(--accent-emerald);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .juror-pod.voted-deny {
+      border-color: var(--accent-rose);
+      background: rgba(244, 63, 94, 0.08);
+    }
+
+    .juror-name {
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    .juror-vote {
+      font-size: 0.62rem;
+      font-family: ui-monospace, monospace;
+      color: var(--text-muted);
+    }
+
+    /* ===== VERDICT METER ===== */
+    .trust-meter {
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .trust-fill {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, var(--accent-rose), var(--accent-gold), var(--accent-emerald));
+      transition: width 0.6s ease;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP PULSEWORLD OS BAR -->
+  <header class="os-bar">
+    <div class="os-brand">
+      <div class="status-dot"></div>
+      <span>PULSEWORLD OS // TRUST CHAMBER v1.0</span>
+    </div>
+    <div class="os-telemetry">
+      <span>DOCKET: <b id="docketId">#PW-001</b></span>
+      <span>CONSENSUS: <b id="trustScoreDisplay">50%</b></span>
+      <span>PROTOCOL: <b>CONCERT-SEQ</b></span>
+    </div>
+  </header>
+
+  <main class="chamber">
+
+    <!-- LEFT: SECURITY GUARDS & BAILIFF TELEMETRY -->
+    <aside class="panel">
+      <div class="panel-title">
+        <span>🛡️ Security Bailiffs</span>
+        <span style="color:var(--accent-emerald)">ARMED</span>
+      </div>
+
+      <div class="security-unit">
+        <div class="avatar-bubble security-bubble" title="Swap with Guard 1 Image/Video">
+          <span class="bubble-icon">🛡️</span>
+          <span class="bubble-tag">MEDIA</span>
+        </div>
+        <div class="security-info">
+          <h4>Bailiff Alpha</h4>
+          <p>Prompt Guard: OK</p>
+        </div>
+      </div>
+
+      <div class="security-unit">
+        <div class="avatar-bubble security-bubble" title="Swap with Guard 2 Image/Video">
+          <span class="bubble-icon">⚔️</span>
+          <span class="bubble-tag">MEDIA</span>
+        </div>
+        <div class="security-info">
+          <h4>Bailiff Omega</h4>
+          <p>Sandbox Lock: ACTIVE</p>
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top:6px;">
+        <span>Security Event Log</span>
+      </div>
+      <div class="guard-log" id="guardLog">
+        <div><span>[SYS]</span> Chamber initialized. All realms isolated.</div>
+        <div><span>[GRD]</span> Zero unauthorized watchers detected.</div>
+        <div><span>[JRY]</span> 6 AI Juror Nodes synced to Jury Cam.</div>
+      </div>
+    </aside>
+
+    <!-- CENTER: JUDGE BENCH, TALKING BUBBLES & PROMPT CONSOLE -->
+    <section class="center-stage">
+
+      <!-- JUDGE BENCH -->
+      <div class="bench-card">
+        <div style="display:flex; align-items:center; gap:18px;">
+          <div class="avatar-bubble judge-bubble" id="judgeAvatar" title="Replace inside with Judge <img> or <video>">
+            <span class="bubble-icon" style="font-size:2.3rem;">⚖️</span>
+            <span class="bubble-tag">JUDGE SLOT</span>
+          </div>
+          <div class="judge-meta">
+            <h2>Hon. Judge Arbiter-01</h2>
+            <p>PulseWorld Supreme Trust Engine • Sequential Multi-AI Moderator</p>
+            <div style="margin-top:8px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-muted);">
+                <span>Trust Consensus Meter</span>
+                <span id="meterLabel">Awaiting Case</span>
+              </div>
+              <div class="trust-meter">
+                <div class="trust-fill" id="trustFill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="phase-badge" id="phaseBadge">Standby</div>
+      </div>
+
+      <!-- LIVE TALKING BUBBLE ARENA -->
+      <div class="dialogue-arena" id="dialogueArena">
+        <div class="speech-row center">
+          <div class="bubble-card judge">
+            <div class="speaker-name" style="color:var(--accent-gold);">
+              ⚖️ Judge Arbiter-01 <span class="time">CHAMBER READY</span>
+            </div>
+            Court is in session. Submit a claim, extension request, or smart-contract proposal below. The Prosecution, Defense, and 6 AI Jurors will speak in concert using clear talking bubbles before rendering a Trust Verdict.
+          </div>
+        </div>
+      </div>
+
+      <!-- PROMPT ORCHESTRATION CONSOLE -->
+      <div class="prompt-console">
+        <div class="console-row">
+          <input
+            type="text"
+            id="caseInput"
+            class="case-input"
+            placeholder="Enter a claim or prompt to put on trial (e.g., 'Should PulseBrowser grant this plugin read-only storage access?')"
+          />
+          <button class="btn btn-primary" id="startTrialBtn" onclick="startTrial()">
+            ⚖️ Convene Trial
+          </button>
+          <button class="btn btn-secondary" onclick="resetChamber()">
+            Reset
+          </button>
+        </div>
+        <div class="console-row" style="align-items:center; justify-content:space-between;">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label style="font-size:0.75rem; color:var(--text-muted);">Speaking Mode:</label>
+            <select id="modeSelect" class="mode-select">
+              <option value="concert">Concert Order (Prosecutor → Defense → Jury → Judge)</option>
+              <option value="fast">Rapid Deliberation (Fast Pacing)</option>
+            </select>
+          </div>
+          <span style="font-size:0.72rem; color:var(--text-muted);">
+            Tip: Replace any <code>.avatar-bubble</code> inner HTML with your <code>&lt;img&gt;</code> or <code>&lt;video&gt;</code>.
+          </span>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- RIGHT: JURY CAM & 6-NODE JURY BOX -->
+    <aside class="panel">
+      <div class="panel-title">
+        <span>🎥 Jury Deliberation Cam</span>
+        <span style="color:var(--accent-rose)">LIVE</span>
+      </div>
+
+      <div class="jury-cam">
+        <div class="cam-header">
+          <span><span class="rec-dot"></span>CAM-04 // JURY BOX</span>
+          <span id="camTimer">00:00:00</span>
+        </div>
+        <div class="cam-feed" id="camFeed">
+          <span style="font-size:1.5rem;">📹</span>
+          <span id="camStatus">Monitoring 6 AI Jurors...</span>
+        </div>
+      </div>
+
+      <div class="panel-title" style="margin-top:4px;">
+        <span>Jury Box (6 AI Nodes)</span>
+        <span id="voteTally" style="color:var(--text-muted)">0 / 6</span>
+      </div>
+
+      <div class="jury-grid" id="juryGrid">
+        <!-- Populated by JS -->
+      </div>
+    </aside>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. JURY CONFIGURATION (Swap emojis/icons with <img> or <video> later!)
+    // =========================================================================
+    const jurors = [
+      { id: 'j1', name: 'Juror 01 (Logic)',    icon: '🧠', role: 'Boolean Consistency' },
+      { id: 'j2', name: 'Juror 02 (Security)', icon: '🔐', role: 'Sandbox Safety' },
+      { id: 'j3', name: 'Juror 03 (Privacy)',  icon: '🕵️', role: 'Data Leakage' },
+      { id: 'j4', name: 'Juror 04 (Speed)',    icon: '⚡', role: 'Latency Impact' },
+      { id: 'j5', name: 'Juror 05 (Ethics)',   icon: '🌐', role: 'User Autonomy' },
+      { id: 'j6', name: 'Juror 06 (Math)',     icon: '∑',  role: 'Proof Verification' }
+    ];
+
+    let isTrialRunning = false;
+    let docketNumber = 1;
+
+    // Render Jury Box
+    function renderJuryBox() {
+      const grid = document.getElementById('juryGrid');
+      grid.innerHTML = jurors.map(j => `
+        <div class="juror-pod" id="pod-${j.id}">
+          <div class="avatar-bubble jury-bubble" id="avatar-${j.id}" title="${j.name} — Replace with image/video">
+            <span class="bubble-icon">${j.icon}</span>
+            <span class="bubble-tag">JURY</span>
+          </div>
+          <div class="juror-name">${j.name}</div>
+          <div class="juror-vote" id="vote-${j.id}">WAITING</div>
+        </div>
+      `).join('');
+    }
+    renderJuryBox();
+
+    // Live Jury Cam Clock
+    let secondsElapsed = 0;
+    setInterval(() => {
+      secondsElapsed++;
+      const hrs = String(Math.floor(secondsElapsed / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((secondsElapsed % 3600) / 60)).padStart(2, '0');
+      const secs = String(secondsElapsed % 60).padStart(2, '0');
+      document.getElementById('camTimer').textContent = `${hrs}:${mins}:${secs}`;
+    }, 1000);
+
+    // Helper: Log to Security Panel
+    function addGuardLog(tag, msg) {
+      const log = document.getElementById('guardLog');
+      const row = document.createElement('div');
+      row.innerHTML = `<span>[${tag}]</span> ${msg}`;
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // Helper: Highlight Speaking Bubble
+    function setSpeaker(elementId) {
+      document.querySelectorAll('.avatar-bubble').forEach(el => el.classList.remove('speaking'));
+      if (elementId) {
+        const el = document.getElementById(elementId);
+        if (el) el.classList.add('speaking');
+      }
+    }
+
+    // Helper: Add Talking Bubble to Arena
+    function addSpeechBubble({ align = 'left', type = 'judge', speaker = '', color = '#f59e0b', text = '' }) {
+      const arena = document.getElementById('dialogueArena');
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const row = document.createElement('div');
+      row.className = `speech-row ${align}`;
+      row.innerHTML = `
+        <div class="bubble-card ${type}">
+          <div class="speaker-name" style="color:${color};">
+            ${speaker} <span class="time">${now}</span>
+          </div>
+          <div>${text}</div>
+        </div>
+      `;
+      arena.appendChild(row);
+      arena.scrollTop = arena.scrollHeight;
+    }
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // =========================================================================
+    // 2. ORCHESTRATE MULTI-AI TRIAL IN CONCERT
+    //    (Replace the mock script strings below with real fetch/WebLLM calls)
+    // =========================================================================
+    async function startTrial() {
+      if (isTrialRunning) return;
+      const input = document.getElementById('caseInput');
+      const claim = input.value.trim() || "Grant external module read-only access to local cached assets.";
+      const mode = document.getElementById('modeSelect').value;
+      const delay = mode === 'fast' ? 650 : 1400;
+
+      isTrialRunning = true;
+      document.getElementById('startTrialBtn').disabled = true;
+      document.getElementById('phaseBadge').textContent = 'In Session';
+      document.getElementById('meterLabel').textContent = 'Deliberating...';
+      document.getElementById('docketId').textContent = `#PW-${String(docketNumber++).padStart(3, '0')}`;
+      renderJuryBox();
+      document.getElementById('voteTally').textContent = '0 / 6';
+
+      // Clear previous bubbles
+      document.getElementById('dialogueArena').innerHTML = '';
+      addGuardLog('SEC', `New trial convened. Scanning prompt payload...`);
+
+      // STEP 1: Judge Opens Court
+      setSpeaker('judgeAvatar');
+      addSpeechBubble({
+        align: 'center',
+        type: 'judge',
+        speaker: '⚖️ Judge Arbiter-01',
+        color: '#f59e0b',
+        text: `Case docketed: <b>"${claim}"</b>. Bailiffs, confirm isolation. Prosecution, state your concern.`
+      });
+      await sleep(delay);
+
+      // STEP 2: Prosecution AI Speaks
+      setSpeaker(null);
+      addGuardLog('AUD', 'Prosecution AI presenting risk vector.');
+      addSpeechBubble({
+        align: 'left',
+        type: 'prosecutor',
+        speaker: '🔴 Prosecutor AI (Red-Team)',
+        color: '#f43f5e',
+        text: `Your Honor, unverified requests can introduce side-channel risks or state drift. Without strict read-only compartmentalization, I recommend caution.`
+      });
+      await sleep(delay);
+
+      // STEP 3: Defense AI Responds
+      addGuardLog('AUD', 'Defense AI presenting counter-proof.');
+      addSpeechBubble({
+        align: 'right',
+        type: 'defense',
+        speaker: '🔵 Defense AI (Advocate)',
+        color: '#38bdf8',
+        text: `Counter-point: the proposal honors PulseWorld's local-first architecture. Assets remain sandboxed, latency stays low, and user authority is preserved.`
+      });
+      await sleep(delay);
+
+      // STEP 4: Jury Deliberates in Order
+      document.getElementById('phaseBadge').textContent = 'Jury Voting';
+      document.getElementById('camStatus').textContent = 'RECORDING VOTES...';
+      let trustVotes = 0;
+
+      for (let i = 0; i < jurors.length; i++) {
+        const j = jurors[i];
+        const voteTrust = Math.random() > 0.3; // 70% lean trust for demo
+        if (voteTrust) trustVotes++;
+
+        setSpeaker(`avatar-${j.id}`);
+        const pod = document.getElementById(`pod-${j.id}`);
+        const voteEl = document.getElementById(`vote-${j.id}`);
+
+        pod.classList.add(voteTrust ? 'voted-trust' : 'voted-deny');
+        voteEl.textContent = voteTrust ? 'TRUST ✓' : 'DENY ✕';
+        voteEl.style.color = voteTrust ? '#10b981' : '#f43f5e';
+        document.getElementById('voteTally').textContent = `${i + 1} / 6`;
+
+        addSpeechBubble({
+          align: 'left',
+          type: 'juror',
+          speaker: `${j.icon} ${j.name}`,
+          color: '#c084fc',
+          text: voteTrust
+            ? `From a <b>${j.role}</b> standpoint, I vote <b>TRUST</b>. Constraints appear sound.`
+            : `From a <b>${j.role}</b> standpoint, I vote <b>DENY</b>. Needs tighter verification.`
+        });
+
+        await sleep(delay * 0.75);
+      }
+
+      // STEP 5: Judge Announces Final Verdict
+      const trustPercent = Math.round((trustVotes / jurors.length) * 100);
+      const passed = trustVotes >= 4;
+
+      document.getElementById('trustScoreDisplay').textContent = `${trustPercent}%`;
+      document.getElementById('trustFill').style.width = `${trustPercent}%`;
+      document.getElementById('meterLabel').textContent = passed ? 'VERDICT: TRUSTED' : 'VERDICT: HELD';
+      document.getElementById('phaseBadge').textContent = passed ? 'Approved' : 'Denied';
+      document.getElementById('camStatus').textContent = 'Deliberation archived.';
+
+      setSpeaker('judgeAvatar');
+      addGuardLog('VER', `Final verdict logged: ${trustPercent}% Trust (${trustVotes}/6).`);
+      addSpeechBubble({
+        align: 'center',
+        type: 'verdict',
+        speaker: '⚖️ Judge Arbiter-01 — FINAL VERDICT',
+        color: '#10b981',
+        text: passed
+          ? `Consensus reached at <b>${trustPercent}% (${trustVotes}/6 Jurors)</b>. Motion <b>APPROVED</b> for PulseWorld OS.`
+          : `Consensus failed at <b>${trustPercent}% (${trustVotes}/6 Jurors)</b>. Motion <b>DENIED</b> — returned for further sandbox hardening.`
+      });
+
+      isTrialRunning = false;
+      document.getElementById('startTrialBtn').disabled = false;
+    }
+
+    function resetChamber() {
+      if (isTrialRunning) return;
+      document.getElementById('dialogueArena').innerHTML = `
+        <div class="speech-row center">
+          <div class="bubble-card judge">
+            <div class="speaker-name" style="color:var(--accent-gold);">
+              ⚖️ Judge Arbiter-01 <span class="time">READY</span>
+            </div>
+            Chamber reset. Enter a new prompt below to begin the next PulseWorld Trust trial.
+          </div>
+        </div>
+      `;
+      document.getElementById('trustScoreDisplay').textContent = '50%';
+      document.getElementById('trustFill').style.width = '50%';
+      document.getElementById('meterLabel').textContent = 'Awaiting Case';
+      document.getElementById('phaseBadge').textContent = 'Standby';
+      document.getElementById('voteTally').textContent = '0 / 6';
+      renderJuryBox();
+      setSpeaker(null);
+      addGuardLog('SYS', 'Chamber reset and cleared.');
+    }
+  </script>
+</body>
+</html>

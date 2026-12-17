@@ -6520,7 +6520,8 @@ if (CompanionConsoleSend) {
       let bubbles = CompanionDetailsMessage.querySelectorAll(".higherBubble");
       const higherArea = document.getElementById("consoleOvermindCognition");
       if (HigherAuthorityShown) bubbles = higherArea.querySelectorAll(".higherBubble");
-      const lastBubble = bubbles[bubbles.length - 2]; // or Array.from(bubbles).at(-1)
+      let lastBubble = bubbles[bubbles.length - 2]; // or Array.from(bubbles).at(-1)
+      if (HigherAuthorityShown) lastBubble = bubbles[bubbles.length - 1];
       let lastMessageMatch = lastBubble ? lastBubble.textContent.trim() : "";
       let subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
       let body = subjMatch && subjMatch[2]
