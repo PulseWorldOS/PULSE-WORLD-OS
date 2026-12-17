@@ -221,7 +221,7 @@ function OvermindCrossTabSync2(payload) {
  */
 function handleOvermindResponse2(payload, ts) {
   logger2.info("[Sound Off: Command Prompt Received]", { payload, ts });
-
+  chrome.power.releaseKeepAwake();
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {

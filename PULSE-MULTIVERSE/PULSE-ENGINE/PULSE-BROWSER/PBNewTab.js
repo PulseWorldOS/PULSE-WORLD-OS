@@ -1979,7 +1979,7 @@ function OvermindCrossTabSync(payload) {
  */
 function handleOvermindResponse(payload, ts) {
   logger.info("[Sound Off: Command Prompt Received]", { payload, ts });
-
+  chrome.power.releaseKeepAwake();
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {

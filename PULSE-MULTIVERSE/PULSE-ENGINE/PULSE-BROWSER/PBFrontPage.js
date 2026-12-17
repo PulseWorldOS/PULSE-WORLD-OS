@@ -1987,7 +1987,7 @@ function OvermindCrossTabSync(payload) {
  */
 function handleOvermindResponse(payload, ts) {
   logger.info("[Sound Off: Command Prompt Received]", { payload, ts });
-
+  chrome.power.releaseKeepAwake();
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {
@@ -12658,6 +12658,16 @@ document.getElementById("text").addEventListener("click", (event) => {
 document.getElementById("search").addEventListener("click", async (event) => {
   let text = document.getElementById("searchengineTextbox").textContent.trim();
 
+  if (/^impulse:?\/\//i.test(text)) {
+    const route = text.replace(/^impulse:?\/\//i, "").replace(/\/+$/, "");
+    const impulseUrl = `https://www.pulseworld.net/?Impulse=${encodeURIComponent(route)}`;
+    
+    pbPreconnect([impulseUrl]);
+    openNamedTab("PulseSearchLink", impulseUrl);
+    await PBUniversalBoost.warmOrigin(impulseUrl);
+    return;
+  }
+
   // Remove spaces just in case (e.g., "gmail . com")
   const cleaned = text.replace(/\s+/g, "");
 
@@ -12674,7 +12684,6 @@ document.getElementById("search").addEventListener("click", async (event) => {
     if (!temporaryLinks.includes(origin)) {
       temporaryLinks.push(origin);
     }
-
     
     chrome.runtime.sendMessage({
       type: "PB_HOVER_PREFETCH",
