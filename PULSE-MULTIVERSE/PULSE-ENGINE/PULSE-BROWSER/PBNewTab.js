@@ -2008,7 +2008,7 @@ if (channel) {
         // earnerminirate2panel.textContent = payload;
       } else if (kind === "command_ack") {
         OvermindCrossTabSync(SendHistory);
-        logger.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
+        logger.info("[AI_Overmind_Sync] Acknowledgment received:", SendHistory);
       }
     } catch (err) {
       logger.error("[AI_Overmind_Sync] Error processing incoming message:", err);

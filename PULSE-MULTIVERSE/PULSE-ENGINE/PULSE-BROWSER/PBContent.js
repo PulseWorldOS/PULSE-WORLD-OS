@@ -453,7 +453,7 @@ if (channel) {
         handleOvermindResponse(payload, ts);
       } else if (kind === "command_ack") {
         OvermindCrossTabSync(OvermindTheirOrders);
-        logger2.info("[AI_Overmind_Sync] Acknowledgment received:", payload);
+        logger2.info("[AI_Overmind_Sync] Acknowledgment received:", OvermindTheirOrders);
       }
     } catch (err) {
       logger2.error("[AI_Overmind_Sync] Error processing incoming message:", err);
