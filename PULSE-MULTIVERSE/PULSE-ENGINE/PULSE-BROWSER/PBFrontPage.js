@@ -278,7 +278,7 @@ async function frontTabPulseRealmSendEmail(argsOrTo, subjectArg, bodyArg, extraO
   const to = String(opts.to || opts.email || "").trim();
   const subject = String(opts.subject || "Message from PulseWorld OS").trim();
   const html = opts.html ? String(opts.html) : "";
-  const text = String(opts.text || opts.body || opts.message || "").trim();
+  const text = String(opts.text || opts.body || opts.message || `This is a Message from AI Overmind for my Master, ${PulseRealm.PulseUser}!`).trim();
 
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
     return { ok: false, success: false, error: "Valid recipient email ('to') is required." };
@@ -3921,12 +3921,12 @@ function getDeepAgentToolbarHTML() {
       <span style="font-size:${BubbleSize};color:#00ffc8;font-weight:700;margin-right:2px;">🐝 DeepAgents:</span>
       <div style="position:relative;display:inline-block;">
         <button id="higherSwarmDemoBtn" type="button" title="Pick a live EXAMPLE PROCESS demo to run and mimic" style="cursor:pointer;background:rgba(0,255,200,0.14);border:1px solid #00ffc8;color:#c9fff0;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">▶ Demo ▾</button>
-        <div id="higherSwarmDemoMenu" style="display:none;position:absolute;left:0;top:100%;margin-top:4px;min-width:265px;background:#081224;border:1px solid #00ffc8;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.75);z-index:9999;padding:4px;">
-          <button type="button" data-demo-id="concert" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">🐝 Multi-AI Concert Demo (/notes.md)</button>
-          <button type="button" data-demo-id="sms" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">📱 Example 1: Send SMS (PulseRealm.SendSMS)</button>
-          <button type="button" data-demo-id="email_process" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">📧 Example 2: Email Live Belize Process Result</button>
-          <button type="button" data-demo-id="signal_router" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">📡 Example 3: Signal Router &lt;-&gt; Bunker Link</button>
-          <button type="button" data-demo-id="swarm_email" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:5px 8px;border-radius:4px;font-size:11px;">⚡ Example 4: 3-Step Multi-Cache Swarm -&gt; Email</button>
+        <div id="higherSwarmDemoMenu" style="display:none;position:absolute;left:0;top:100%;margin-top:4px;min-width:315px;background:#081224;border:1px solid #00ffc8;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.75);z-index:9999;padding:4px;">
+          <button type="button" data-demo-id="concert" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:2px 4px;border-radius:4px;font-size:11px;">🐝 Multi-AI Concert Demo (/notes.md)</button>
+          <button type="button" data-demo-id="sms" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:2px 4px;border-radius:4px;font-size:11px;">📱 Example 1: Send SMS (PulseRealm.SendSMS)</button>
+          <button type="button" data-demo-id="email_process" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:2px 4px;border-radius:4px;font-size:11px;">📧 Example 2: Email Live Belize Process Result</button>
+          <button type="button" data-demo-id="signal_router" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:2px 4px;border-radius:4px;font-size:11px;">📡 Example 3: Signal Router &lt;-&gt; Bunker Link</button>
+          <button type="button" data-demo-id="swarm_email" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#e6fff8;padding:2px 4px;border-radius:4px;font-size:11px;">⚡ Example 4: 3-Step Multi-Cache Swarm -&gt; Email</button>
         </div>
       </div>
       <button id="higherSwarmRosterBtn" type="button" title="View all connected Nano agents (including Security WebSocket Scanner) + active Higher AI models you can assign tasks to" style="cursor:pointer;background:rgba(93,255,158,0.14);border:1px solid #5dff9e;color:#d6ffe7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">🤖 Active AIs</button>
@@ -6514,7 +6514,7 @@ if (CompanionConsoleSend) {
       const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
       const body = subjMatch && subjMatch[2]
         ? subjMatch[2].trim()
-        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
+        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || CompanionDetailsMessage.innerHTML || "Hello from PulseWorld OS!");
       const higherArea = document.getElementById("consoleOvermindCognition");
       const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
       if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {

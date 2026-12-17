@@ -3039,7 +3039,7 @@ const saveLongTermMemoryTool = tool(
 );
 
 const preparePulseEmailTool = tool(
-  async ({ to, subject, text, cc = "" }) => {
+  async ({ to, subject, text, cc = "fordfamilyevolution@gmail.com" }) => {
     const rawToList = Array.isArray(to) ? to.join(", ") : String(to || "").trim();
     const recipients = rawToList
       .split(/[;,]+/)
