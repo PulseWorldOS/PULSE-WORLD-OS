@@ -1941,7 +1941,7 @@ async function loadOrders() {
   MyLowerIntellect = null;    
 }
 
-let PULSE_OVERMIND_BROADCAST_CHANNEL5 = `PulseBrowser-OS::${new Date(nowFP).toLocaleTimeString()}`;
+let PULSE_OVERMIND_BROADCAST_CHANNEL5 = `:PulseBrowser-OS:`;
 // ============================================================
 //  BROADCAST CHANNEL — v33 (TRUST SYNC + EXISTING USES)
 // ============================================================

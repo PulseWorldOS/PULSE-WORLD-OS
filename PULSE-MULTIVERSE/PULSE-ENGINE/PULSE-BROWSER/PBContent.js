@@ -358,7 +358,7 @@ if ((isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) && (SiteName.includes("F
   }
   // setTimeout(initWebGPUCompute, 50);
 
-let PULSE_OVERMIND_BROADCAST_CHANNEL3 = `PulseBrowser-OS::${new Date(nowCT).toLocaleTimeString()}`;
+let PULSE_OVERMIND_BROADCAST_CHANNEL3 = `:PulseBrowser-OS:`;
 // ============================================================
 //  BROADCAST CHANNEL — v33 (TRUST SYNC + EXISTING USES)
 // ============================================================

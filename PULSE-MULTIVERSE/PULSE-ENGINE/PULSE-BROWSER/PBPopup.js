@@ -29,7 +29,7 @@ const earnerhelperPopuppanel = document.getElementById("earner-helper-panel");
 const earnerinnerhelperPopuppanel = document.getElementById("earner-inner-helper-panel");
 
 
-let PULSE_OVERMIND_BROADCAST_CHANNEL2 = `PulseBrowser-OS::${new Date(nowPP).toLocaleTimeString()}`;
+let PULSE_OVERMIND_BROADCAST_CHANNEL2 = `:PulseBrowser-OS:`;
 // ============================================================
 //  BROADCAST CHANNEL — v33 (TRUST SYNC + EXISTING USES)
 // ============================================================
