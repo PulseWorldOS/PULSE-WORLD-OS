@@ -479,6 +479,14 @@ self.addEventListener('message', event => {
     sendPulseHeartbeat();
   }
 
+  if (msg === 'STAY_AWAKE') {
+    self.pulseDeviceActive = true;
+    sendPulseHeartbeat();
+    if (typeof chrome !== 'undefined' && chrome.power) {
+      chrome.power.releaseKeepAwake();
+    }
+  }
+
   if (msg === 'PULSE_HEARTBEAT_REQUEST') {
     sendPulseHeartbeat();
     PB_LOG.info("PulseWorld OS: Sending Pulse Heartbeat Response!");
