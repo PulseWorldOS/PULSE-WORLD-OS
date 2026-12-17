@@ -6511,10 +6511,16 @@ if (CompanionConsoleSend) {
       const toAddr = emailMatch[1].trim();
       const rest = (emailMatch[2] || "").trim();
       const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
+      const lastBubbleMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:lastmessage|message|text)\s*[:=]\s*([\s\S]+))?$/i);
+      // Grab the last existing .higherBubble inside the chat area
+      const bubbles = CompanionDetailsMessage.querySelectorAll(".higherBubble");
+      const lastBubble = bubbles[bubbles.length - 1]; // or Array.from(bubbles).at(-1)
+      const lastMessageMatch = lastBubble ? lastBubble.textContent.trim() : "";
       const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
-      const body = subjMatch && subjMatch[2]
+      let body = subjMatch && subjMatch[2]
         ? subjMatch[2].trim()
-        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || CompanionDetailsMessage.innerHTML || "Hello from PulseWorld OS!");
+        : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || lastMessageMatch || "Hello from PulseWorld OS!");
+      if (lastBubbleMatch || lastMessageMatch) body = lastMessageMatch;
       const higherArea = document.getElementById("consoleOvermindCognition");
       const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
       if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
