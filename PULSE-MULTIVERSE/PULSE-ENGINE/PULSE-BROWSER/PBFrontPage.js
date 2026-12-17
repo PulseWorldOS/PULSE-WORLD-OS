@@ -12767,6 +12767,17 @@ document.getElementById("searchengineTextbox").addEventListener("keydown", async
 
     let text = document.getElementById("searchengineTextbox").textContent.trim();
 
+    if (/^impulse:?\/\//i.test(text)) {
+      const route = text.replace(/^impulse:?\/\//i, "").replace(/\/+$/, "");
+      const impulseUrl = `https://pulseworld.net${encodeURIComponent(route)}`;
+      
+      pbPreconnect([impulseUrl]);
+      openNamedTab("PulseSearchLink", impulseUrl);
+      await PBUniversalBoost.warmOrigin(impulseUrl);
+      return;
+    }
+
+
     if (text.includes("http://")) text = text.replace("http://", "");
     if (text.includes("https://")) text = text.replace("https://", "");
 
@@ -12784,7 +12795,6 @@ document.getElementById("searchengineTextbox").addEventListener("keydown", async
         temporaryLinks.push(origin);
       }
 
-    
       chrome.runtime.sendMessage({
         type: "PB_HOVER_PREFETCH",
         href: origin
