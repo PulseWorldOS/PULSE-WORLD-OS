@@ -832,6 +832,14 @@ const PB_LOG3 = {
       "color:#FF55AA; font-weight:bold;",
       data
     );
+  },
+  
+  error(label, data) {
+    console.error(
+      `%c[PBContent][error][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#55BBFF; font-weight:bold;",
+      data || ""
+    );
   }
 };
 
@@ -11489,7 +11497,7 @@ try {
 }
 
 // Safe fallbacks in case globals are undefined in certain contexts
-const logger2 = typeof PB_LOG !== "undefined" ? PB_LOG : console;
+const logger2 = typeof PB_LOG3 !== "undefined" ? PB_LOG3 : console;
 const channel2 = typeof PulseBrowserChannel !== "undefined" ? PulseBrowserChannel : null;
 const getTimestamp2 = () => (typeof indexnowST !== "undefined" ? indexnowST : Date.now());
 
@@ -11499,73 +11507,21 @@ const getTimestamp2 = () => (typeof indexnowST !== "undefined" ? indexnowST : Da
  */
 function OvermindCrossTabSync(payload) {
   if (!channel2) {
-    PB_LOG4.info("[AI_Overmind_Sync] BroadcastChannel unavailable.");
+    PB_LOG3.info("[AI_Overmind_Sync] BroadcastChannel unavailable.");
     return;
   }
 
   try {
-    if (payload) PB_LOG4.info("[AI_Overmind_Sync] Syncing Overmind Orders across the Multiverse!", payload);
+    if (payload) PB_LOG3.info("[AI_Overmind_Sync] Syncing Overmind Orders across the Multiverse!", payload);
     channel.postMessage({
       kind: "command_prompt",
       payload,
       ts: getTimestamp(),
     });
   } catch (err) {
-    PB_LOG4.info("[AI_Overmind_Sync] Failed to post message:", err);
+    PB_LOG3.info("[AI_Overmind_Sync] Failed to post message:", err);
   }
 }
-
-const PB_LOG4 = {
-  info(label, data) {
-    console.log(
-      `%c[PBContent][INFO][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#55BBFF; font-weight:bold;",
-      data || ""
-    );
-  },
-
-  change(label, before, after) {
-    console.groupCollapsed(
-      `%c[PBContent][CHANGE][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#00FFAA; font-weight:bold;"
-    );
-    console.log("%cBefore:", "color:#FF8888; font-weight:bold;", before);
-    console.log("%cAfter:", "color:#88FF88; font-weight:bold;", after);
-    console.groupEnd();
-  },
-
-  save(label, data) {
-    console.log(
-      `%c[PBContent][SAVE][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#00DDFF; font-weight:bold;",
-      data
-    );
-  },
-
-  load(label, data) {
-    console.log(
-      `%c[PBContent][LOAD][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#FFD700; font-weight:bold;",
-      data
-    );
-  },
-
-  event(label, data) {
-    console.log(
-      `%c[PBContent][EVENT][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#FF55AA; font-weight:bold;",
-      data
-    );
-  },
-
-  error(label, data) {
-    console.error(
-      `%c[PBContent][error][${new Date().toLocaleTimeString()}] ${label}`,
-      "color:#55BBFF; font-weight:bold;",
-      data || ""
-    );
-  }
-};
 
 /**
  * Handles incoming command prompts from other tabs and optionally sends an acknowledgment.
@@ -11573,8 +11529,6 @@ const PB_LOG4 = {
  * @param {number} ts - Timestamp of the original message.
  */
 function handleOvermindResponse(payload, ts) {
-  // Safe fallbacks in case globals are undefined in certain contexts
-  const logger2 = typeof PB_LOG4 !== "undefined" ? PB_LOG4 : console;
   logger2.info(`Sound Off: Command Prompt Received [${PulseRealm.CurrentHost}]`, { payload, ts });
   
   // Execute command logic based on payload
@@ -11669,12 +11623,12 @@ async function loadOrders(Value) {
       chrome.runtime.sendMessage({ type: "PB_GATHER_ORDERS" }, (response) => {
         if (chrome.runtime.lastError) return;
         if (!response || !response.ok) {
-          PB_LOG4.info("PB_GATHER_ORDERS unavailable or error", response);
+          PB_LOG3.info("PB_GATHER_ORDERS unavailable or error", response);
           return;
         }
         if (response.OvermindOrders) {
           OvermindTheirOrders = response.OvermindOrders;
-          PB_LOG4.change("PB_GATHER_ORDERS", OvermindTheirOrders, response.OvermindOrders);
+          PB_LOG3.change("PB_GATHER_ORDERS", OvermindTheirOrders, response.OvermindOrders);
         }
       });
     } catch (_) {}
