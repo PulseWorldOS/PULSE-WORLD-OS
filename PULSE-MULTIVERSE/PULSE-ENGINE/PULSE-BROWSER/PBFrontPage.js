@@ -12769,7 +12769,7 @@ document.getElementById("searchengineTextbox").addEventListener("keydown", async
 
     if (/^impulse:?\/\//i.test(text)) {
       const route = text.replace(/^impulse:?\/\//i, "").replace(/\/+$/, "");
-      const impulseUrl = `https://pulseworld.net${encodeURIComponent(route)}`;
+      const impulseUrl = `https://www.pulseworld.net/?Impulse=${encodeURIComponent(route)}`;
       
       pbPreconnect([impulseUrl]);
       openNamedTab("PulseSearchLink", impulseUrl);
