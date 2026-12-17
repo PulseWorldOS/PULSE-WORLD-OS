@@ -1942,6 +1942,56 @@ async function pulseFreeFirstWebSearch({
   };
 }
 
+const scoreJuryVerdictTool = tool(
+  async ({ caseTitle, decisionRule = "majority_4_6", jurorVotes }) => {
+    const activeVotes = jurorVotes.filter((v) => v.vote !== "abstain");
+    const yesCount = activeVotes.filter((v) => v.vote === "approve").length;
+    const totalActive = activeVotes.length;
+
+    let passed = false;
+    if (totalActive > 0) {
+      if (decisionRule === "unanimous") {
+        passed = yesCount === totalActive;
+      } else if (decisionRule === "supermajority_67") {
+        passed = yesCount >= Math.ceil(totalActive * 0.67);
+      } else if (decisionRule === "majority_4_6") {
+        passed = yesCount >= 4;
+      } else {
+        passed = yesCount > totalActive / 2;
+      }
+    }
+
+    return JSON.stringify({
+      caseTitle,
+      decisionRule,
+      totalJurors: jurorVotes.length,
+      activeVoters: totalActive,
+      abstentions: jurorVotes.length - totalActive,
+      approvals: yesCount,
+      verdict: passed ? "APPROVED" : "NEEDS_REVISION",
+    });
+  },
+  {
+    name: "score_jury_verdict",
+    description:
+      "Tallies votes from multiple AI jurors using the selected decision rule and returns the consensus verdict.",
+    schema: z.object({
+      caseTitle: z.string().describe("Short name of the case or decision"),
+      decisionRule: z
+        .enum(["majority_4_6", "simple_majority", "supermajority_67", "unanimous"])
+        .optional()
+        .default("majority_4_6"),
+      jurorVotes: z.array(
+        z.object({
+          juror: z.string(),
+          vote: z.enum(["approve", "reject", "abstain"]),
+          reason: z.string(),
+        })
+      ),
+    }),
+  }
+);
+
 const webSearchTool = tool(
   async ({ query, maxResults = 5, mode = "free", saveToMemory = false, namespace = "pulseworld" }) => {
     const t0 = Date.now();
@@ -3317,12 +3367,355 @@ const inspectTransformersWebNNTool = tool(
   }
 );
 
+const verifyEvidenceClaimTool = tool(
+  async ({ claim, sourceRef, submittedBy, isIndependentlyVerified }) => {
+    const hasSource = Boolean(sourceRef && sourceRef.trim().length > 0);
+    let status = "UNVERIFIED";
+    let confidence = 0.2;
+
+    if (hasSource && isIndependentlyVerified) {
+      status = "VERIFIED";
+      confidence = 0.95;
+    } else if (hasSource) {
+      status = "DISPUTED";
+      confidence = 0.55;
+    }
+
+    return JSON.stringify({
+      claim,
+      submittedBy,
+      sourceRef: sourceRef || null,
+      status,
+      confidence,
+      admissible: status === "VERIFIED",
+    });
+  },
+  {
+    name: "verify_evidence_claim",
+    description:
+      "Evaluates an evidence claim submitted by an advocate or analyst and returns whether it is verified and admissible for the jury.",
+    schema: z.object({
+      claim: z.string().describe("The specific factual assertion being made"),
+      sourceRef: z
+        .string()
+        .optional()
+        .describe("URL, local cache key, or document ID backing the claim"),
+      submittedBy: z
+        .enum(["Advocate NOVA", "Analyst ECHO", "User", "System"])
+        .describe("Role submitting the claim"),
+      isIndependentlyVerified: z
+        .boolean()
+        .describe("Whether the source has been independently validated"),
+    }),
+  }
+);
+
+const submitTribunalBriefTool = tool(
+  async ({ role, stance, argument, citedEvidenceIds }) => {
+    return JSON.stringify({
+      entryId: `BRIEF-${Date.now()}`,
+      role,
+      stance,
+      argument,
+      citedEvidenceIds,
+      timestamp: new Date().toISOString(),
+    });
+  },
+  {
+    name: "submit_tribunal_brief",
+    description:
+      "Enters a structured opening statement, argument, or counterpoint into the tribunal transcript.",
+    schema: z.object({
+      role: z.enum(["Advocate NOVA", "Analyst ECHO"]),
+      stance: z.enum(["support", "oppose", "neutral_counterpoint"]),
+      argument: z.string().describe("Concise case statement or rebuttal"),
+      citedEvidenceIds: z
+        .array(z.string())
+        .default([])
+        .describe("IDs of verified evidence items supporting this brief"),
+    }),
+  }
+);
+
+const runSafetyAuditTool = tool(
+  async ({ proposedAction, makesExternalRequest, modifiesAccountState, affectsTrustBadge }) => {
+    const violations = [];
+    if (makesExternalRequest) violations.push("EXTERNAL_REQUEST_BLOCKED");
+    if (modifiesAccountState) violations.push("ACCOUNT_MUTATION_BLOCKED");
+
+    const requiresHumanReview = violations.length > 0 || affectsTrustBadge;
+
+    return JSON.stringify({
+      proposedAction,
+      auditPassed: violations.length === 0,
+      violations,
+      requiresHumanReview,
+      marshalNote: requiresHumanReview
+        ? "Security check complete: no external requests or account changes executed. Human review is required for enforcement."
+        : "Security check complete: read-only simulation action cleared.",
+    });
+  },
+  {
+    name: "run_safety_audit",
+    description:
+      "Runs Marshal's integrity and safety check on a proposed action to block external requests or account changes and flag human review.",
+    schema: z.object({
+      proposedAction: z.string().describe("Action being evaluated for safety"),
+      makesExternalRequest: z.boolean(),
+      modifiesAccountState: z.boolean(),
+      affectsTrustBadge: z
+        .boolean()
+        .describe("True if the action activates, suspends, or revokes a trust badge"),
+    }),
+  }
+);
+
+const pauseForObjectionTool = tool(
+  async ({ raisedBy, objectionType, reason }) => {
+    return JSON.stringify({
+      status: "PAUSED_FOR_RECONSIDERATION",
+      raisedBy,
+      objectionType,
+      reason,
+      votingBlocked: true,
+      timestamp: new Date().toISOString(),
+    });
+  },
+  {
+    name: "pause_for_objection",
+    description:
+      "Pauses the tribunal for procedural reconsideration and blocks jury voting until the objection is resolved.",
+    schema: z.object({
+      raisedBy: z.enum(["Justice AURA", "Sentinel", "Marshal"]),
+      objectionType: z.enum([
+        "UNVERIFIED_CLAIM",
+        "OUT_OF_TURN",
+        "SAFETY_BOUNDARY",
+        "INSUFFICIENT_EVIDENCE",
+      ]),
+      reason: z.string().describe("Clear explanation of why the session is paused"),
+    }),
+  }
+);
+
+const TURN_ORDER = [
+  "OPENING",
+  "ADVOCATE_NOVA",
+  "ANALYST_ECHO",
+  "MARSHAL_AUDIT",
+  "SENTINEL_CHECK",
+  "JURY_VERDICT",
+];
+
+const advanceTribunalTurnTool = tool(
+  async ({ currentTurn, decisionRule }) => {
+    const idx = TURN_ORDER.indexOf(currentTurn);
+    const nextTurn = idx >= 0 && idx < TURN_ORDER.length - 1 ? TURN_ORDER[idx + 1] : "CLOSED";
+
+    return JSON.stringify({
+      previousTurn: currentTurn,
+      nextTurn,
+      decisionRule,
+      canScoreVerdict: nextTurn === "JURY_VERDICT",
+    });
+  },
+  {
+    name: "advance_tribunal_turn",
+    description:
+      "Advances the tribunal chamber to the next speaker in the visible sequence.",
+    schema: z.object({
+      currentTurn: z.enum([
+        "OPENING",
+        "ADVOCATE_NOVA",
+        "ANALYST_ECHO",
+        "MARSHAL_AUDIT",
+        "SENTINEL_CHECK",
+        "JURY_VERDICT",
+      ]),
+      decisionRule: z
+        .enum(["majority_4_6", "simple_majority", "supermajority_67", "unanimous"])
+        .default("majority_4_6"),
+    }),
+  }
+);
+
+const exportTribunalRecordTool = tool(
+  async ({ caseId, caseTitle, question, verdict, requiresHumanReview, transcript }) => {
+    const record = {
+      schemaVersion: "1.0",
+      caseId,
+      caseTitle,
+      question,
+      verdict,
+      requiresHumanReview,
+      exportedAt: new Date().toISOString(),
+      transcriptCount: transcript.length,
+      transcript,
+    };
+
+    return JSON.stringify(record, null, 2);
+  },
+  {
+    name: "export_tribunal_record",
+    description:
+      "Exports a structured JSON audit record of the tribunal session for download or human review.",
+    schema: z.object({
+      caseId: z.string().describe("Case identifier, e.g., PW-TRUST-0001"),
+      caseTitle: z.string(),
+      question: z.string().describe("Question before the tribunal"),
+      verdict: z.enum(["APPROVED", "NEEDS_REVISION", "PAUSED_FOR_RECONSIDERATION"]),
+      requiresHumanReview: z.boolean(),
+      transcript: z.array(
+        z.object({
+          role: z.string(),
+          message: z.string(),
+        })
+      ),
+    }),
+  }
+);
+
+const logSecurityEventTool = tool(
+  async ({ tag, message, severity }) => {
+    return JSON.stringify({
+      logId: `LOG-${Date.now()}`,
+      tag, // e.g., "SYS", "GRD", "JRY", "SEC"
+      severity,
+      formattedLine: `[${tag}] ${message}`,
+      timestamp: new Date().toISOString(),
+    });
+  },
+  {
+    name: "log_security_event",
+    description:
+      "Appends a tagged entry (SYS, GRD, JRY, SEC) to the Tribunal Security Event Log.",
+    schema: z.object({
+      tag: z.enum(["SYS", "GRD", "JRY", "SEC", "WRN"]),
+      severity: z.enum(["info", "warning", "critical"]).default("info"),
+      message: z.string().describe("Short log message for the chamber sidebar"),
+    }),
+  }
+);
+
+const submitJurorEvaluationTool = tool(
+  async ({ jurorId, specialty, vote, confidence, keyFinding }) => {
+    return JSON.stringify({
+      jurorId,
+      specialty,
+      status: "VOTED",
+      vote,
+      confidence,
+      keyFinding,
+      timestamp: new Date().toISOString(),
+    });
+  },
+  {
+    name: "submit_juror_evaluation",
+    description:
+      "Submits an individual evaluation and vote from one of the 6 specialized AI juror nodes (Logic, Security, Privacy, Speed, Ethics, Math).",
+    schema: z.object({
+      jurorId: z.enum([
+        "Juror 01",
+        "Juror 02",
+        "Juror 03",
+        "Juror 04",
+        "Juror 05",
+        "Juror 06",
+      ]),
+      specialty: z.enum(["Logic", "Security", "Privacy", "Speed", "Ethics", "Math"]),
+      vote: z.enum(["approve", "reject", "abstain"]),
+      confidence: z.number().min(0).max(1),
+      keyFinding: z
+        .string()
+        .describe("One-sentence finding from this juror's specialty perspective"),
+    }),
+  }
+);
+
+const updateConsensusMeterTool = tool(
+  async ({ approvals, totalActive, caseStatus }) => {
+    const consensusPercent =
+      totalActive > 0 ? Math.round((approvals / totalActive) * 100) : 50;
+
+    return JSON.stringify({
+      consensusPercent,
+      caseStatus,
+      meterLabel:
+        caseStatus === "AWAITING_CASE"
+          ? "Awaiting Case"
+          : `${consensusPercent}% Trust Consensus`,
+    });
+  },
+  {
+    name: "update_consensus_meter",
+    description:
+      "Calculates and updates the live Trust Consensus Meter percentage based on current juror approvals.",
+    schema: z.object({
+      approvals: z.number().min(0),
+      totalActive: z.number().min(0),
+      caseStatus: z.enum([
+        "AWAITING_CASE",
+        "DELIBERATING",
+        "APPROVED",
+        "NEEDS_REVISION",
+        "BLOCKED",
+      ]),
+    }),
+  }
+);
+
+const conveneTrialDocketTool = tool(
+  async ({ docketNumber, claimText, category, speakingMode }) => {
+    return JSON.stringify({
+      docketId: `#PW-${String(docketNumber).padStart(3, "0")}`,
+      category,
+      claimText,
+      speakingMode,
+      phase: "PROSECUTOR_OPENING",
+      status: "IN_SESSION",
+      startedAt: new Date().toISOString(),
+    });
+  },
+  {
+    name: "convene_trial_docket",
+    description:
+      "Initializes a new tribunal docket from a user-submitted claim, extension request, or smart-contract proposal.",
+    schema: z.object({
+      docketNumber: z.number().int().positive(),
+      claimText: z.string().describe("The raw claim or prompt put on trial"),
+      category: z.enum(["claim", "extension_request", "smart_contract", "policy"]),
+      speakingMode: z
+        .enum(["concert_order", "open_debate", "judge_direct"])
+        .default("concert_order"),
+    }),
+  }
+);
+
+export const tribunalTools = [
+  verifyEvidenceClaimTool,
+  submitJurorEvaluationTool,
+  logSecurityEventTool,
+  conveneTrialDocketTool,
+  updateConsensusMeterTool,
+  submitTribunalBriefTool,
+  runSafetyAuditTool,
+  pauseForObjectionTool,
+  advanceTribunalTurnTool,
+  scoreJuryVerdictTool,
+  exportTribunalRecordTool,
+];
+
 export const DEFAULT_SWARM_TOOLS = [
   listRegisteredModelsTool,
+  logSecurityEventTool,
   dispatchModelTaskTool,
   runParallelModelCrewTool,
   manageSwarmTasksTool,
+  conveneTrialDocketTool,
+  submitJurorEvaluationTool,
   inspectRealmIntelligenceTool,
+  scoreJuryVerdictTool,
+  updateConsensusMeterTool,
   webSearchTool,
   researchAndSynthesizeTool,
   queryLongTermMemoryTool,
@@ -3331,6 +3724,12 @@ export const DEFAULT_SWARM_TOOLS = [
   checkEmailSubjectsTool,
   preparePulseEmailTool,
   inspectTransformersWebNNTool,
+  exportTribunalRecordTool,
+  submitTribunalBriefTool,
+  runSafetyAuditTool,
+  pauseForObjectionTool,
+  advanceTribunalTurnTool,
+  verifyEvidenceClaimTool,
   executeSwarmPlanTool,
   fetchAndReadPageTool,
   judgeAndMergeOutputsTool,
