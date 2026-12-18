@@ -5978,15 +5978,15 @@ async function buildNanoPromptWithSharedContext(userOrder) {
 
   const contextBlocks = [];
 
-  // 1) Always provide live PulseBrowser OS telemetry whenever the user asks about MB/GB/RAM/Storage/Warm Paths/GPU/Bunker/Stats
-  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|data|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
-  if (wantsTelemetry || lastBunkerScanTelemetry) {
-    const liveTelemetry = wantsTelemetry ? getCleanPageText(2400) : lastBunkerScanTelemetry.slice(0, 1400);
+  // 1) Provide live PulseBrowser OS telemetry ONLY when the user actually asks about system/GPU/RAM/storage/bunker stats
+  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
+  if (wantsTelemetry) {
+    const liveTelemetry = getCleanPageText(2400);
     if (liveTelemetry) {
       lastBunkerScanTelemetry = liveTelemetry;
       syncFrontTabPulseRealm();
       contextBlocks.push(
-        `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page (RAM MB, Storage MB, GPU, Warm Paths, Ratios, Earner Rates)]\n${liveTelemetry}`
+        `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page]\n${liveTelemetry}`
       );
     }
   }
@@ -6051,11 +6051,22 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     } catch (_) {}
   }
 
-  // 5) Dual-AI Shared Bus (keep Security Nano clearly labeled as secondary port info so it never dominates Master Nano!)
+  // 5) Dual-AI Shared Bus — filter out Security Port scans & Belize entries unless the user actually asked about them!
   if (delta.formatted) {
-    contextBlocks.push(
-      `[SHARED DUAL-AI CONTEXT (includes Higher AI & Secondary Security Port Checks — do not let port checks override telemetry or user questions)]\n${delta.formatted}`
-    );
+    const asksSecurity = /\b(port|ports|bunker\s*scan|security|websocket|firewall|open\s*ports?)\b/i.test(cleanOrder);
+    const asksBelize = /\b(belize|san pedro|ambergris|sargassum|crocs\s*bar|power outage)\b/i.test(cleanOrder);
+    const cleanDelta = delta.formatted
+      .split("\n")
+      .filter((line) => {
+        if (!asksSecurity && /Security Nano|WebSocket Scanner|\bRDP\b|\bSSH\b|\bVNC\b|\bport\s*\d+/i.test(line)) return false;
+        if (!asksBelize && /\b(belize|san pedro|ambergris|sargassum)\b/i.test(line)) return false;
+        return true;
+      })
+      .join("\n")
+      .trim();
+    if (cleanDelta) {
+      contextBlocks.push(`[RECENT DUAL-AI CONTEXT]\n${cleanDelta}`);
+    }
   }
 
   if (contextBlocks.length === 0) return cleanOrder;
@@ -6381,7 +6392,7 @@ if (CompanionConsoleSend) {
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     const originalText = CompanionConsoleInput.value.trim(); // keeps capitals (code!) for the Higher AI
     const text = CompanionConsoleInput.value.trim();
-    const strictUrlRegex = /(?:https?:\/\/[^\s]+|\b(?:www\.)?[a-zA-Z0-9-]+\.(?:com|net|org|bz|io|me|biz|ai|dev|app|co|gov|edu|tv|tech|money|info|us|uk|ca)(?:\/[^\s,!?]*)?)/i;
+    const strictUrlRegex = /(?:https?:\/\/[^\s]+|(?<![@\w.-])\b(?:www\.)?[a-zA-Z0-9-]+\.(?:com|net|org|bz|io|me|biz|ai|dev|app|co|gov|edu|tv|tech|money|info|us|uk|ca)(?:\/[^\s,!?]*)?)/i;
     const match = text.match(strictUrlRegex);
     // Only treat as a website lookup when an actual URL/domain is present OR user explicitly starts with "website request <target>"
     // (Prevents normal sentences containing words like "open" or "go to" from being treated as https:// URLs!)
@@ -6414,7 +6425,7 @@ if (CompanionConsoleSend) {
     let order = text;
     window.__pwLastUserPromptText = originalText || text;
     const isBunkerScanIntent = /\bbunker\s*scan\b/i.test(text);
-    const emailMatch = text.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+    const emailMatch = text.match(/\b(?:send(?:\s+an?)?\s+email|email)\b(?:[\s\S]*?\bto)?\s+([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     const isInboxCheckIntent = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?|email\s+subjects?)\b/i.test(text);
     const smsMatch = text.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
 
@@ -6532,14 +6543,15 @@ if (CompanionConsoleSend) {
       let bubbles = CompanionDetailsMessage.querySelectorAll(".higherBubble");
       const higherArea = document.getElementById("consoleOvermindCognition");
       if (HigherAuthorityShown) bubbles = higherArea.querySelectorAll(".higherBubble");
-      let lastBubble = bubbles[bubbles.length - 2]; // or Array.from(bubbles).at(-1)
-      if (HigherAuthorityShown) lastBubble = bubbles[bubbles.length - 1];
-      let lastMessageMatch = lastBubble ? lastBubble.textContent.trim() : "";
+      const wantsLastBubble = /\b(?:last|latest|prev(?:ious)?|that)\s*[-_]?\s*(?:message|msg|bubble|reply|response|answer)\b/i.test(text);
+      const aiBubbles = Array.from(bubbles).filter((b) => b.dataset?.role !== "user" && !b.classList.contains("pw-chat-user"));
+      const lastBubble = aiBubbles[aiBubbles.length - 1] || bubbles[bubbles.length - 1];
+      const lastMessageMatch = lastBubble ? (lastBubble.querySelector(".pw-chat-body")?.textContent || lastBubble.textContent || "").trim() : "";
       let subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
       let body = subjMatch && subjMatch[2]
         ? subjMatch[2].trim()
         : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || lastMessageMatch || "Hello from PulseWorld OS!");
-      if (lastBubbleMatch || lastMessageMatch) body = lastMessageMatch;
+      if (wantsLastBubble && lastMessageMatch) body = lastMessageMatch;
       const activeContainer = HigherAuthorityShown && higherArea ? higherArea : CompanionDetailsMessage;
       if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
         appendHigherMessage(higherArea, "user", originalText || order);
@@ -7111,7 +7123,7 @@ async function initializeExoskeleton(seedContext = "") {
     return null;
   }
   const basePrompt =
-    "You are AI Overmind Prime, the all-knowing lead assistant inside PulseBrowser OS. You help users with EVERYTHING: live PulseBrowser OS telemetry (RAM MB, Local Storage MB, Quota, GPU GB, Warm Paths, Accelerator/Router ratios, Earner rates), live website/web lookups and Google-ranked realmIntelligence links, Belize Long-Term Memory findings, PulseRealm.SendEmail requests, and general questions. Treat Security Nano's port scan strictly as a secondary sub-report — never talk only about ports when asked about telemetry, websites, Belize, or general topics, and never invent facts about unknown websites.";
+    "You are AI Overmind Prime, the user's primary local conversational assistant inside PulseBrowser OS. Focus directly on whatever the user asks in natural, helpful, concise answers. Only discuss system ports, security scans, or regional topics when the user explicitly asks about them, and never invent facts about unknown websites.";
   const fullSystemPrompt = seedContext && seedContext.trim()
     ? `${basePrompt}\n\n[RECENT SHARED DUAL-AI SESSION CONTEXT]\n${seedContext.trim()}`
     : basePrompt;
@@ -10081,6 +10093,23 @@ setInterval(async () => {
           completedCommandId: incomingCmdId,
           returnMeta: true,
         });
+        // Also mirror Desktop Bunker reply into Pulse Messenger bunker thread so Mobile & Messenger stay in sync!
+        try {
+          const bunkerUid = String(MyPulseIdentity?.userID || MyPulseIdentity?.id || MyPulseIdentity?.localId || MyPulseIdentity?.name || "").replace(/-\d+$/, "").trim();
+          if (bunkerUid && HostResponse) {
+            fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "bunker_reply",
+                userID: bunkerUid,
+                commandId: incomingCmdId,
+                modelLabel: HigherAuthorityShown ? "Higher AI (Desktop Bunker)" : "AI Overmind Prime (Desktop Bunker)",
+                reply: HostResponse,
+              }),
+            }).catch(() => {});
+          }
+        } catch (_) {}
         HostResponse = null;
       } catch (remoteErr) {
         console.warn("⚠️ Remote HigherMessage execution error:", remoteErr);

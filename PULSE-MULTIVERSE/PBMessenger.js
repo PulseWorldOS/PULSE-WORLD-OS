@@ -1,60 +1,298 @@
+// ============================================================================
+//  PBMessenger.js — Live PulseWorld Messenger (Website + Extension)
+//  Connects real PulseWorld users & your Desktop Bunker AI through Supabase
+//  via https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER
+// ============================================================================
 
-    const toast = document.getElementById('toast');
-    let toastTimer;
-    function showToast(message) {
-      toast.textContent = message;
-      toast.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+(function initPulseMessenger() {
+  const MSG_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER";
+  const SQL_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL";
+
+  const toast = document.getElementById("toast");
+  let toastTimer;
+  function showToast(message) {
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  let currentUserId = "";
+  let currentUserName = "PulseWorld User";
+  let activeContact = null;
+  let pollTimer = null;
+  let lastMessageId = 0;
+
+  async function detectIdentity() {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = (params.get("pulseId") || params.get("userID") || "").trim();
+    if (fromUrl) {
+      currentUserId = fromUrl;
+      localStorage.setItem("pwSignalRouterPulseId", fromUrl);
     }
-    document.querySelectorAll('[data-toast]').forEach(button => {
-      button.addEventListener('click', () => showToast(button.dataset.toast));
-    });
-    document.querySelectorAll('.bottom-item').forEach(item => {
-      item.addEventListener('click', () => {
-        document.querySelectorAll('.bottom-item').forEach(nav => nav.classList.remove('active'));
-        item.classList.add('active');
-        showToast(item.dataset.toast);
-      });
-    });
-    document.querySelectorAll('.tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        showToast(`${tab.dataset.tab} selected`);
-      });
-    });
-    document.getElementById('friendSearch').addEventListener('input', event => {
-      const query = event.target.value.toLowerCase();
-      document.querySelectorAll('.friend').forEach(friend => {
-        friend.style.display = friend.dataset.name.toLowerCase().includes(query) ? 'grid' : 'none';
-      });
-    });
-    document.querySelectorAll('.friend').forEach(friend => {
-      friend.addEventListener('click', event => {
-        if (event.target.classList.contains('star')) {
-          event.target.classList.toggle('fa-solid');
-          event.target.classList.toggle('fa-regular');
-        } else {
-          showToast(`Opening conversation with ${friend.dataset.name}`);
+    if (!currentUserId) {
+      try {
+        if (typeof chrome !== "undefined" && chrome.storage?.local) {
+          const store = await chrome.storage.local.get(["MyPulseIdentity"]);
+          if (store?.MyPulseIdentity) {
+            currentUserId = String(store.MyPulseIdentity.userID || store.MyPulseIdentity.id || store.MyPulseIdentity.localId || "").trim();
+            currentUserName = String(store.MyPulseIdentity.name || currentUserName).replace(/-\d+$/, "").trim();
+          }
         }
+      } catch (_) {}
+    }
+    if (!currentUserId) {
+      currentUserId = (localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+    }
+    const profileStrong = document.querySelector(".top-user .mini-profile strong");
+    const rightStrong = document.querySelector(".profile-info strong");
+    if (currentUserName && currentUserName !== "PulseWorld User") {
+      if (profileStrong) profileStrong.textContent = currentUserName;
+      if (rightStrong) rightStrong.textContent = currentUserName;
+    }
+  }
+
+  const heroPanel = document.querySelector(".hero-panel");
+  const originalHeroHTML = heroPanel ? heroPanel.innerHTML : "";
+  const friendListEl = document.getElementById("friendList");
+
+  function renderContactList(contacts) {
+    if (!friendListEl) return;
+    friendListEl.innerHTML = "";
+    for (const c of contacts) {
+      const item = document.createElement("div");
+      item.className = "friend";
+      item.dataset.name = c.name || c.id;
+      item.dataset.id = c.id;
+      const dotClass = c.isAI ? "green" : (c.online ? "green" : "blue");
+      const statusText = c.isAI ? "Live Desktop AI Link" : (c.online ? "Online" : (c.handle || "PulseWorld Member"));
+      item.innerHTML = `
+        <div class="avatar" style="display:grid;place-items:center;background:${c.isAI ? "radial-gradient(circle,#20d9ff,#09254a)" : "radial-gradient(circle,#168aff,#07142a)"};color:#fff;font-size:20px;font-weight:800;">${esc(c.avatar || (c.name || "P").charAt(0).toUpperCase())}</div>
+        <div>
+          <div class="friend-name">${esc(c.name)}</div>
+          <div class="friend-status"><span class="status-dot ${dotClass}"></span>${esc(statusText)}</div>
+        </div>
+        <i class="friend-action fa-regular fa-message"></i>
+        <i class="star fa-${c.isAI ? "solid" : "regular"} fa-star"></i>
+      `;
+      item.addEventListener("click", (ev) => {
+        if (ev.target.classList.contains("star")) {
+          ev.target.classList.toggle("fa-solid");
+          ev.target.classList.toggle("fa-regular");
+          return;
+        }
+        openChatThread(c);
+      });
+      friendListEl.appendChild(item);
+    }
+  }
+
+  async function loadDirectory() {
+    try {
+      const res = await fetch(`${MSG_API}?action=directory&userID=${encodeURIComponent(currentUserId)}`).then((r) => r.json());
+      if (res?.ok && Array.isArray(res.contacts) && res.contacts.length > 0) {
+        renderContactList(res.contacts);
+      }
+    } catch (err) {
+      console.warn("[PBMessenger] Directory load skipped:", err?.message || err);
+    }
+  }
+
+  function renderMessagesIntoFeed(feedEl, messages) {
+    if (!feedEl) return;
+    if (!messages || messages.length === 0) {
+      feedEl.innerHTML = `<div style="text-align:center;color:#9dbce1;font-size:13px;padding:24px 12px;">No messages yet with <strong>${esc(activeContact?.name || "contact")}</strong>. Say hello below!</div>`;
+      return;
+    }
+    feedEl.innerHTML = messages.map((m) => {
+      const isMe = String(m.sender_id || "").toLowerCase() === String(currentUserId || "").toLowerCase() && m.message_type !== "ai_reply";
+      const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+      return `
+        <div style="display:flex;flex-direction:column;align-items:${isMe ? "flex-end" : "flex-start"};margin-bottom:8px;">
+          <div style="max-width:85%;padding:9px 13px;border-radius:13px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:${isMe ? "linear-gradient(135deg,rgba(22,138,255,.38),rgba(32,217,255,.22))" : "rgba(6,22,48,.92)"};border:1px solid ${isMe ? "rgba(32,217,255,.55)" : "rgba(0,255,156,.32)"};color:#eef7ff;">
+            <div style="font-size:10px;color:#20d9ff;font-weight:700;margin-bottom:3px;">${esc(m.sender_name || (isMe ? "You" : activeContact?.name))} ${time ? "• " + esc(time) : ""}</div>
+            ${esc(m.body)}
+          </div>
+        </div>
+      `;
+    }).join("");
+    feedEl.scrollTop = feedEl.scrollHeight;
+  }
+
+  async function refreshActiveThread() {
+    if (!activeContact || !currentUserId) return;
+    const feedEl = document.getElementById("pmLiveFeed");
+    if (!feedEl) return;
+    try {
+      const res = await fetch(`${MSG_API}?action=thread&userID=${encodeURIComponent(currentUserId)}&peerId=${encodeURIComponent(activeContact.id)}`).then((r) => r.json());
+      if (res?.ok && Array.isArray(res.messages)) {
+        const newest = res.messages.length ? Number(res.messages[res.messages.length - 1].id || 0) : 0;
+        if (newest !== lastMessageId || feedEl.dataset.loaded !== "1") {
+          lastMessageId = newest;
+          feedEl.dataset.loaded = "1";
+          renderMessagesIntoFeed(feedEl, res.messages);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function ensureUserIdPrompt() {
+    if (currentUserId) return true;
+    const entered = window.prompt("Enter your PulseWorld Handle or world-... ID to connect PulseMessenger (never Stripe ID):", "");
+    if (entered && entered.trim()) {
+      currentUserId = entered.trim();
+      localStorage.setItem("pwSignalRouterPulseId", currentUserId);
+      return true;
+    }
+    showToast("Link your PulseWorld Handle or ID first");
+    return false;
+  }
+
+  async function openChatThread(contact) {
+    if (!heroPanel) return;
+    if (!ensureUserIdPrompt()) return;
+    activeContact = contact;
+    lastMessageId = 0;
+    if (pollTimer) clearInterval(pollTimer);
+
+    heroPanel.style.justifyContent = "flex-start";
+    heroPanel.style.alignItems = "stretch";
+    heroPanel.style.textAlign = "left";
+    heroPanel.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-bottom:10px;border-bottom:1px solid rgba(39,159,255,.35);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="pmBackBtn" type="button" style="cursor:pointer;border:1px solid rgba(32,217,255,.45);background:rgba(10,28,58,.8);color:#eaf6ff;border-radius:8px;padding:5px 10px;font-weight:700;">←</button>
+          <div>
+            <div style="font-weight:800;font-size:15px;color:#20d9ff;">${esc(contact.avatar || "⚡")} ${esc(contact.name)}</div>
+            <div style="font-size:11px;color:#9dbce1;">${esc(contact.isAI ? "Real Desktop Bunker AI Session • Commands execute on your PC" : (contact.handle || contact.id))}</div>
+          </div>
+        </div>
+        <a href="/PulseSignalRouter.html?pulseId=${encodeURIComponent(currentUserId)}" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;">📡 Mobile View</a>
+      </div>
+      <div id="pmLiveFeed" style="flex:1;width:100%;min-height:260px;max-height:420px;overflow-y:auto;padding:12px 4px;"></div>
+      <div style="display:flex;gap:8px;width:100%;padding-top:10px;border-top:1px solid rgba(39,159,255,.3);">
+        <input id="pmMsgInput" type="text" placeholder="${contact.isAI ? "Send real command to your Desktop Bunker AI..." : "Type a live message..."}" style="flex:1;background:rgba(2,10,24,.9);color:#eef7ff;border:1px solid rgba(32,217,255,.45);border-radius:10px;padding:10px 12px;font-size:13px;outline:none;" />
+        <button id="pmSendBtn" type="button" style="cursor:pointer;border:none;border-radius:10px;padding:0 16px;font-weight:800;background:linear-gradient(135deg,#20d9ff,#00ff9c);color:#02101e;">Send</button>
+      </div>
+    `;
+
+    document.getElementById("pmBackBtn").addEventListener("click", () => {
+      if (pollTimer) clearInterval(pollTimer);
+      activeContact = null;
+      heroPanel.style.justifyContent = "";
+      heroPanel.style.alignItems = "";
+      heroPanel.style.textAlign = "";
+      heroPanel.innerHTML = originalHeroHTML;
+    });
+
+    const inputEl = document.getElementById("pmMsgInput");
+    const sendBtn = document.getElementById("pmSendBtn");
+    const doSend = async () => {
+      const txt = (inputEl.value || "").trim();
+      if (!txt) return;
+      inputEl.value = "";
+      sendBtn.disabled = true;
+      try {
+        const res = await fetch(MSG_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send",
+            senderId: currentUserId,
+            senderName: currentUserName,
+            recipientId: contact.id,
+            recipientName: contact.name,
+            body: txt,
+          }),
+        }).then((r) => r.json());
+        if (res?.ok) {
+          await refreshActiveThread();
+          if (contact.isAI && res.commandId) {
+            showToast("Command relayed to Desktop Bunker AI…");
+            // Poll SQL getHigherResponse once reply arrives and refresh thread
+            const idFields = currentUserId.startsWith("world-") ? { localId: currentUserId } : { localId: currentUserId, name: currentUserId };
+            const cid = res.commandId;
+            for (let i = 0; i < 20; i++) {
+              await new Promise((r) => setTimeout(r, 2500));
+              const pRes = await fetch(SQL_API, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "getHigherResponse", ...idFields }),
+              }).then((r) => r.json()).catch(() => null);
+              const matched = Array.isArray(pRes?.commandHistory)
+                ? pRes.commandHistory.find((c) => c && c.id === cid && c.response)
+                : null;
+              const liveText = matched?.response || (pRes?.commandId === cid ? pRes?.HigherResponse : null);
+              if (liveText) {
+                await refreshActiveThread();
+                break;
+              }
+            }
+          }
+        } else {
+          showToast(res?.error || "Failed to send");
+        }
+      } catch (err) {
+        showToast("Network error sending message");
+      } finally {
+        sendBtn.disabled = false;
+      }
+    };
+    sendBtn.addEventListener("click", doSend);
+    inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") doSend(); });
+
+    await refreshActiveThread();
+    pollTimer = setInterval(refreshActiveThread, 3500);
+  }
+
+  // Wire existing UI buttons cleanly
+  document.querySelectorAll("[data-toast]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (button.classList.contains("add-friend")) {
+        if (!ensureUserIdPrompt()) return;
+        const target = window.prompt("Enter friend's PulseWorld handle or world-... ID:", "");
+        if (target && target.trim()) {
+          openChatThread({ id: target.trim(), name: target.trim(), handle: target.trim(), isAI: false, avatar: "⚡" });
+        }
+        return;
+      }
+      showToast(button.dataset.toast);
+    });
+  });
+
+  document.querySelectorAll(".bottom-item").forEach((item) => {
+    item.addEventListener("click", () => {
+      document.querySelectorAll(".bottom-item").forEach((nav) => nav.classList.remove("active"));
+      item.classList.add("active");
+      const label = (item.textContent || "").toLowerCase();
+      if (label.includes("messages")) {
+        openChatThread({ id: "ai-bunker", name: "My Desktop Bunker AI", isAI: true, avatar: "🧠" });
+      }
+    });
+  });
+
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      showToast(`${tab.dataset.tab} selected`);
+    });
+  });
+
+  const searchInput = document.getElementById("friendSearch");
+  if (searchInput) {
+    searchInput.addEventListener("input", (event) => {
+      const query = event.target.value.toLowerCase();
+      document.querySelectorAll(".friend").forEach((friend) => {
+        friend.style.display = (friend.dataset.name || "").toLowerCase().includes(query) ? "grid" : "none";
       });
     });
-    
-    // // 1. Define how each hostname maps to a property name on PulseBrowserRealm
-    // const REALM_MAP2 = {
-    //   "pulseworld.biz": "PulseBusiness",
-    //   "www.pulseworld.biz": "PulseBusiness",
-    //   "pulseworld.net": "PulseWorld",
-    //   "www.pulseworld.net": "PulseWorld",
-    //   "pulseworld.me": "PulseIdentity",
-    //   "www.pulseworld.me": "PulseIdentity",
-    //   "pulseworld.money": "PulseBanking",
-    //   "www.pulseworld.money": "PulseBanking"
-    // };
+  }
 
-    // let frameUrl = new URL(location.href);
-    // const realmKey = REALM_MAP2[frameUrl.hostname];
-
-    // if (globalThis.PulseBrowserRealm[realmKey].PulseUser) document.title = `PulseMessenger — ` + globalThis.PulseBrowserRealm[realmKey].PulseUser.replace("-","~");
-    
+  detectIdentity().then(loadDirectory);
+})();

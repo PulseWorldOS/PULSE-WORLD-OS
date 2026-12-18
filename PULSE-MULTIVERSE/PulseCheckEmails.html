@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseWorld OS — Check Emails &amp; AI Subject Moderator</title>
+  <style>
+    :root {
+      --bg: #030a18;
+      --panel: rgba(8, 22, 46, 0.92);
+      --border: rgba(32, 217, 255, 0.32);
+      --cyan: #20d9ff;
+      --green: #00ff9c;
+      --gold: #fbbf24;
+      --red: #fb7185;
+      --text: #eaf6ff;
+      --muted: #93b4d8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(32, 217, 255, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 90%, rgba(0, 255, 156, 0.1), transparent 45%),
+        var(--bg);
+    }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 14px 20px; background: rgba(3, 10, 24, 0.94); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; font-size: 1.05rem; }
+    .brand span { color: var(--cyan); }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav a, .btn {
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border);
+      background: rgba(16, 40, 82, 0.65); color: var(--text); padding: 7px 12px;
+      border-radius: 8px; font-size: 0.84rem; font-weight: 600;
+    }
+    .btn-primary { background: linear-gradient(135deg, #12b8ff, #00e5a3); color: #02101e; border: none; }
+    main { max-width: 980px; margin: 0 auto; padding: 18px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 14px; box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, textarea {
+      background: rgba(2, 10, 24, 0.88); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font-size: 0.9rem; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--cyan); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chip {
+      cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      border: 1px solid var(--border); background: rgba(6, 18, 38, 0.85); color: var(--muted);
+    }
+    .chip.active { background: rgba(32, 217, 255, 0.2); border-color: var(--cyan); color: #fff; }
+    .mail-item {
+      border: 1px solid rgba(32, 217, 255, 0.18); border-radius: 10px; padding: 12px; margin-bottom: 10px;
+      background: rgba(4, 14, 32, 0.82);
+    }
+    .mail-item.important { border-left: 3px solid var(--red); }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; margin-right: 6px; }
+    .b-high { background: rgba(251, 113, 133, 0.2); color: var(--red); }
+    .b-med { background: rgba(251, 191, 36, 0.18); color: var(--gold); }
+    .b-ok { background: rgba(0, 255, 156, 0.16); color: var(--green); }
+    .b-info { background: rgba(32, 217, 255, 0.18); color: var(--cyan); }
+    .muted { color: var(--muted); font-size: 0.83rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">📬 <span>PulseWorld</span> Check Emails &amp; AI Subject Moderator</div>
+    <div class="nav">
+      <a href="/PulseSignalRouter.html">📱 Mobile Signal Router</a>
+      <a href="/PBMessenger.html">💬 Pulse Messenger</a>
+      <a href="/PulseAdminDashboard.html">🛡️ Admin Dashboard</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <input id="identityInput" style="flex:1;min-width:220px;" placeholder="Your PulseWorld Handle, world-... ID, or alias@pulseworld.net" />
+        <button id="checkBtn" class="btn btn-primary" type="button">Check My Emails</button>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <label class="muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input id="consentBodyChk" type="checkbox" /> Unlock message previews (Subject-only by default for privacy)
+        </label>
+        <span id="statusCounts" class="muted"></span>
+      </div>
+    </div>
+
+    <div id="aliasCard" class="card" style="display:none;">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <div style="font-size:0.78rem;color:var(--green);font-weight:700;text-transform:uppercase;">Your Private Digital Alias (Forwarding Supported)</div>
+          <div id="aliasEmailDisplay" style="font-size:1.15rem;font-weight:800;color:var(--cyan);margin:4px 0;"></div>
+          <div class="muted">Tip: Either use this email on sites directly OR set up auto-forwarding from Gmail/Outlook to this alias so PulseWorld AI moderates every subject automatically!</div>
+        </div>
+        <button id="copyAliasBtn" class="btn" type="button">📋 Copy Alias</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chips" id="filterChips">
+        <button class="chip active" data-filter="all" type="button">All Inbox</button>
+        <button class="chip" data-filter="important" type="button">🚨 Important</button>
+        <button class="chip" data-filter="security" type="button">🔐 Security</button>
+        <button class="chip" data-filter="financial" type="button">💳 Financial</button>
+        <button class="chip" data-filter="forwarded" type="button">↪ Forwarded</button>
+        <button class="chip" data-filter="sent" type="button">📤 Recent Sent</button>
+      </div>
+      <div id="mailList" class="muted">Enter your PulseWorld handle or ID above to check your moderated email subjects.</div>
+    </div>
+  </main>
+
+  <script>
+    const API_URL = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-ADMIN-DASHBOARD";
+    const $ = (id) => document.getElementById(id);
+    let currentData = null;
+    let activeFilter = "all";
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // Auto-fill from URL (?pulseId=... / ?alias=...) or localStorage
+    const params = new URLSearchParams(window.location.search);
+    const savedId = params.get("alias") || params.get("pulseId") || localStorage.getItem("pwSignalRouterPulseId") || "";
+    if (savedId) $("identityInput").value = savedId;
+
+    async function fetchInbox() {
+      const val = $("identityInput").value.trim();
+      if (!val) return;
+      localStorage.setItem("pwSignalRouterPulseId", val);
+      $("mailList").textContent = "Checking moderated inbox subjects…";
+      const payload = {
+        action: "inbox",
+        includeBody: $("consentBodyChk").checked,
+        ...(val.startsWith("world-") ? { userID: val } : { alias: val }),
+      };
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }).then((r) => r.json());
+
+      currentData = res;
+      if (!res?.ok || !res.found) {
+        $("aliasCard").style.display = "none";
+        $("mailList").innerHTML = `<div class="muted">No synced PulseWorld identity found for <code>${esc(val)}</code> yet. Open PulseWorld Inventory once to sync your identity.</div>`;
+        return;
+      }
+
+      $("aliasCard").style.display = "block";
+      $("aliasEmailDisplay").textContent = res.aliasEmail;
+      const c = res.counts || {};
+      $("statusCounts").textContent = `${c.total || 0} inbox • ${c.unread || 0} unread • ${c.important || 0} important • ${c.sent || 0} sent`;
+      renderList();
+    }
+
+    function renderList() {
+      if (!currentData) return;
+      if (activeFilter === "sent") {
+        const sent = currentData.sent || [];
+        $("mailList").innerHTML = sent.map((s) => `
+          <div class="mail-item">
+            <div><span class="badge b-info">SENT</span><strong>${esc(s.subject || "(No Subject)")}</strong></div>
+            <div class="muted" style="margin-top:4px;">To: ${esc(Array.isArray(s.to) ? s.to.join(", ") : (s.to || "—"))} • ${esc(s.sentAt ? new Date(s.sentAt).toLocaleString() : "")}</div>
+          </div>
+        `).join("") || `<div class="muted">No sent emails recorded yet.</div>`;
+        return;
+      }
+
+      const inbox = (currentData.inbox || []).filter((m) => {
+        if (activeFilter === "important") return m.important;
+        if (activeFilter === "forwarded") return m.forwarded;
+        if (activeFilter === "security" || activeFilter === "financial") return m.category === activeFilter;
+        return true;
+      });
+
+      $("mailList").innerHTML = inbox.map((m) => `
+        <div class="mail-item ${m.important ? "important" : ""}">
+          <div>
+            <span class="badge ${m.urgency === "high" ? "b-high" : (m.urgency === "medium" ? "b-med" : "b-info")}">${esc(m.category)}</span>
+            ${m.forwarded ? '<span class="badge b-ok">FORWARDED</span>' : ""}
+            <strong>${esc(m.subject)}</strong>
+          </div>
+          <div class="muted" style="margin-top:4px;">From: ${esc(m.from)} • ${esc(m.receivedAt ? new Date(m.receivedAt).toLocaleString() : "")}</div>
+          ${m.snippet ? `<div style="margin-top:8px;font-size:0.86rem;line-height:1.45;color:#dbeeff;">${esc(m.snippet)}</div>` : ""}
+        </div>
+      `).join("") || `<div class="muted">No matching emails yet. Forward any email to <strong>${esc(currentData.aliasEmail)}</strong> to see AI moderation in action!</div>`;
+    }
+
+    document.querySelectorAll(".chip").forEach((ch) => {
+      ch.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+        ch.classList.add("active");
+        activeFilter = ch.dataset.filter;
+        renderList();
+      });
+    });
+    $("checkBtn").addEventListener("click", fetchInbox);
+    $("consentBodyChk").addEventListener("change", fetchInbox);
+    $("copyAliasBtn").addEventListener("click", () => {
+      const addr = $("aliasEmailDisplay").textContent;
+      if (addr && navigator.clipboard) {
+        navigator.clipboard.writeText(addr);
+        $("copyAliasBtn").textContent = "✅ Copied!";
+        setTimeout(() => ($("copyAliasBtn").textContent = "📋 Copy Alias"), 1800);
+      }
+    });
+    if (savedId) fetchInbox();
+  </script>
+</body>
+</html>

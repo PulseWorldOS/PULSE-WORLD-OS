@@ -132,12 +132,13 @@
     }
 
     // STEP 1: Queue real command from Mobile Signal Router -> Supabase PulseIdentity
+    const idFields = String(userID).startsWith("world-") ? { localId: userID } : { localId: userID, name: userID };
     const queueRes = await fetch(`${SITE_ORIGIN}/.netlify/functions/PULSE-SERVER-SQL`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "queueHigherCommand",
-        userID,
+        action: "sendHigherCommand",
+        ...idFields,
         command: commandText,
         source: "signal-router-example",
       }),
@@ -156,14 +157,17 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "pollHigherResponse",
-          userID,
-          commandId,
+          action: "getHigherResponse",
+          ...idFields,
         }),
       }).then((r) => r.json());
 
-      if (pollRes?.ok && pollRes?.status === "done" && pollRes?.response) {
-        return { queued: queueRes, reply: pollRes };
+      const matched = Array.isArray(pollRes?.commandHistory)
+        ? pollRes.commandHistory.find((c) => c && c.id === commandId && c.response)
+        : null;
+      const liveText = matched?.response || (pollRes?.commandId === commandId ? pollRes?.HigherResponse : null);
+      if (pollRes?.ok && liveText) {
+        return { queued: queueRes, reply: { ok: true, status: "done", commandId, response: liveText } };
       }
     }
 

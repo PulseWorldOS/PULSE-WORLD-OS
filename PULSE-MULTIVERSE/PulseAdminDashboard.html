@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseWorld OS — Admin Reporting & Check Emails Dashboard</title>
+  <style>
+    :root {
+      --bg: #030a18;
+      --panel: rgba(8, 22, 46, 0.92);
+      --border: rgba(32, 217, 255, 0.32);
+      --cyan: #20d9ff;
+      --green: #00ff9c;
+      --gold: #fbbf24;
+      --red: #fb7185;
+      --text: #eaf6ff;
+      --muted: #93b4d8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 18% 12%, rgba(22, 138, 255, 0.22), transparent 40%),
+        radial-gradient(circle at 84% 85%, rgba(0, 255, 156, 0.12), transparent 45%),
+        var(--bg);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: rgba(3, 10, 24, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: 0.03em; font-size: 1.08rem; }
+    .brand span { color: var(--cyan); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .nav-links a, .btn {
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(16, 40, 82, 0.65);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+    .nav-links a:hover, .btn:hover { border-color: var(--cyan); background: rgba(32, 217, 255, 0.16); }
+    .btn-primary { background: linear-gradient(135deg, #12b8ff, #00e5a3); color: #02101e; border: none; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    main { max-width: 1260px; margin: 0 auto; padding: 20px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      margin-bottom: 16px;
+    }
+    .login-box { max-width: 440px; margin: 64px auto; text-align: center; }
+    input, select, textarea {
+      width: 100%;
+      background: rgba(2, 10, 24, 0.85);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--cyan); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi {
+      background: rgba(6, 18, 38, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi .label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 1.55rem; font-weight: 800; color: var(--cyan); margin-top: 6px; }
+    .kpi .sub { font-size: 0.75rem; color: var(--green); margin-top: 2px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: rgba(6, 18, 38, 0.8);
+      color: var(--muted);
+    }
+    .pill.ok { border-color: rgba(0, 255, 156, 0.5); color: var(--green); }
+    .pill.warn { border-color: rgba(251, 191, 36, 0.5); color: var(--gold); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      cursor: pointer;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(7, 20, 42, 0.85);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.86rem;
+    }
+    .tab-btn.active { background: rgba(32, 217, 255, 0.18); border-color: var(--cyan); color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid rgba(32, 217, 255, 0.14); text-align: left; vertical-align: top; }
+    th { color: var(--cyan); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .b-high { background: rgba(251, 113, 133, 0.2); color: var(--red); border: 1px solid rgba(251, 113, 133, 0.45); }
+    .b-med { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .b-ok { background: rgba(0, 255, 156, 0.15); color: var(--green); border: 1px solid rgba(0, 255, 156, 0.4); }
+    .b-info { background: rgba(32, 217, 255, 0.16); color: var(--cyan); border: 1px solid rgba(32, 217, 255, 0.4); }
+    .row-flex { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .table-wrap { overflow-x: auto; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">⚡ <span>PulseWorld OS</span> Admin &amp; AI Operations</div>
+    <div class="nav-links">
+      <a href="/PulseCheckEmails.html">📬 Check Emails</a>
+      <a href="/PBMessenger.html">💬 Pulse Messenger</a>
+      <a href="/PulseSignalRouter.html">📱 Mobile Signal Router</a>
+      <a href="/">🌐 PulseWorld Home</a>
+      <button id="refreshBtn" class="btn btn-primary hidden" type="button">↻ Refresh Live Data</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="loginSection" class="card login-box">
+      <h2 style="margin-top:0;color:var(--cyan);">Admin Authorization</h2>
+      <p class="muted">Enter your PulseWorld Admin Password or Admin Key to view live processes, API spend, SQL audit history, and AI email moderation.</p>
+      <div style="margin:14px 0;">
+        <input id="adminKeyInput" type="password" placeholder="Admin Password / PULSE_ADMIN_KEY" autocomplete="current-password" />
+      </div>
+      <button id="loginBtn" class="btn btn-primary" style="width:100%;" type="button">Unlock Admin Dashboard</button>
+      <p id="loginError" style="color:var(--red);font-size:0.84rem;margin-top:10px;"></p>
+    </section>
+
+    <div id="dashboardRoot" class="hidden">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="card">
+        <div style="font-weight:700;margin-bottom:8px;color:var(--cyan);">Live Service Readiness (Zero Secrets Exposed)</div>
+        <div class="pills" id="servicePills"></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="audit">📊 Major Processes &amp; Spending Audit</button>
+        <button class="tab-btn" data-tab="emails">📬 Check Emails &amp; AI Moderator</button>
+        <button class="tab-btn" data-tab="belize">🇧🇿 Belize Power &amp; Active Bunkers</button>
+        <button class="tab-btn" data-tab="users">👥 Synced Identities &amp; HeroGPU</button>
+      </div>
+
+      <section id="tab-audit" class="card tab-panel active">
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:12px;">
+          <div class="row-flex">
+            <input id="auditSearch" placeholder="Filter by email, user, subject, or command..." style="width:280px;" />
+            <select id="auditTypeFilter" style="width:170px;">
+              <option value="">All Process Types</option>
+              <option value="email_send">Email Sends</option>
+              <option value="higher_command">Remote Bunker Commands</option>
+              <option value="sms_send">SMS Sends</option>
+              <option value="tavily_search">Tavily Research</option>
+            </select>
+          </div>
+          <label class="muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="includeOwnerBodyChk" type="checkbox" style="width:auto;" /> Show Owner Email Bodies (Admin Only)
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Type</th>
+                <th>User / Sender</th>
+                <th>Target / Recipient</th>
+                <th>Subject / Command</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="auditTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-emails" class="card tab-panel">
+        <div class="row-flex" style="margin-bottom:12px;">
+          <input id="emailLookupInput" placeholder="Handle or alias (e.g. Aldwyn or aldwyn@pulseworld.net)" style="max-width:340px;" />
+          <label class="muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="emailConsentChk" type="checkbox" style="width:auto;" /> Show Preview Snippets (User Consent)
+          </label>
+          <button id="loadEmailsBtn" class="btn btn-primary" type="button">Load Inbox Subjects</button>
+        </div>
+        <div id="emailForwardBox" class="card" style="background:rgba(3,14,32,0.85);padding:12px;margin-bottom:12px;">
+          <strong style="color:var(--green);">Forwarding Mode Ready:</strong>
+          <span id="emailForwardText" class="muted">Enter a handle above to view your @pulseworld.net alias and forwarding setup.</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>From</th>
+                <th>Subject (AI Moderated)</th>
+                <th>Received</th>
+              </tr>
+            </thead>
+            <tbody id="emailTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-belize" class="card tab-panel">
+        <h3 style="margin-top:0;color:var(--cyan);">Live San Pedro Belize Power Zones (5-Min SQL Telemetry)</h3>
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table>
+            <thead>
+              <tr><th>Zone</th><th>Status</th><th>Jitter (ms)</th><th>Deviation</th><th>Last Updated</th></tr>
+            </thead>
+            <tbody id="belizeTbody"></tbody>
+          </table>
+        </div>
+        <h3 style="color:var(--cyan);">Linked Desktop Bunkers &amp; Mobile Signal Routers</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Pulse ID</th><th>Handle</th><th>Desktop Online</th><th>Mobile Seen</th><th>Status</th></tr>
+            </thead>
+            <tbody id="bunkerTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-users" class="card tab-panel">
+        <h3 style="margin-top:0;color:var(--cyan);">HeroGPU / ZeroGPU Earner Status</h3>
+        <p class="muted">HeroGPU is merged directly into your PulseBrowser MV3 Offscreen Host (<code>PBHigherAI.html</code> + <code>PBHeroGPU.js</code>) with built-in 512 MB RAM guardrails. In the extension console, run <code>window.PulseHeroGPU.setKey("YOUR_OPERATOR_KEY")</code> or set <code>HEROGPU_OPERATOR_KEY</code> in Netlify.</p>
+        <div id="heroGpuBox" class="pills"></div>
+        <h3 style="color:var(--cyan);margin-top:16px;">Recent Synced PulseWorld Identities</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>User ID</th><th>Handle</th><th>Alias Email</th><th>Inbox / Sent</th><th>Last Synced</th></tr>
+            </thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const API_BASE = "https://www.pulseworld.net/.netlify/functions";
+    let adminKey = sessionStorage.getItem("pwAdminDashKey") || "";
+    let latestOverview = null;
+
+    const $ = (id) => document.getElementById(id);
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function fmtTime(t) {
+      if (!t) return "—";
+      try { return new Date(t).toLocaleString(); } catch (_) { return String(t); }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        const panel = $("tab-" + btn.dataset.tab);
+        if (panel) panel.classList.add("active");
+      });
+    });
+
+    async function loadOverview() {
+      const includeBody = $("includeOwnerBodyChk")?.checked || false;
+      const res = await fetch(`${API_BASE}/PULSE-SERVER-ADMIN-DASHBOARD`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-pulse-admin-key": adminKey },
+        body: JSON.stringify({ action: "overview", limit: 100, includeBody }),
+      }).then((r) => r.json());
+
+      if (!res?.ok) {
+        $("loginError").textContent = res?.error || "Authorization failed.";
+        $("loginSection").classList.remove("hidden");
+        $("dashboardRoot").classList.add("hidden");
+        $("refreshBtn").classList.add("hidden");
+        return false;
+      }
+
+      latestOverview = res;
+      sessionStorage.setItem("pwAdminDashKey", adminKey);
+      $("loginSection").classList.add("hidden");
+      $("dashboardRoot").classList.remove("hidden");
+      $("refreshBtn").classList.remove("hidden");
+      renderOverview(res);
+      return true;
+    }
+
+    function renderOverview(data) {
+      const k = data.kpis || {};
+      const kpis = [
+        ["Synced Identities", k.totalUsers ?? 0, "Active PulseWorld users"],
+        ["Emails Sent", k.emailsSentCount ?? 0, "Logged via Brevo + SQL"],
+        ["Inbox Unread / Total", `${k.inboxUnread ?? 0} / ${k.inboxTotal ?? 0}`, "AI Subject Moderated"],
+        ["Remote Bunker Cmds", k.remoteBunkerCommands ?? 0, "Mobile -> Desktop"],
+        ["Belize Power Samples", k.belizePowerHistorySamples ?? 0, `${k.belizePowerZones ?? 0} live zones`],
+        ["Long-Term Memory", k.longTermMemoryEntries ?? 0, `${k.tavilySavedInMemory ?? 0} cached at $0`],
+        ["Messenger Messages", k.messengerCount ?? 0, "Supabase live threads"],
+        ["Est. Recent API Spend", `$${(k.estimatedRecentApiSpendUsd ?? 0).toFixed(4)}`, "Free-first keeps cost near $0"],
+      ];
+      $("kpiGrid").innerHTML = kpis.map(([l, v, s]) =>
+        `<div class="kpi"><div class="label">${esc(l)}</div><div class="val">${esc(v)}</div><div class="sub">${esc(s)}</div></div>`
+      ).join("");
+
+      const sv = data.services || {};
+      $("servicePills").innerHTML = Object.entries(sv).map(([name, on]) =>
+        `<span class="pill ${on ? "ok" : "warn"}">${on ? "●" : "○"} ${esc(name)}: ${on ? "READY" : "Awaiting Env Key"}</span>`
+      ).join("");
+
+      $("heroGpuBox").innerHTML = `<span class="pill ${sv.heroGpuEnvKey ? "ok" : "warn"}">${sv.heroGpuEnvKey ? "● HEROGPU_OPERATOR_KEY Configured in Netlify" : "○ Standby — Add HEROGPU_OPERATOR_KEY in Netlify or Extension Storage"}</span>`;
+
+      renderAuditTable();
+
+      $("belizeTbody").innerHTML = (data.powerZones || []).map((z) => `
+        <tr>
+          <td><strong>${esc(z.scope_name || z.scope_id)}</strong></td>
+          <td><span class="badge ${z.status === "normal" ? "b-ok" : "b-med"}">${esc(z.status)}</span></td>
+          <td>${esc(z.jitter_ms ?? 0)} ms</td>
+          <td>${z.deviation_pct != null ? (Number(z.deviation_pct) * 100).toFixed(1) + "%" : "0%"}</td>
+          <td class="muted">${esc(fmtTime(z.updated_at))}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No Belize zone rows yet.</td></tr>`;
+
+      $("bunkerTbody").innerHTML = (data.activeBunkers || []).map((b) => `
+        <tr>
+          <td><code>${esc(b.pulse_id)}</code></td>
+          <td>${esc(b.handle || "—")}</td>
+          <td class="muted">${esc(fmtTime(b.desktop_online_at))}</td>
+          <td class="muted">${esc(fmtTime(b.mobile_seen_at))}</td>
+          <td><span class="badge b-info">${esc(b.status || "linked")}</span></td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No paired bunkers logged yet. Run pulse_messenger_and_bunker.sql in Supabase or open PulseSignalRouter.html!</td></tr>`;
+
+      $("usersTbody").innerHTML = (data.recentUsers || []).map((u) => `
+        <tr>
+          <td><code>${esc(u.userID)}</code></td>
+          <td><strong>${esc(u.name)}</strong></td>
+          <td>${esc(u.aliasEmail || "—")}</td>
+          <td>${u.inboxCount} in / ${u.sentCount} sent</td>
+          <td class="muted">${esc(fmtTime(u.lastUpdated))}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="5" class="muted">No synced identities yet.</td></tr>`;
+
+      if (!$("emailLookupInput").value && data.recentUsers?.[0]?.name) {
+        $("emailLookupInput").value = data.recentUsers[0].name;
+      }
+    }
+
+    function renderAuditTable() {
+      const rows = latestOverview?.auditRows || [];
+      const q = ($("auditSearch").value || "").trim().toLowerCase();
+      const tFilter = $("auditTypeFilter").value;
+      const filtered = rows.filter((r) => {
+        if (tFilter && r.command_type !== tFilter) return false;
+        if (!q) return true;
+        return JSON.stringify(r).toLowerCase().includes(q);
+      });
+      $("auditTbody").innerHTML = filtered.map((r) => `
+        <tr>
+          <td class="muted">${esc(fmtTime(r.created_at))}</td>
+          <td><span class="badge b-info">${esc(r.command_type)}</span></td>
+          <td>${esc(r.user_name || r.from_address || r.user_id || "—")}</td>
+          <td>${esc(r.to_address || "—")}</td>
+          <td>
+            <div>${esc(r.subject || "—")}</div>
+            ${r.message_body ? `<div class="muted" style="margin-top:4px;white-space:pre-wrap;">${esc(r.message_body.slice(0, 400))}</div>` : ""}
+          </td>
+          <td><span class="badge b-ok">${esc(r.status || "ok")}</span></td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" class="muted">No audit rows found yet (run pulse_command_audit.sql in Supabase if not already created).</td></tr>`;
+    }
+
+    async function loadEmails() {
+      const alias = ($("emailLookupInput").value || "").trim();
+      const includeBody = $("emailConsentChk").checked;
+      const res = await fetch(`${API_BASE}/PULSE-SERVER-ADMIN-DASHBOARD`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "inbox", alias, includeBody }),
+      }).then((r) => r.json());
+
+      $("emailForwardText").textContent = res.forwardingGuide || "Forward external emails to your @pulseworld.net alias.";
+      const rows = res.inbox || [];
+      $("emailTbody").innerHTML = rows.map((m) => `
+        <tr>
+          <td><span class="badge ${m.urgency === "high" ? "b-high" : (m.urgency === "medium" ? "b-med" : "b-info")}">${esc(m.category)}${m.forwarded ? " • FWD" : ""}</span></td>
+          <td>${esc(m.from)}</td>
+          <td>
+            <div><strong>${esc(m.subject)}</strong> ${m.read ? "" : '<span class="badge b-ok">NEW</span>'}</div>
+            ${m.snippet ? `<div class="muted" style="margin-top:4px;">${esc(m.snippet)}</div>` : ""}
+          </td>
+          <td class="muted">${esc(fmtTime(m.receivedAt))}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="4" class="muted">No inbound emails yet for ${esc(res.aliasEmail || alias || "this alias")}. Forward any Gmail/Outlook message to test AI moderation live!</td></tr>`;
+    }
+
+    $("loginBtn").addEventListener("click", () => {
+      adminKey = $("adminKeyInput").value.trim();
+      loadOverview();
+    });
+    $("adminKeyInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("loginBtn").click();
+    });
+    $("refreshBtn").addEventListener("click", loadOverview);
+    $("auditSearch").addEventListener("input", renderAuditTable);
+    $("auditTypeFilter").addEventListener("change", renderAuditTable);
+    $("includeOwnerBodyChk").addEventListener("change", loadOverview);
+    $("loadEmailsBtn").addEventListener("click", loadEmails);
+
+    if (adminKey) loadOverview();
+  </script>
+</body>
+</html>

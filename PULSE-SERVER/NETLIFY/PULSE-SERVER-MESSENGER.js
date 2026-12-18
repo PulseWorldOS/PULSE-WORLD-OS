@@ -1,0 +1,361 @@
+// ============================================================================
+// PULSE-SERVER/NETLIFY/PULSE-SERVER-MESSENGER.js
+// Real Live Pulse Messenger + Mobile Signal Router <-> Desktop Bunker Link
+//  - Works on BOTH Website (pulseworld.net) and PulseBrowser Extension Front Tab
+//  - Primary persistence: Supabase `pulse_messages` & `pulse_bunker_links` tables
+//  - Automatic fallback: `PulseIdentity.attrs.messengerLog` if SQL tables are not
+//    created yet, so messaging works live out of the box!
+// ============================================================================
+
+import {
+  getSupabaseAdmin,
+  jsonResponse,
+  parseBody,
+  stripTimestamp,
+} from "./_shared/pulse-domains.js";
+
+function makeThreadId(a, b) {
+  const pair = [String(a || "").trim().toLowerCase(), String(b || "").trim().toLowerCase()].sort();
+  return `dm:${pair[0]}::${pair[1]}`;
+}
+
+function makeBunkerThreadId(pulseId) {
+  return `bunker:${String(pulseId || "").trim().toLowerCase()}`;
+}
+
+async function resolvePulseUser(supabase, identifier) {
+  const clean = String(identifier || "").trim();
+  if (!clean) return null;
+  const { data: exact } = await supabase
+    .from("PulseIdentity")
+    .select("userID, name, email, attrs, lastUpdated")
+    .eq("userID", clean)
+    .maybeSingle();
+  if (exact) return exact;
+
+  const handle = clean.includes("@") ? clean.split("@")[0] : clean;
+  const { data: fuzzy } = await supabase
+    .from("PulseIdentity")
+    .select("userID, name, email, attrs, lastUpdated")
+    .or(`name.ilike.${handle}%,attrs->>aliasHandle.ilike.${handle},attrs->>aliasEmail.ilike.${clean}`)
+    .limit(1);
+  return Array.isArray(fuzzy) && fuzzy[0] ? fuzzy[0] : null;
+}
+
+export async function handler(event) {
+  if (event.httpMethod === "OPTIONS") {
+    return jsonResponse(200, { ok: true });
+  }
+
+  const body = event.httpMethod === "POST" ? parseBody(event) : {};
+  const qs = event.queryStringParameters || {};
+  const action = String(body.action || qs.action || "status").trim().toLowerCase();
+
+  if (action === "status") {
+    return jsonResponse(200, {
+      ok: true,
+      service: "PULSE-SERVER-MESSENGER",
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  try {
+    const supabase = getSupabaseAdmin();
+
+    // ------------------------------------------------------------------------
+    // 1. DIRECTORY: Return synced PulseWorld contacts + pinned Desktop Bunker AI
+    // ------------------------------------------------------------------------
+    if (action === "directory") {
+      const meId = String(body.userID || qs.userID || "").trim();
+      const { data: users } = await supabase
+        .from("PulseIdentity")
+        .select("userID, name, attrs, lastUpdated")
+        .order("lastUpdated", { ascending: false })
+        .limit(40);
+
+      const contacts = [
+        {
+          id: "ai-bunker",
+          userID: "ai-bunker",
+          name: "My Desktop Bunker AI",
+          handle: "AI Overmind Prime",
+          isAI: true,
+          online: true,
+          avatar: "🧠",
+          tagline: "Live Desktop Bunker Remote Control",
+        },
+      ];
+
+      for (const u of users || []) {
+        const cleanName = stripTimestamp(u.name || "") || u.userID;
+        if (meId && String(u.userID) === meId) continue;
+        const attrs = u.attrs && typeof u.attrs === "object" ? u.attrs : {};
+        contacts.push({
+          id: String(u.userID),
+          userID: String(u.userID),
+          name: cleanName,
+          handle: attrs.aliasEmail || `${cleanName}@pulseworld.net`,
+          isAI: false,
+          online: Boolean(u.lastUpdated && (Date.now() - Date.parse(u.lastUpdated)) < 20 * 60 * 1000),
+          avatar: "⚡",
+          lastUpdated: u.lastUpdated,
+        });
+      }
+
+      return jsonResponse(200, { ok: true, count: contacts.length, contacts });
+    }
+
+    // ------------------------------------------------------------------------
+    // 2. RESOLVE / PAIR BUNKER LINK (History-based `pulseId` or handle)
+    // ------------------------------------------------------------------------
+    if (action === "bunker_heartbeat" || action === "bunker_status") {
+      const rawId = String(body.pulseId || body.userID || qs.pulseId || qs.userID || "").trim();
+      if (!rawId) {
+        return jsonResponse(400, { ok: false, error: "pulseId or handle required." });
+      }
+      const userRow = await resolvePulseUser(supabase, rawId);
+      const pulseId = userRow ? String(userRow.userID) : rawId;
+      const handle = userRow ? (stripTimestamp(userRow.name || "") || pulseId) : rawId;
+      const nowIso = new Date().toISOString();
+
+      if (action === "bunker_heartbeat") {
+        const source = String(body.source || "desktop").toLowerCase();
+        const patch = {
+          pulse_id: pulseId,
+          handle,
+          updated_at: nowIso,
+          status: source === "desktop" ? "online" : "linked",
+          ...(source === "desktop" ? { desktop_online_at: nowIso } : { mobile_seen_at: nowIso }),
+          meta: body.meta && typeof body.meta === "object" ? body.meta : {},
+        };
+        const { error: upErr } = await supabase.from("pulse_bunker_links").upsert(patch, { onConflict: "pulse_id" });
+        // Always mirror heartbeat into PulseIdentity.attrs so it works even before SQL migration is run!
+        if (userRow) {
+          const attrs = userRow.attrs && typeof userRow.attrs === "object" ? { ...userRow.attrs } : {};
+          attrs.bunkerLink = {
+            ...(attrs.bunkerLink || {}),
+            pulseId,
+            handle,
+            ...(source === "desktop" ? { desktopOnlineAt: nowIso } : { mobileSeenAt: nowIso }),
+          };
+          await supabase.from("PulseIdentity").update({ attrs }).eq("userID", userRow.userID);
+        }
+        return jsonResponse(200, {
+          ok: true,
+          pulseId,
+          handle,
+          tableSynced: !upErr,
+          desktopOnlineAt: source === "desktop" ? nowIso : undefined,
+        });
+      }
+
+      // action === "bunker_status"
+      const { data: linkRow } = await supabase
+        .from("pulse_bunker_links")
+        .select("*")
+        .eq("pulse_id", pulseId)
+        .maybeSingle();
+
+      const attrsLink = userRow?.attrs?.bunkerLink || {};
+      const desktopTs = linkRow?.desktop_online_at || attrsLink.desktopOnlineAt || userRow?.lastUpdated || null;
+      const ageSec = desktopTs ? Math.max(0, Math.round((Date.now() - Date.parse(desktopTs)) / 1000)) : null;
+      const desktopOnline = ageSec !== null && ageSec <= 120;
+
+      return jsonResponse(200, {
+        ok: true,
+        found: Boolean(userRow || linkRow),
+        pulseId,
+        handle,
+        aliasEmail: userRow?.attrs?.aliasEmail || null,
+        desktopOnline,
+        desktopOnlineAt: desktopTs,
+        lastSeenSecondsAgo: ageSec,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. SEND MESSAGE (User <-> User OR User -> My Desktop Bunker AI)
+    // ------------------------------------------------------------------------
+    if (action === "send") {
+      const senderRaw = String(body.senderId || body.userID || "").trim();
+      const recipientRaw = String(body.recipientId || "").trim();
+      const text = String(body.body || body.message || "").trim();
+      const messageType = String(body.messageType || "text").trim();
+
+      if (!senderRaw || !recipientRaw || !text) {
+        return jsonResponse(400, { ok: false, error: "senderId, recipientId, and body are required." });
+      }
+
+      const senderRow = await resolvePulseUser(supabase, senderRaw);
+      const senderId = senderRow ? String(senderRow.userID) : senderRaw;
+      const senderName = String(body.senderName || stripTimestamp(senderRow?.name || "") || senderId).slice(0, 80);
+
+      const isBunkerTarget = recipientRaw === "ai-bunker" || recipientRaw === "bunker";
+      const recipientRow = isBunkerTarget ? null : await resolvePulseUser(supabase, recipientRaw);
+      const recipientId = isBunkerTarget ? "ai-bunker" : (recipientRow ? String(recipientRow.userID) : recipientRaw);
+      const recipientName = isBunkerTarget
+        ? "My Desktop Bunker AI"
+        : String(body.recipientName || stripTimestamp(recipientRow?.name || "") || recipientId).slice(0, 80);
+
+      const threadId = isBunkerTarget ? makeBunkerThreadId(senderId) : makeThreadId(senderId, recipientId);
+      const nowIso = new Date().toISOString();
+      const messagePayload = {
+        thread_id: threadId,
+        sender_id: senderId,
+        sender_name: senderName,
+        recipient_id: recipientId,
+        recipient_name: recipientName,
+        message_type: isBunkerTarget ? "bunker_command" : messageType,
+        body: text.slice(0, 4000),
+        meta: body.meta && typeof body.meta === "object" ? body.meta : {},
+      };
+
+      let savedMessage = null;
+      const { data: inserted, error: insErr } = await supabase
+        .from("pulse_messages")
+        .insert(messagePayload)
+        .select("*")
+        .single();
+
+      if (!insErr && inserted) {
+        savedMessage = inserted;
+      } else {
+        // Fallback into PulseIdentity.attrs.messengerLog on sender & recipient rows so messaging works immediately!
+        savedMessage = { id: Date.now(), created_at: nowIso, ...messagePayload };
+        const targets = [senderRow, recipientRow].filter(Boolean);
+        for (const tRow of targets) {
+          const attrs = tRow.attrs && typeof tRow.attrs === "object" ? { ...tRow.attrs } : {};
+          const log = Array.isArray(attrs.messengerLog) ? attrs.messengerLog : [];
+          log.push(savedMessage);
+          attrs.messengerLog = log.slice(-150);
+          await supabase.from("PulseIdentity").update({ attrs }).eq("userID", tRow.userID);
+        }
+      }
+
+      // If messaging Desktop Bunker AI directly from Messenger, also queue into PulseIdentity.HigherMessage in exact SQL format!
+      let commandId = body.meta?.commandId || null;
+      if (isBunkerTarget && senderRow && !body.skipQueueCommand) {
+        commandId = `cmd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const attrs = senderRow.attrs && typeof senderRow.attrs === "object" ? { ...senderRow.attrs } : {};
+        const history = Array.isArray(attrs.commandHistory) ? attrs.commandHistory.slice(-29) : [];
+        history.push({
+          id: commandId,
+          text: text.slice(0, 3500),
+          source: "pulse-messenger",
+          status: "pending",
+          response: null,
+          createdAt: nowIso,
+          completedAt: null,
+        });
+        attrs.commandHistory = history;
+        attrs.pendingCommand = { id: commandId, text: text.slice(0, 3500), createdAt: nowIso };
+        const cmdPayload = JSON.stringify({
+          id: commandId,
+          text: text.slice(0, 3500),
+          createdAt: nowIso,
+        });
+        await supabase
+          .from("PulseIdentity")
+          .update({ HigherMessage: cmdPayload, attrs, lastUpdated: nowIso })
+          .eq("userID", senderRow.userID);
+      }
+
+      return jsonResponse(200, {
+        ok: true,
+        threadId,
+        commandId,
+        storedInTable: !insErr,
+        message: savedMessage,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. THREAD: Load messages for a 1-to-1 or Desktop Bunker thread
+    // ------------------------------------------------------------------------
+    if (action === "thread") {
+      const meRaw = String(body.userID || qs.userID || "").trim();
+      const peerRaw = String(body.peerId || qs.peerId || "").trim();
+      const sinceId = Number(body.sinceId || qs.sinceId || 0) || 0;
+      if (!meRaw || !peerRaw) {
+        return jsonResponse(400, { ok: false, error: "userID and peerId are required." });
+      }
+
+      const meRow = await resolvePulseUser(supabase, meRaw);
+      const meId = meRow ? String(meRow.userID) : meRaw;
+      const isBunker = peerRaw === "ai-bunker" || peerRaw === "bunker";
+      const peerRow = isBunker ? null : await resolvePulseUser(supabase, peerRaw);
+      const peerId = isBunker ? "ai-bunker" : (peerRow ? String(peerRow.userID) : peerRaw);
+      const threadId = isBunker ? makeBunkerThreadId(meId) : makeThreadId(meId, peerId);
+
+      let q = supabase
+        .from("pulse_messages")
+        .select("*")
+        .eq("thread_id", threadId)
+        .order("id", { ascending: true })
+        .limit(80);
+      if (sinceId > 0) q = q.gt("id", sinceId);
+      const { data: rows, error } = await q;
+
+      let messages = [];
+      if (!error && Array.isArray(rows)) {
+        messages = rows;
+      } else if (meRow?.attrs?.messengerLog) {
+        messages = meRow.attrs.messengerLog.filter(
+          (m) => m.thread_id === threadId && (!sinceId || Number(m.id) > sinceId)
+        );
+      }
+
+      return jsonResponse(200, {
+        ok: true,
+        threadId,
+        messages,
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. RECORD BUNKER AI REPLY INTO MESSENGER THREAD (called by Desktop Bunker)
+    // ------------------------------------------------------------------------
+    if (action === "bunker_reply") {
+      const userRaw = String(body.userID || "").trim();
+      const replyText = String(body.reply || body.body || "").trim();
+      const commandId = String(body.commandId || "").trim();
+      if (!userRaw || !replyText) {
+        return jsonResponse(400, { ok: false, error: "userID and reply are required." });
+      }
+      const userRow = await resolvePulseUser(supabase, userRaw);
+      const userId = userRow ? String(userRow.userID) : userRaw;
+      const threadId = makeBunkerThreadId(userId);
+      const nowIso = new Date().toISOString();
+      const rowPayload = {
+        thread_id: threadId,
+        sender_id: "ai-bunker",
+        sender_name: String(body.modelLabel || "Desktop Bunker AI"),
+        recipient_id: userId,
+        recipient_name: stripTimestamp(userRow?.name || "") || userId,
+        message_type: "ai_reply",
+        body: replyText.slice(0, 6000),
+        meta: { commandId: commandId || null },
+      };
+
+      const { data: inserted, error: insErr } = await supabase
+        .from("pulse_messages")
+        .insert(rowPayload)
+        .select("*")
+        .single();
+
+      if (insErr && userRow) {
+        const attrs = userRow.attrs && typeof userRow.attrs === "object" ? { ...userRow.attrs } : {};
+        const log = Array.isArray(attrs.messengerLog) ? attrs.messengerLog : [];
+        log.push({ id: Date.now(), created_at: nowIso, ...rowPayload });
+        attrs.messengerLog = log.slice(-150);
+        await supabase.from("PulseIdentity").update({ attrs }).eq("userID", userRow.userID);
+      }
+
+      return jsonResponse(200, { ok: true, threadId, message: inserted || rowPayload });
+    }
+
+    return jsonResponse(400, { ok: false, error: `Unknown messenger action: ${action}` });
+  } catch (err) {
+    return jsonResponse(500, { ok: false, error: err?.message || String(err) });
+  }
+}

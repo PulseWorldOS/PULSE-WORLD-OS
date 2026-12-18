@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PulseWorld Signal Router — Mobile Desktop Bunker Console</title>
+  <style>
+    :root {
+      --bg: #020814;
+      --panel: rgba(8, 22, 46, 0.94);
+      --border: rgba(32, 217, 255, 0.34);
+      --cyan: #20d9ff;
+      --green: #00ff9c;
+      --gold: #fbbf24;
+      --text: #eef7ff;
+      --muted: #8fb4da;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(22, 138, 255, 0.28), transparent 48%),
+        radial-gradient(circle at 80% 100%, rgba(0, 255, 156, 0.12), transparent 45%),
+        var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      background: rgba(3, 10, 24, 0.95);
+      border-bottom: 1px solid var(--border);
+    }
+    .title-wrap { display: flex; flex-direction: column; }
+    .title { font-weight: 800; font-size: 1rem; color: var(--cyan); }
+    .bunker-status { font-size: 0.76rem; color: var(--muted); display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); display: inline-block; }
+    .dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .hdr-actions { display: flex; gap: 6px; }
+    .icon-btn {
+      cursor: pointer; border: 1px solid var(--border); background: rgba(14, 36, 74, 0.75);
+      color: var(--text); border-radius: 9px; padding: 6px 10px; font-size: 0.8rem; font-weight: 700;
+      text-decoration: none;
+    }
+    .pair-bar {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      padding: 8px 14px;
+      background: rgba(6, 18, 38, 0.88);
+      border-bottom: 1px solid rgba(32, 217, 255, 0.16);
+      align-items: center;
+    }
+    .pair-bar input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(2, 10, 24, 0.9);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+    .pair-bar button {
+      cursor: pointer; border: none; border-radius: 8px; padding: 8px 12px;
+      font-weight: 700; font-size: 0.82rem; color: #02101e;
+      background: linear-gradient(135deg, #16c4ff, #00e89f);
+    }
+    .quick-bar {
+      flex-shrink: 0;
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 8px 14px;
+      scrollbar-width: none;
+      border-bottom: 1px solid rgba(32, 217, 255, 0.12);
+    }
+    .quick-bar::-webkit-scrollbar { display: none; }
+    .q-chip {
+      flex-shrink: 0;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(10, 28, 58, 0.85);
+      color: #dff4ff;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .q-chip:active { transform: scale(0.97); }
+    #chatFeed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 88%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      font-size: 0.93rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, rgba(22, 138, 255, 0.34), rgba(32, 217, 255, 0.22));
+      border: 1px solid rgba(32, 217, 255, 0.5);
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bunker {
+      align-self: flex-start;
+      background: var(--panel);
+      border: 1px solid rgba(0, 255, 156, 0.32);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.system {
+      align-self: center;
+      max-width: 96%;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: rgba(8, 22, 46, 0.5);
+      border: 1px dashed rgba(32, 217, 255, 0.28);
+    }
+    .msg-meta { font-size: 0.72rem; color: var(--cyan); font-weight: 700; margin-bottom: 4px; }
+    .composer {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(3, 10, 24, 0.96);
+      border-top: 1px solid var(--border);
+    }
+    #cmdInput {
+      flex: 1;
+      background: rgba(8, 22, 46, 0.92);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 11px 15px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    #cmdInput:focus { border-color: var(--cyan); }
+    #sendBtn {
+      cursor: pointer;
+      border: none;
+      border-radius: 22px;
+      padding: 0 18px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      color: #02101e;
+      background: linear-gradient(135deg, #20d9ff, #00ff9c);
+    }
+    #sendBtn:disabled { opacity: 0.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-wrap">
+      <div class="title">📡 Signal Router Copilot</div>
+      <div class="bunker-status"><span id="bunkerDot" class="dot"></span><span id="bunkerLabel">Link your PulseWorld ID to connect Desktop Bunker</span></div>
+    </div>
+    <div class="hdr-actions">
+      <a class="icon-btn" href="/PBMessenger.html">💬 Messenger</a>
+      <a class="icon-btn" href="/PulseCheckEmails.html">📬 Mail</a>
+    </div>
+  </header>
+
+  <div class="pair-bar">
+    <input id="pulseIdInput" placeholder="Paste history ?pulseId=world-... or Handle (never Stripe ID)" />
+    <button id="pairBtn" type="button">Link</button>
+  </div>
+
+  <div class="quick-bar">
+    <button class="q-chip" data-cmd="bunker scan" type="button">🛡️ Bunker Scan</button>
+    <button class="q-chip" data-cmd="Check San Pedro Belize power zones and weather" type="button">🇧🇿 Belize Status</button>
+    <button class="q-chip" data-cmd="check my important email subjects" type="button">📬 Check Emails</button>
+    <button class="q-chip" data-cmd="/swarm Summarize my desktop PulseBrowser OS status in 3 bullets" type="button">🐝 3-Step Swarm</button>
+    <button class="q-chip" data-cmd="who is current president" type="button">🌐 Live Web Test</button>
+  </div>
+
+  <div id="chatFeed">
+    <div class="msg system">
+      Welcome to <strong>PulseWorld Signal Router</strong>. Open PulseWorld on your desktop once (your browser history saves <code>?pulseId=world-...</code>), then link that same ID here on mobile to send real live commands directly to your Desktop Bunker AI session!
+    </div>
+  </div>
+
+  <div class="composer">
+    <input id="cmdInput" placeholder="Send command to your Desktop Bunker AI…" autocomplete="off" />
+    <button id="sendBtn" type="button">Send</button>
+  </div>
+
+  <script>
+    const SQL_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL";
+    const MSG_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER";
+    const $ = (id) => document.getElementById(id);
+
+    const urlParams = new URLSearchParams(window.location.search);
+    let pairedId = (urlParams.get("pulseId") || localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+    if (pairedId) $("pulseIdInput").value = pairedId;
+
+    function addBubble(role, title, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      if (title) {
+        const meta = document.createElement("div");
+        meta.className = "msg-meta";
+        meta.textContent = `${title} • ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+        div.appendChild(meta);
+      }
+      const body = document.createElement("div");
+      body.textContent = String(text || "");
+      div.appendChild(body);
+      $("chatFeed").appendChild(div);
+      $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
+      return div;
+    }
+
+    async function checkBunkerStatus() {
+      if (!pairedId) return;
+      try {
+        const res = await fetch(`${MSG_API}?action=bunker_status&pulseId=${encodeURIComponent(pairedId)}`).then((r) => r.json());
+        if (res?.ok && res.found) {
+          pairedId = res.pulseId || pairedId;
+          localStorage.setItem("pwSignalRouterPulseId", pairedId);
+          $("pulseIdInput").value = pairedId;
+          if (res.desktopOnline) {
+            $("bunkerDot").classList.add("online");
+            $("bunkerLabel").textContent = `Desktop Bunker Online (${res.handle || pairedId}) • ${res.lastSeenSecondsAgo ?? 0}s ago`;
+          } else {
+            $("bunkerDot").classList.remove("online");
+            $("bunkerLabel").textContent = `Linked to ${res.handle || pairedId} (Desktop Standby — open PBFrontPage on PC)`;
+          }
+          // Record mobile presence heartbeat
+          fetch(MSG_API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "bunker_heartbeat", pulseId: pairedId, source: "mobile" }),
+          }).catch(() => {});
+        } else {
+          $("bunkerDot").classList.remove("online");
+          $("bunkerLabel").textContent = `ID "${pairedId}" not found in Supabase yet`;
+        }
+      } catch (_) {}
+    }
+
+    async function loadHistoryThread() {
+      if (!pairedId) return;
+      try {
+        const res = await fetch(`${MSG_API}?action=thread&userID=${encodeURIComponent(pairedId)}&peerId=ai-bunker`).then((r) => r.json());
+        if (res?.ok && Array.isArray(res.messages) && res.messages.length > 0) {
+          $("chatFeed").innerHTML = "";
+          for (const m of res.messages.slice(-25)) {
+            const isAi = m.sender_id === "ai-bunker" || m.message_type === "ai_reply";
+            addBubble(isAi ? "bunker" : "user", isAi ? (m.sender_name || "🧠 Desktop Bunker AI") : "📱 Signal Router", m.body);
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function sendBunkerCommand(cmdText) {
+      const clean = String(cmdText || "").trim();
+      if (!clean) return;
+      if (!pairedId) {
+        addBubble("system", "", "Please enter and click Link with your PulseWorld ID (world-... or handle) above first.");
+        $("pulseIdInput").focus();
+        return;
+      }
+
+      $("cmdInput").value = "";
+      $("sendBtn").disabled = true;
+      addBubble("user", "📱 Signal Router", clean);
+      const waitingEl = addBubble("bunker", "🧠 Desktop Bunker AI", "Relaying command to your live Desktop Bunker session…");
+
+      try {
+        // 1. Queue real command into PulseIdentity.HigherMessage via PULSE-SERVER-SQL (supports localId world-... OR handle!)
+        const idFields = pairedId.startsWith("world-") ? { localId: pairedId } : { localId: pairedId, name: pairedId };
+        const qRes = await fetch(SQL_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "sendHigherCommand",
+            ...idFields,
+            command: clean,
+            source: "signal-router-mobile",
+          }),
+        }).then((r) => r.json());
+
+        if (!qRes?.ok) {
+          waitingEl.lastChild.textContent = `⚠️ Could not queue command: ${qRes?.error || "Verify your PulseWorld ID is synced."}`;
+          return;
+        }
+
+        const commandId = qRes.commandId;
+        // Also save user command to Messenger bunker thread (non-blocking)
+        fetch(MSG_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send",
+            senderId: pairedId,
+            recipientId: "ai-bunker",
+            body: clean,
+            messageType: "bunker_command",
+            skipQueueCommand: true,
+            meta: { commandId, source: "signal-router-mobile" },
+          }),
+        }).catch(() => {});
+
+        // 2. Poll real Desktop Bunker reply via PULSE-SERVER-SQL getHigherResponse up to 90s
+        const deadline = Date.now() + 90000;
+        let replied = false;
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const pRes = await fetch(SQL_API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "getHigherResponse",
+              ...idFields,
+            }),
+          }).then((r) => r.json());
+
+          const matchedHist = Array.isArray(pRes?.commandHistory)
+            ? pRes.commandHistory.find((c) => c && c.id === commandId && c.response)
+            : null;
+          const liveReply = matchedHist?.response || (pRes?.commandId === commandId ? pRes?.HigherResponse : null);
+
+          if (pRes?.ok && liveReply) {
+            waitingEl.lastChild.textContent = liveReply;
+            replied = true;
+            break;
+          }
+        }
+        if (!replied) {
+          waitingEl.lastChild.textContent = "⏳ Command is queued in SQL! Make sure PulseBrowser Front Page is open on your desktop PC — it will execute automatically and post back here.";
+        }
+      } catch (err) {
+        waitingEl.lastChild.textContent = `⚠️ Network error: ${err?.message || err}`;
+      } finally {
+        $("sendBtn").disabled = false;
+      }
+    }
+
+    $("pairBtn").addEventListener("click", async () => {
+      pairedId = $("pulseIdInput").value.trim();
+      if (!pairedId) return;
+      localStorage.setItem("pwSignalRouterPulseId", pairedId);
+      // Save ?pulseId into browser history too (matches Aldwyn's history-ID workflow!)
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set("pulseId", pairedId);
+        window.history.replaceState({}, "", u.toString());
+      } catch (_) {}
+      await checkBunkerStatus();
+      await loadHistoryThread();
+    });
+    $("sendBtn").addEventListener("click", () => sendBunkerCommand($("cmdInput").value));
+    $("cmdInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendBunkerCommand($("cmdInput").value); });
+    document.querySelectorAll(".q-chip").forEach((btn) => {
+      btn.addEventListener("click", () => sendBunkerCommand(btn.dataset.cmd));
+    });
+
+    if (pairedId) {
+      checkBunkerStatus();
+      loadHistoryThread();
+    }
+    setInterval(checkBunkerStatus, 20000);
+  </script>
+</body>
+</html>

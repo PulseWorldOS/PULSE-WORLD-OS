@@ -2429,9 +2429,23 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
   const isMultimodalRequest = Array.isArray(MyLowerIntellect);
   // For multimodal image/receipt calls, NEVER inject unrelated past text chatter (preserves full 4K vision KV-cache!)
   const recentTurns = isMultimodalRequest ? [] : buildRecentChatTurns(sharedAIContextEntries, { maxTurns: 3, maxTurnChars: 340 });
-  const sharedContextBlock = isMultimodalRequest
+  const promptPlain = typeof MyLowerIntellect === "string" ? MyLowerIntellect : "";
+  const wantsSecurityCtx = /\b(port|ports|bunker\s*scan|security|websocket|firewall|open\s*ports?)\b/i.test(promptPlain);
+  const wantsBelizeCtx = /\b(belize|san pedro|ambergris|sargassum|crocs\s*bar|power outage)\b/i.test(promptPlain);
+  const rawSharedBlock = isMultimodalRequest
     ? ""
     : formatSharedAIContext(sharedAIContextEntries, { excludeSource: "higher", maxChars: 900 });
+  const sharedContextBlock = rawSharedBlock
+    ? rawSharedBlock
+        .split("\n")
+        .filter((line) => {
+          if (!wantsSecurityCtx && /Security Nano|WebSocket Scanner|\bRDP\b|\bSSH\b|\bVNC\b|\bport\s*\d+/i.test(line)) return false;
+          if (!wantsBelizeCtx && /\b(belize|san pedro|ambergris|sargassum)\b/i.test(line)) return false;
+          return true;
+        })
+        .join("\n")
+        .trim()
+    : "";
   if (canUseHigherOffscreen()) {
     const offscreenRes = await sendToOffscreenAI("ask", {
       promptId: id,
@@ -4731,6 +4745,69 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    case "PB_HEROGPU_STATE_PUSH": {
+      if (msg.state && typeof msg.state === "object") {
+        lastHeroGpuState = { ...msg.state };
+        safeStorageSet({ pwHeroGpuLastState: lastHeroGpuState });
+      }
+      sendResponse({ ok: true });
+      return true;
+    }
+
+    case "PB_HEROGPU_STATUS":
+    case "PB_HEROGPU_TOGGLE":
+    case "PB_HEROGPU_SET_KEY": {
+      (async () => {
+        try {
+          if (typeof ensureHigherOffscreenDocument === "function") {
+            await ensureHigherOffscreenDocument();
+          }
+          const op = msg.type === "PB_HEROGPU_STATUS"
+            ? "status"
+            : (msg.type === "PB_HEROGPU_TOGGLE" ? "toggle" : "set_key");
+          chrome.runtime.sendMessage(
+            {
+              target: "pb-offscreen-herogpu",
+              op,
+              enabled: msg.enabled,
+              operatorKey: msg.operatorKey,
+              maxMemoryBudgetMb: msg.maxMemoryBudgetMb,
+              enable: msg.enable,
+            },
+            (res) => {
+              if (chrome.runtime.lastError || !res) {
+                sendResponse({ ok: false, state: lastHeroGpuState, error: chrome.runtime.lastError?.message || "Offscreen HeroGPU host unavailable" });
+                return;
+              }
+              if (res.state) lastHeroGpuState = res.state;
+              sendResponse(res);
+            }
+          );
+        } catch (err) {
+          sendResponse({ ok: false, state: lastHeroGpuState, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_EMAIL_MONITOR_CHECK_NOW": {
+      (async () => {
+        const result = await runBackgroundEmailSubjectMonitor({ manual: true, userID: msg.userID, alias: msg.alias });
+        sendResponse(result);
+      })();
+      return true;
+    }
+
+    case "PB_EMAIL_MONITOR_TOGGLE": {
+      (async () => {
+        const enabled = msg.enabled !== false;
+        await safeStorageSet({ pwEmailMonitorEnabled: enabled });
+        setupEmailMonitorAlarm(enabled);
+        sendResponse({ ok: true, enabled });
+      })();
+      return true;
+    }
+
     case "PB_SWARM_TASKS": {
       (async () => {
         const offRes = await sendToOffscreenAI("swarm_tasks", {
@@ -6322,7 +6399,144 @@ const PBGlobalAssetMap = {
 // Kernel: PBGlobalAssetMap.scanAndWarm(origin, resourceList);
 
 // ============================================================================
+//  HEROGPU STATE CACHE & ALWAYS-ON AI EMAIL SUBJECT MONITOR (MV3 Alarm)
+//  Checks @pulseworld.net alias inbox subjects every 5 min (including forwarded
+//  emails from Gmail/Outlook) with 0% idle CPU, alerting once per new important
+//  subject without ever reading bodies unless the user explicitly consents.
+// ============================================================================
+let lastHeroGpuState = {
+  sdkVersion: "0.6.1+e3bcd17",
+  mergedInOffscreen: true,
+  enabled: false,
+  hasOperatorKey: false,
+  status: "standby_no_key",
+  maxMemoryBudgetMb: 512,
+};
+
+const EMAIL_MONITOR_ALARM = "pw_email_subject_monitor";
+const IMPORTANT_SUBJECT_RE = /\b(urgent|important|alert|security|verify|verification|code|otp|password|bank|stripe|invoice|payment|receipt|outage|power|belize|action required|suspended|confirm|approved|waitlist|gravity|herogpu|zerogpu|order|fiverr)\b/i;
+
+function setupEmailMonitorAlarm(enabled = true) {
+  try {
+    if (!chrome.alarms) return;
+    if (!enabled) {
+      chrome.alarms.clear(EMAIL_MONITOR_ALARM);
+      return;
+    }
+    chrome.alarms.create(EMAIL_MONITOR_ALARM, { delayInMinutes: 1, periodInMinutes: 5 });
+  } catch (_) {}
+}
+
+async function runBackgroundEmailSubjectMonitor({ manual = false, userID = null, alias = null } = {}) {
+  try {
+    const store = await chrome.storage.local.get([
+      "pwEmailMonitorEnabled",
+      "pwEmailMonitorNotifiedIds",
+      "MyPulseIdentity",
+    ]);
+    if (!manual && store.pwEmailMonitorEnabled === false) {
+      return { ok: true, skipped: true, reason: "monitor_disabled" };
+    }
+    const idObj = store.MyPulseIdentity || MyPulseIdentity || {};
+    const resolvedUserID = userID || idObj.userID || idObj.id || null;
+    const resolvedAlias = alias || idObj.aliasEmail || idObj.aliasHandle || idObj.name || null;
+    if (!resolvedUserID && !resolvedAlias) {
+      return { ok: true, skipped: true, reason: "no_identity_synced_yet" };
+    }
+
+    const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-EMAIL", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "inbox",
+        userID: resolvedUserID,
+        alias: resolvedAlias,
+        limit: 20,
+      }),
+    }).then((r) => r.json());
+
+    if (!res?.ok) return { ok: false, error: res?.error || "Inbox check failed" };
+
+    const inbox = Array.isArray(res.inboxSubjects) ? res.inboxSubjects : [];
+    const seenList = Array.isArray(store.pwEmailMonitorNotifiedIds) ? store.pwEmailMonitorNotifiedIds : [];
+    const seenSet = new Set(seenList);
+    const newlyImportant = [];
+
+    for (const item of inbox) {
+      const msgKey = String(item.id || `${item.from || ""}|${item.subject || ""}|${item.receivedAt || ""}`);
+      if (!msgKey || seenSet.has(msgKey)) continue;
+      const isImportant = Boolean(item.important) || IMPORTANT_SUBJECT_RE.test(String(item.subject || ""));
+      if (isImportant) {
+        newlyImportant.push({ ...item, msgKey });
+        seenSet.add(msgKey);
+      }
+    }
+
+    if (newlyImportant.length > 0) {
+      const updatedSeen = Array.from(seenSet).slice(-120);
+      await safeStorageSet({
+        pwEmailMonitorNotifiedIds: updatedSeen,
+        pwEmailMonitorLastCheck: { ts: Date.now(), unreadCount: res.unreadCount || 0, importantCount: newlyImportant.length, aliasEmail: res.aliasEmail || resolvedAlias },
+      });
+
+      const top = newlyImportant[0];
+      try {
+        if (chrome.notifications?.create) {
+          chrome.notifications.create(`pw_mail_${Date.now()}`, {
+            type: "basic",
+            iconUrl: "PulseWorldSplash512.png",
+            title: newlyImportant.length === 1
+              ? `📬 Important PulseWorld Email`
+              : `📬 ${newlyImportant.length} Important PulseWorld Emails`,
+            message: `${top.from || "Sender"}: ${top.subject || "(No Subject)"}`,
+            priority: 1,
+          });
+        }
+      } catch (_) {}
+
+      try {
+        chrome.runtime.sendMessage(
+          {
+            type: "PB_EMAIL_MONITOR_ALERT",
+            aliasEmail: res.aliasEmail || resolvedAlias,
+            items: newlyImportant.slice(0, 5),
+            unreadCount: res.unreadCount || inbox.length,
+          },
+          () => { void chrome.runtime.lastError; }
+        );
+      } catch (_) {}
+    } else {
+      await safeStorageSet({
+        pwEmailMonitorLastCheck: { ts: Date.now(), unreadCount: res.unreadCount || 0, importantCount: 0, aliasEmail: res.aliasEmail || resolvedAlias },
+      });
+    }
+
+    return {
+      ok: true,
+      aliasEmail: res.aliasEmail || resolvedAlias,
+      totalChecked: inbox.length,
+      unreadCount: res.unreadCount || 0,
+      newImportantCount: newlyImportant.length,
+      items: newlyImportant,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+try {
+  if (chrome.alarms?.onAlarm) {
+    chrome.alarms.onAlarm.addListener((alarm) => {
+      if (alarm && alarm.name === EMAIL_MONITOR_ALARM) {
+        runBackgroundEmailSubjectMonitor({ manual: false }).catch(() => {});
+      }
+    });
+    setupEmailMonitorAlarm(true);
+  }
+} catch (_) {}
+
+// ============================================================================
 //  END OF KERNEL
 // ============================================================================
-console.log("%c[PULSEBROWSER OS KERNEL] Ultra Edition Ready (12 subsystems online)",
+console.log("%c[PULSEBROWSER OS KERNEL] Ultra Edition Ready (14 subsystems online)",
   "color:#00FF9C; font-weight:bold;");
