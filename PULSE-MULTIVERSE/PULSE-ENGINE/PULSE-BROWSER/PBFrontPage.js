@@ -8620,7 +8620,10 @@ async function CheckEarnState() {
       if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
     }
     if (CompanionMessages) CompanionMessages.scrollTop = CompanionMessages.scrollHeight;
-    if (EarnEngineHidden) hideDynamicEarnerFrames();
+    if (EarnEngineHidden) {
+      earnerenginepanel.style.opacity = "1";
+      hideDynamicEarnerFrames();
+    }
     console.log("Engine State:", EarnEngineHidden);
     console.log("Earn State:", EarnHidden);
     PulsesafeStorageSet({ EarningInVisible: EarnHidden });
@@ -13800,6 +13803,137 @@ function CheckBackTab() {
   }
 
   PulseFrame = document.getElementById("PulseEarnerFrame");
+
+  // 1. Store original inline styles so you can restore them later
+  const originalStyles = {
+    position: PulseFrame.style.position,
+    top: PulseFrame.style.top,
+    left: PulseFrame.style.left,
+    width: PulseFrame.style.width,
+    height: PulseFrame.style.height,
+    zIndex: PulseFrame.style.zIndex,
+    border: PulseFrame.style.border
+  };
+
+  let isFullscreen = false;
+
+  function togglePulseFrameFullscreen() {
+    if (!isFullscreen) {
+      Object.assign(PulseFrame.style, {
+        position: "fixed",
+        top: "0",
+        left: "0",
+        width: "100vw",
+        height: "100vh",
+        zIndex: "2147483647", // Max z-index to stay above all page elements
+        border: "none"
+      });
+      isFullscreen = true;
+    } else {
+      Object.assign(PulseFrame.style, originalStyles);
+      isFullscreen = false;
+    }
+  }
+
+  // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
+  const frameContainer = PulseFrame.parentElement; 
+  frameContainer.addEventListener("dblclick", togglePulseFrameFullscreen);
+
+  // 3. Optional: Allow exiting fullscreen with the Escape key
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isFullscreen) {
+      togglePulseFrameFullscreen();
+    }
+  });
+
+  
+  PulseFrameA = document.getElementById("PulseEarner2Frame");
+
+  // 1. Store original inline styles so you can restore them later
+  const originalStylesA = {
+    position: PulseFrameA.style.position,
+    top: PulseFrameA.style.top,
+    left: PulseFrameA.style.left,
+    width: PulseFrameA.style.width,
+    height: PulseFrameA.style.height,
+    zIndex: PulseFrameA.style.zIndex,
+    border: PulseFrameA.style.border
+  };
+
+  let isFullscreenA = false;
+
+  function togglePulseFrameFullscreenA() {
+    if (!isFullscreenA) {
+      Object.assign(PulseFrameA.style, {
+        position: "fixed",
+        top: "0",
+        left: "0",
+        width: "100vw",
+        height: "100vh",
+        zIndex: "2147483647", // Max z-index to stay above all page elements
+        border: "none"
+      });
+      isFullscreenA = true;
+    } else {
+      Object.assign(PulseFrameA.style, originalStylesA);
+      isFullscreenA = false;
+    }
+  }
+
+  // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
+  const frameContainerA = PulseFrameA.parentElement; 
+  frameContainerA.addEventListener("dblclick", togglePulseFrameFullscreenA);
+
+  // 3. Optional: Allow exiting fullscreen with the Escape key
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isFullscreenA) {
+      togglePulseFrameFullscreenA();
+    }
+  });
+  
+  PulseFrameB = document.getElementById("PulseEarner3Frame");
+  
+  // 1. Store original inline styles so you can restore them later
+  const originalStylesB = {
+    position: PulseFrameB.style.position,
+    top: PulseFrameB.style.top,
+    left: PulseFrameB.style.left,
+    width: PulseFrameB.style.width,
+    height: PulseFrameB.style.height,
+    zIndex: PulseFrameB.style.zIndex,
+    border: PulseFrameB.style.border
+  };
+
+  let isFullscreenB = false;
+
+  function togglePulseFrameFullscreenB() {
+    if (!isFullscreenB) {
+      Object.assign(PulseFrameB.style, {
+        position: "fixed",
+        top: "0",
+        left: "0",
+        width: "100vw",
+        height: "100vh",
+        zIndex: "2147483647", // Max z-index to stay above all page elements
+        border: "none"
+      });
+      isFullscreenB = true;
+    } else {
+      Object.assign(PulseFrameB.style, originalStylesB);
+      isFullscreenB = false;
+    }
+  }
+
+  // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
+  const frameContainerB = PulseFrameB.parentElement; 
+  frameContainerB.addEventListener("dblclick", togglePulseFrameFullscreenB);
+
+  // 3. Optional: Allow exiting fullscreen with the Escape key
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isFullscreenB) {
+      togglePulseFrameFullscreenB();
+    }
+  });
 
   // 1. Define how each hostname maps to a property name on PulseBrowserRealm
   const REALM_MAP = {
