@@ -12372,7 +12372,7 @@ async function setTheStage() {
     if ((e.key === "Escape" || e.key === "Tab" || e.key === "`" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
     if ((e.target === CompanionConsoleInput) || (e.target === searchArea) || (e.target === CompanionDetailsMessage)) return;
     const key = e.key.toLowerCase();
-    const moduleKeys = ["`","b","m","s","w","t","e"];
+    const moduleKeys = ["Tab","`","b","m","s","w","t","e"];
     if (moduleKeys.includes(key) && e.repeat) { 
       e.preventDefault();
       // ⭐ If NOT a module key → send key to search box
