@@ -2166,6 +2166,8 @@ function loadPulseHistory() {
   }
 }
 if (isInIframe()) {
+  const pwTopBand = document.getElementById("pwTopBand");
+  if (pwTopBand) pwTopBand.style.display = "none";
   if (PulseRealm.CurrentHost.includes("pulseworld.net")) {
     PulseRealm.SoundDisabled = loadAudioDisabled();
     PulseRealm.VideoDisabled = loadVideoDisabled();
