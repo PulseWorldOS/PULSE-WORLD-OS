@@ -13,7 +13,7 @@
 // pulse_longterm_memory automatically!
 // ============================================================================
 
-import { jsonResponse, parseBody } from "./_shared/pulse-domains.js";
+import { getSupabaseAdmin, jsonResponse, parseBody } from "./_shared/pulse-domains.js";
 import {
   getSanPedroPowerSummary,
   saveLongTermMemoryItem,
@@ -474,6 +474,22 @@ export async function handler(event = {}) {
       tavilyUsed = true;
       usedProviders.push("tavily");
       combined = dedupeResults([...tavilyRes.results, ...combined], limit);
+      // Non-blocking SQL API spending audit log when Tavily paid search executes
+      try {
+        const supabase = getSupabaseAdmin();
+        await supabase.from("pulse_command_audit").insert({
+          command_type: "tavily_search",
+          user_id: body.userID || body.localId || null,
+          user_name: body.userName || null,
+          from_address: "pulse-websearch",
+          to_address: "tavily-api",
+          subject: String(query || "").slice(0, 180),
+          status: "completed",
+          is_owner_email: false,
+          message_body: null,
+          meta: { mode, resultCount: tavilyRes.results.length, namespace }
+        });
+      } catch (_) {}
     } else if (tavilyRes.error) {
       tavilyError = tavilyRes.error;
     }

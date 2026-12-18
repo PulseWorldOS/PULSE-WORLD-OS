@@ -26,17 +26,39 @@ function makeBunkerThreadId(pulseId) {
 async function resolvePulseUser(supabase, identifier) {
   const clean = String(identifier || "").trim();
   if (!clean) return null;
-  const { data: exact } = await supabase
-    .from("PulseIdentity")
-    .select("userID, name, email, attrs, lastUpdated")
-    .eq("userID", clean)
-    .maybeSingle();
-  if (exact) return exact;
 
+  // 1. Exact Supabase UUID match
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)) {
+    const { data: exact } = await supabase
+      .from("PulseIdentity")
+      .select("userID, localId, name, email, attrs, lastUpdated")
+      .eq("userID", clean)
+      .maybeSingle();
+    if (exact) return exact;
+  }
+
+  // 2. History-based world-... localId match (both attrs->>localId and top-level localId column)
+  const { data: byAttrLocal } = await supabase
+    .from("PulseIdentity")
+    .select("userID, localId, name, email, attrs, lastUpdated")
+    .eq("attrs->>localId", clean)
+    .limit(1)
+    .maybeSingle();
+  if (byAttrLocal) return byAttrLocal;
+
+  const { data: byColLocal } = await supabase
+    .from("PulseIdentity")
+    .select("userID, localId, name, email, attrs, lastUpdated")
+    .eq("localId", clean)
+    .limit(1)
+    .maybeSingle();
+  if (byColLocal) return byColLocal;
+
+  // 3. Handle / alias / name fuzzy match
   const handle = clean.includes("@") ? clean.split("@")[0] : clean;
   const { data: fuzzy } = await supabase
     .from("PulseIdentity")
-    .select("userID, name, email, attrs, lastUpdated")
+    .select("userID, localId, name, email, attrs, lastUpdated")
     .or(`name.ilike.${handle}%,attrs->>aliasHandle.ilike.${handle},attrs->>aliasEmail.ilike.${clean}`)
     .limit(1);
   return Array.isArray(fuzzy) && fuzzy[0] ? fuzzy[0] : null;
@@ -114,19 +136,21 @@ export async function handler(event) {
         return jsonResponse(400, { ok: false, error: "pulseId or handle required." });
       }
       const userRow = await resolvePulseUser(supabase, rawId);
-      const pulseId = userRow ? String(userRow.userID) : rawId;
+      const userID = userRow ? String(userRow.userID) : rawId;
+      const localId = userRow ? (userRow.localId || userRow.attrs?.localId || null) : (rawId.startsWith("world-") ? rawId : null);
+      const pulseId = localId || userID;
       const handle = userRow ? (stripTimestamp(userRow.name || "") || pulseId) : rawId;
       const nowIso = new Date().toISOString();
 
       if (action === "bunker_heartbeat") {
         const source = String(body.source || "desktop").toLowerCase();
         const patch = {
-          pulse_id: pulseId,
+          pulse_id: userID,
           handle,
           updated_at: nowIso,
           status: source === "desktop" ? "online" : "linked",
           ...(source === "desktop" ? { desktop_online_at: nowIso } : { mobile_seen_at: nowIso }),
-          meta: body.meta && typeof body.meta === "object" ? body.meta : {},
+          meta: { ...(body.meta && typeof body.meta === "object" ? body.meta : {}), localId },
         };
         const { error: upErr } = await supabase.from("pulse_bunker_links").upsert(patch, { onConflict: "pulse_id" });
         // Always mirror heartbeat into PulseIdentity.attrs so it works even before SQL migration is run!
@@ -134,6 +158,8 @@ export async function handler(event) {
           const attrs = userRow.attrs && typeof userRow.attrs === "object" ? { ...userRow.attrs } : {};
           attrs.bunkerLink = {
             ...(attrs.bunkerLink || {}),
+            userID,
+            localId,
             pulseId,
             handle,
             ...(source === "desktop" ? { desktopOnlineAt: nowIso } : { mobileSeenAt: nowIso }),
@@ -142,6 +168,8 @@ export async function handler(event) {
         }
         return jsonResponse(200, {
           ok: true,
+          userID,
+          localId,
           pulseId,
           handle,
           tableSynced: !upErr,
@@ -153,7 +181,7 @@ export async function handler(event) {
       const { data: linkRow } = await supabase
         .from("pulse_bunker_links")
         .select("*")
-        .eq("pulse_id", pulseId)
+        .eq("pulse_id", userID)
         .maybeSingle();
 
       const attrsLink = userRow?.attrs?.bunkerLink || {};
@@ -164,6 +192,8 @@ export async function handler(event) {
       return jsonResponse(200, {
         ok: true,
         found: Boolean(userRow || linkRow),
+        userID,
+        localId,
         pulseId,
         handle,
         aliasEmail: userRow?.attrs?.aliasEmail || null,
@@ -308,6 +338,8 @@ export async function handler(event) {
       return jsonResponse(200, {
         ok: true,
         threadId,
+        resolvedUserId: meId,
+        resolvedUserName: stripTimestamp(meRow?.name || "") || meId,
         messages,
       });
     }

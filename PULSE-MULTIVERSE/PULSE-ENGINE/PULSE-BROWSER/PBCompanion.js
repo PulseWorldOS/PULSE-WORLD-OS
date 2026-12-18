@@ -6438,9 +6438,11 @@ async function runBackgroundEmailSubjectMonitor({ manual = false, userID = null,
       return { ok: true, skipped: true, reason: "monitor_disabled" };
     }
     const idObj = store.MyPulseIdentity || MyPulseIdentity || {};
-    const resolvedUserID = userID || idObj.userID || idObj.id || null;
-    const resolvedAlias = alias || idObj.aliasEmail || idObj.aliasHandle || idObj.name || null;
-    if (!resolvedUserID && !resolvedAlias) {
+    const resolvedUserID = userID || idObj.userID || null;
+    const resolvedLocalId = idObj.id || idObj.localId || null;
+    const resolvedStripeId = idObj.stripeID || idObj.tokenID || null;
+    const resolvedAlias = alias || idObj.aliasEmail || idObj.aliasHandle || (idObj.name ? String(idObj.name).replace(/-\d+$/, "").trim() : null) || null;
+    if (!resolvedUserID && !resolvedLocalId && !resolvedStripeId && !resolvedAlias) {
       return { ok: true, skipped: true, reason: "no_identity_synced_yet" };
     }
 
@@ -6449,8 +6451,10 @@ async function runBackgroundEmailSubjectMonitor({ manual = false, userID = null,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "inbox",
-        userID: resolvedUserID,
-        alias: resolvedAlias,
+        userID: resolvedUserID || undefined,
+        localId: resolvedLocalId || undefined,
+        stripeID: resolvedStripeId || undefined,
+        alias: resolvedAlias || undefined,
         limit: 20,
       }),
     }).then((r) => r.json());

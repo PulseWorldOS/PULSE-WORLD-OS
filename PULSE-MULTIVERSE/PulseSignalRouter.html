@@ -126,6 +126,17 @@
       border: 1px solid rgba(0, 255, 156, 0.32);
       border-bottom-left-radius: 4px;
     }
+    .msg strong { color: #9beeff; }
+    .msg code {
+      background: rgba(32, 217, 255, 0.14);
+      color: #6ef5ff;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 0.85em;
+    }
+    .msg ul { margin: 6px 0 6px 18px; padding: 0; }
+    .msg li { margin: 3px 0; }
+    .msg .md-h { color: #20d9ff; font-weight: 800; margin: 6px 0 3px; }
     .msg.system {
       align-self: center;
       max-width: 96%;
@@ -175,8 +186,9 @@
       <div class="bunker-status"><span id="bunkerDot" class="dot"></span><span id="bunkerLabel">Link your PulseWorld ID to connect Desktop Bunker</span></div>
     </div>
     <div class="hdr-actions">
-      <a class="icon-btn" href="/PBMessenger.html">💬 Messenger</a>
-      <a class="icon-btn" href="/PulseCheckEmails.html">📬 Mail</a>
+      <button id="copyPairLinkBtn" class="icon-btn" type="button" title="Copy paired Mobile Signal Router link">📋 Share</button>
+      <a id="messengerLink" class="icon-btn" href="https://www.pulseworld.net/PBMessenger.html">💬 Messenger</a>
+      <a id="mailLink" class="icon-btn" href="https://www.pulseworld.net/PulseCheckEmails.html">📬 Mail</a>
     </div>
   </header>
 
@@ -211,7 +223,62 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     let pairedId = (urlParams.get("pulseId") || localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+    let pairedUserId = "";
+    let pairedLocalId = pairedId.startsWith("world-") ? pairedId : "";
+    let pairedHandle = "";
     if (pairedId) $("pulseIdInput").value = pairedId;
+
+    function escHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function inlineMd(s) {
+      return String(s || "")
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+    }
+
+    function formatMobileMarkdown(rawText) {
+      const lines = escHtml(rawText).split(/\r?\n/);
+      const out = [];
+      let inList = false;
+      for (const line of lines) {
+        const trimmed = line.trim();
+        const bullet = trimmed.match(/^[-*•]\s+(.+)$/);
+        if (bullet) {
+          if (!inList) { out.push("<ul>"); inList = true; }
+          out.push(`<li>${inlineMd(bullet[1])}</li>`);
+          continue;
+        }
+        if (inList) { out.push("</ul>"); inList = false; }
+        const heading = trimmed.match(/^#{1,4}\s+(.+)$/);
+        if (heading) {
+          out.push(`<div class="md-h">${inlineMd(heading[1])}</div>`);
+        } else if (!trimmed) {
+          out.push('<div style="height:6px;"></div>');
+        } else {
+          out.push(`<div>${inlineMd(line)}</div>`);
+        }
+      }
+      if (inList) out.push("</ul>");
+      return out.join("");
+    }
+
+    function buildSqlIdFields() {
+      const raw = String(pairedId || "").trim();
+      return {
+        userID: pairedUserId || (/^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined),
+        localId: pairedLocalId || (raw.startsWith("world-") ? raw : raw || undefined),
+        name: pairedHandle || (!raw.startsWith("world-") && !/^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined),
+      };
+    }
+
+    function updateNavLinks() {
+      const q = pairedId ? `?pulseId=${encodeURIComponent(pairedId)}` : "";
+      if ($("messengerLink")) $("messengerLink").href = `https://www.pulseworld.net/PBMessenger.html${q}`;
+      if ($("mailLink")) $("mailLink").href = `https://www.pulseworld.net/PulseCheckEmails.html${q}`;
+    }
 
     function addBubble(role, title, text) {
       const div = document.createElement("div");
@@ -223,7 +290,7 @@
         div.appendChild(meta);
       }
       const body = document.createElement("div");
-      body.textContent = String(text || "");
+      body.innerHTML = role === "bunker" ? formatMobileMarkdown(text) : escHtml(text);
       div.appendChild(body);
       $("chatFeed").appendChild(div);
       $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
@@ -235,9 +302,13 @@
       try {
         const res = await fetch(`${MSG_API}?action=bunker_status&pulseId=${encodeURIComponent(pairedId)}`).then((r) => r.json());
         if (res?.ok && res.found) {
-          pairedId = res.pulseId || pairedId;
+          pairedUserId = res.userID || pairedUserId;
+          pairedLocalId = res.localId || pairedLocalId;
+          pairedHandle = res.handle || pairedHandle;
+          pairedId = res.localId || res.pulseId || pairedId;
           localStorage.setItem("pwSignalRouterPulseId", pairedId);
           $("pulseIdInput").value = pairedId;
+          updateNavLinks();
           if (res.desktopOnline) {
             $("bunkerDot").classList.add("online");
             $("bunkerLabel").textContent = `Desktop Bunker Online (${res.handle || pairedId}) • ${res.lastSeenSecondsAgo ?? 0}s ago`;
@@ -285,10 +356,11 @@
       $("sendBtn").disabled = true;
       addBubble("user", "📱 Signal Router", clean);
       const waitingEl = addBubble("bunker", "🧠 Desktop Bunker AI", "Relaying command to your live Desktop Bunker session…");
+      const startedMs = Date.now();
 
       try {
-        // 1. Queue real command into PulseIdentity.HigherMessage via PULSE-SERVER-SQL (supports localId world-... OR handle!)
-        const idFields = pairedId.startsWith("world-") ? { localId: pairedId } : { localId: pairedId, name: pairedId };
+        // 1. Queue real command into PulseIdentity.HigherMessage via PULSE-SERVER-SQL (supports world-..., UUID, AND handle!)
+        const idFields = buildSqlIdFields();
         const qRes = await fetch(SQL_API, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -301,7 +373,7 @@
         }).then((r) => r.json());
 
         if (!qRes?.ok) {
-          waitingEl.lastChild.textContent = `⚠️ Could not queue command: ${qRes?.error || "Verify your PulseWorld ID is synced."}`;
+          waitingEl.lastChild.innerHTML = formatMobileMarkdown(`⚠️ Could not queue command: ${qRes?.error || "Verify your PulseWorld ID is synced."}`);
           return;
         }
 
@@ -321,10 +393,12 @@
           }),
         }).catch(() => {});
 
-        // 2. Poll real Desktop Bunker reply via PULSE-SERVER-SQL getHigherResponse up to 90s
-        const deadline = Date.now() + 90000;
+        // 2. Poll real Desktop Bunker reply via PULSE-SERVER-SQL getHigherResponse up to 120s
+        const deadline = Date.now() + 120000;
         let replied = false;
         while (Date.now() < deadline) {
+          const secs = Math.max(1, Math.round((Date.now() - startedMs) / 1000));
+          waitingEl.lastChild.textContent = `Relaying to your live Desktop Bunker AI… (${secs}s)`;
           await new Promise((r) => setTimeout(r, 2000));
           const pRes = await fetch(SQL_API, {
             method: "POST",
@@ -341,13 +415,14 @@
           const liveReply = matchedHist?.response || (pRes?.commandId === commandId ? pRes?.HigherResponse : null);
 
           if (pRes?.ok && liveReply) {
-            waitingEl.lastChild.textContent = liveReply;
+            waitingEl.lastChild.innerHTML = formatMobileMarkdown(liveReply);
+            $("chatFeed").scrollTop = $("chatFeed").scrollHeight;
             replied = true;
             break;
           }
         }
         if (!replied) {
-          waitingEl.lastChild.textContent = "⏳ Command is queued in SQL! Make sure PulseBrowser Front Page is open on your desktop PC — it will execute automatically and post back here.";
+          waitingEl.lastChild.innerHTML = formatMobileMarkdown("⏳ Command is queued in SQL! Make sure **PulseBrowser Front Page** is open on your desktop PC — it will execute automatically and post back here.");
         }
       } catch (err) {
         waitingEl.lastChild.textContent = `⚠️ Network error: ${err?.message || err}`;
@@ -359,6 +434,9 @@
     $("pairBtn").addEventListener("click", async () => {
       pairedId = $("pulseIdInput").value.trim();
       if (!pairedId) return;
+      pairedUserId = "";
+      pairedLocalId = pairedId.startsWith("world-") ? pairedId : "";
+      pairedHandle = "";
       localStorage.setItem("pwSignalRouterPulseId", pairedId);
       // Save ?pulseId into browser history too (matches Aldwyn's history-ID workflow!)
       try {
@@ -366,8 +444,21 @@
         u.searchParams.set("pulseId", pairedId);
         window.history.replaceState({}, "", u.toString());
       } catch (_) {}
+      updateNavLinks();
       await checkBunkerStatus();
       await loadHistoryThread();
+    });
+    $("copyPairLinkBtn").addEventListener("click", async () => {
+      const target = pairedId
+        ? `https://www.pulseworld.net/PulseSignalRouter.html?pulseId=${encodeURIComponent(pairedId)}`
+        : "https://www.pulseworld.net/PulseSignalRouter.html";
+      try {
+        await navigator.clipboard.writeText(target);
+        $("copyPairLinkBtn").textContent = "✅ Copied!";
+        setTimeout(() => ($("copyPairLinkBtn").textContent = "📋 Share"), 1800);
+      } catch (_) {
+        window.prompt("Copy your paired Mobile Signal Router URL:", target);
+      }
     });
     $("sendBtn").addEventListener("click", () => sendBunkerCommand($("cmdInput").value));
     $("cmdInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendBunkerCommand($("cmdInput").value); });
@@ -375,6 +466,7 @@
       btn.addEventListener("click", () => sendBunkerCommand(btn.dataset.cmd));
     });
 
+    updateNavLinks();
     if (pairedId) {
       checkBunkerStatus();
       loadHistoryThread();

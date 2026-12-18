@@ -3363,9 +3363,16 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
     PulseIdentityRealm?.PulseIdentity?.PulseBankID ||
     savedBackup?.stripeID ||
     "";
+  const uid =
+    opts.userID ||
+    MyPulseIdentity?.userID ||
+    PulseRealm.PulseIdentity?.userID ||
+    savedBackup?.userID ||
+    "";
   const lid =
     opts.localId ||
     MyPulseIdentity?.id ||
+    MyPulseIdentity?.localId ||
     PulseRealm.PulseIdentity?.id ||
     savedBackup?.localId ||
     savedBackup?.id ||
@@ -3377,7 +3384,7 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
     PulseRealm.PulseName ||
     savedBackup?.name ||
     "";
-  if (!sid && !lid && !nameHint) return null;
+  if (!sid && !uid && !lid && !nameHint) return null;
   const isSubmitting = Boolean(opts.submitResponse || opts.completedCommandId);
   try {
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
@@ -3386,6 +3393,7 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
       body: JSON.stringify({
         action: "getHigherMessage",
         stripeID: sid || undefined,
+        userID: uid || undefined,
         localId: lid || undefined,
         name: nameHint || undefined,
         ...(isSubmitting
@@ -10019,18 +10027,27 @@ setInterval(async () => {
         }
 
         let finalReply = "";
-        const emailMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+        const emailMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:(?:my\s+|the\s+)?(?:last|previous)\s+(?:message|reply|response|answer|result)\s+)?(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+        const wantsLastMsgEmail = /\b(?:last|previous)\s+(?:message|reply|response|answer|result)\b/i.test(originalText);
         const smsMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
         const inboxCheck = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?)\b/i.test(originalText);
+        const isSwarmRemote = /^\/swarm\b/i.test(originalText);
+        const isBunkerScanRemote = /\bbunker\s+scan\b/i.test(originalText);
+        const isBelizeRemote = /\b(?:belize|san\s*pedro|ambergris|sargassum|hol\s*chan|secret\s*beach|power\s+zone|power\s+outage)\b/i.test(originalText);
+        const needsLiveWebRemote = /\b(?:current|who\s+is|today|latest|news|president|weather|price|2025|2026|2027|right\s+now)\b/i.test(originalText);
 
         if (emailMatch) {
           const toAddr = emailMatch[1].trim();
           const rest = (emailMatch[2] || "").trim();
           const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
-          const subject = subjMatch ? subjMatch[1].trim() : "Message from PulseWorld OS";
-          const body = subjMatch && subjMatch[2]
+          const subject = subjMatch ? subjMatch[1].trim() : (wantsLastMsgEmail ? "Last PulseWorld AI Message" : "Message from PulseWorld OS");
+          let body = subjMatch && subjMatch[2]
             ? subjMatch[2].trim()
-            : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
+            : rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim();
+          if (wantsLastMsgEmail || !body) {
+            const recentEl = document.querySelector("#consoleOvermindCompanion .pw-msg:last-of-type, #consoleOvermindCognition .pw-msg:last-of-type");
+            body = (recentEl?.innerText || "").trim().slice(0, 2500) || body || "Hello from PulseWorld OS!";
+          }
           const emailRes = await PulseRealm.SendEmail({
             to: toAddr,
             subject,
@@ -10054,15 +10071,71 @@ setInterval(async () => {
         } else if (inboxCheck) {
           const triage = await renderEmailSubjectTriage(null, { announceIfEmpty: true });
           finalReply = triage?.formatted || triage?.summary || "No new email subjects found.";
+        } else if (isSwarmRemote && typeof window.runPulseDeepAgent === "function") {
+          const swarmGoal = originalText.replace(/^\/swarm\s*/i, "").trim() || "Summarize my live PulseBrowser OS desktop status in 3 short bullets.";
+          const agRes = await window.runPulseDeepAgent(swarmGoal, { threadId: `remote_${incomingCmdId}` });
+          finalReply = agRes?.text || agRes?.error || "Swarm completed on Desktop Bunker.";
+        } else if (isBunkerScanRemote) {
+          const liveSnapshot = typeof getCleanPageText === "function" ? getCleanPageText(3200) : "";
+          lastBunkerScanTelemetry = liveSnapshot;
+          if (typeof ensureNanoSessionHealthy === "function") {
+            await ensureNanoSessionHealthy().catch(() => {});
+          }
+          if (aiSession && typeof aiSession.prompt === "function" && liveSnapshot) {
+            finalReply = await aiSession.prompt(
+              `Perform a crisp live Desktop Bunker Scan using ONLY these real metrics from the user's PC (RAM, Local Storage MB, GPU GB, Warm Paths, Earner rates, and one short line on Security Ports):\n\n${liveSnapshot}`
+            );
+          } else {
+            finalReply = liveSnapshot
+              ? `🛡️ **Live Desktop Bunker Telemetry:**\n${liveSnapshot.slice(0, 1500)}`
+              : "🛡️ Desktop Bunker is online and active on PulseBrowser Front Page.";
+          }
+        } else if (isBelizeRemote) {
+          const [powerRes, findingsRes] = await Promise.all([
+            typeof PulseRealm.GetBelizePower === "function" ? PulseRealm.GetBelizePower({ historyLimit: 12 }).catch(() => null) : null,
+            typeof PulseRealm.GetBelizeFindings === "function" ? PulseRealm.GetBelizeFindings().catch(() => null) : null,
+          ]);
+          const zones = Array.isArray(powerRes?.zones) ? powerRes.zones : [];
+          const zoneLines = zones.map((z) => {
+            const dev = z.deviation_pct != null ? `${(Number(z.deviation_pct) * 100).toFixed(1)}%` : "0%";
+            return `- **${z.scope_name || z.scope_id}**: status \`${z.status}\`, jitter \`${z.jitter_ms ?? 0} ms\`, deviation \`${dev}\``;
+          });
+          const envItems = Array.isArray(findingsRes?.findings) ? findingsRes.findings : [];
+          const envLines = envItems.slice(0, 5).map((f) => `- **${f.doc_key || f.category}**: ${String(f.summary || "").slice(0, 180)}`).filter(Boolean);
+          const belizeBlock = [
+            "🇧🇿 **Live San Pedro Belize SQL Telemetry (from Desktop Bunker):**",
+            zoneLines.length ? "**Power Zones (5-min engine):**\n" + zoneLines.join("\n") : "",
+            envLines.length ? "**Environment Feeds:**\n" + envLines.join("\n") : "",
+          ].filter(Boolean).join("\n\n");
+          finalReply = belizeBlock || "Connected to Belize engine — no recent SQL rows returned.";
         } else {
+          let liveWebContext = "";
+          if (needsLiveWebRemote && typeof PulseRealm.SearchWeb === "function") {
+            const ws = await PulseRealm.SearchWeb(originalText, {
+              mode: "free",
+              maxResults: 5,
+              realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
+              realmSummary: typeof realmSummary === "string" ? realmSummary : "",
+            }).catch(() => null);
+            if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+              liveWebContext = ws.results
+                .slice(0, 4)
+                .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}${r.url ? ` (${r.url})` : ""}`)
+                .join("\n");
+            }
+          }
           if (typeof ensureNanoSessionHealthy === "function") {
             await ensureNanoSessionHealthy().catch(() => {});
           }
           if (aiSession && typeof aiSession.prompt === "function") {
-            const bridged = typeof buildNanoPromptWithSharedContext === "function"
-              ? await buildNanoPromptWithSharedContext(originalText)
-              : originalText;
-            finalReply = await aiSession.prompt(bridged);
+            const basePrompt = liveWebContext
+              ? `Answer the user's question accurately using ONLY these fresh live web facts (do NOT contradict them with old training data):\n\n${liveWebContext}\n\nUser question: ${originalText}`
+              : (typeof buildNanoPromptWithSharedContext === "function"
+                  ? await buildNanoPromptWithSharedContext(originalText)
+                  : originalText);
+            finalReply = await aiSession.prompt(basePrompt);
+          } else if (liveWebContext) {
+            finalReply = `🌐 **Live Desktop Bunker Web Lookup ($0 Free-First):**\n${liveWebContext}`;
           } else if (typeof window.runPulseDeepAgent === "function") {
             const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
             finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";

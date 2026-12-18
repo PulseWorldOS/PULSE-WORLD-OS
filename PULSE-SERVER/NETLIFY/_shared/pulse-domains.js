@@ -23,7 +23,7 @@ export const CORS_HEADERS = Object.freeze({
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, X-Requested-With, x-pulse-mode, x-pulse-inbound-secret, stripe-signature",
+    "Content-Type, Authorization, X-Requested-With, x-pulse-mode, x-pulse-admin-key, x-pulse-inbound-secret, stripe-signature",
   "Content-Type": "application/json; charset=utf-8"
 });
 

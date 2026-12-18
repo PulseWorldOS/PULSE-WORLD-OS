@@ -23,10 +23,17 @@
   }
 
   let currentUserId = "";
+  let resolvedUserId = "";
   let currentUserName = "PulseWorld User";
   let activeContact = null;
   let pollTimer = null;
   let lastMessageId = 0;
+
+  function formatMsgBody(raw) {
+    return esc(raw)
+      .replace(/`([^`]+)`/g, '<code style="background:rgba(32,217,255,.15);padding:1px 5px;border-radius:4px;color:#6ef5ff;">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#9beeff;">$1</strong>');
+  }
 
   async function detectIdentity() {
     const params = new URLSearchParams(window.location.search);
@@ -110,13 +117,17 @@
       return;
     }
     feedEl.innerHTML = messages.map((m) => {
-      const isMe = String(m.sender_id || "").toLowerCase() === String(currentUserId || "").toLowerCase() && m.message_type !== "ai_reply";
+      const sId = String(m.sender_id || "").toLowerCase();
+      const isMe = (
+        (resolvedUserId && sId === String(resolvedUserId).toLowerCase()) ||
+        (currentUserId && sId === String(currentUserId).toLowerCase())
+      ) && m.message_type !== "ai_reply" && sId !== "ai-bunker";
       const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
       return `
         <div style="display:flex;flex-direction:column;align-items:${isMe ? "flex-end" : "flex-start"};margin-bottom:8px;">
           <div style="max-width:85%;padding:9px 13px;border-radius:13px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:${isMe ? "linear-gradient(135deg,rgba(22,138,255,.38),rgba(32,217,255,.22))" : "rgba(6,22,48,.92)"};border:1px solid ${isMe ? "rgba(32,217,255,.55)" : "rgba(0,255,156,.32)"};color:#eef7ff;">
             <div style="font-size:10px;color:#20d9ff;font-weight:700;margin-bottom:3px;">${esc(m.sender_name || (isMe ? "You" : activeContact?.name))} ${time ? "• " + esc(time) : ""}</div>
-            ${esc(m.body)}
+            ${formatMsgBody(m.body)}
           </div>
         </div>
       `;
@@ -130,6 +141,14 @@
     if (!feedEl) return;
     try {
       const res = await fetch(`${MSG_API}?action=thread&userID=${encodeURIComponent(currentUserId)}&peerId=${encodeURIComponent(activeContact.id)}`).then((r) => r.json());
+      if (res?.resolvedUserId) resolvedUserId = String(res.resolvedUserId);
+      if (res?.resolvedUserName && currentUserName === "PulseWorld User") {
+        currentUserName = res.resolvedUserName;
+        const pStrong = document.querySelector(".top-user .mini-profile strong");
+        const rStrong = document.querySelector(".profile-info strong");
+        if (pStrong) pStrong.textContent = currentUserName;
+        if (rStrong) rStrong.textContent = currentUserName;
+      }
       if (res?.ok && Array.isArray(res.messages)) {
         const newest = res.messages.length ? Number(res.messages[res.messages.length - 1].id || 0) : 0;
         if (newest !== lastMessageId || feedEl.dataset.loaded !== "1") {
@@ -172,7 +191,7 @@
             <div style="font-size:11px;color:#9dbce1;">${esc(contact.isAI ? "Real Desktop Bunker AI Session • Commands execute on your PC" : (contact.handle || contact.id))}</div>
           </div>
         </div>
-        <a href="/PulseSignalRouter.html?pulseId=${encodeURIComponent(currentUserId)}" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;">📡 Mobile View</a>
+        <a href="https://www.pulseworld.net/PulseSignalRouter.html?pulseId=${encodeURIComponent(currentUserId)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;white-space:nowrap;">📡 Mobile View</a>
       </div>
       <div id="pmLiveFeed" style="flex:1;width:100%;min-height:260px;max-height:420px;overflow-y:auto;padding:12px 4px;"></div>
       <div style="display:flex;gap:8px;width:100%;padding-top:10px;border-top:1px solid rgba(39,159,255,.3);">
@@ -215,9 +234,13 @@
           if (contact.isAI && res.commandId) {
             showToast("Command relayed to Desktop Bunker AI…");
             // Poll SQL getHigherResponse once reply arrives and refresh thread
-            const idFields = currentUserId.startsWith("world-") ? { localId: currentUserId } : { localId: currentUserId, name: currentUserId };
+            const idFields = {
+              userID: resolvedUserId || (/^[0-9a-f-]{36}$/i.test(currentUserId) ? currentUserId : undefined),
+              localId: currentUserId || undefined,
+              name: !currentUserId.startsWith("world-") && !/^[0-9a-f-]{36}$/i.test(currentUserId) ? currentUserId : undefined,
+            };
             const cid = res.commandId;
-            for (let i = 0; i < 20; i++) {
+            for (let i = 0; i < 30; i++) {
               await new Promise((r) => setTimeout(r, 2500));
               const pRes = await fetch(SQL_API, {
                 method: "POST",

@@ -274,6 +274,16 @@ async function findIdentityRow(client, { localId, stripeID, userID, name } = {})
       .eq("localId", localId)
       .maybeSingle();
     if (byCol) return byCol;
+
+    // Also allow Supabase userID UUIDs passed via localId/pulseId (e.g. from Signal Router / Messenger)
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(localId).trim())) {
+      const { data: byUid } = await client
+        .from("PulseIdentity")
+        .select("*")
+        .eq("userID", String(localId).trim())
+        .maybeSingle();
+      if (byUid) return byUid;
+    }
   }
 
   if (name) {
@@ -552,17 +562,19 @@ export async function handler(event) {
     // ------------------------------------------------------------------------
     if (body.action === "sendHigherCommand") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
-      const localId = String(body.localId || body.id || "").trim();
+      const userID = String(body.userID || body.pulseId || "").trim();
+      const localId = String(body.localId || body.id || body.pulseId || "").trim();
       const nameHint = String(body.name || body.alias || "").trim();
       const commandText = String(body.command || body.message || body.HigherMessage || "").trim();
       if (!commandText) {
         return jsonResponse(400, { ok: false, error: "Command text is required." });
       }
-      if (!isValidStripeAccountId(stripeID) && !localId && !nameHint) {
-        return jsonResponse(400, { ok: false, error: "Valid stripeID, localId, or identity name is required." });
+      if (!isValidStripeAccountId(stripeID) && !userID && !localId && !nameHint) {
+        return jsonResponse(400, { ok: false, error: "Valid stripeID, userID, localId, or identity name is required." });
       }
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, {
+        userID: /^[0-9a-f-]{36}$/i.test(userID) ? userID : null,
         stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
         localId: localId || null,
         name: nameHint || null
@@ -630,21 +642,23 @@ export async function handler(event) {
 
     if (body.action === "getHigherMessage") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
-      const localId = String(body.localId || body.id || "").trim();
+      const userID = String(body.userID || body.pulseId || "").trim();
+      const localId = String(body.localId || body.id || body.pulseId || "").trim();
       const nameHint = String(body.name || body.alias || "").trim();
       const HostResponse = body.HostResponse;
       const submitResponse = body.submitResponse === true;
       const completedCommandId = body.completedCommandId ? String(body.completedCommandId).trim() : null;
 
-      if (!isValidStripeAccountId(stripeID) && !localId && !nameHint) {
+      if (!isValidStripeAccountId(stripeID) && !userID && !localId && !nameHint) {
         return jsonResponse(400, {
           ok: false,
-          error: "Valid stripeID (acct_...), localId (world-...), or identity name is required."
+          error: "Valid stripeID (acct_...), userID, localId (world-...), or identity name is required."
         });
       }
 
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, {
+        userID: /^[0-9a-f-]{36}$/i.test(userID) ? userID : null,
         stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
         localId: localId || null,
         name: nameHint || null
@@ -766,17 +780,19 @@ export async function handler(event) {
 
     if (body.action === "getHigherResponse") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
-      const localId = String(body.localId || body.id || "").trim();
+      const userID = String(body.userID || body.pulseId || "").trim();
+      const localId = String(body.localId || body.id || body.pulseId || "").trim();
       const nameHint = String(body.name || body.alias || "").trim();
-      if (!isValidStripeAccountId(stripeID) && !localId && !nameHint) {
+      if (!isValidStripeAccountId(stripeID) && !userID && !localId && !nameHint) {
         return jsonResponse(400, {
           ok: false,
-          error: "Valid stripeID (acct_...), localId (world-...), or identity name is required."
+          error: "Valid stripeID (acct_...), userID, localId (world-...), or identity name is required."
         });
       }
 
       const client = getSupabaseAdmin();
       const row = await findIdentityRow(client, {
+        userID: /^[0-9a-f-]{36}$/i.test(userID) ? userID : null,
         stripeID: isValidStripeAccountId(stripeID) ? stripeID : null,
         localId: localId || null,
         name: nameHint || null

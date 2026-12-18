@@ -169,6 +169,23 @@ export async function handler(event) {
       });
     }
 
+    // Non-blocking SQL spending & process audit trail
+    try {
+      const supabase = getSupabaseAdmin();
+      await supabase.from("pulse_command_audit").insert({
+        command_type: "sms_send",
+        user_id: body.localId || body.userID || null,
+        user_name: body.userName || null,
+        from_address: messagingServiceSid || fromNumber || "twilio",
+        to_address: String(data.to || normalized.normalized).slice(0, 64),
+        subject: `SMS (${body.kind || "generic"})`,
+        status: String(data.status || "sent"),
+        is_owner_email: false,
+        message_body: null,
+        meta: { sid: data.sid || null, kind: body.kind || "generic" }
+      });
+    } catch (_) {}
+
     return jsonResponse(200, {
       ok: true,
       success: true,

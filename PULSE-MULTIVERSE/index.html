@@ -12275,20 +12275,36 @@ async function disableHigherAI() {
 }
 
 function savePulseIdentityToHistory() {
-  const pulseId = window.PulseRealm?.PulseIdentity?.id;
+  const url = new URL(window.location.href);
+  const urlPulseId = (url.searchParams.get("pulseId") || "").trim();
+  const pulseId = window.PulseRealm?.PulseIdentity?.id || urlPulseId || localStorage.getItem("pwSignalRouterPulseId") || "";
+  if (urlPulseId) {
+    try { localStorage.setItem("pwSignalRouterPulseId", urlPulseId); } catch (_) {}
+    if (!window.PulseRealm.PulseIdentity) window.PulseRealm.PulseIdentity = { id: urlPulseId };
+    else if (!window.PulseRealm.PulseIdentity.id) window.PulseRealm.PulseIdentity.id = urlPulseId;
+  }
   if (!pulseId) return; // Exit if ID isn't ready yet
 
-  // Parse the current URL safely
-  const url = new URL(window.location.href);
+  try { localStorage.setItem("pwSignalRouterPulseId", String(pulseId)); } catch (_) {}
 
   // Avoid duplicate history entries if the exact ID is already in the URL
-  if (url.searchParams.get('pulseId') === String(pulseId)) return;
+  if (url.searchParams.get("pulseId") !== String(pulseId)) {
+    url.searchParams.set("pulseId", pulseId);
+    window.history.pushState({ pulseId }, "", url.toString());
+  }
 
-  // Add or update the query parameter
-  url.searchParams.set('pulseId', pulseId);
-
-  // Push the new URL into browser history without reloading the page
-  window.history.pushState({ pulseId }, '', url.toString());
+  // Mount unobtrusive 1-tap Signal Router & Messenger mobile launcher once paired via ?pulseId=
+  if (!document.getElementById("pwHistorySignalPill") && document.body) {
+    const pill = document.createElement("div");
+    pill.id = "pwHistorySignalPill";
+    pill.style.cssText =
+      "position:fixed;right:12px;bottom:12px;z-index:9997;display:flex;gap:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
+    const q = `?pulseId=${encodeURIComponent(String(pulseId))}`;
+    pill.innerHTML =
+      `<a href="https://www.pulseworld.net/PulseSignalRouter.html${q}" style="text-decoration:none;padding:7px 11px;border-radius:999px;background:rgba(4,18,40,0.92);border:1px solid rgba(0,255,156,0.55);color:#00ff9c;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);">📡 Signal Router</a>` +
+      `<a href="https://www.pulseworld.net/PBMessenger.html${q}" style="text-decoration:none;padding:7px 11px;border-radius:999px;background:rgba(4,18,40,0.92);border:1px solid rgba(32,217,255,0.55);color:#20d9ff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);">💬 Messenger</a>`;
+    document.body.appendChild(pill);
+  }
 }
 
 

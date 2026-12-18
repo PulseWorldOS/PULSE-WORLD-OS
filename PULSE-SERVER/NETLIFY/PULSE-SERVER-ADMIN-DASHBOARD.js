@@ -72,26 +72,57 @@ function classifyEmailSubject(entry = {}) {
   };
 }
 
-async function resolveIdentityRow(supabase, { userID, alias, handle }) {
-  if (userID) {
-    const { data } = await supabase
+async function resolveIdentityRow(supabase, { userID, localId, alias, handle }) {
+  const idVal = String(userID || localId || "").trim();
+  if (idVal) {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idVal)) {
+      const { data } = await supabase
+        .from("PulseIdentity")
+        .select("userID, localId, name, email, stripeID, attrs, lastUpdated")
+        .eq("userID", idVal)
+        .maybeSingle();
+      if (data) return data;
+    }
+    const { data: byAttr } = await supabase
       .from("PulseIdentity")
-      .select("userID, name, email, stripeID, attrs, lastUpdated")
-      .eq("userID", String(userID))
+      .select("userID, localId, name, email, stripeID, attrs, lastUpdated")
+      .eq("attrs->>localId", idVal)
+      .limit(1)
       .maybeSingle();
-    if (data) return data;
+    if (byAttr) return byAttr;
+
+    const { data: byCol } = await supabase
+      .from("PulseIdentity")
+      .select("userID, localId, name, email, stripeID, attrs, lastUpdated")
+      .eq("localId", idVal)
+      .limit(1)
+      .maybeSingle();
+    if (byCol) return byCol;
   }
-  const clean = String(alias || handle || "").trim();
+  const clean = String(alias || handle || idVal || "").trim();
   if (clean) {
     const h = clean.includes("@") ? clean.split("@")[0] : clean;
     const { data } = await supabase
       .from("PulseIdentity")
-      .select("userID, name, email, stripeID, attrs, lastUpdated")
+      .select("userID, localId, name, email, stripeID, attrs, lastUpdated")
       .or(`attrs->>aliasEmail.ilike.${clean},attrs->>aliasHandle.ilike.${h},name.ilike.${h}%`)
       .limit(1);
     if (Array.isArray(data) && data[0]) return data[0];
   }
   return null;
+}
+
+function mergeUniqueEmails(primary = [], secondary = []) {
+  const seen = new Set();
+  const out = [];
+  for (const item of [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]) {
+    if (!item || typeof item !== "object") continue;
+    const key = String(item.id || `${item.from || ""}|${item.to || ""}|${item.subject || ""}|${item.receivedAt || item.sentAt || ""}`);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 }
 
 export async function handler(event) {
@@ -126,10 +157,11 @@ export async function handler(event) {
     try {
       const supabase = getSupabaseAdmin();
       const userID = body.userID || qs.userID || null;
+      const localId = body.localId || qs.localId || body.pulseId || qs.pulseId || null;
       const alias = body.alias || qs.alias || body.aliasEmail || qs.aliasEmail || null;
       const includeBody = body.includeBody === true || qs.includeBody === "true";
 
-      const row = await resolveIdentityRow(supabase, { userID, alias });
+      const row = await resolveIdentityRow(supabase, { userID, localId, alias });
       if (!row) {
         return jsonResponse(200, {
           ok: true,
@@ -147,15 +179,16 @@ export async function handler(event) {
       const domain = attrs.emailDomain || DEFAULT_EMAIL_DOMAIN;
       const aliasEmail = attrs.aliasEmail || `${String(handle).toLowerCase()}@${domain}`;
 
-      let rawInbox = Array.isArray(attrs.emailInboxSubjects) ? attrs.emailInboxSubjects : [];
-      const rawSent = Array.isArray(attrs.emailSentSubjects) ? attrs.emailSentSubjects : [];
+      let rawInbox = mergeUniqueEmails(attrs.recentInboxSubjects, attrs.emailInboxSubjects);
+      const rawSent = mergeUniqueEmails(attrs.recentSentSubjects, attrs.emailSentSubjects);
 
       if (action === "mark_read") {
         const markId = body.messageId || null;
         rawInbox = rawInbox.map((m) =>
           !markId || String(m.id || "") === String(markId) ? { ...m, read: true } : m
         );
-        attrs.emailInboxSubjects = rawInbox;
+        attrs.recentInboxSubjects = rawInbox;
+        if (Array.isArray(attrs.emailInboxSubjects)) attrs.emailInboxSubjects = rawInbox;
         await supabase.from("PulseIdentity").update({ attrs }).eq("userID", row.userID);
       }
 
@@ -228,7 +261,7 @@ export async function handler(event) {
             : "id, created_at, command_type, user_id, user_name, from_address, to_address, subject, status, is_owner_email, meta")
           .order("created_at", { ascending: false })
           .limit(limit),
-        supabase.from("pulse_longterm_memory").select("id, namespace, topic, source, created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(20),
+        supabase.from("pulse_longterm_memory").select("id, namespace, topic, title, source_url, created_by, created_at", { count: "exact" }).order("created_at", { ascending: false }).limit(20),
         supabase.from("pulse_belize_power_zones").select("scope_id, scope_name, status, jitter_ms, deviation_pct, updated_at"),
         supabase.from("pulse_belize_power_history").select("id", { count: "exact", head: true }),
         supabase.from("pulse_messages").select("id, created_at, sender_name, recipient_name, message_type", { count: "exact" }).order("created_at", { ascending: false }).limit(20),
@@ -236,9 +269,88 @@ export async function handler(event) {
       ]);
 
       const identities = Array.isArray(identitiesRes.data) ? identitiesRes.data : [];
-      const auditRows = Array.isArray(auditRes.data) ? auditRes.data : [];
+      let auditRows = Array.isArray(auditRes.data) ? auditRes.data : [];
       const memoryRows = Array.isArray(memRes.data) ? memRes.data : [];
       const powerZones = Array.isArray(belizePowerRes.data) ? belizePowerRes.data : [];
+
+      // Synthesize fallback audit + bunker telemetry from PulseIdentity.attrs when dedicated SQL tables aren't created yet
+      const fallbackAudit = [];
+      const fallbackBunkers = [];
+      let fallbackMessagesCount = 0;
+
+      // Summarize all user inbox/sent counts using the exact attrs keys written by PULSE-SERVER-EMAIL & PULSE-SERVER-EMAIL-INBOUND
+      let totalInboxMessages = 0;
+      let totalUnreadInbox = 0;
+      let totalSentLogged = 0;
+      const recentUsers = identities.slice(0, 25).map((u) => {
+        const attrs = u.attrs && typeof u.attrs === "object" ? u.attrs : {};
+        const inboxArr = mergeUniqueEmails(attrs.recentInboxSubjects, attrs.emailInboxSubjects);
+        const sentArr = mergeUniqueEmails(attrs.recentSentSubjects, attrs.emailSentSubjects);
+        const cmdHist = Array.isArray(attrs.commandHistory) ? attrs.commandHistory : [];
+        const msgLog = Array.isArray(attrs.messengerLog) ? attrs.messengerLog : [];
+        fallbackMessagesCount += msgLog.length;
+
+        const cleanUserName = stripTimestamp(u.name || "");
+        for (const s of sentArr.slice(0, 8)) {
+          fallbackAudit.push({
+            id: s.id || `sent_${u.userID}`,
+            created_at: s.sentAt || u.lastUpdated,
+            command_type: "email_send",
+            user_id: u.userID,
+            user_name: cleanUserName,
+            from_address: s.from || attrs.aliasEmail || null,
+            to_address: Array.isArray(s.to) ? s.to.join(", ") : (s.to || null),
+            subject: s.subject || "(No Subject)",
+            status: "sent",
+            is_owner_email: false,
+            meta: { source: "identity_attrs_fallback" },
+          });
+        }
+        for (const c of cmdHist.slice(-8)) {
+          fallbackAudit.push({
+            id: c.id || `cmd_${u.userID}`,
+            created_at: c.createdAt || u.lastUpdated,
+            command_type: "higher_command",
+            user_id: u.userID,
+            user_name: cleanUserName,
+            from_address: c.source || "mobile-router",
+            to_address: "desktop-bunker",
+            subject: String(c.text || "(command)").slice(0, 140),
+            status: c.status || "queued",
+            is_owner_email: false,
+            meta: { source: "identity_attrs_fallback" },
+          });
+        }
+        if (attrs.bunkerLink?.desktopOnlineAt || attrs.bunkerLink?.mobileSeenAt) {
+          fallbackBunkers.push({
+            pulse_id: attrs.bunkerLink.localId || attrs.bunkerLink.pulseId || u.userID,
+            handle: attrs.bunkerLink.handle || cleanUserName,
+            desktop_online_at: attrs.bunkerLink.desktopOnlineAt || null,
+            mobile_seen_at: attrs.bunkerLink.mobileSeenAt || null,
+            status: attrs.bunkerLink.desktopOnlineAt && (Date.now() - Date.parse(attrs.bunkerLink.desktopOnlineAt)) <= 120000 ? "online" : "linked",
+          });
+        }
+
+        totalInboxMessages += inboxArr.length;
+        totalUnreadInbox += inboxArr.filter((m) => !m.read).length;
+        totalSentLogged += sentArr.length;
+        return {
+          userID: u.userID,
+          localId: attrs.localId || null,
+          name: cleanUserName,
+          aliasEmail: attrs.aliasEmail || null,
+          hasStripe: Boolean(u.stripeID),
+          inboxCount: inboxArr.length,
+          sentCount: sentArr.length,
+          lastUpdated: u.lastUpdated,
+        };
+      });
+
+      if (auditRes.error || auditRows.length === 0) {
+        auditRows = fallbackAudit
+          .sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0))
+          .slice(0, limit);
+      }
 
       // Aggregate spending & process breakdown from SQL audit + memory cache
       const processCounts = {
@@ -254,30 +366,11 @@ export async function handler(event) {
         else processCounts.other++;
       }
 
-      const tavilyCachedCount = memoryRows.filter((m) => /tavily/i.test(String(m.source || ""))).length;
+      const tavilyCachedCount = memoryRows.filter((m) => /tavily|websearch/i.test(String(m.created_by || m.source_url || ""))).length;
       const estimatedEstCostUsd = Number((processCounts.tavily_search * 0.008 + processCounts.sms_send * 0.0079).toFixed(4));
-
-      // Summarize all user inbox counts
-      let totalInboxMessages = 0;
-      let totalUnreadInbox = 0;
-      let totalSentLogged = 0;
-      const recentUsers = identities.slice(0, 25).map((u) => {
-        const attrs = u.attrs && typeof u.attrs === "object" ? u.attrs : {};
-        const inboxArr = Array.isArray(attrs.emailInboxSubjects) ? attrs.emailInboxSubjects : [];
-        const sentArr = Array.isArray(attrs.emailSentSubjects) ? attrs.emailSentSubjects : [];
-        totalInboxMessages += inboxArr.length;
-        totalUnreadInbox += inboxArr.filter((m) => !m.read).length;
-        totalSentLogged += sentArr.length;
-        return {
-          userID: u.userID,
-          name: stripTimestamp(u.name || ""),
-          aliasEmail: attrs.aliasEmail || null,
-          hasStripe: Boolean(u.stripeID),
-          inboxCount: inboxArr.length,
-          sentCount: sentArr.length,
-          lastUpdated: u.lastUpdated,
-        };
-      });
+      const activeBunkers = !bunkersRes.error && Array.isArray(bunkersRes.data) && bunkersRes.data.length > 0
+        ? bunkersRes.data
+        : fallbackBunkers;
 
       return jsonResponse(200, {
         ok: true,
@@ -294,7 +387,7 @@ export async function handler(event) {
         kpis: {
           totalUsers: identities.length,
           auditLogCount: auditRows.length,
-          emailsSentCount: processCounts.email_send + totalSentLogged,
+          emailsSentCount: Math.max(processCounts.email_send, totalSentLogged),
           inboxTotal: totalInboxMessages,
           inboxUnread: totalUnreadInbox,
           remoteBunkerCommands: processCounts.higher_command,
@@ -302,14 +395,14 @@ export async function handler(event) {
           tavilySavedInMemory: tavilyCachedCount,
           belizePowerZones: powerZones.length,
           belizePowerHistorySamples: belizeHistRes.count ?? 0,
-          messengerCount: messagesRes.count ?? 0,
+          messengerCount: !messagesRes.error ? (messagesRes.count ?? 0) : fallbackMessagesCount,
           estimatedRecentApiSpendUsd: estimatedEstCostUsd,
         },
         processCounts,
         auditRows,
         powerZones,
         recentUsers,
-        activeBunkers: Array.isArray(bunkersRes.data) ? bunkersRes.data : [],
+        activeBunkers,
         recentMemory: memoryRows.slice(0, 12),
         tablesStatus: {
           pulse_command_audit: !auditRes.error,

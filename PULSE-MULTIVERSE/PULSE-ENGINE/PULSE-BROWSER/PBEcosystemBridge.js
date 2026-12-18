@@ -51,12 +51,12 @@
   async function resolveCurrentPulseId() {
     try {
       const idObj = globalScope.MyPulseIdentity || globalScope.PulseRealm?.PulseIdentity || null;
-      const direct = String(idObj?.userID || idObj?.id || idObj?.localId || "").trim();
+      const direct = String(idObj?.id || idObj?.localId || idObj?.userID || "").trim();
       if (direct) return direct;
       if (typeof chrome !== "undefined" && chrome.storage?.local) {
         const store = await chrome.storage.local.get(["MyPulseIdentity"]);
         const s = store?.MyPulseIdentity;
-        if (s) return String(s.userID || s.id || s.localId || s.name || "").replace(/-\d+$/, "").trim();
+        if (s) return String(s.id || s.localId || s.userID || s.name || "").replace(/-\d+$/, "").trim();
       }
     } catch (_) {}
     return "";
@@ -110,7 +110,8 @@
       <div id="pwEcosystemMenu" style="display:none;position:absolute;right:0;bottom:44px;width:240px;background:rgba(5,16,36,0.96);border:1px solid rgba(32,217,255,0.5);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,0.75);backdrop-filter:blur(10px);">
         <div style="font-size:11px;font-weight:800;color:#20d9ff;letter-spacing:0.05em;padding:4px 6px 6px;border-bottom:1px solid rgba(32,217,255,0.2);margin-bottom:6px;">⚡ PULSEWORLD HUB</div>
         <button type="button" data-eco="messenger" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">💬 Pulse Messenger</button>
-        <button type="button" data-eco="signal" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📡 Mobile Signal Router Link</button>
+        <button type="button" data-eco="signal" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📡 Mobile Signal Router</button>
+        <button type="button" data-eco="copy-mobile" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#7ef9d4;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📋 Copy Phone Pairing Link</button>
         <button type="button" data-eco="emails" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📬 Check Emails &amp; AI Mod</button>
         <button type="button" data-eco="admin" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">🛡️ Admin Dashboard</button>
         <button type="button" data-eco="herogpu" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#00ff9c;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">⚡ HeroGPU / ZeroGPU Setup</button>
@@ -144,6 +145,14 @@
           window.open(extUrl, "_blank");
         } else if (kind === "signal") {
           window.open(`${SITE_ORIGIN}/PulseSignalRouter.html${q}`, "_blank");
+        } else if (kind === "copy-mobile") {
+          const link = `${SITE_ORIGIN}/PulseSignalRouter.html${q}`;
+          try {
+            await navigator.clipboard.writeText(link);
+            window.alert(`Mobile Signal Router link copied!\n\n${link}\n\nOpen this on your phone (or open PulseWorld from Chrome synced history) to send live commands to your Desktop Bunker AI!`);
+          } catch (_) {
+            window.prompt("Copy this paired Mobile Signal Router link to open on your phone:", link);
+          }
         } else if (kind === "emails") {
           window.open(`${SITE_ORIGIN}/PulseCheckEmails.html${q}`, "_blank");
         } else if (kind === "admin") {

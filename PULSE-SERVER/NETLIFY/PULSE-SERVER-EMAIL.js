@@ -87,12 +87,20 @@ function buildBrandedHtml({ mode, fromDisplay, fromEmail, subject, htmlBody, tex
   `;
 }
 
-async function resolveSavedIdentityAlias({ localId, stripeID, alias }) {
-  if (!localId && !isValidStripeAccountId(stripeID) && !alias) return null;
+async function resolveSavedIdentityAlias({ userID, localId, stripeID, alias }) {
+  if (!userID && !localId && !isValidStripeAccountId(stripeID) && !alias) return null;
   try {
     const supabase = getSupabaseAdmin();
     let row = null;
-    if (isValidStripeAccountId(stripeID)) {
+    if (userID && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(userID).trim())) {
+      const { data } = await supabase
+        .from("PulseIdentity")
+        .select("userID, name, email, stripeID, attrs")
+        .eq("userID", String(userID).trim())
+        .maybeSingle();
+      row = data || null;
+    }
+    if (!row && isValidStripeAccountId(stripeID)) {
       const { data } = await supabase
         .from("PulseIdentity")
         .select("userID, name, email, stripeID, attrs")
@@ -100,13 +108,22 @@ async function resolveSavedIdentityAlias({ localId, stripeID, alias }) {
         .maybeSingle();
       row = data || null;
     }
-    if (!row && localId) {
+    if (!row && (localId || userID)) {
+      const lid = String(localId || userID).trim();
       const { data } = await supabase
         .from("PulseIdentity")
         .select("userID, name, email, stripeID, attrs")
-        .eq("attrs->>localId", localId)
+        .eq("attrs->>localId", lid)
         .maybeSingle();
       row = data || null;
+      if (!row) {
+        const { data: byCol } = await supabase
+          .from("PulseIdentity")
+          .select("userID, name, email, stripeID, attrs")
+          .eq("localId", lid)
+          .maybeSingle();
+        row = byCol || null;
+      }
     }
     if (!row && alias) {
       const cleanAlias = String(alias).trim().toLowerCase();
@@ -249,12 +266,13 @@ export async function handler(event) {
   // Privacy-First Subject-Only Inbox Reader for Master AI (GET or POST ?action=inbox)
   if (body.action === "inbox" || body.action === "subjects") {
     try {
-      const localId = body.localId || body.id || null;
+      const userID = body.userID || null;
+      const localId = body.localId || body.id || body.pulseId || null;
       const stripeID = body.stripeID || body.tokenID || null;
       const alias = body.alias || body.aliasHandle || body.aliasEmail || null;
       const markRead = body.markRead === true || body.markRead === "true" || body.markRead === "1";
 
-      const saved = await resolveSavedIdentityAlias({ localId, stripeID, alias });
+      const saved = await resolveSavedIdentityAlias({ userID, localId, stripeID, alias });
       if (!saved) {
         return jsonResponse(200, {
           ok: true,

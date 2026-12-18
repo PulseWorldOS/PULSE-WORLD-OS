@@ -337,9 +337,14 @@
       ).join("");
 
       const sv = data.services || {};
+      const ts = data.tablesStatus || {};
+      const missingTables = Object.entries(ts).filter(([, ok]) => !ok).map(([t]) => t);
+      const tablePills = missingTables.length
+        ? `<span class="pill warn">○ SQL Setup Pending (${esc(missingTables.join(", "))}) — run PULSE-SERVER/NETLIFY/sql/pulse_ecosystem_setup.sql in Supabase (fallback active)</span>`
+        : `<span class="pill ok">● Supabase Ecosystem SQL Tables: ALL ACTIVE</span>`;
       $("servicePills").innerHTML = Object.entries(sv).map(([name, on]) =>
         `<span class="pill ${on ? "ok" : "warn"}">${on ? "●" : "○"} ${esc(name)}: ${on ? "READY" : "Awaiting Env Key"}</span>`
-      ).join("");
+      ).join("") + tablePills;
 
       $("heroGpuBox").innerHTML = `<span class="pill ${sv.heroGpuEnvKey ? "ok" : "warn"}">${sv.heroGpuEnvKey ? "● HEROGPU_OPERATOR_KEY Configured in Netlify" : "○ Standby — Add HEROGPU_OPERATOR_KEY in Netlify or Extension Storage"}</span>`;
 

@@ -141,7 +141,9 @@
       const payload = {
         action: "inbox",
         includeBody: $("consentBodyChk").checked,
-        ...(val.startsWith("world-") ? { userID: val } : { alias: val }),
+        userID: /^[0-9a-f-]{36}$/i.test(val) ? val : undefined,
+        localId: val.startsWith("world-") ? val : undefined,
+        alias: val,
       };
       const res = await fetch(API_URL, {
         method: "POST",
