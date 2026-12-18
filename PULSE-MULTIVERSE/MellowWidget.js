@@ -1,4 +1,12 @@
-
+function isInIframe() {
+  try {
+    return window.self !== window.top;
+  } catch (e) {
+    // If a strict browser security policy blocks access to window.top,
+    // you are definitely inside a cross-origin iframe.
+    return true;
+  }
+}
 (function() {
     // Prevent multiple instances
     if (window.mellowtelWidget) return;
@@ -145,11 +153,11 @@
                 script.parentNode.insertBefore(widget, script);
             } else {
                 console.log('No script found, appending to body');
-                document.body.appendChild(widget);
+                if (!isInIframe) document.body.appendChild(widget);
             }
         } else if ('bottom-right'.includes('banner')) {
             console.log('Adding banner widget');
-            document.body.appendChild(widget);
+            if (!isInIframe) document.body.appendChild(widget);
             // Add body padding to prevent content overlap
             if ('bottom-right' === 'banner-top') {
                 document.body.style.paddingTop = '70px';
@@ -158,7 +166,7 @@
             }
         } else {
             console.log('Adding fixed position widget');
-            document.body.appendChild(widget);
+            if (!isInIframe) document.body.appendChild(widget);
         }
         
         console.log('Widget added to DOM');
