@@ -13811,7 +13811,7 @@ function CheckBackTab() {
     left: PulseFrame.style.left,
     width: PulseFrame.style.width,
     height: PulseFrame.style.height,
-    // zIndex: PulseFrame.style.zIndex,
+    zIndex: PulseFrame.style.zIndex,
     border: PulseFrame.style.border
   };
 
@@ -13825,7 +13825,7 @@ function CheckBackTab() {
         left: "0",
         width: "100%",
         height: "100%",
-        // zIndex: "2147483647", // Max z-index to stay above all page elements
+        zIndex: "2147483647", // Max z-index to stay above all page elements
         border: "none"
       });
       isFullscreen = true;
@@ -13856,7 +13856,7 @@ function CheckBackTab() {
       left: PulseFrameA.style.left,
       width: PulseFrameA.style.width,
       height: PulseFrameA.style.height,
-      // zIndex: PulseFrameA.style.zIndex,
+      zIndex: PulseFrameA.style.zIndex,
       border: PulseFrameA.style.border
     };
 
@@ -13870,7 +13870,7 @@ function CheckBackTab() {
           left: "0",
           width: "100%",
           height: "100%",
-          // zIndex: "2147483647", // Max z-index to stay above all page elements
+          zIndex: "2147483647", // Max z-index to stay above all page elements
           border: "none"
         });
         isFullscreenA = true;
@@ -13900,7 +13900,7 @@ function CheckBackTab() {
       left: PulseFrameB.style.left,
       width: PulseFrameB.style.width,
       height: PulseFrameB.style.height,
-      // zIndex: PulseFrameB.style.zIndex,
+      zIndex: PulseFrameB.style.zIndex,
       border: PulseFrameB.style.border
     };
 
@@ -13914,7 +13914,7 @@ function CheckBackTab() {
           left: "0",
           width: "100%",
           height: "100%",
-          // zIndex: "2147483647", // Max z-index to stay above all page elements
+          zIndex: "2147483647", // Max z-index to stay above all page elements
           border: "none"
         });
         isFullscreenB = true;
