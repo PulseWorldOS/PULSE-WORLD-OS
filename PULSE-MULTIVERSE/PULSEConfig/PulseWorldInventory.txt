@@ -1540,7 +1540,6 @@ async function savebutton() {
 
 identityVideo = document.getElementById("identityVideo");
 
-
 (async () => {
   
   identityVideo.style.display = PulseRealm.VideoDisabled;
@@ -1580,7 +1579,6 @@ identityVideo = document.getElementById("identityVideo");
       badge2.classList.add("talking");
       setTimeout(() => badge2.classList.remove("talking"), 12000); // hides after 3s
     }
-    
     await loadPulseIdentityContinual();
     
     PulseRealm.PulseWorldPopup = function(title, buttonText, callback) {
