@@ -11529,7 +11529,7 @@ function OvermindCrossTabSync(payload) {
  * @param {number} ts - Timestamp of the original message.
  */
 function handleOvermindResponse(payload, ts) {
-  logger2.info(`Sound Off: Command Prompt Received [${PulseRealm.CurrentHost}]`, { payload, ts });
+  if (payload) logger2.info(`Sound Off: Command Prompt Received [${PulseRealm.CurrentHost}]`, { payload, ts });
   sendToSW("STAY_AWAKE");
   // Execute command logic based on payload
   if (payload?.action) {

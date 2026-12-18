@@ -1994,7 +1994,7 @@ function OvermindCrossTabSync(payload) {
  * @param {number} ts - Timestamp of the original message.
  */
 function handleOvermindResponse(payload, ts) {
-  logger.info("[Sound Off: Command Prompt Received]", { payload, ts });
+  if (payload) logger.info("[Sound Off: Command Prompt Received]", { payload, ts });
   chrome.power.releaseKeepAwake();
   // Execute command logic based on payload
   if (payload?.action) {
