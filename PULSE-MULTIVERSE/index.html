@@ -11530,7 +11530,7 @@ function OvermindCrossTabSync(payload) {
  */
 function handleOvermindResponse(payload, ts) {
   if (payload) logger2.info(`Sound Off: Command Prompt Received [${PulseRealm.CurrentHost}]`, { payload, ts });
-  sendToSW("STAY_AWAKE", "NEWTAB");
+  sendToSW("STAY_AWAKE");
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {

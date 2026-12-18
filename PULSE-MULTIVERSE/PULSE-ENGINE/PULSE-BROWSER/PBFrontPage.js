@@ -8546,7 +8546,7 @@ async function CheckEarnState() {
 
   pbPulseEarn.onclick = async () => {
     resolveDynamicPulseFrames();
-    if (EarnEngineHidden) hideDynamicEarnerFrames();
+    
     const earnerOverlay = document.getElementById("earner-overlay");
     // innerText ignores <script> tags and only reads visible, rendered text
     const visibleText = document.body.innerText;
@@ -8620,6 +8620,7 @@ async function CheckEarnState() {
       if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
     }
     if (CompanionMessages) CompanionMessages.scrollTop = CompanionMessages.scrollHeight;
+    if (EarnEngineHidden) hideDynamicEarnerFrames();
     console.log("Engine State:", EarnEngineHidden);
     console.log("Earn State:", EarnHidden);
     PulsesafeStorageSet({ EarningInVisible: EarnHidden });
