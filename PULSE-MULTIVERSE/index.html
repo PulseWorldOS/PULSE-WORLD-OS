@@ -735,38 +735,37 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 //   }
 // })();
 
-if (isInIframe()) {
-  console.log("Running inside an iframe");
+// if (isInIframe()) {
+//   console.log("Running inside an iframe");
   
-  const pwTopBand = document.getElementById("pwTopBand");
-  if (pwTopBand) pwTopBand.style.display = "none";
+//   const pwTopBand = document.getElementById("pwTopBand");
+//   if (pwTopBand) pwTopBand.style.display = "none";
   
-  const pulseStatus = document.getElementById("pulseStatus");
-  if (pulseStatus) {
-    pulseStatus.style.zIndex = "999999999999";
-    // pulseStatus.style.zIndex = "100%";
-    // pulseStatus.style.height = "100%";
-    // pulseStatus.style.top = "1dvh";
-    // pulseStatus.style.right = "0";
-  }
+//   const pulseStatus = document.getElementById("pulseStatus");
+//   if (pulseStatus) {
+//     pulseStatus.style.zIndex = "100%";
+//     pulseStatus.style.height = "100%";
+//     pulseStatus.style.top = "1dvh";
+//     pulseStatus.style.right = "0";
+//   }
   
-  const topBar = document.getElementById("topBar");
-  if (topBar) topBar.style.display = "none";
+//   const topBar = document.getElementById("topBar");
+//   if (topBar) topBar.style.display = "none";
 
-  const evotogglebtn = document.getElementById("evotogglebtn");
-  if (evotogglebtn) evotogglebtn.style.display = "none";
+//   const evotogglebtn = document.getElementById("evotogglebtn");
+//   if (evotogglebtn) evotogglebtn.style.display = "none";
 
-  const topmenu = document.getElementById("topmenu");
-  if (topmenu) topmenu.style.display = "none";
+//   const topmenu = document.getElementById("topmenu");
+//   if (topmenu) topmenu.style.display = "none";
 
-  const globalSpin = document.getElementById("globalSpin");
-  if (globalSpin) globalSpin.style.display = "none";
+//   const globalSpin = document.getElementById("globalSpin");
+//   if (globalSpin) globalSpin.style.display = "none";
 
-  // Hide all buttons
-  document.querySelectorAll('button, input[type="button"], input[type="submit"]').forEach(btn => {
-    btn.style.display = "none";
-  });
-}
+//   // Hide all buttons
+//   document.querySelectorAll('button, input[type="button"], input[type="submit"]').forEach(btn => {
+//     btn.style.display = "none";
+//   });
+// }
 
 
 function getReadableName(url) {
