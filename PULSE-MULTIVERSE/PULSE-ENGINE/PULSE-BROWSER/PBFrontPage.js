@@ -8477,7 +8477,7 @@ async function CheckEarnState() {
       pbPulseEarn.id = "pbPulseEarn";
       pbPulseEarn.className = "pbPulseEarn";
       pbPulseEarn.style.opacity = "1";
-      pbPulseEarn.style.transform = "translate(190px, 111px)";
+      pbPulseEarn.style.transform = "translate(190px, 81px)";
       pbPulseEarn.currentTime = 0;
       pbPulseEarn.play();
     }, 1000);
@@ -8593,7 +8593,7 @@ async function CheckEarnState() {
         pbPulseEarn.id = "pbPulseEarn";
         pbPulseEarn.className = "pbPulseEarn";
         pbPulseEarn.style.opacity = "1";
-        pbPulseEarn.style.transform = "translate(190px, 111px)";
+        pbPulseEarn.style.transform = "translate(190px, 81px)";
         pbPulseEarn.currentTime = 0;
         pbPulseEarn.play();
       }, 1000);
@@ -13910,7 +13910,7 @@ function CheckBackTab() {
     }
 
     // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-    const frameContainerA = PulseClaw2; 
+    const frameContainerA = PulseFrameA.parentElement; 
     frameContainerA.addEventListener("dblclick", togglePulseFrameFullscreenA);
 
     // 3. Optional: Allow exiting fullscreen with the Escape key
@@ -13954,7 +13954,7 @@ function CheckBackTab() {
     }
 
     // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-    const frameContainerB = PulseClaw3; 
+    const frameContainerB = PulseFrameB.parentElement; 
     frameContainerB.addEventListener("dblclick", togglePulseFrameFullscreenB);
 
     // 3. Optional: Allow exiting fullscreen with the Escape key
