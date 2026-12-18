@@ -8401,6 +8401,8 @@ async function runRequest() {
 async function CheckEarnState() {
   const Vis = await chrome.storage.local.get(["EarningInVisible"]);
   EarnHidden = Vis.EarningInVisible ?? false;
+  const Siv = await chrome.storage.local.get(["EngineInVisible"]);
+  EarnEngineHidden = Siv.EngineInVisible ?? false;
   console.log("Earn State:", EarnHidden);
   if (!EarnHidden) {
     securityinnerpanel = document.getElementById("security-inner-panel");
@@ -8618,8 +8620,10 @@ async function CheckEarnState() {
       if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
     }
     if (CompanionMessages) CompanionMessages.scrollTop = CompanionMessages.scrollHeight;
+    console.log("Engine State:", EarnEngineHidden);
     console.log("Earn State:", EarnHidden);
     PulsesafeStorageSet({ EarningInVisible: EarnHidden });
+    PulsesafeStorageSet({ EngineInVisible: EarnEngineHidden });
   };
 }
 
