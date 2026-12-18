@@ -734,6 +734,9 @@ let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
 let earnerenginepanel = document.getElementById("earner-mini-engine-panel");
 let earnerwalletpanel = document.getElementById("earner-mini-wallet-panel");
+let PulseClaw = document.getElementById("PulseClaw");
+let PulseClaw2 = document.getElementById("PulseClaw2");
+let PulseClaw3 = document.getElementById("PulseClaw3");
 const messengerpanel = document.getElementById("messenger-panel");
 let messengerminipanel = document.getElementById("messenger-mini-panel");
 const earnerinnerpanel = document.getElementById("earner-inner-panel");
@@ -8236,7 +8239,7 @@ function showDynamicEarnerFrames() {
 
 function hideDynamicEarnerFrames() {
   resolveDynamicPulseFrames();
-  [PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
+  [PulseClaw, PulseClaw2, PulseClaw3, PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
     if (!fr) return;
     fr.style.opacity = "0";
     fr.style.cursor = "default";
@@ -8499,6 +8502,7 @@ async function CheckEarnState() {
 
   resolveDynamicPulseFrames();
   earnerenginepanel = document.getElementById("earner-mini-engine-panel");
+  
   if (earnerenginepanel) {
     earnerenginepanel.onclick = async () => {
       resolveDynamicPulseFrames();
@@ -8507,7 +8511,7 @@ async function CheckEarnState() {
         hideDynamicEarnerFrames();
       } else {
         earnerenginepanel.style.opacity = "0.35";
-        [PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
+        [PulseClaw, PulseClaw2, PulseClaw3, PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
           if (!fr) return;
           fr.style.opacity = "1";
           fr.style.zIndex = "11";
