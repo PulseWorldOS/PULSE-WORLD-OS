@@ -13881,7 +13881,7 @@ function CheckBackTab() {
     }
 
     // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-    const frameContainerA = PulseFrameA.parentElement; 
+    const frameContainerA = PulseClaw2; 
     frameContainerA.addEventListener("dblclick", togglePulseFrameFullscreenA);
 
     // 3. Optional: Allow exiting fullscreen with the Escape key
@@ -13925,7 +13925,7 @@ function CheckBackTab() {
     }
 
     // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-    const frameContainerB = PulseFrameB.parentElement; 
+    const frameContainerB = PulseClaw3; 
     frameContainerB.addEventListener("dblclick", togglePulseFrameFullscreenB);
 
     // 3. Optional: Allow exiting fullscreen with the Escape key
