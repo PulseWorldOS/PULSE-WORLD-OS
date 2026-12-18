@@ -8,6 +8,7 @@ let ActiveWebSocketsAIResponse = null;
 let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
 let LastHistory = null;
+let EarnEngineHidden = false;
 let HostMessages = null;
 let HostResponse = null;
 let PulseRealm = {};
@@ -8221,17 +8222,20 @@ function showDynamicEarnerFrames() {
   resolveDynamicPulseFrames();
   if (PulseFrame) {
     PulseFrame.style.opacity = "1";
+    PulseClaw.style.opacity = "1";
     PulseFrame.style.zIndex = "11";
   }
   if (PulseFrameA) {
     if ((earnerminirate2panel?.textContent ?? "") !== "PulseMessenger" || PulseEngineLive) {
       PulseFrameA.style.opacity = "1";
+      PulseClaw2.style.opacity = "1";
     }
     PulseFrameA.style.zIndex = "11";
   }
   if (PulseFrameB) {
     if ((earnerminirate3panel?.textContent ?? "") !== "PulseBusiness" || PulseEngine2Live) {
       PulseFrameB.style.opacity = "1";
+      PulseClaw3.style.opacity = "1";
     }
     PulseFrameB.style.zIndex = "11";
   }
@@ -8509,6 +8513,7 @@ async function CheckEarnState() {
       if (PulseFrame && PulseFrame.style.opacity === "1") {
         earnerenginepanel.style.opacity = "1";
         hideDynamicEarnerFrames();
+        EarnEngineHidden = true;
       } else {
         earnerenginepanel.style.opacity = "0.35";
         [PulseClaw, PulseClaw2, PulseClaw3, PulseFrame, PulseFrameA, PulseFrameB].forEach((fr) => {
@@ -8516,6 +8521,7 @@ async function CheckEarnState() {
           fr.style.opacity = "1";
           fr.style.zIndex = "11";
         });
+        EarnEngineHidden = false;
       }
     };
   }
@@ -8538,6 +8544,7 @@ async function CheckEarnState() {
 
   pbPulseEarn.onclick = async () => {
     resolveDynamicPulseFrames();
+    if (EarnEngineHidden) hideDynamicEarnerFrames();
     const earnerOverlay = document.getElementById("earner-overlay");
     // innerText ignores <script> tags and only reads visible, rendered text
     const visibleText = document.body.innerText;
