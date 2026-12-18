@@ -425,7 +425,7 @@ function handleOvermindResponse(payload, ts) {
   // Safe fallbacks in case globals are undefined in certain contexts
   const logger2 = typeof PB_LOG4 !== "undefined" ? PB_LOG4 : console;
   if (payload) logger2.info(`Sound Off: Command Prompt Received [${location.origin}]`, { payload, ts });
-  sendToSW("STAY_AWAKE");
+  sendToSW("STAY_AWAKE", "SERVICEWORKER");
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {
