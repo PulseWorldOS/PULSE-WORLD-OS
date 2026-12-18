@@ -743,10 +743,11 @@ if (isInIframe()) {
   
   const pulseStatus = document.getElementById("pulseStatus");
   if (pulseStatus) {
-    pulseStatus.style.width = "100%";
-    pulseStatus.style.height = "100%";
-    pulseStatus.style.top = "1dvh";
-    pulseStatus.style.right = "0";
+    pulseStatus.style.zIndex = "999999999999";
+    // pulseStatus.style.zIndex = "100%";
+    // pulseStatus.style.height = "100%";
+    // pulseStatus.style.top = "1dvh";
+    // pulseStatus.style.right = "0";
   }
   
   const topBar = document.getElementById("topBar");
