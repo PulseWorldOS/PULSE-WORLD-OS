@@ -167,21 +167,20 @@ if (typeof navigator !== "undefined" && navigator.serviceWorker && PulseRealm.Se
             navigator.serviceWorker.controller?.postMessage({
               type: "PULSE_PREFETCH",
               urls: [
-                "/PulseWorldReality.txt",
-                "/PULSE-ENGINE-BLOCK.txt",
-                "/PulseWorldScanner.txt",
-                "/PulseWorldInventory.txt",
-                "/PulseWorldChallenge.txt",
-                "/PulseWorldHistory.txt",
-                "/PulseWorldMeshLink.txt",
-                "/PulseWorldEmail.txt",
-                "/PulsePalSettings.txt",
-                "/PulseWorldAssets.txt",
-                "/PulseWorldRewards.txt",
-                "/PulseWorldVault.txt",
-                "/PulseWorldFounders.txt",
-                "/PulseWorldTeam.txt",
-                
+                "/PULSEConfig/PulseWorldReality.txt",
+                "/PULSEConfig/PULSE-ENGINE-BLOCK.txt",
+                "/PULSEConfig/PulseWorldScanner.txt",
+                "/PULSEConfig/PulseWorldInventory.txt",
+                "/PULSEConfig/PulseWorldChallenge.txt",
+                "/PULSEConfig/PulseWorldHistory.txt",
+                "/PULSEConfig/PulseWorldMeshLink.txt",
+                "/PULSEConfig/PulseWorldEmail.txt",
+                "/PULSEConfig/PulsePalSettings.txt",
+                "/PULSEConfig/PulseWorldAssets.txt",
+                "/PULSEConfig/PulseWorldRewards.txt",
+                "/PULSEConfig/PulseWorldVault.txt",
+                "/PULSEConfig/PulseWorldFounders.txt",
+                "/PULSEConfig/PulseWorldTeam.txt"
               ]
             });
           }

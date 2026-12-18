@@ -27119,11 +27119,20 @@ export const generateMap = async (req, res) => {
 // HELPERS
 // -------------------------------------------------------
 function base64ToBlob(base64, type) {
-  const binary = atob(base64);
-  const len = binary.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type });
+  try {
+    const raw = String(base64 || "").trim();
+    const body = raw.includes(";base64,") ? raw.slice(raw.indexOf(";base64,") + 8) : raw;
+    const cleaned = body.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
+    if (!cleaned || cleaned.length % 4 === 1) return new Blob([], { type });
+    const padded = cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, "=");
+    const binary = atob(padded);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type });
+  } catch {
+    return new Blob([], { type });
+  }
 }
 
 

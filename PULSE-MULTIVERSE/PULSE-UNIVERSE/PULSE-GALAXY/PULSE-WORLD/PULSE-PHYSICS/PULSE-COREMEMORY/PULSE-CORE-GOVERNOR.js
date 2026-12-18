@@ -272,7 +272,7 @@ function createBinaryDBRouter({ Memory, log, warn }) {
       const compositeKey = `PULSE_BINARY_DB::${routeKey}::${key}`;
       const base64 = localStorage.getItem(compositeKey);
       if (!base64) return null;
-      const cleaned = base64.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+      const cleaned = base64.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
       if (!cleaned || cleaned.length % 4 === 1) return null;
       const bin = atob(cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, "="));
       const out = new Uint8Array(bin.length);
@@ -301,7 +301,7 @@ function createBinaryDBRouter({ Memory, log, warn }) {
       const compositeKey = `PULSE_BINARY_DB::${routeKey}::${key}`;
       const base64 = sessionStorage.getItem(compositeKey);
       if (!base64) return null;
-      const cleaned = base64.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+      const cleaned = base64.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
       if (!cleaned || cleaned.length % 4 === 1) return null;
       const bin = atob(cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, "="));
       const out = new Uint8Array(bin.length);

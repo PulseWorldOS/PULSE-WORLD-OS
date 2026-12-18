@@ -1142,20 +1142,36 @@ async function renderDashboard(identity) {
   }
 
   // ============================================================
-  // PHOTO RESTORE — SAFE, REFRESH-PROOF (IndexedDB + localStorage fallback)
+  // PHOTO RESTORE — SAFE, REFRESH-PROOF (IndexedDB primary + localStorage mirror)
   // ============================================================
 
-  async function safeSetPhoto(imgEl, savedValue, fallback, dbKey = null) {
+  async function safeSetPhoto(imgEl, savedValue, fallback, dbKey = null, realmKey = null) {
     if (!imgEl) return;
-    if (savedValue && typeof savedValue === "string" && savedValue.startsWith("data:image")) {
+    imgEl.onerror = () => {
+      if (imgEl.dataset.fallbackApplied === "1") return;
+      imgEl.dataset.fallbackApplied = "1";
+      imgEl.src = fallback;
+    };
+    const isDataImg = (v) => typeof v === "string" && /^data:image\//i.test(v.trim());
+    if (isDataImg(savedValue)) {
+      imgEl.dataset.fallbackApplied = "0";
       imgEl.src = savedValue;
+      if (realmKey) PulseRealm[realmKey] = savedValue;
       return;
     }
-    if (dbKey && typeof PulsePhotoDB !== "undefined" && typeof PulsePhotoDB.loadPhotoAsync === "function") {
+    if (dbKey && typeof PulsePhotoDB !== "undefined") {
       try {
-        const fromIdb = await PulsePhotoDB.loadPhotoAsync(dbKey);
-        if (typeof fromIdb === "string" && fromIdb.startsWith("data:image")) {
+        if (PulsePhotoDB.ready && typeof PulsePhotoDB.ready.then === "function") {
+          await PulsePhotoDB.ready;
+        }
+        const fromSync = typeof PulsePhotoDB.loadPhotoSync === "function" ? PulsePhotoDB.loadPhotoSync(dbKey) : null;
+        const fromIdb = isDataImg(fromSync)
+          ? fromSync
+          : (typeof PulsePhotoDB.loadPhotoAsync === "function" ? await PulsePhotoDB.loadPhotoAsync(dbKey) : null);
+        if (isDataImg(fromIdb)) {
+          imgEl.dataset.fallbackApplied = "0";
           imgEl.src = fromIdb;
+          if (realmKey) PulseRealm[realmKey] = fromIdb;
           return;
         }
       } catch (_) {}
@@ -1163,12 +1179,12 @@ async function renderDashboard(identity) {
     imgEl.src = fallback;
   }
 
-  safeSetPhoto(profilePhoto,  PulseRealm.PulsePhoto,        "./_EXPRESSIONS/_PEX/BUILD/FrustratedLogo.webp.pex", "photoURL");
-  safeSetPhoto(profilePhoto2, PulseRealm.PulseAliasPhoto,   "./_EXPRESSIONS/_PEX/BUILD/FrustratedAlias.webp.pex", "aliasPhotoURL");
-  safeSetPhoto(profilePhoto3, PulseRealm.PulseBizPhoto,     "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizLogo.webp.pex", "bizphotoURL");
-  safeSetPhoto(profilePhoto4, PulseRealm.PulseBizAliasPhoto,"./_EXPRESSIONS/_PEX/BUILD/FrustratedBizAlias.webp.pex", "bizaliasPhotoURL");
+  safeSetPhoto(profilePhoto,  PulseRealm.PulsePhoto,        "./_EXPRESSIONS/_PEX/BUILD/FrustratedLogo.webp.pex", "photoURL", "PulsePhoto");
+  safeSetPhoto(profilePhoto2, PulseRealm.PulseAliasPhoto,   "./_EXPRESSIONS/_PEX/BUILD/FrustratedAlias.webp.pex", "aliasPhotoURL", "PulseAliasPhoto");
+  safeSetPhoto(profilePhoto3, PulseRealm.PulseBizPhoto,     "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizLogo.webp.pex", "bizphotoURL", "PulseBizPhoto");
+  safeSetPhoto(profilePhoto4, PulseRealm.PulseBizAliasPhoto,"./_EXPRESSIONS/_PEX/BUILD/FrustratedBizAlias.webp.pex", "bizaliasPhotoURL", "PulseBizAliasPhoto");
 
-  function compressUploadedPhoto(dataUrl, maxDim = 512, quality = 0.84) {
+  function compressUploadedPhoto(dataUrl, maxDim = 400, quality = 0.82) {
     return new Promise((resolve) => {
       try {
         const img = new Image();
@@ -1209,10 +1225,11 @@ async function renderDashboard(identity) {
   // ============================================================
 
   function setupPhotoChange(btn, input, imgEl, realmKey) {
+    if (!btn || !input || !imgEl) return;
     btn.onclick = () => input.click();
 
-    input.addEventListener("change", async (event) => {
-      const file = event.target.files[0];
+    input.onchange = async (event) => {
+      const file = event.target.files?.[0];
       if (!file) return;
 
       const reader = new FileReader();
@@ -1226,14 +1243,10 @@ async function renderDashboard(identity) {
           return;
         }
 
-        // Compress large uploads cleanly (512px WebP/JPEG) so localStorage NEVER overflows or drops images!
-        if (!/^data:image\/(?:gif|svg)/i.test(result) && result.length > 180000) {
-          result = await compressUploadedPhoto(result, 512, 0.84);
+        // Compress uploads > 45KB cleanly (400px WebP/JPEG) so ALL 4 photos fit effortlessly in IndexedDB + localStorage!
+        if (!/^data:image\/(?:gif|svg)/i.test(result) && result.length > 45000) {
+          result = await compressUploadedPhoto(result, 400, 0.82);
         }
-
-        // ⭐ Save stable version (IndexedDB + PulsePhotos; never bloat PulseIdentity twice!)
-        PulseRealm[realmKey] = result;
-        imgEl.src = result;
 
         const identityPhotoKey = {
           PulsePhoto: "photoURL",
@@ -1242,28 +1255,37 @@ async function renderDashboard(identity) {
           PulseBizAliasPhoto: "bizaliasPhotoURL"
         }[realmKey];
 
+        // ⭐ Save to IndexedDB FIRST (await completion!), then update PulseRealm + DOM + localStorage mirror
         try {
-          PulseRealm.PulseIdentityStore.savePhotos();
           if (typeof PulsePhotoDB !== "undefined" && typeof PulsePhotoDB.savePhoto === "function") {
             await PulsePhotoDB.savePhoto(identityPhotoKey, result);
           }
+          PulseRealm[realmKey] = result;
+          imgEl.dataset.fallbackApplied = "0";
+          imgEl.src = result;
+          PulseRealm.PulseIdentityStore.savePhotos();
         } catch (error) {
           PulseRealm[realmKey] = oldPhoto;
           imgEl.src = oldPhoto;
           PulseRealm.PulseWorldPopup("Could not save photo locally", "OK", () => {});
           return;
+        } finally {
+          try { input.value = ""; } catch (_) {}
         }
 
         // ⭐ Undo handler
-        PulseRealm.PulseWorldPopup("Photo Updated", "Undo", () => {
+        PulseRealm.PulseWorldPopup("Photo Updated & Saved!", "Undo", async () => {
           PulseRealm[realmKey] = oldPhoto;
           imgEl.src = oldPhoto;
+          if (typeof PulsePhotoDB !== "undefined" && typeof PulsePhotoDB.savePhoto === "function" && /^data:image\//i.test(String(oldPhoto || ""))) {
+            await PulsePhotoDB.savePhoto(identityPhotoKey, oldPhoto).catch(() => {});
+          }
           PulseRealm.PulseIdentityStore.savePhotos();
         });
       };
 
       reader.readAsDataURL(file);
-    });
+    };
   }
 
 

@@ -274,12 +274,25 @@ function safeBase64Decode(raw) {
   try {
     let cleaned = raw.trim();
     try { cleaned = decodeURIComponent(cleaned); } catch (_) {}
-    cleaned = cleaned.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
-    if (!cleaned) return "";
-    const mod = cleaned.length % 4;
-    if (mod === 1) return "";
-    if (mod > 0) cleaned = cleaned.padEnd(cleaned.length + (4 - mod), "=");
-    return atob(cleaned);
+    // Strip ALL '=' padding (including any stray mid-string '=') before strict validation & re-padding
+    cleaned = cleaned.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
+    if (!cleaned || cleaned.length % 4 === 1) return "";
+    cleaned = cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, "=");
+    const decoded = atob(cleaned);
+    try {
+      return decodeURIComponent(escape(decoded));
+    } catch {
+      return decoded;
+    }
+  } catch {
+    return "";
+  }
+}
+
+function safeBase64UrlEncode(str) {
+  try {
+    const utf8 = unescape(encodeURIComponent(String(str || "")));
+    return btoa(utf8).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   } catch {
     return "";
   }
@@ -1677,26 +1690,60 @@ const PulsePhotoDB = (() => {
     return typeof cache[key] === "string" ? cache[key] : null;
   }
 
-  // ⭐ warm cache on boot (non-blocking)
-  (async () => {
+  const isUploadedDataPhoto = (v) =>
+    typeof v === "string" && /^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{20,}$/i.test(v.trim());
+
+  const isDefaultFallbackPhoto = (v) =>
+    typeof v === "string" && /Frustrated(?:Logo|Alias|BizLogo|BizAlias)\.webp\.pex/i.test(v);
+
+  function hydrateDomPhoto(key, dataUrl) {
+    if (!isUploadedDataPhoto(dataUrl)) return;
+    const map = {
+      photoURL: ["PulsePhoto", "profilePhoto"],
+      aliasPhotoURL: ["PulseAliasPhoto", "profilePhoto2"],
+      bizphotoURL: ["PulseBizPhoto", "profilePhoto3"],
+      bizaliasPhotoURL: ["PulseBizAliasPhoto", "profilePhoto4"]
+    };
+    const entry = map[key];
+    if (!entry) return;
+    const [realmKey, imgId] = entry;
+    if (!isUploadedDataPhoto(PulseRealm[realmKey])) {
+      PulseRealm[realmKey] = dataUrl;
+    }
+    const imgEl = typeof document !== "undefined" ? document.getElementById(imgId) : null;
+    if (imgEl && !isUploadedDataPhoto(imgEl.getAttribute("src") || imgEl.src)) {
+      imgEl.src = dataUrl;
+    }
+  }
+
+  // ⭐ warm cache on boot and notify ready promise + re-hydrate live DOM photos if localStorage was tight!
+  const ready = (async () => {
     try {
       const db = await getDB();
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const keysReq = store.getAllKeys();
-      keysReq.onsuccess = async (e) => {
-        const keys = Array.isArray(e.target.result) ? e.target.result : [];
-        for (const key of keys) {
-          const value = await loadPhotoAsync(key);
-          if (typeof value === "string" && value.startsWith("data:image/")) {
-            cache[key] = value;
-          }
+      const keys = await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const keysReq = tx.objectStore(STORE_NAME).getAllKeys();
+          keysReq.onsuccess = (e) => resolve(Array.isArray(e.target.result) ? e.target.result : []);
+          keysReq.onerror = () => resolve([]);
+        } catch {
+          resolve([]);
         }
-      };
-    } catch (_) {}
+      });
+      for (const key of keys) {
+        const value = await loadPhotoAsync(key);
+        if (typeof value === "string" && value.startsWith("data:image/")) {
+          cache[key] = value;
+          hydrateDomPhoto(key, value);
+        }
+      }
+      return { ...cache };
+    } catch (_) {
+      return {};
+    }
   })();
 
-  return { savePhoto, loadPhotoSync, loadPhotoAsync };
+  return { savePhoto, loadPhotoSync, loadPhotoAsync, ready };
 })();
 
 
@@ -1714,15 +1761,32 @@ const PulseIdentityStore = (() => {
     catch { return {}; }
   };
 
+  const isDataPhoto = (v) =>
+    typeof v === "string" && /^data:image\//i.test(v.trim());
+
+  const isDefaultFallback = (v) =>
+    typeof v === "string" && /Frustrated(?:Logo|Alias|BizLogo|BizAlias)\.webp\.pex/i.test(v);
+
   const isValidPhotoSrc = (v) =>
     typeof v === "string" && (v.startsWith("data:image/") || v.startsWith("https://") || v.startsWith("./") || v.startsWith("/"));
 
   const choosePhoto = (savedPhoto, idbPhoto, identityPhoto, realmPhoto, fallback) => {
-    const values = [savedPhoto, idbPhoto, identityPhoto, realmPhoto];
-    return values.find((value) => typeof value === "string" && value.startsWith("data:image/"))
+    const values = [realmPhoto, idbPhoto, savedPhoto, identityPhoto];
+    return values.find((value) => isDataPhoto(value))
+      || values.find((value) => isValidPhotoSrc(value) && !isDefaultFallback(value))
       || values.find((value) => isValidPhotoSrc(value))
       || fallback;
   };
+
+  function pickPhotoToSave(realmVal, idbVal, existingVal, fallback) {
+    // NEVER let a default fallback image overwrite a real uploaded data:image/ photo!
+    if (isDataPhoto(realmVal)) return realmVal;
+    if (isDataPhoto(idbVal)) return idbVal;
+    if (isDataPhoto(existingVal)) return existingVal;
+    if (isValidPhotoSrc(realmVal) && !isDefaultFallback(realmVal)) return realmVal;
+    if (isValidPhotoSrc(existingVal) && !isDefaultFallback(existingVal)) return existingVal;
+    return fallback;
+  }
 
   function loadPhotos(identityData = readJSON(IDENTITY_KEY)) {
     const saved = readJSON(PHOTOS_KEY);
@@ -1742,15 +1806,20 @@ const PulseIdentityStore = (() => {
   function savePhotos() {
     const existing = readJSON(PHOTOS_KEY);
     const photos = {
-      photoURL: isValidPhotoSrc(PulseRealm.PulsePhoto) ? PulseRealm.PulsePhoto : (existing.photoURL || DEFAULT_PHOTO),
-      aliasPhotoURL: isValidPhotoSrc(PulseRealm.PulseAliasPhoto) ? PulseRealm.PulseAliasPhoto : (existing.aliasPhotoURL || DEFAULT_ALIAS),
-      bizphotoURL: isValidPhotoSrc(PulseRealm.PulseBizPhoto) ? PulseRealm.PulseBizPhoto : (existing.bizphotoURL || DEFAULT_BIZ),
-      bizaliasPhotoURL: isValidPhotoSrc(PulseRealm.PulseBizAliasPhoto) ? PulseRealm.PulseBizAliasPhoto : (existing.bizaliasPhotoURL || DEFAULT_BIZ_ALIAS)
+      photoURL: pickPhotoToSave(PulseRealm.PulsePhoto, PulsePhotoDB.loadPhotoSync("photoURL"), existing.photoURL, DEFAULT_PHOTO),
+      aliasPhotoURL: pickPhotoToSave(PulseRealm.PulseAliasPhoto, PulsePhotoDB.loadPhotoSync("aliasPhotoURL"), existing.aliasPhotoURL, DEFAULT_ALIAS),
+      bizphotoURL: pickPhotoToSave(PulseRealm.PulseBizPhoto, PulsePhotoDB.loadPhotoSync("bizphotoURL"), existing.bizphotoURL, DEFAULT_BIZ),
+      bizaliasPhotoURL: pickPhotoToSave(PulseRealm.PulseBizAliasPhoto, PulsePhotoDB.loadPhotoSync("bizaliasPhotoURL"), existing.bizaliasPhotoURL, DEFAULT_BIZ_ALIAS)
     };
+
+    PulseRealm.PulsePhoto = photos.photoURL;
+    PulseRealm.PulseAliasPhoto = photos.aliasPhotoURL;
+    PulseRealm.PulseBizPhoto = photos.bizphotoURL;
+    PulseRealm.PulseBizAliasPhoto = photos.bizaliasPhotoURL;
 
     // Always persist to IndexedDB first (handles larger photos without 5MB localStorage limits)
     for (const [key, value] of Object.entries(photos)) {
-      if (typeof value === "string" && value.startsWith("data:image/")) {
+      if (isDataPhoto(value)) {
         PulsePhotoDB.savePhoto(key, value).catch(() => {});
       }
     }
@@ -1903,10 +1972,10 @@ const PulseIdentityStore = (() => {
       assetsWallet: PulseRealm.PulseAssets || existing.assetsWallet || null,
       drift: PulseRealm.DriftSignature || existing.drift || PulseRealm.GenerateDriftSignature,
       device: PulseRealm.PulseTrustedDevice ?? existing.device ?? true,
-      photoURL: photos.photoURL,
-      aliasPhotoURL: photos.aliasPhotoURL,
-      bizphotoURL: photos.bizphotoURL,
-      bizaliasPhotoURL: photos.bizaliasPhotoURL,
+      photoURL: isDataPhoto(photos.photoURL) ? "[stored-in-PulsePhotoDB]" : photos.photoURL,
+      aliasPhotoURL: isDataPhoto(photos.aliasPhotoURL) ? "[stored-in-PulsePhotoDB]" : photos.aliasPhotoURL,
+      bizphotoURL: isDataPhoto(photos.bizphotoURL) ? "[stored-in-PulsePhotoDB]" : photos.bizphotoURL,
+      bizaliasPhotoURL: isDataPhoto(photos.bizaliasPhotoURL) ? "[stored-in-PulsePhotoDB]" : photos.bizaliasPhotoURL,
       PulsePoints: PulseRealm.PulsePoints ?? existing.PulsePoints ?? 0,
       PulseLoyalty: PulseRealm.PulseTierPhoto || existing.PulseLoyalty || "./_EXPRESSIONS/_PEX/BUILD/PulseSeed.webp.pex",
       ...overrides,
@@ -1919,10 +1988,14 @@ const PulseIdentityStore = (() => {
       stripeID: resolvedStripeId || (isStripeAcctId(overrides.stripeID) ? overrides.stripeID : null),
       bank: resolvedStripeId || overrides.bank || PulseRealm.PulseBank || existing.bank || "Not Tethered"
     };
-    localStorage.setItem(IDENTITY_KEY, JSON.stringify(data));
-    localStorage.setItem("PulseUser", data.name);
-    savePhotos();
-    return apply(data, readJSON(PHOTOS_KEY));
+    try {
+      localStorage.setItem(IDENTITY_KEY, JSON.stringify(data));
+      localStorage.setItem("PulseUser", data.name);
+    } catch (idQuotaErr) {
+      console.warn("[PulseIdentityStore] localStorage identity write warning:", idQuotaErr?.message || idQuotaErr);
+    }
+    const savedPhotos = savePhotos();
+    return apply(data, savedPhotos);
   }
 
   function restore(identityData, photosData) {
@@ -4284,7 +4357,15 @@ window.addEventListener("message", (event) => {
       PulseBizAliasPhoto: typeof PulseRealm.PulseBizAliasPhoto === "string" && PulseRealm.PulseBizAliasPhoto.startsWith("data:image/") ? PulseRealm.PulseBizAliasPhoto : null
     };
     if (event.data.realm && typeof event.data.realm === "object") {
-      Object.assign(PulseRealm, event.data.realm);
+      const incoming = { ...event.data.realm };
+      // Never let extension FILL_PULSE_REALM inject dead blob: URLs or overwrite local uploaded photos!
+      for (const pk of ["PulsePhoto", "PulseAliasPhoto", "PulseBizPhoto", "PulseBizAliasPhoto"]) {
+        const val = incoming[pk];
+        if (!val || typeof val !== "string" || val.startsWith("blob:") || !val.startsWith("data:image/")) {
+          delete incoming[pk];
+        }
+      }
+      Object.assign(PulseRealm, incoming);
       // Preserve backup recovery hints sent from New Tab extension storage (survives site-data purges!)
       if (event.data.realm.PulseIdentityBackup && typeof event.data.realm.PulseIdentityBackup === "object") {
         PulseRealm.PulseIdentityBackup = event.data.realm.PulseIdentityBackup;
@@ -7839,7 +7920,7 @@ let isPulseContext = true;
 let BOOT_DURATION = 6000;
 let BOOT_PANEL_DURATION = BOOT_DURATION/2;
 
-const CONFIG_FOLDER           = "./PULSEConfig/";
+const CONFIG_FOLDER           = "/PULSEConfig/";
 const MAIN_FOLDER             = "/"
 
 const options = {
@@ -8083,16 +8164,14 @@ function writePulseTouchCookie(state = {}) {
     isMobile,
     identity,
     displayName,
-    PulseGlobal: window
+    PulseGlobal: null
   };
 
-  // ⭐ 5. Encode + write cookie
+  // ⭐ 5. Encode + write cookie (UTF-8 safe, never circular, never truncated)
   try {
     const json = JSON.stringify(passport);
-    const b64 = btoa(json)
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+    const b64 = safeBase64UrlEncode(json);
+    if (!b64 || b64.length > 3500) return passport;
 
     document.cookie =
       `${PULSE_TOUCH_COOKIE_NAMEX}=${b64};` +
@@ -8141,10 +8220,8 @@ function writePulseTouchPassport(newFields = {}) {
 
   try {
     const json = JSON.stringify(passport);
-    const b64 = btoa(json)
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
+    const b64 = safeBase64UrlEncode(json);
+    if (!b64 || b64.length > 3500) return passport;
 
     document.cookie =
       `${PULSE_TOUCH_COOKIE_NAMEX}=${b64};` +
@@ -9768,9 +9845,12 @@ function applyImpulseCoordinate(coord, options = {}) {
 }
 function fuzzyResolvePage(name) {
   const ROOT = CONFIG_FOLDER;
-  const clean = (name || "").replace(/\.txt$/i, "").trim();
+  const clean = (name || "").replace(/\.(?:txt|html)$/i, "").replace(/^\/+/, "").trim();
   if (!clean) return null;
   const lower = clean.toLowerCase();
+  if (lower === "pulseworldinventory" || lower === "inventory") {
+    return ROOT + "PulseWorldInventory.txt";
+  }
   if (lower === "pulseworldbank" || lower === "bank") {
     return ROOT + "PulseWorldRewards.txt";
   }

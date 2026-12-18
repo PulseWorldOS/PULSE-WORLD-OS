@@ -297,7 +297,7 @@ async function readPulseTouchInternal(defaults = {}) {
   try {
     let cleanVal = value.trim();
     try { cleanVal = decodeURIComponent(cleanVal); } catch {}
-    cleanVal = cleanVal.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+    cleanVal = cleanVal.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
     if (!cleanVal || cleanVal.length % 4 === 1) return { ...defaults, PulseGlobal: PulseRealm.PulseGlobalNow || {} };
     const b64 = cleanVal.padEnd(cleanVal.length + (4 - (cleanVal.length % 4)) % 4, "=");
 

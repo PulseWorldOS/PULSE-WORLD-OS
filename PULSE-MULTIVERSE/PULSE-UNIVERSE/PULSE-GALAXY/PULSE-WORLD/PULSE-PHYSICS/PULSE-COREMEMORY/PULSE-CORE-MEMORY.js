@@ -76,7 +76,7 @@ function binaryToBase64(buf) {
 
 function safeAtobCore(str) {
   if (!str || typeof str !== "string") return null;
-  const cleaned = str.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+  const cleaned = str.trim().replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
   if (!cleaned || cleaned.length % 4 === 1) return null;
   const padded = cleaned.padEnd(cleaned.length + (4 - (cleaned.length % 4)) % 4, "=");
   try { return atob(padded); } catch { return null; }

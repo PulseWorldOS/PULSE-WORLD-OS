@@ -274,6 +274,36 @@
   headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
 
+# ⚡ INVENTORY & PULSEConfig REWRITES (prevent any 404 on /PulseWorldInventory.html or /PulseWorld*.txt)
+[[redirects]]
+  from   = "/PulseWorldInventory.html"
+  to     = "/?Impulse=PulseWorldInventory"
+  status = 302
+  force  = true
+
+[[redirects]]
+  from   = "/PULSEConfig/PulseWorldInventory.html"
+  to     = "/PULSEConfig/PulseWorldInventory.txt"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/PulseWorldInventory"
+  to     = "/?Impulse=PulseWorldInventory"
+  status = 302
+  force  = true
+
+[[redirects]]
+  from   = "/PulseWorldInventory.txt"
+  to     = "/PULSEConfig/PulseWorldInventory.txt"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/PulseWorld*.txt"
+  to     = "/PULSEConfig/PulseWorld:splat.txt"
+  status = 200
+
 # ⚡ PORT.BOOLEANLOGIC.NET → PulseOSSenses.js (import senses from "https://port.orbitalmap.net")
 [[redirects]]
   from   = "https://port.orbitalmap.net/"

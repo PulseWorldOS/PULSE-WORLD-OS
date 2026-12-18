@@ -558,14 +558,23 @@ function normalizeBinary(value, mime = "application/octet-stream") {
     source = "Blob";
   } else if (typeof value === "string") {
     try {
-      const base64 = value.split(",").pop();
-      const bin = atob(base64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const blob = new Blob([bytes], { type: mime });
-      out = blob;
-      size = blob.size;
-      source = "base64-string";
+      const trimmedVal = value.trim();
+      const rawCandidate = trimmedVal.startsWith("data:")
+        ? (trimmedVal.includes(";base64,") ? trimmedVal.slice(trimmedVal.indexOf(";base64,") + 8) : "")
+        : trimmedVal;
+      const cleaned = rawCandidate.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+      // Strictly validate base64 before ever calling atob() so plain strings/URLs/JSON never throw InvalidCharacterError
+      if (cleaned && /^[A-Za-z0-9+/]+={0,2}$/.test(cleaned) && cleaned.length % 4 !== 1) {
+        const noPad = cleaned.replace(/=+$/g, "");
+        const padded = noPad.padEnd(noPad.length + (4 - (noPad.length % 4)) % 4, "=");
+        const bin = atob(padded);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blob = new Blob([bytes], { type: mime });
+        out = blob;
+        size = blob.size;
+        source = "base64-string";
+      }
     } catch {}
   }
 
