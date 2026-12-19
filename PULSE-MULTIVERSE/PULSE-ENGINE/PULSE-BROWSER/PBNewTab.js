@@ -7755,7 +7755,7 @@ let socketsRunOnce = false;
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
         CognitionTitle.style.display = "block";
-        aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
+        aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
         CompanionDetailsMessage.style.display = "none";
         // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
         // initHigherAIConsoleOnTabStart(true);
@@ -7999,7 +7999,7 @@ let socketsRunOnce = false;
           pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
           consoleOvermindCognition.style.display = "block";
           CognitionTitle.style.display = "block";
-          aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (Future)";
+          aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
           CompanionDetailsMessage.style.display = "none";
           // Keep Prime Nano alive in memory while checking/refreshing Higher AI offscreen status
           initHigherAIConsoleOnTabStart(false);

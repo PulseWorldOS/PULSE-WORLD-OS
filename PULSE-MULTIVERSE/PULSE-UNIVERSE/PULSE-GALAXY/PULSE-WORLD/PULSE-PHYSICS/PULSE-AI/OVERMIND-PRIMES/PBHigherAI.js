@@ -5118,7 +5118,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         // HARD PREEMPT: Whenever switching to ANY DIFFERENT model (whether the old one was loading, ready, or errored),
         // terminate and respawn a fresh clean worker immediately so old WebGPU buffers, background shard downloads,
-        // and stale engines can NEVER stall the new model ("Starting to Build his DNA") or answer as the wrong model!
+        // and stale engines can NEVER stall the new model ("Starting to Build His DNA 🧬") or answer as the wrong model!
         const switchingDifferentModel = Boolean(lastProgressModelKey && lastProgressModelKey !== newKey);
         if (lastProgressStage === "error" || switchingDifferentModel || (lastProgressStage === "loading" && lastProgressModelKey !== newKey)) {
           resetWorker("Clean worker respawn to switch to " + newKey);
