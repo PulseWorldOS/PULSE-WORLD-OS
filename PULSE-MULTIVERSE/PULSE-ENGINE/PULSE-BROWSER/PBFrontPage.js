@@ -736,6 +736,7 @@ const timerBtn = document.getElementById("timerBtn");
 const earnerpanel = document.getElementById("earner-panel");
 let earnerminipanel = document.getElementById("earner-mini-rate-panel");
 let accountBalance = document.getElementById("accountBalance");
+let accountBalanceMe = document.getElementById("accountBalanceMe");
 let accountBalanceBiz = document.getElementById("accountBalanceBiz");
 let earnerminiratepanel = document.getElementById("earner-mini-panel");
 let earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
@@ -1930,7 +1931,7 @@ if (!online) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
   setInterval(() => {
     chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP }, (response) => {
       if (chrome.runtime.lastError) return;
@@ -1955,7 +1956,7 @@ if (!online) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
   }, 3000);
 }
 const PB_LOG3 = {
@@ -3749,7 +3750,7 @@ async function runLocalAI() {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -3934,7 +3935,7 @@ ${rawPrompt}
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
       // Calculate elapsed time in days (86,400,000 ms in one day)
       const msPerDay = 1000 * 60 * 60 * 24;
       const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -4003,7 +4004,7 @@ function appendEarnerMessage(area, role, text) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
   // Calculate elapsed time in days (86,400,000 ms in one day)
   const msPerDay = 1000 * 60 * 60 * 24;
   const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -6596,7 +6597,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -7030,7 +7031,7 @@ if (CompanionConsoleSend) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -7368,7 +7369,7 @@ if (CompanionConsoleSend) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
           // Calculate elapsed time in days (86,400,000 ms in one day)
           const msPerDay = 1000 * 60 * 60 * 24;
           const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -9057,7 +9058,7 @@ async function pbRenderCacheList2() {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
   // ⭐ Sort: current cache first, then by entry count
   caches.sort((a, b) => {
     if (a.name === a.currentCache) return -1;
@@ -10160,7 +10161,7 @@ setInterval(async () => {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -10288,7 +10289,7 @@ setInterval(async () => {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -10594,7 +10595,7 @@ async function pulseNotify(title, body) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -12468,7 +12469,7 @@ async function updateModuleIcons(settings, browser) {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
     // Calculate elapsed time in days (86,400,000 ms in one day)
     const msPerDay = 1000 * 60 * 60 * 24;
     const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -14186,7 +14187,7 @@ setInterval(async () => {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
     setInterval(() => {
       earnerminipanel = document.getElementById("earner-mini-rate-panel");
       if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
@@ -14197,7 +14198,7 @@ setInterval(async () => {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
     }, 3000);
   }
   CheckBackTab();
@@ -14843,7 +14844,7 @@ function CheckBackTab() {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
@@ -14967,7 +14968,7 @@ function CheckBackTab() {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
   accountBalanceMe = document.getElementById("accountBalanceMe");
-  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminiratepanel.textContent;
+  if (accountBalanceMe && earnerminiratepanel) accountBalanceMe.textContent = earnerminipanel.textContent;
         // Calculate elapsed time in days (86,400,000 ms in one day)
         const msPerDay = 1000 * 60 * 60 * 24;
         const elapsedDays = (Date.now() - GLOBALSTART) / msPerDay;
