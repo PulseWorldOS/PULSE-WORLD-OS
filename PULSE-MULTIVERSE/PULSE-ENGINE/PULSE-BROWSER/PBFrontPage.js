@@ -815,6 +815,7 @@ const engageBtn = document.getElementById("engage");
 const enterBtn = document.getElementById("enter");
 const setupBtn = document.getElementById("setup");
 const enableWebNNBtn = document.getElementById("enableWebNNBtn");
+const heroGPUBtn = document.getElementById("heroGPUBtn");
 
 if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
@@ -12725,7 +12726,14 @@ if (enableWebNNBtn) {
   };
 }
 
-
+if (heroGPUBtn) {
+  // Inside your extension's UI script (popup, sidepanel, or options)
+  heroGPUBtn.onclick = async () => {
+    chrome.tabs.create({
+      url: 'https://edge.herogpu.com'
+    });
+  };
+}
 
 async function setTheStage() {
   PulseRealmSettings = await pbLoadExtensionSettings();
