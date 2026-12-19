@@ -68,6 +68,18 @@
   const originalHeroHTML = heroPanel ? heroPanel.innerHTML : "";
   const friendListEl = document.getElementById("friendList");
 
+  function renderAvatarBadge(c, size = 44) {
+    const imgUrl = c?.avatarUrl || "";
+    const glyph = esc(c?.avatar || (c?.name || "P").charAt(0).toUpperCase());
+    const bg = c?.isAI
+      ? "radial-gradient(circle,#20d9ff,#09254a)"
+      : "radial-gradient(circle,#168aff,#07142a)";
+    if (imgUrl && /^(https?:\/\/|data:image\/)/i.test(imgUrl)) {
+      return `<img class="avatar" src="${esc(imgUrl)}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;border:1.5px solid #20d9ff;flex-shrink:0;background:#07142a;" />`;
+    }
+    return `<div class="avatar" style="width:${size}px;height:${size}px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:${bg};color:#fff;font-size:${Math.round(size * 0.46)}px;font-weight:800;">${glyph}</div>`;
+  }
+
   function renderContactList(contacts) {
     if (!friendListEl) return;
     friendListEl.innerHTML = "";
@@ -79,7 +91,7 @@
       const dotClass = c.isAI ? "green" : (c.online ? "green" : "blue");
       const statusText = c.isAI ? "Live Desktop AI Link" : (c.online ? "Online" : (c.handle || "PulseWorld Member"));
       item.innerHTML = `
-        <div class="avatar" style="display:grid;place-items:center;background:${c.isAI ? "radial-gradient(circle,#20d9ff,#09254a)" : "radial-gradient(circle,#168aff,#07142a)"};color:#fff;font-size:20px;font-weight:800;">${esc(c.avatar || (c.name || "P").charAt(0).toUpperCase())}</div>
+        ${renderAvatarBadge(c, 44)}
         <div>
           <div class="friend-name">${esc(c.name)}</div>
           <div class="friend-status"><span class="status-dot ${dotClass}"></span>${esc(statusText)}</div>
@@ -124,8 +136,9 @@
       ) && m.message_type !== "ai_reply" && sId !== "ai-bunker";
       const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
       return `
-        <div style="display:flex;flex-direction:column;align-items:${isMe ? "flex-end" : "flex-start"};margin-bottom:8px;">
-          <div style="max-width:85%;padding:9px 13px;border-radius:13px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:${isMe ? "linear-gradient(135deg,rgba(22,138,255,.38),rgba(32,217,255,.22))" : "rgba(6,22,48,.92)"};border:1px solid ${isMe ? "rgba(32,217,255,.55)" : "rgba(0,255,156,.32)"};color:#eef7ff;">
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-direction:${isMe ? "row-reverse" : "row"};margin-bottom:8px;">
+          ${renderAvatarBadge(isMe ? { name: currentUserName, avatar: "🧑" } : (activeContact || { name: m.sender_name || "User", avatar: "⚡" }), 26)}
+          <div style="max-width:82%;padding:9px 13px;border-radius:13px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:${isMe ? "linear-gradient(135deg,rgba(22,138,255,.38),rgba(32,217,255,.22))" : "rgba(6,22,48,.92)"};border:1px solid ${isMe ? "rgba(32,217,255,.55)" : "rgba(0,255,156,.32)"};color:#eef7ff;">
             <div style="font-size:10px;color:#20d9ff;font-weight:700;margin-bottom:3px;">${esc(m.sender_name || (isMe ? "You" : activeContact?.name))} ${time ? "• " + esc(time) : ""}</div>
             ${formatMsgBody(m.body)}
           </div>
@@ -186,8 +199,9 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-bottom:10px;border-bottom:1px solid rgba(39,159,255,.35);">
         <div style="display:flex;align-items:center;gap:10px;">
           <button id="pmBackBtn" type="button" style="cursor:pointer;border:1px solid rgba(32,217,255,.45);background:rgba(10,28,58,.8);color:#eaf6ff;border-radius:8px;padding:5px 10px;font-weight:700;">←</button>
+          ${renderAvatarBadge(contact, 34)}
           <div>
-            <div style="font-weight:800;font-size:15px;color:#20d9ff;">${esc(contact.avatar || "⚡")} ${esc(contact.name)}</div>
+            <div style="font-weight:800;font-size:15px;color:#20d9ff;">${esc(contact.name)}</div>
             <div style="font-size:11px;color:#9dbce1;">${esc(contact.isAI ? "Real Desktop Bunker AI Session • Commands execute on your PC" : (contact.handle || contact.id))}</div>
           </div>
         </div>

@@ -162,8 +162,15 @@
       <div class="kpi-grid" id="kpiGrid"></div>
 
       <div class="card">
-        <div style="font-weight:700;margin-bottom:8px;color:var(--cyan);">Live Service Readiness (Zero Secrets Exposed)</div>
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:8px;">
+          <div style="font-weight:700;color:var(--cyan);">Live Service Readiness (Zero Secrets Exposed)</div>
+          <div class="row-flex">
+            <button id="checkBrevoInboundBtn" class="btn btn-outline" type="button" style="padding:5px 10px;font-size:0.78rem;">📬 Check Brevo Inbound (@pulseworld.me)</button>
+            <button id="syncBrevoInboundBtn" class="btn btn-primary" type="button" style="padding:5px 10px;font-size:0.78rem;">⚡ Sync Inbound Webhook</button>
+          </div>
+        </div>
         <div class="pills" id="servicePills"></div>
+        <div id="brevoInboundStatus" class="muted" style="margin-top:8px;"></div>
       </div>
 
       <div class="tabs">
@@ -317,6 +324,7 @@
       $("dashboardRoot").classList.remove("hidden");
       $("refreshBtn").classList.remove("hidden");
       renderOverview(res);
+      checkOrSyncBrevoInbound(false);
       return true;
     }
 
@@ -433,6 +441,29 @@
       `).join("") || `<tr><td colspan="4" class="muted">No inbound emails yet for ${esc(res.aliasEmail || alias || "this alias")}. Forward any Gmail/Outlook message to test AI moderation live!</td></tr>`;
     }
 
+    async function checkOrSyncBrevoInbound(doSync = false) {
+      const box = $("brevoInboundStatus");
+      if (box) box.innerHTML = doSync
+        ? `<span class="pill warn">⏳ Syncing Brevo Inbound Parsing webhook for pulseworld.me…</span>`
+        : `<span class="pill">⏳ Checking Brevo Inbound Parsing webhook for pulseworld.me…</span>`;
+      try {
+        const res = await fetch(`${API_BASE}/PULSE-SERVER-ADMIN-DASHBOARD`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-pulse-admin-key": adminKey },
+          body: JSON.stringify({ action: doSync ? "sync_brevo_inbound" : "check_brevo_inbound", domain: "pulseworld.me" }),
+        }).then((r) => r.json());
+        if (res?.ok && res.configured && res.secretMatches) {
+          if (box) box.innerHTML = `<span class="pill ok">● Brevo Inbound (@${esc(res.domain)}) LIVE &amp; VERIFIED (Webhook #${esc(res.webhookId ?? "ok")} → ${esc(res.maskedUrl || "")})</span>`;
+        } else if (res?.ok && res.configured && !res.secretMatches) {
+          if (box) box.innerHTML = `<span class="pill warn">⚠ Brevo Inbound (@${esc(res.domain)}) found (#${esc(res.webhookId)}) but secret/URL differs — click "⚡ Sync Inbound Webhook" to update cleanly.</span>`;
+        } else {
+          if (box) box.innerHTML = `<span class="pill warn">○ Brevo Inbound (@pulseworld.me): ${esc(res?.error || "Not configured yet — click '⚡ Sync Inbound Webhook' to register automatically.")}</span>`;
+        }
+      } catch (err) {
+        if (box) box.innerHTML = `<span class="pill warn">⚠ Brevo Inbound check failed: ${esc(err?.message || err)}</span>`;
+      }
+    }
+
     $("loginBtn").addEventListener("click", () => {
       adminKey = $("adminKeyInput").value.trim();
       loadOverview();
@@ -441,6 +472,8 @@
       if (e.key === "Enter") $("loginBtn").click();
     });
     $("refreshBtn").addEventListener("click", loadOverview);
+    $("checkBrevoInboundBtn")?.addEventListener("click", () => checkOrSyncBrevoInbound(false));
+    $("syncBrevoInboundBtn")?.addEventListener("click", () => checkOrSyncBrevoInbound(true));
     $("auditSearch").addEventListener("input", renderAuditTable);
     $("auditTypeFilter").addEventListener("change", renderAuditTable);
     $("includeOwnerBodyChk").addEventListener("change", loadOverview);

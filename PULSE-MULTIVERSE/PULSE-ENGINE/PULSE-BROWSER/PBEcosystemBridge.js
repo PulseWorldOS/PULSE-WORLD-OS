@@ -332,10 +332,78 @@
       const src = String(picEl?.getAttribute("src") || picEl?.src || "").trim();
       if (src && /^(https?:\/\/|data:image\/|blob:)/i.test(src)) return src;
       const raw = globalScope.MyPulseIdentity || globalScope.PulseRealm?.PulseIdentity || {};
-      const p = String(raw.photo || raw.avatar || raw.avatarUrl || raw.PulsePhoto || raw.attrs?.photo || "").trim();
+      const p = String(raw.avatarThumb || raw.photo || raw.avatar || raw.avatarUrl || raw.PulsePhoto || raw.attrs?.avatarThumb || raw.attrs?.photo || "").trim();
       if (p && /^(https?:\/\/|data:image\/)/i.test(p)) return p;
     } catch (_) {}
     return "";
+  }
+
+  async function buildAvatarThumb64(rawSrc) {
+    const src = String(rawSrc || "").trim();
+    if (!src || !/^(https?:\/\/|data:image\/|blob:)/i.test(src)) return "";
+    // Skip default extension placeholder icons if any
+    if (/\/PulseIdentity\.png$/i.test(src)) return "";
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.crossOrigin = "anonymous";
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = src;
+      });
+      const w = img.naturalWidth || img.width || 0;
+      const h = img.naturalHeight || img.height || 0;
+      if (!w || !h) return "";
+      const side = Math.min(w, h);
+      const sx = Math.floor((w - side) / 2);
+      const sy = Math.floor((h - side) / 2);
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return "";
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, 64, 64);
+      let out = canvas.toDataURL("image/webp", 0.72);
+      if (!out.startsWith("data:image/webp") || out.length > 14000) {
+        out = canvas.toDataURL("image/jpeg", 0.68);
+      }
+      if (!/^data:image\/(webp|jpeg|png);base64,/i.test(out) || out.length > 15800) return "";
+      return out;
+    } catch (_) {
+      return "";
+    }
+  }
+
+  let avatarSyncInFlight = false;
+  async function syncOwnAvatarThumbOnce() {
+    if (avatarSyncInFlight) return;
+    const rawSrc = getLocalUserAvatarUrl();
+    if (!rawSrc) return;
+    const me = await resolveCurrentIdentity();
+    if (!me.pulseId) return;
+    avatarSyncInFlight = true;
+    try {
+      const thumb = await buildAvatarThumb64(rawSrc);
+      if (!thumb) return;
+      const sig = `${me.pulseId}:${thumb.length}:${thumb.slice(0, 44)}:${thumb.slice(-24)}`;
+      try {
+        if (sessionStorage.getItem("pwSyncedAvatarSig") === sig) return;
+      } catch (_) {}
+      const res = await fetch(MSG_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "sync_avatar",
+          userID: me.pulseId,
+          avatarThumb: thumb,
+        }),
+      }).then((r) => r.json()).catch(() => null);
+      if (res?.ok) {
+        try { sessionStorage.setItem("pwSyncedAvatarSig", sig); } catch (_) {}
+      }
+    } finally {
+      avatarSyncInFlight = false;
+    }
   }
 
   function renderAvatarHtml(contact, size = 26) {
@@ -875,7 +943,7 @@
     center.innerHTML = `<div style="color:#0FF;font-size:10px;font-weight:800;margin-bottom:6px;">🔔 LIVE INBOX &amp; MESSAGE ALERTS</div><div style="color:#89b8d9;font-size:11px;">Loading alerts…</div>`;
     try {
       const res = await fetch(
-        `${ADMIN_API}?action=emails&localId=${encodeURIComponent(me.pulseId)}&alias=${encodeURIComponent(me.aliasEmail || me.name)}`
+        `${ADMIN_API}?action=inbox&localId=${encodeURIComponent(me.pulseId)}&alias=${encodeURIComponent(me.aliasEmail || me.name)}`
       ).then((r) => r.json());
       const inbox = Array.isArray(res?.inbox) ? res.inbox : [];
       pngMessengerState.inboxItems = inbox;
@@ -945,6 +1013,7 @@
         document.getElementById("PulseMessengerMessages")?.click();
       }
       syncMessengerPointerEvents();
+      syncOwnAvatarThumbOnce();
       loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
     }, 80);
   }
@@ -1128,6 +1197,13 @@
     mountEcosystemDock();
     mountHeroGpuInEarnerPanel();
     wireFrontPagePngMessenger();
+    const picEl = document.getElementById("identityPicture");
+    if (picEl) {
+      picEl.addEventListener("load", () => {
+        setTimeout(() => { syncOwnAvatarThumbOnce(); }, 600);
+      });
+    }
+    setTimeout(() => { syncOwnAvatarThumbOnce(); }, 7500);
   }
 
   if (document.readyState === "loading") {

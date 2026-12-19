@@ -11,8 +11,64 @@ import {
   getSupabaseAdmin,
   jsonResponse,
   parseBody,
+  resolveAllowedDomain,
   stripTimestamp,
 } from "./_shared/pulse-domains.js";
+
+const INBOUND_WEBHOOK_BASE = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-EMAIL-INBOUND";
+
+function maskSecretInUrl(rawUrl) {
+  return String(rawUrl || "").replace(/([?&]secret=)[^&#]+/gi, "$1***");
+}
+
+function buildExpectedInboundUrl(secret) {
+  return `${INBOUND_WEBHOOK_BASE}?secret=${encodeURIComponent(String(secret || ""))}`;
+}
+
+async function fetchBrevoInboundWebhooks(brevoKey) {
+  const resp = await fetch("https://api.brevo.com/v3/webhooks?type=inbound", {
+    method: "GET",
+    headers: {
+      "api-key": brevoKey,
+      Accept: "application/json",
+    },
+  });
+  const text = await resp.text();
+  let json = {};
+  try { json = text ? JSON.parse(text) : {}; } catch (_) { json = { raw: text.slice(0, 300) }; }
+  return { ok: resp.ok, status: resp.status, data: json };
+}
+
+function inspectInboundMatch(webhooks, domain, expectedUrl) {
+  const list = Array.isArray(webhooks) ? webhooks : [];
+  const domLower = String(domain || "pulseworld.me").trim().toLowerCase();
+  const domainMatches = list.filter((w) => String(w?.domain || "").trim().toLowerCase() === domLower);
+  const pulseMatches = domainMatches.length
+    ? domainMatches
+    : list.filter((w) => String(w?.url || "").includes("PULSE-SERVER-EMAIL-INBOUND"));
+  const primary = pulseMatches[0] || null;
+  const exactMatch = Boolean(
+    primary &&
+    String(primary.url || "").trim() === expectedUrl &&
+    String(primary.domain || "").trim().toLowerCase() === domLower
+  );
+  const urlMatchesBase = Boolean(primary && String(primary.url || "").startsWith(INBOUND_WEBHOOK_BASE));
+  return {
+    domain: domLower,
+    configured: Boolean(primary && urlMatchesBase),
+    secretMatches: exactMatch,
+    webhookId: primary?.id ?? null,
+    maskedUrl: primary?.url ? maskSecretInUrl(primary.url) : null,
+    events: Array.isArray(primary?.events) ? primary.events : [],
+    allInboundCount: list.length,
+    allInbound: list.map((w) => ({
+      id: w?.id ?? null,
+      domain: w?.domain || null,
+      maskedUrl: maskSecretInUrl(w?.url || ""),
+      events: Array.isArray(w?.events) ? w.events : [],
+    })),
+  };
+}
 
 function verifyAdminAuth(event, body = {}) {
   const provided = String(
@@ -153,7 +209,7 @@ export async function handler(event) {
   }
 
   // User-accessible Check Emails & AI Subject Moderator (subject-only by default, body opt-in via includeBody=true)
-  if (action === "inbox" || action === "check_emails" || action === "mark_read") {
+  if (action === "inbox" || action === "emails" || action === "check_emails" || action === "mark_read") {
     try {
       const supabase = getSupabaseAdmin();
       const userID = body.userID || qs.userID || null;
@@ -235,6 +291,137 @@ export async function handler(event) {
   // Everything below requires Admin Authorization
   if (!verifyAdminAuth(event, body)) {
     return jsonResponse(403, { ok: false, error: "Admin authorization required." });
+  }
+
+  // Admin Brevo Inbound Parsing Check & 1-Click Sync (zero secrets returned)
+  if (action === "check_brevo_inbound" || action === "sync_brevo_inbound") {
+    try {
+      const brevoKey = String(process.env.BREVO_API_KEY || "").trim();
+      const inboundSecret = String(process.env.INBOUND_EMAIL_SECRET || "").trim();
+      const requestedDomain = String(body.domain || qs.domain || "pulseworld.me").trim().toLowerCase();
+      const domCheck = resolveAllowedDomain(requestedDomain);
+      const targetDomain = domCheck.valid ? domCheck.domain : "pulseworld.me";
+
+      if (!brevoKey || !inboundSecret) {
+        return jsonResponse(200, {
+          ok: false,
+          brevoConfigured: Boolean(brevoKey),
+          secretConfigured: Boolean(inboundSecret),
+          domain: targetDomain,
+          configured: false,
+          secretMatches: false,
+          error: !brevoKey
+            ? "BREVO_API_KEY is missing in Netlify environment variables."
+            : "INBOUND_EMAIL_SECRET is missing in Netlify environment variables.",
+        });
+      }
+
+      const expectedUrl = buildExpectedInboundUrl(inboundSecret);
+      const listRes = await fetchBrevoInboundWebhooks(brevoKey);
+      if (!listRes.ok) {
+        return jsonResponse(200, {
+          ok: false,
+          brevoConfigured: true,
+          secretConfigured: true,
+          domain: targetDomain,
+          configured: false,
+          secretMatches: false,
+          brevoStatus: listRes.status,
+          error: listRes.data?.message || `Brevo API returned HTTP ${listRes.status}`,
+        });
+      }
+
+      const webhooks = Array.isArray(listRes.data?.webhooks) ? listRes.data.webhooks : [];
+      const before = inspectInboundMatch(webhooks, targetDomain, expectedUrl);
+
+      if (action === "check_brevo_inbound") {
+        return jsonResponse(200, {
+          ok: true,
+          brevoConfigured: true,
+          secretConfigured: true,
+          ...before,
+        });
+      }
+
+      // action === "sync_brevo_inbound"
+      if (before.configured && before.secretMatches) {
+        return jsonResponse(200, {
+          ok: true,
+          synced: true,
+          alreadyConfigured: true,
+          brevoConfigured: true,
+          secretConfigured: true,
+          ...before,
+        });
+      }
+
+      const payload = {
+        url: expectedUrl,
+        description: `PulseWorld Alias Inbound Email Relay (${targetDomain})`,
+        events: ["inboundEmailProcessed"],
+        type: "inbound",
+        domain: targetDomain,
+      };
+
+      const existingForDomain = webhooks.find(
+        (w) => String(w?.domain || "").trim().toLowerCase() === targetDomain
+      );
+
+      let mutResp;
+      if (existingForDomain?.id) {
+        mutResp = await fetch(`https://api.brevo.com/v3/webhooks/${existingForDomain.id}`, {
+          method: "PUT",
+          headers: {
+            "api-key": brevoKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        mutResp = await fetch("https://api.brevo.com/v3/webhooks", {
+          method: "POST",
+          headers: {
+            "api-key": brevoKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+      }
+
+      const mutText = await mutResp.text();
+      let mutJson = {};
+      try { mutJson = mutText ? JSON.parse(mutText) : {}; } catch (_) { mutJson = { raw: mutText.slice(0, 300) }; }
+
+      if (!mutResp.ok) {
+        return jsonResponse(200, {
+          ok: false,
+          synced: false,
+          brevoConfigured: true,
+          secretConfigured: true,
+          brevoStatus: mutResp.status,
+          error: mutJson?.message || `Brevo webhook sync failed (HTTP ${mutResp.status})`,
+          ...before,
+        });
+      }
+
+      const afterRes = await fetchBrevoInboundWebhooks(brevoKey);
+      const afterHooks = Array.isArray(afterRes.data?.webhooks) ? afterRes.data.webhooks : [];
+      const after = inspectInboundMatch(afterHooks, targetDomain, expectedUrl);
+
+      return jsonResponse(200, {
+        ok: true,
+        synced: true,
+        alreadyConfigured: false,
+        brevoConfigured: true,
+        secretConfigured: true,
+        createdOrUpdatedId: mutJson?.id ?? existingForDomain?.id ?? after.webhookId,
+        ...after,
+      });
+    } catch (err) {
+      return jsonResponse(500, { ok: false, error: err?.message || String(err) });
+    }
   }
 
   // Admin Overview: Major Processes, Spending/API Metrics, Audit Log, Users, Belize Telemetry, Service Readiness

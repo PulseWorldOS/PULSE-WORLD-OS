@@ -113,6 +113,7 @@ export async function handler(event) {
         if (meId && String(u.userID) === meId) continue;
         const attrs = u.attrs && typeof u.attrs === "object" ? u.attrs : {};
         const rawPhoto =
+          attrs.avatarThumb ||
           attrs.photo ||
           attrs.avatar ||
           attrs.avatarUrl ||
@@ -400,6 +401,46 @@ export async function handler(event) {
       }
 
       return jsonResponse(200, { ok: true, threadId, message: inserted || rowPayload });
+    }
+
+    // ------------------------------------------------------------------------
+    // 6. SYNC COMPACT 64x64 PROFILE AVATAR THUMBNAIL (<= 16 KB WebP/JPEG/PNG)
+    // ------------------------------------------------------------------------
+    if (action === "sync_avatar") {
+      const userRaw = String(body.userID || body.pulseId || body.localId || "").trim();
+      const avatarThumb = String(body.avatarThumb || "").trim();
+      if (!userRaw || !avatarThumb) {
+        return jsonResponse(400, { ok: false, error: "userID and avatarThumb are required." });
+      }
+      if (!/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/i.test(avatarThumb)) {
+        return jsonResponse(400, { ok: false, error: "avatarThumb must be a base64 webp, jpeg, or png data URL." });
+      }
+      if (avatarThumb.length > 16384) {
+        return jsonResponse(413, { ok: false, error: "avatarThumb exceeds 16 KB limit." });
+      }
+      const userRow = await resolvePulseUser(supabase, userRaw);
+      if (!userRow) {
+        return jsonResponse(404, { ok: false, error: "Identity not found for avatar sync." });
+      }
+      const attrs = userRow.attrs && typeof userRow.attrs === "object" ? { ...userRow.attrs } : {};
+      if (attrs.avatarThumb === avatarThumb) {
+        return jsonResponse(200, { ok: true, userID: userRow.userID, unchanged: true, bytes: avatarThumb.length });
+      }
+      attrs.avatarThumb = avatarThumb;
+      attrs.avatarUpdatedAt = new Date().toISOString();
+      const { error: upErr } = await supabase
+        .from("PulseIdentity")
+        .update({ attrs })
+        .eq("userID", userRow.userID);
+      if (upErr) {
+        return jsonResponse(500, { ok: false, error: upErr.message });
+      }
+      return jsonResponse(200, {
+        ok: true,
+        userID: userRow.userID,
+        saved: true,
+        bytes: avatarThumb.length,
+      });
     }
 
     return jsonResponse(400, { ok: false, error: `Unknown messenger action: ${action}` });

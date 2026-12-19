@@ -1351,7 +1351,14 @@ export async function handler(event) {
         if (typeof val === "object") {
           const out = {};
           for (const [k, v] of Object.entries(val)) {
-            if (/photo|avatar|image|blob|base64|buffer/i.test(k) && typeof v === "string" && v.length > 2048) {
+            if (
+              k === "avatarThumb" &&
+              typeof v === "string" &&
+              /^data:image\/(webp|jpeg|png);base64,/i.test(v) &&
+              v.length <= 16384
+            ) {
+              out[k] = v;
+            } else if (/photo|avatar|image|blob|base64|buffer/i.test(k) && typeof v === "string" && v.length > 2048) {
               out[k] = "[inline-media-omitted]";
             } else {
               out[k] = stripOversizedBlobs(v, depth + 1);
