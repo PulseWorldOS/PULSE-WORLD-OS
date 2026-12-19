@@ -116,10 +116,6 @@
       grid-template-columns:minmax(270px, .95fr) minmax(420px, 1.42fr) minmax(300px, .95fr);
       gap:13px;
       min-height:690px;
-      /* 3. Enable 3D space for child elements & smooth tilt */
-      transform-style: preserve-3d;
-      transform: rotateX(2deg);
-      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
     }
     .panel {
       border:1px solid var(--line);
@@ -128,10 +124,6 @@
       box-shadow:0 0 0 2px rgba(15,104,207,.14), 0 0 15px rgba(0,119,255,.19), inset 0 0 20px rgba(0,94,255,.07);
       position:relative;
       overflow:hidden;
-      /* 3. Enable 3D space for child elements & smooth tilt */
-      transform-style: preserve-3d;
-      transform: rotateX(2deg);
-      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
     }
     .panel::before {
       content:""; height:1px; position:absolute; top:0; left:10%; right:10%;

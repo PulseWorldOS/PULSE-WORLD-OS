@@ -1004,6 +1004,17 @@
     }
   }
 
+  function activateTalkPanels() {
+    ["consoleMessagesCompanion", "consoleMessages2Companion", "consoleMessengerCompanion"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.style.opacity = "1";
+        el.style.pointerEvents = "auto";
+      }
+    });
+    syncMessengerPointerEvents();
+  }
+
   function openFrontPagePngMessenger(jumpToTalk = true) {
     const inner = document.getElementById("messenger-inner-panel");
     const bubble = document.getElementById("pbPulseMessenger");
@@ -1013,16 +1024,13 @@
         inner.style.display = "flex";
       }
     }
+    if (jumpToTalk) {
+      activateTalkPanels();
+    }
     setTimeout(() => {
       if (jumpToTalk) {
         document.getElementById("PulseMessengerMessages")?.click();
-        ["consoleMessagesCompanion", "consoleMessages2Companion", "consoleMessengerCompanion"].forEach((id) => {
-          const el = document.getElementById(id);
-          if (el) {
-            el.style.opacity = "1";
-            el.style.pointerEvents = "auto";
-          }
-        });
+        activateTalkPanels();
       }
       syncMessengerPointerEvents();
       setTimeout(syncMessengerPointerEvents, 140);
@@ -1058,6 +1066,7 @@
     };
 
     hookClick("PulseMessengerMessages", () => {
+      activateTalkPanels();
       ensurePngCenterChatUI();
       loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
     });
@@ -1073,6 +1082,7 @@
         const anyVis = MESSENGER_COMPANION_IDS.some((id) => document.getElementById(id)?.style.opacity === "1");
         if (!anyVis) {
           document.getElementById("PulseMessengerMessages")?.click();
+          activateTalkPanels();
         }
         loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
       }
