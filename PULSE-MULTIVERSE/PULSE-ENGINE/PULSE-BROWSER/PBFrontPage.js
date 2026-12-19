@@ -9041,6 +9041,10 @@ async function pbRenderCacheList2() {
     } else {
       identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
     }
+    identityNameMe.onclick = async () => {
+      openNamedTab("PulseInventory", pulseInventoryLink);
+      await PBUniversalBoost.warmOrigin(pulseInventoryLink);
+    };
   }
   identityNameBiz = document.getElementById("identityNameBiz");
   if (identityNameBiz) {
@@ -9257,6 +9261,10 @@ async function pbRenderCacheList2() {
     } else {
       identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
     }
+    identityNameMe.onclick = async () => {
+      openNamedTab("PulseInventory", pulseInventoryLink);
+      await PBUniversalBoost.warmOrigin(pulseInventoryLink);
+    };
   }
   identityNameBiz = document.getElementById("identityNameBiz");
   if (identityNameBiz) {
@@ -14509,6 +14517,10 @@ function CheckBackTab() {
         } else {
           identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
         }
+        identityNameMe.onclick = async () => {
+          openNamedTab("PulseInventory", pulseInventoryLink);
+          await PBUniversalBoost.warmOrigin(pulseInventoryLink);
+        };
       }
       identityNameBiz = document.getElementById("identityNameBiz");
       if (identityNameBiz) {
@@ -14705,6 +14717,10 @@ function CheckBackTab() {
       } else {
         identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
       }
+      identityNameMe.onclick = async () => {
+        openNamedTab("PulseInventory", pulseInventoryLink);
+        await PBUniversalBoost.warmOrigin(pulseInventoryLink);
+      };
     }
     identityNameBiz = document.getElementById("identityNameBiz");
     if (identityNameBiz) {
