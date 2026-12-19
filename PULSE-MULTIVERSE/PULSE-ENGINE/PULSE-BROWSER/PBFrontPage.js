@@ -961,7 +961,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
   async function sendFileToAI(fileName, content) {
     // Trim content if your local model has a tight context window
-    const maxChars = 12000; 
+    const maxChars = 50000; 
     const safeContent = content.length > maxChars 
       ? content.slice(0, maxChars) + "\n...[TRUNCATED]" 
       : content;
