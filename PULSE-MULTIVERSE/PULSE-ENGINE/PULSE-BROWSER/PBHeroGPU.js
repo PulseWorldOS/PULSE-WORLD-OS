@@ -148,12 +148,12 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 2512) {
     lastEvent: "sdk_init_starting",
   });
 
-  const params = new URLSearchParams({ appId: operatorKey, range: "30d" });
-  const res = await fetch(`https://api-analytics.herogpu.com/app/edge-operator?${params}`, {
-    headers: { Authorization: "Bearer zgsk_R1fBZEtg_fbw7myVmHcApU1FYI-jQm55D3Q-799Qf3Q" },
-  });
-  if (!res.ok) throw new Error(`Reporting API ${res.status}`);
-  console.log(`Reporting API: ` + await res.json());
+  // const params = new URLSearchParams({ appId: operatorKey, range: "30d" });
+  // const res = await fetch(`https://api-analytics.herogpu.com/app/edge-operator?${params}`, {
+  //   headers: { Authorization: "Bearer zgsk_R1fBZEtg_fbw7myVmHcApU1FYI-jQm55D3Q-799Qf3Q" },
+  // });
+  // if (!res.ok) throw new Error(`Reporting API ${res.status}`);
+  // console.log(`Reporting API: ` + await res.json());
 
   try {
     if (!sdkModule) {
