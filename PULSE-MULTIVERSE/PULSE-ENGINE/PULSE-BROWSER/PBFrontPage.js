@@ -3708,7 +3708,7 @@ async function runLocalAI() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -3891,7 +3891,7 @@ ${rawPrompt}
         MyPulseIdentity = response.MyPulseIdentity;
         PulsesafeStorageSet({ MyPulseIdentity }); 
         identityName = document.getElementById("identityName");
-        identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+        identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
         console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
         identityrunonce = true;
         let identitySQL = document.getElementById("identitySQL");
@@ -6548,7 +6548,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -6982,7 +6982,7 @@ if (CompanionConsoleSend) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -7305,7 +7305,7 @@ if (CompanionConsoleSend) {
             PulsesafeStorageSet({ MyPulseIdentity });
             identityName = document.getElementById("identityName");
             identityName.textContent =
-              "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+              "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
             console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
             identityrunonce = true;
             let identitySQL = document.getElementById("identitySQL");
@@ -8193,7 +8193,7 @@ let socketsRunOnce = false;
       const PulseTech2 = await chrome.storage.local.get(["MyPulseBusiness"]);
       MyPulseBusiness = PulseTech2.MyPulseBusiness ?? {};
       console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseBusiness);
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       identityLogin = document.getElementById("identityLogin");
       identityPicture = document.getElementById("identityPicture");
       miniidentityLogin = document.getElementById("miniidentityLogin");
@@ -9227,7 +9227,7 @@ async function pbRenderCacheList2() {
 
   identityName = document.getElementById("identityName");
   if (identityName) {
-    identityName.textContent = "🧑 " + (MyPulseIdentity?.name || "Fellow Multiversal Drifter");
+    identityName.textContent = "🧑 " + (PulseRealm.PulseUser || "Fellow Multiversal Drifter");
     identityName.onclick = async () => {
       openNamedTab("PulseIdentity", pulseIdentityLink);
       await PBUniversalBoost.warmOrigin(pulseIdentityLink);
@@ -10106,7 +10106,7 @@ setInterval(async () => {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -10232,7 +10232,7 @@ setInterval(async () => {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -11032,7 +11032,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     const MemoryLayer = snapshot.tabMemory ?? WeLocalMemoryLayerMB;
     const ValueFromTab = ALLassumedValue ?? snapshot.assumedValue;
     identityName = document.getElementById("identityName");
-    const PulseIdentity = identityName.textContent ?? snapshot.MyPulseIdentity.name ?? MyPulseIdentity.name;
+    const PulseIdentity = identityName.textContent ?? PulseRealm.PulseUser ?? snapshot.MyPulseIdentity.name ?? MyPulseIdentity.name;
     let URLLink = null;
     if (realm) {
       URLLink = realm;
@@ -12408,7 +12408,7 @@ async function updateModuleIcons(settings, browser) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -14777,7 +14777,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -14899,7 +14899,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -15222,7 +15222,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
