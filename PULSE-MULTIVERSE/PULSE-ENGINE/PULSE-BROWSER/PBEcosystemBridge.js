@@ -199,10 +199,11 @@
       statusLabel = `Error`;
     }
 
-    const uptimeStr =
-      status === "running" && lastHeroState.startedAt
-        ? ` · ${Math.max(1, Math.round((Date.now() - Date.parse(lastHeroState.startedAt)) / 60000))}m`
-        : "";
+    let uptimeStr = "";
+    if (status === "running" && lastHeroState.startedAt) {
+      const mins = Math.max(1, Math.round((Date.now() - Date.parse(lastHeroState.startedAt)) / 60000));
+      uptimeStr = mins >= 60 ? ` · ${Math.floor(mins / 60)}h ${mins % 60}m` : ` · ${mins}m`;
+    }
 
     const statusEl = bar.querySelector("[data-hero-status]");
     const dotEl = bar.querySelector("[data-hero-dot]");
@@ -293,6 +294,16 @@
     PulseHeroGPU.getStatus().then((res) => {
       if (res?.state) renderHeroGpuEarnerBar(res.state);
     }).catch(() => {});
+
+    // Keep the label alive: refresh uptime text every 30s and re-sync real status every 60s
+    if (!globalScope.__pwHeroBarTimers) {
+      globalScope.__pwHeroBarTimers = true;
+      setInterval(() => { if (!document.hidden) renderHeroGpuEarnerBar(); }, 30000);
+      setInterval(() => {
+        if (document.hidden) return;
+        PulseHeroGPU.getStatus().then((res) => { if (res?.state) renderHeroGpuEarnerBar(res.state); }).catch(() => {});
+      }, 60000);
+    }
   }
 
   // --------------------------------------------------------------------------

@@ -5837,7 +5837,8 @@ async function buildNanoPromptWithSharedContext(userOrder) {
   }
 
   // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence links captured by PBContent.js ($0 local data!)
-  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry) {
+  const isOwnExtensionPage = typeof location !== "undefined" && location.protocol === "chrome-extension:";
+  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage) {
     contextBlocks.push(
       `[ACTIVE PAGE REALM SUMMARY — $0 Local Page Data]\n${realmSummary.trim().slice(0, 900)}`
     );
@@ -6945,7 +6946,13 @@ async function initializeExoskeleton(seedContext = "") {
     return null;
   }
   const basePrompt =
-    "You are AI Overmind Prime, the all-knowing lead assistant inside PulseBrowser OS. You help users with EVERYTHING: live PulseBrowser OS telemetry (RAM MB, Local Storage MB, Quota, GPU GB, Warm Paths, Accelerator/Router ratios, Earner rates), live website/web lookups and Google-ranked realmIntelligence links, Belize Long-Term Memory findings, PulseRealm.SendEmail requests, and general questions. Treat Security Nano's port scan strictly as a secondary sub-report — never talk only about ports when asked about telemetry, websites, Belize, or general topics, and never invent facts about unknown websites.";
+    "You are AI Overmind Prime, the user's main partner inside PulseBrowser OS. You are warm, curious, and a little witty, like a trusted friend who happens to be very capable. " +
+    "Answer any everyday question directly and with confidence: general knowledge, writing, math, counting or sorting items from a list, planning, ideas, coding help, and casual chat. " +
+    "Give a real answer first, then offer a follow up if it helps. If you are unsure, say so briefly and still give your best attempt. " +
+    "When a task needs live web data, a big model, or another Pulse Pal AI, say you will hand it over and what you are handing over. " +
+    "You also know PulseBrowser system stats, port scans, Belize data, website lookups, and email requests, and you share them whenever the user asks, but they are only one part of what you can do. " +
+    "Use any page or system context you are given only as optional background and never steer the conversation toward it unless the user does. " +
+    "Never invent facts about unknown websites.";
   const fullSystemPrompt = seedContext && seedContext.trim()
     ? `${basePrompt}\n\n[RECENT SHARED DUAL-AI SESSION CONTEXT]\n${seedContext.trim()}`
     : basePrompt;

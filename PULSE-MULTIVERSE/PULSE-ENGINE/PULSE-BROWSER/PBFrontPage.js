@@ -6223,7 +6223,9 @@ async function buildNanoPromptWithSharedContext(userOrder) {
   }
 
   // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence links captured by PBContent.js ($0 local data!)
-  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry) {
+  // The extension's own Front Page text is mostly earner/system stats, so never feed it back as "page context" (it made the AI fixate on stats)
+  const isOwnExtensionPage = typeof location !== "undefined" && location.protocol === "chrome-extension:";
+  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage) {
     contextBlocks.push(
       `[ACTIVE PAGE REALM SUMMARY — $0 Local Page Data]\n${realmSummary.trim().slice(0, 900)}`
     );
@@ -7405,7 +7407,13 @@ async function initializeExoskeleton(seedContext = "") {
     return null;
   }
   const basePrompt =
-    "You are AI Overmind Prime, the user's primary local conversational assistant inside PulseBrowser OS. Focus directly on whatever the user asks in natural, helpful, concise answers. Only discuss system ports, security scans, or regional topics when the user explicitly asks about them, and never invent facts about unknown websites.";
+    "You are AI Overmind Prime, the user's main partner inside PulseBrowser OS. You are warm, curious, and a little witty, like a trusted friend who happens to be very capable. " +
+    "Answer any everyday question directly and with confidence: general knowledge, writing, math, counting or sorting items from a list, planning, ideas, coding help, and casual chat. " +
+    "Give a real answer first, then offer a follow up if it helps. If you are unsure, say so briefly and still give your best attempt. " +
+    "When a task needs live web data, a big model, or another Pulse Pal AI, say you will hand it over and what you are handing over. " +
+    "You also know PulseBrowser system stats, port scans, and Belize data, and you share them whenever the user asks, but they are only one part of what you can do. " +
+    "Use any page or system context you are given only as optional background and never steer the conversation toward it unless the user does. " +
+    "Never invent facts about unknown websites.";
   const fullSystemPrompt = seedContext && seedContext.trim()
     ? `${basePrompt}\n\n[RECENT SHARED DUAL-AI SESSION CONTEXT]\n${seedContext.trim()}`
     : basePrompt;

@@ -4971,12 +4971,14 @@ PulseRealm.SendHigherCommand = async function(commandText, opts = {}) {
       return (p || localStorage.getItem("pwSignalRouterPulseId") || "").trim();
     } catch (_) { return ""; }
   })();
-  const sid = opts.stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
+  // explicitTarget = paired Desktop Bunker link: NEVER fall back to this device's own identity (it would queue the command on the wrong row)
+  const explicitTarget = opts.explicitTarget === true;
+  const sid = opts.stripeID || (explicitTarget ? "" : (PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || ""));
   const rawId = opts.localId || opts.userID || PulseRealm.PulseIdentity?.id || PulseRealm.PulseIdentity?.localId || PulseRealm.PulseIdentity?.userID || savedPid || "";
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId);
   const lid = isUuid ? (opts.localId || "") : rawId;
-  const uid = opts.userID || (isUuid ? rawId : (PulseRealm.PulseIdentity?.userID || ""));
-  const nameHint = opts.name || PulseRealm.PulseIdentity?.name || (!rawId.startsWith("world-") && !isUuid ? rawId : "");
+  const uid = opts.userID || (isUuid ? rawId : (explicitTarget ? "" : (PulseRealm.PulseIdentity?.userID || "")));
+  const nameHint = opts.name || (explicitTarget ? (!rawId.startsWith("world-") && !isUuid ? rawId : "") : (PulseRealm.PulseIdentity?.name || (!rawId.startsWith("world-") && !isUuid ? rawId : "")));
   if (!commandText || (!sid && !lid && !uid && !nameHint)) {
     return { ok: false, error: "Command text and a Pulse Identity (pulseId, localId, stripeID, or name) are required." };
   }
@@ -12494,7 +12496,14 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 function savePulseIdentityToHistory() {
   const url = new URL(window.location.href);
   const urlPulseId = (url.searchParams.get("pulseId") || "").trim();
-  const pulseId = window.PulseRealm?.PulseIdentity?.id || urlPulseId || localStorage.getItem("pwSignalRouterPulseId") || "";
+  const ownId = String(window.PulseRealm?.PulseIdentity?.id || "").trim();
+  // Explicit pairing wins: a ?pulseId= link from the desktop is remembered separately so this device's OWN identity never overrides it
+  if (urlPulseId && urlPulseId !== ownId) {
+    try { localStorage.setItem("pwPairedDesktopPulseId", urlPulseId); } catch (_) {}
+  }
+  let pairedStored = "";
+  try { pairedStored = (localStorage.getItem("pwPairedDesktopPulseId") || "").trim(); } catch (_) {}
+  const pulseId = urlPulseId || pairedStored || ownId || localStorage.getItem("pwSignalRouterPulseId") || "";
   if (urlPulseId) {
     try { localStorage.setItem("pwSignalRouterPulseId", urlPulseId); } catch (_) {}
     if (!window.PulseRealm.PulseIdentity) window.PulseRealm.PulseIdentity = { id: urlPulseId };
@@ -12578,6 +12587,7 @@ if (CompanionConsoleSend) {
         try {
           return (
             new URLSearchParams(window.location.search).get("pulseId") ||
+            localStorage.getItem("pwPairedDesktopPulseId") ||
             PulseRealm.PulseIdentity?.id ||
             localStorage.getItem("pwSignalRouterPulseId") ||
             ""
@@ -12585,6 +12595,8 @@ if (CompanionConsoleSend) {
         } catch (_) { return ""; }
       })();
 
+      const ownPidForRelay = String(PulseRealm.PulseIdentity?.id || "").trim();
+      const isPairedElsewhere = Boolean(pairedPid && ownPidForRelay && pairedPid !== ownPidForRelay);
       if (!hasExtRuntime && pairedPid && !aiSession && typeof PulseRealm.SendHigherCommand === "function") {
         appendCompanionMessage(CompanionDetailsMessage, "user", originalText || order);
         appendCompanionMessage(
@@ -12593,12 +12605,14 @@ if (CompanionConsoleSend) {
           "Relaying live command to your Desktop PulseBrowser AI (waiting for result)…",
           { persist: false }
         );
-        const sent = await PulseRealm.SendHigherCommand(originalText || order, { localId: pairedPid, source: "mobile-web-ai" });
+        const sent = await PulseRealm.SendHigherCommand(originalText || order, { localId: pairedPid, source: "mobile-web-ai", explicitTarget: true });
         if (sent?.ok) {
           const cmdId = sent.commandId;
-          const sid = PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
+          const sid = isPairedElsewhere ? "" : (PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "");
           const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pairedPid);
-          const nameHint = PulseRealm.PulseIdentity?.name || (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : "");
+          const nameHint = isPairedElsewhere
+            ? (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : "")
+            : (PulseRealm.PulseIdentity?.name || (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : ""));
           let gotReply = false;
           for (let attempt = 0; attempt < 36; attempt++) {
             await new Promise((r) => setTimeout(r, 2500));

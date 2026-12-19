@@ -4760,6 +4760,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case "PB_HEROGPU_GET_CONFIG": {
       (async () => {
         try {
+          await migrateHeroBudgetOnce();
           const saved = await chrome.storage.local.get(["pwHeroGpuOperatorKey", "pwHeroGpuEnabled", "pwHeroGpuMaxMemoryMb"]);
           sendResponse({
             ok: true,
@@ -4776,8 +4777,24 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     case "PB_HEROGPU_STATE_PUSH": {
       if (msg.state && typeof msg.state === "object") {
-        lastHeroGpuState = { ...msg.state };
-        safeStorageSet({ pwHeroGpuLastState: lastHeroGpuState });
+        const incoming = { ...msg.state };
+        (async () => {
+          try {
+            const nowMs = Date.now();
+            const store = await chrome.storage.local.get(["pwHeroGpuRunSince", "pwHeroGpuLastPushAt"]);
+            if (incoming.status === "running") {
+              // Keep ORIGINAL run start across offscreen restarts (gap < 5 min) so uptime reflects real continuous running time
+              const gapOk = store?.pwHeroGpuLastPushAt && (nowMs - Number(store.pwHeroGpuLastPushAt)) < 5 * 60 * 1000;
+              const since = gapOk && store?.pwHeroGpuRunSince ? Number(store.pwHeroGpuRunSince) : nowMs;
+              incoming.startedAt = new Date(since).toISOString();
+              await chrome.storage.local.set({ pwHeroGpuRunSince: since, pwHeroGpuLastPushAt: nowMs });
+            } else if (incoming.status === "disabled" || incoming.status === "standby_no_key" || incoming.status === "error") {
+              await chrome.storage.local.set({ pwHeroGpuRunSince: 0, pwHeroGpuLastPushAt: 0 });
+            }
+          } catch (_) {}
+          lastHeroGpuState = { ...incoming };
+          safeStorageSet({ pwHeroGpuLastState: lastHeroGpuState });
+        })();
       }
       sendResponse({ ok: true });
       return true;
@@ -4788,6 +4805,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case "PB_HEROGPU_SET_KEY": {
       (async () => {
         try {
+          await migrateHeroBudgetOnce();
           const op = msg.type === "PB_HEROGPU_STATUS"
             ? "status"
             : (msg.type === "PB_HEROGPU_TOGGLE" ? "toggle" : "set_key");
@@ -6526,6 +6544,18 @@ const PBGlobalAssetMap = {
 //  emails from Gmail/Outlook) with 0% idle CPU, alerting once per new important
 //  subject without ever reading bodies unless the user explicitly consents.
 // ============================================================================
+// One-time migration: older builds saved a 512 MB default. Move that legacy default to the new 2512 MB default.
+// Any value the user chose after this migration is preserved.
+async function migrateHeroBudgetOnce() {
+  try {
+    const s = await chrome.storage.local.get(["pwHeroGpuBudgetMigrated", "pwHeroGpuMaxMemoryMb"]);
+    if (s?.pwHeroGpuBudgetMigrated) return;
+    const patch = { pwHeroGpuBudgetMigrated: true };
+    if (Number(s?.pwHeroGpuMaxMemoryMb) === 512) patch.pwHeroGpuMaxMemoryMb = 2512;
+    await chrome.storage.local.set(patch);
+  } catch (_) {}
+}
+
 let lastHeroGpuState = {
   sdkVersion: "0.6.1+e3bcd17",
   mergedInOffscreen: true,
