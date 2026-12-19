@@ -683,6 +683,7 @@ function hasRealUserChat(buf) {
   );
 }
 let identityNameBiz = document.getElementById("identityNameBiz");
+let identityNameMe = document.getElementById("identityNameMe");
 let workMode = "Internal";
 let workActiveLink = null;
 let searchMode = "Internal";
@@ -3084,8 +3085,10 @@ function getCleanPageText(maxLength = 6000) {
 
   const earnerParts = [
     readCleanEl("identityName", 120),
+    readCleanEl("identityNameMe", 120),
     readCleanEl("identityNameBiz", 120),
     readCleanEl("accountBalance", 120),
+    readCleanEl("accountBalanceMe", 120),
     readCleanEl("accountBalanceBiz", 120),
     readCleanEl("earner-mini-rate-panel", 120),
     readCleanEl("earner-mini-rate2-panel", 120),
@@ -8997,6 +9000,7 @@ async function pbRenderCacheList2() {
       PulseBrowser OS - System Details
     </div>
     <div id="identityName" class="identityName"></div><div id="accountBalance" class="accountBalance"></div>
+    <div id="identityNameMe" class="identityNameMe"></div><div id="accountBalanceMe" class="accountBalanceMe"></div>
     <div id="identityNameBiz" class="identityNameBiz"></div><div id="accountBalanceBiz" class="accountBalanceBiz"></div>
     
   `;
@@ -9014,6 +9018,15 @@ async function pbRenderCacheList2() {
   let statsHTML = await pbRenderStorageStats2(history);
   predictionText = predictionText + ".";
   listEl.insertAdjacentHTML("beforeend", statsHTML);
+  identityNameMe = document.getElementById("identityNameMe");
+  if (identityNameMe) {
+    if (MyPulseIdentity) {
+      identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+    } else {
+      identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
+    }
+  }
+
   identityNameBiz = document.getElementById("identityNameBiz");
   if (identityNameBiz) {
     if (MyPulseBusiness) {
@@ -9219,6 +9232,14 @@ async function pbRenderCacheList2() {
       openNamedTab("PulseIdentity", pulseIdentityLink);
       await PBUniversalBoost.warmOrigin(pulseIdentityLink);
     };
+  }
+  identityNameMe = document.getElementById("identityNameMe");
+  if (identityNameMe) {
+    if (MyPulseIdentity) {
+      identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+    } else {
+      identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
+    }
   }
   identityNameBiz = document.getElementById("identityNameBiz");
   if (identityNameBiz) {
@@ -14452,7 +14473,14 @@ function CheckBackTab() {
           realms: { ...(PulseRealm.realms || {}), [realmKey]: PulseBrowserRealm[realmKey] }
         });
       }
-
+      identityNameMe = document.getElementById("identityNameMe");
+      if (identityNameMe) {
+        if (MyPulseIdentity) {
+          identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+        } else {
+          identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
+        }
+      }
       identityNameBiz = document.getElementById("identityNameBiz");
       if (identityNameBiz) {
         if (PulseBrowserRealm && PulseBrowserRealm.PulseBusiness) {
@@ -14641,7 +14669,14 @@ function CheckBackTab() {
 
     // Throttled (max once per 60s) so www.pulseworld.net localStorage is never spammed with 500 KB clones!
     sendProjectionDisplayThrottled(PulseFrame);
-
+    identityNameMe = document.getElementById("identityNameMe");
+    if (identityNameMe) {
+      if (MyPulseIdentity) {
+        identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+      } else {
+        identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
+      }
+    }
     identityNameBiz = document.getElementById("identityNameBiz");
     if (identityNameBiz) {
       if (MyPulseBusiness) {
