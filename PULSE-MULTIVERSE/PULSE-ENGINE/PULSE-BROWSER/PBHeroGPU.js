@@ -43,7 +43,7 @@ function isOffscreenContext() {
 
 function maskKey(key) {
   const s = String(key || "").trim();
-  if (!s || s === "REPLACE_WITH_YOUR_OPERATOR_KEY") return "";
+  if (!s || s === "zgsk_X4e499h04AWUMBfeiBd__3m4fODyhYnnAGuhZvJqPhg") return "";
   if (s.length <= 8) return "****";
   return `${s.slice(0, 4)}...${s.slice(-4)}`;
 }
