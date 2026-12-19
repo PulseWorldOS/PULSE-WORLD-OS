@@ -732,10 +732,10 @@ let toppanel = document.getElementById("top-panel left-panel");
 let topPanel = document.querySelector(".top-panel");
 const timerBtn = document.getElementById("timerBtn");
 const earnerpanel = document.getElementById("earner-panel");
-let earnerminipanel = document.getElementById("earner-mini-panel");
+let earnerminipanel = document.getElementById("earner-mini-rate-panel");
 let accountBalance = document.getElementById("accountBalance");
 let accountBalanceBiz = document.getElementById("accountBalanceBiz");
-let earnerminiratepanel = document.getElementById("earner-mini-rate-panel");
+let earnerminiratepanel = document.getElementById("earner-mini-panel");
 let earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
 let earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
 let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
@@ -1919,7 +1919,7 @@ if (!online) {
   safeSpeak("We are Currently Drifting the Multiverse! (Offline)");
 } else {
   if (titlediv) titlediv.textContent = "PulseBrowser OS";
-  earnerminipanel = document.getElementById("earner-mini-panel");
+  earnerminipanel = document.getElementById("earner-mini-rate-panel");
   if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = "PulseBrowser OS [Console]";
   accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -1942,7 +1942,7 @@ if (!online) {
     } else {
       DragANDDrop(true);
     }
-    earnerminipanel = document.getElementById("earner-mini-panel");
+    earnerminipanel = document.getElementById("earner-mini-rate-panel");
     if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -9022,7 +9022,7 @@ async function pbRenderCacheList2() {
       identityNameBiz.textContent = "💼 Fellow Multiversal Drifter";
     }
   }
-  earnerminipanel = document.getElementById("earner-mini-panel");
+  earnerminipanel = document.getElementById("earner-mini-rate-panel");
   accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
   if (accountBalance && rate3El) accountBalance.textContent = rate3El.textContent;
@@ -14141,7 +14141,7 @@ setInterval(async () => {
   const rate2El = earnerminirate2panel || document.getElementById("earner-mini-rate2-panel");
   if (accountBalanceBiz && rate2El) accountBalanceBiz.textContent = rate2El.textContent;
     setInterval(() => {
-      earnerminipanel = document.getElementById("earner-mini-panel");
+      earnerminipanel = document.getElementById("earner-mini-rate-panel");
       if (earnerminipanel && earnerminipanel.textContent !== "$0.000") document.title = `PulseBrowser OS [Earners: ${earnerminipanel.textContent}]`;
       accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
