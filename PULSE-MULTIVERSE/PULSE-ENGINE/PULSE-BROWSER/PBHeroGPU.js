@@ -22,7 +22,7 @@ const heroState = {
   hasOperatorKey: false,
   keyPreview: "",
   status: "standby_no_key", // standby_no_key | disabled | starting | running | paused_for_ai | error
-  maxMemoryBudgetMb: 512,
+  maxMemoryBudgetMb: 2512,
   lastEvent: null,
   lastError: null,
   startedAt: null,
