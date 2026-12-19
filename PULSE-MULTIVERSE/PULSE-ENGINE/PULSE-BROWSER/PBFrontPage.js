@@ -8513,6 +8513,8 @@ let socketsRunOnce = false;
     }
   }
 
+  
+
 function resolveDynamicPulseFrames() {
   PulseFrame = PulseFrame || document.getElementById("PulseEarnerFrame");
   PulseFrame2 = PulseFrame2 || document.getElementById("PulseStreamFrame");
@@ -8706,6 +8708,7 @@ async function CheckEarnState() {
   const Siv = await chrome.storage.local.get(["EngineInVisible"]);
   EarnEngineHidden = Siv.EngineInVisible ?? false;
   console.log("Earn State:", EarnHidden);
+  
   if (!EarnHidden) {
     securityinnerpanel = document.getElementById("security-inner-panel");
     if (securityinnerpanel) {
