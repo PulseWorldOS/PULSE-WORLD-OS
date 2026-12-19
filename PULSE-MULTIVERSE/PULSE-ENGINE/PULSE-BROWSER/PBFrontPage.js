@@ -12773,11 +12773,11 @@ async function setTheStage() {
     pwPngAiPromptInput = document.getElementById("pwPngAiPromptInput");
     const searchArea = document.getElementById("searchengineTextbox");
     if (e.key === "`") pbPulseDetailsEarn.click();
-    if (e.key === "Tab") pbPulseEarn.click();
-    if ((e.key === "Escape" || e.key === "Tab" || e.key === "`" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
+    if (e.key === "tab") pbPulseEarn.click();
+    if ((e.key === "Escape" || e.key === "tab" || e.key === "`" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
     if ((e.target === CompanionConsoleInput) || (e.target === pwPngAiPromptInput) || (e.target === pwPngMsgInput) || (e.target === searchArea) || (e.target === CompanionDetailsMessage)) return;
     const key = e.key.toLowerCase();
-    const moduleKeys = ["Tab","`","b","m","s","w","t","e"];
+    const moduleKeys = ["tab","`","b","m","s","w","t","e"];
     if (moduleKeys.includes(key) && e.repeat) { 
       e.preventDefault();
       // ⭐ If NOT a module key → send key to search box
