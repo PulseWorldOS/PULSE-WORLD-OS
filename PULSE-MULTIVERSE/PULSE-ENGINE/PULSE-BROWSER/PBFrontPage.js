@@ -718,6 +718,8 @@ let CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion"
 let MessengerMessages = document.getElementById("MessengerMessage");
 let CompanionConsoleSend = document.getElementById("consoleOvermindCompanionSend");
 let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+let pwPngMsgInput = document.getElementById("pwPngMsgInput");
+let pwPngAiPromptInput = document.getElementById("pwPngAiPromptInput");
 let PulseMessengerMessages = document.getElementById("PulseMessengerMessages");
 let PulseMessengerWallet = document.getElementById("PulseMessengerWallet");
 let PulseMessengerWorlds = document.getElementById("PulseMessengerWorlds");
@@ -12580,11 +12582,13 @@ async function setTheStage() {
   document.addEventListener("keydown", (e) => {
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
+    pwPngMsgInput = document.getElementById("pwPngMsgInput");
+    pwPngAiPromptInput = document.getElementById("pwPngAiPromptInput");
     const searchArea = document.getElementById("searchengineTextbox");
     if (e.key === "`") pbPulseDetailsEarn.click();
     if (e.key === "Tab") pbPulseEarn.click();
     if ((e.key === "Escape" || e.key === "Tab" || e.key === "`" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
-    if ((e.target === CompanionConsoleInput) || (e.target === searchArea) || (e.target === CompanionDetailsMessage)) return;
+    if ((e.target === CompanionConsoleInput) || (e.target === pwPngAiPromptInput) || (e.target === pwPngMsgInput) || (e.target === searchArea) || (e.target === CompanionDetailsMessage)) return;
     const key = e.key.toLowerCase();
     const moduleKeys = ["Tab","`","b","m","s","w","t","e"];
     if (moduleKeys.includes(key) && e.repeat) { 
