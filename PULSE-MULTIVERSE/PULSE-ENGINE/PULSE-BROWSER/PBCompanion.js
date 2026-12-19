@@ -2817,7 +2817,6 @@ function pbRealmWarm(origin) {
 
 
 async function pbWarmPaths(origins) {
-  PulseBrowserSettings = await getSettings();
   // Ignore chrome:// and extension pages EXCEPT newtab
   origins.forEach((origin) => {
     pbWarmPath(origin);
@@ -2828,6 +2827,7 @@ async function pbWarmPaths(origins) {
 // Also emits PBACC_WARMPATH_EVENT for Realm HUD.
 // ---------------------------------------------------------------------------
 async function pbWarmPath(origin) {
+  if (!PulseBrowserSettings) PulseBrowserSettings = await getSettings();
   // Ignore chrome:// and extension pages EXCEPT newtab
   if (
     !origin ||
