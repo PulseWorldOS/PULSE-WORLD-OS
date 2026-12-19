@@ -1218,6 +1218,7 @@ async function invokeModelUnified({ modelKey = null, messages = [], tools = [], 
   }
 
   // Primary path: WebLLM worker — strictly honor userDisabled!
+  let webllmErr = null;
   if (!hostState.userDisabled && hostState.enabled) {
     const resolvedKey =
       (modelKey && HIGHER_MODELS[modelKey] ? modelKey : null) ||
@@ -1238,20 +1239,34 @@ async function invokeModelUnified({ modelKey = null, messages = [], tools = [], 
       if (workerRes && workerRes.ok !== false) {
         return workerRes;
       }
+      webllmErr = workerRes?.error || `${resolvedKey} is still loading or unavailable`;
+    }
+    // Never silently impersonate a user-selected WebLLM model (e.g. Llama 70B / OLMo / Phi) using Gemini Nano
+    // unless caller explicitly opted into allowNanoFallback (e.g. background swarm helper step).
+    if (!options.allowNanoFallback && modelKey && !MODEL_REGISTRY.isNanoModel(modelKey)) {
+      const targetEntry = HIGHER_MODELS[modelKey];
+      const pct = Math.round((lastProgressPayload?.progress || 0) * 100);
+      return {
+        ok: false,
+        error:
+          lastProgressStage === "loading"
+            ? `${targetEntry?.label || modelKey} is still loading (${pct}%). Wait for Ready or switch to a Cache-Ready model.`
+            : (webllmErr || `${targetEntry?.label || modelKey} is not ready in GPU memory yet.`),
+      };
     }
   }
 
-  // Automatic Gemini Nano fallback if WebLLM is turned Off or not loaded yet
+  // Automatic Gemini Nano fallback ONLY when Higher AI is Off OR caller opted into allowNanoFallback
   const nanoFallback = await callNanoProfile("nano-planner", messages, { temperature });
   if (nanoFallback.ok) {
-    return nanoFallback;
+    return { ...nanoFallback, modelLabel: "Gemini Nano (Fallback)" };
   }
 
   return {
     ok: false,
     error: hostState.userDisabled
       ? `Higher AI is turned Off and Chrome Gemini Nano is unavailable (${nanoFallback.error || "hardware unsupported"})`
-      : (nanoFallback.error || "No local AI engine available (enable Higher AI or Chrome Gemini Nano)"),
+      : (webllmErr || nanoFallback.error || "No local AI engine available (enable Higher AI or Chrome Gemini Nano)"),
   };
 }
 
@@ -5101,24 +5116,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sendResponse({ ok: false, error: "Unknown model: " + newKey });
           return;
         }
-        // HARD PREEMPT: If another model is currently downloading/compiling, terminate worker immediately
-        // so switching models takes <2s instead of waiting behind a busy WebLLM download!
-        if (
-          lastProgressStage === "error" ||
-          (lastProgressStage === "loading" && lastProgressModelKey && lastProgressModelKey !== newKey)
-        ) {
-          resetWorker("Preempted previous download to switch to " + newKey);
+        // HARD PREEMPT: Whenever switching to ANY DIFFERENT model (whether the old one was loading, ready, or errored),
+        // terminate and respawn a fresh clean worker immediately so old WebGPU buffers, background shard downloads,
+        // and stale engines can NEVER stall the new model ("Starting to Build his DNA") or answer as the wrong model!
+        const switchingDifferentModel = Boolean(lastProgressModelKey && lastProgressModelKey !== newKey);
+        if (lastProgressStage === "error" || switchingDifferentModel || (lastProgressStage === "loading" && lastProgressModelKey !== newKey)) {
+          resetWorker("Clean worker respawn to switch to " + newKey);
         }
         const res = await enqueueControl(async () => {
           hostState.enabled = true;
           hostState.userDisabled = false;
           hostState.modelKey = newKey;
 
-          if (
-            lastProgressStage === "error" ||
-            (lastProgressStage === "loading" && lastProgressModelKey && lastProgressModelKey !== newKey)
-          ) {
-            resetWorker("Aborted previous download to switch to " + newKey);
+          if (lastProgressStage === "error" || (lastProgressModelKey && lastProgressModelKey !== newKey)) {
+            resetWorker("Respawning fresh worker for " + newKey);
           }
           await callWorkerRpc("hydrate", { ...hostState, force: true, verifiedRecord });
           let switchRes = await callWorkerRpc("switch", { modelKey: newKey });
@@ -5187,6 +5198,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "ask") {
+        // Strict Model Integrity Guard: If the user's chosen Higher AI model is currently downloading/loading
+        // (and not yet ready in GPU memory), NEVER fake an instant reply with Gemini Nano or a stale model!
+        const activeAskKey = hostState.modelKey || lastProgressModelKey || null;
+        const activeAskEntry = activeAskKey && HIGHER_MODELS[activeAskKey] ? HIGHER_MODELS[activeAskKey] : null;
+        if (hostState.enabled && !hostState.userDisabled && lastProgressStage === "loading" && activeAskEntry) {
+          const pct = Math.round((lastProgressPayload?.progress || 0) * 100);
+          const loadingNote =
+            `⏳ **${activeAskEntry.label}** is currently downloading/loading (${pct > 0 ? pct + "%" : "initializing"}). ` +
+            `Please wait until it shows **Ready** before chatting with it — or pick one of your **💾 Cache-Ready AIs** from the dropdown for instant answers!`;
+          broadcastRuntime({
+            type: "PB_HIGHER_REPLY",
+            id: msg.promptId,
+            prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+            text: loadingNote,
+            modelKey: activeAskKey,
+            modelLabel: `${activeAskEntry.label} (Loading)`,
+            error: false,
+            ts: Date.now(),
+          });
+          sendResponse({ ok: true, id: msg.promptId, loadingBlocked: true });
+          return;
+        }
+
         if (typeof msg.realmSummary === "string" && msg.realmSummary) {
           const cleanSum = filterCleanRealmSummary(msg.realmSummary);
           if (cleanSum) hostState.realmSummary = cleanSum;

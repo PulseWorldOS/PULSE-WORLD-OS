@@ -505,7 +505,12 @@ function renderTavilyDeepenOfferCard(query, opts = {}) {
 
 async function runTavilyDeepResearch(query, opts = {}) {
   const rawQ = String(query || "").trim();
-  const cleanQ = rawQ.replace(/^https?:\/\/(?:www\.)?/i, "").replace(/\/+$/, "") || rawQ;
+  const cleanQ = rawQ
+    .replace(/^(?:please\s+)?(?:deep\s+research|tavily|deep\s+search|research(?:\s+in\s+detail)?)\s*(?:into|about|on|for|regarding|of)?\s*[:,-]?\s*/i, "")
+    .replace(/^(?:into|about|regarding)\s+/i, "")
+    .replace(/^https?:\/\/(?:www\.)?/i, "")
+    .replace(/\/+$/, "")
+    .trim() || rawQ;
   if (!cleanQ) return { ok: false, error: "Query is required." };
   pendingTavilyDeepen = null;
 
@@ -4524,6 +4529,8 @@ function startHigherThinkingWatch() {
             id: last.id,
             text: last.text,
             prompt: last.prompt || null,
+            modelKey: last.modelKey || null,
+            modelLabel: last.modelLabel || null,
           });
           return;
         }
@@ -4571,7 +4578,7 @@ function hideHigherThinking() {
 
 // One reply, shown once (replies arrive via push, storage mailbox, or PB_GATHER_ORDERS poll)
 const shownHigherReplyIds = new Set();
-function showHigherReply({ id, text, prompt }) {
+function showHigherReply({ id, text, prompt, modelKey, modelLabel }) {
   if (id != null) {
     if (shownHigherReplyIds.has(id)) return;
   }
@@ -4594,8 +4601,12 @@ function showHigherReply({ id, text, prompt }) {
     ? String(text)
     : "⚠️ AI finished without output tokens — please try sending again.";
   const area = document.getElementById("consoleOvermindCognition");
+  const shortModelName = modelLabel
+    ? String(modelLabel).split(" (")[0].trim()
+    : (modelKey ? String(modelKey) : "");
+  const displaySender = shortModelName ? `🧠 AI Overmind · ${shortModelName}` : "🧠 AI Overmind 🧠";
   // Never save the auto first greeting — only persist once user actually starts chatting!
-  appendHigherMessage(area, "🧠 AI Overmind 🧠", safeText, { thinkOpen: keepThinkOpen, persist: !isStartupGreeting });
+  appendHigherMessage(area, displaySender, safeText, { thinkOpen: keepThinkOpen, persist: !isStartupGreeting });
   if (presentFallbackPending) {
     presentFallbackPending = false;
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
@@ -4616,7 +4627,7 @@ function showHigherReply({ id, text, prompt }) {
 // The background/offscreen AI pushes streamed chunks, replies, and load progress here
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "PB_HIGHER_REPLY") {
-    showHigherReply({ id: msg.id, text: msg.text, prompt: msg.prompt });
+    showHigherReply({ id: msg.id, text: msg.text, prompt: msg.prompt, modelKey: msg.modelKey, modelLabel: msg.modelLabel });
     sendResponse({ ok: true });
   }
   if (msg && msg.type === "PB_HIGHER_STREAM") {
@@ -6651,7 +6662,10 @@ if (CompanionConsoleSend) {
     // 2b. Explicit Deep Research / Tavily command works on BOTH consoles!
     const isExplicitResearch = !/^\/swarm\b/i.test(text) && /\b(?:deep research|tavily\b|deep search|research in detail|^research\s+)\b/i.test(text);
     if (isExplicitResearch) {
-      const cleanResearchQ = text.replace(/^(?:please\s+)?(?:deep research|tavily|deep search|research(?:\s+in\s+detail)?)\s*[:,-]?\s*/i, "").trim() || text;
+      const cleanResearchQ = text
+        .replace(/^(?:please\s+)?(?:deep\s+research|tavily|deep\s+search|research(?:\s+in\s+detail)?)\s*(?:into|about|on|for|regarding|of)?\s*[:,-]?\s*/i, "")
+        .replace(/^(?:into|about|regarding)\s+/i, "")
+        .trim() || text;
       const higherArea = document.getElementById("consoleOvermindCognition");
       if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
         appendHigherMessage(higherArea, "user", originalText || order);

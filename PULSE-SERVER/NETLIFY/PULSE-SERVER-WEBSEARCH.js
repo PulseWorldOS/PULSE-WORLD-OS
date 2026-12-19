@@ -272,11 +272,21 @@ async function searchViaTavily(query, limit = 5, depth = "basic") {
   const apiKey = (process.env.TAVILY_API_KEY || "").trim();
   if (!apiKey) return { ok: false, configured: false, results: [] };
 
-  // Strip literal "https://" / "http://" from bare URL queries so Tavily never matches generic "HTTPS" articles!
-  const cleanedTavilyQuery = String(query || "")
+  // Strip literal "https://" / conversational filler ("into ", "research into ") and normalize spaced brand names
+  // so Tavily searches exact entities (e.g. "HeroGPU", "ZeroGPU") instead of generic GPU roundups!
+  let cleanedTavilyQuery = String(query || "")
     .trim()
+    .replace(/^(?:please\s+)?(?:deep\s+research|tavily|deep\s+search|research(?:\s+in\s+detail)?)\s*(?:into|about|on|for|regarding|of)?\s*[:,-]?\s*/i, "")
+    .replace(/^(?:into|about|regarding)\s+/i, "")
     .replace(/^https?:\/\/(?:www\.)?/i, "")
-    .replace(/\/+$/, "") || String(query || "").trim();
+    .replace(/\/+$/, "")
+    .replace(/\bhero\s+gpu\b/gi, "HeroGPU")
+    .replace(/\bzero\s+gpu\b/gi, "ZeroGPU")
+    .trim() || String(query || "").trim();
+
+  if (/\b(?:HeroGPU|ZeroGPU)\b/i.test(cleanedTavilyQuery) && !/herogpu\.com|browser|sdk|compute|inference/i.test(cleanedTavilyQuery)) {
+    cleanedTavilyQuery = `${cleanedTavilyQuery} HeroGPU ZeroGPU browser AI`;
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9000);
@@ -414,12 +424,23 @@ export async function handler(event = {}) {
     } catch (_) {}
   }
 
-  // Tier 0B: Include active page realmSummary when it directly matches query terms AND is not earner iframe noise ($0 local data)
-  if (realmSummary && !EARNER_NOISE_HOST_RE.test(realmSummary)) {
-    const qTerms = query.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3);
+  // Tier 0B: Include active page realmSummary ONLY when NOT an explicit external Tavily research query
+  // (or when the user specifically references the current page/PulseWorld) AND specific non-generic terms match!
+  const isExplicitExternalResearch = mode === "research" || mode === "tavily";
+  const explicitlyMentionsCurrentPage = /\b(this page|current page|current tab|on screen|pulseworld|pulsebrowser)\b/i.test(query);
+  const GENERIC_WEB_STOPWORDS = new Set([
+    "the", "and", "for", "with", "that", "this", "from", "into", "about", "what", "when", "where", "how",
+    "does", "make", "makes", "available", "lower", "higher", "level", "levels", "gpu", "cpu", "ram", "vram",
+    "ai", "web", "site", "page", "data", "system", "research", "info", "details", "can", "you", "your"
+  ]);
+  if (realmSummary && !EARNER_NOISE_HOST_RE.test(realmSummary) && (!isExplicitExternalResearch || explicitlyMentionsCurrentPage)) {
+    const qTerms = query
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3 && !GENERIC_WEB_STOPWORDS.has(t));
     const lowerSum = realmSummary.toLowerCase();
     const matchedTerms = qTerms.filter((t) => lowerSum.includes(t));
-    if (matchedTerms.length >= Math.min(2, Math.max(1, qTerms.length))) {
+    if (qTerms.length > 0 && matchedTerms.length >= Math.min(2, qTerms.length)) {
       usedProviders.push("realmSummary");
       combined.push({
         title: "Active Page Realm Summary",
@@ -469,7 +490,8 @@ export async function handler(event = {}) {
     (mode === "auto" && allowTavilyFallback && combined.length === 0);
 
   if (shouldUseTavily) {
-    const tavilyRes = await searchViaTavily(query, limit, "basic");
+    const tavilyDepth = mode === "research" ? "advanced" : "basic";
+    const tavilyRes = await searchViaTavily(query, limit, tavilyDepth);
     if (tavilyRes.ok && tavilyRes.results.length > 0) {
       tavilyUsed = true;
       usedProviders.push("tavily");

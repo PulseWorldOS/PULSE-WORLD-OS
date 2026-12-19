@@ -1,16 +1,30 @@
 // ============================================================================
-//  PBEcosystemBridge.js — Front-Tab Hub for:
-//    1. HeroGPU / ZeroGPU Offscreen Earner API (`window.PulseHeroGPU`)
-//    2. Always-On Background AI Email Subject Monitor live console alerts
-//    3. Desktop Bunker Live Presence Heartbeat (`bunker_heartbeat`)
-//    4. Compact 1-click Front-Tab Quick Launcher (Messenger, Check Emails,
-//       Admin Dashboard, Mobile Signal Router with ?pulseId=..., HeroGPU)
-//  Zero memory leaks, zero polling spam, lightweight & MV3-compliant.
+//  PBEcosystemBridge.js — Unified Front-Page Ecosystem Integration
+//    1. Wires LIVE Supabase Pulse Messenger + "Ask AI" directly inside
+//       Aldwyn's existing Front-Page PNG popup (#messenger-panel)
+//    2. Opens Admin Dashboard & Check Emails inside integrated Half-Screen
+//       PulseWorld frames (NO detached new tabs!)
+//    3. Integrates HeroGPU / ZeroGPU live status, jobs/budget, toggle & key
+//       directly inside Aldwyn's Earner panel (#earner-inner-panel)
+//    4. Always-On Background AI Email Subject Monitor alerts + Desktop Bunker
+//       heartbeat (45s while visible, zero leaks)
 // ============================================================================
 
 (function initPulseEcosystemBridge(globalScope) {
   const MSG_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER";
+  const SQL_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL";
+  const ADMIN_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-ADMIN-DASHBOARD";
   const SITE_ORIGIN = "https://www.pulseworld.net";
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function formatMsgHtml(raw) {
+    return esc(raw)
+      .replace(/`([^`]+)`/g, '<code style="background:rgba(32,217,255,0.18);padding:1px 4px;border-radius:4px;color:#7ef9ff;">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#9beeff;">$1</strong>');
+  }
 
   function sendRuntimeMsg(payload) {
     return new Promise((resolve) => {
@@ -28,7 +42,9 @@
     });
   }
 
+  // --------------------------------------------------------------------------
   // 1. Public HeroGPU / ZeroGPU control API
+  // --------------------------------------------------------------------------
   const PulseHeroGPU = {
     async getStatus() {
       return await sendRuntimeMsg({ type: "PB_HEROGPU_STATUS" });
@@ -48,40 +64,923 @@
     globalScope.PulseRealm.HeroGPU = PulseHeroGPU;
   }
 
-  async function resolveCurrentPulseId() {
-    try {
-      const idObj = globalScope.MyPulseIdentity || globalScope.PulseRealm?.PulseIdentity || null;
-      const direct = String(idObj?.id || idObj?.localId || idObj?.userID || "").trim();
-      if (direct) return direct;
-      if (typeof chrome !== "undefined" && chrome.storage?.local) {
-        const store = await chrome.storage.local.get(["MyPulseIdentity"]);
-        const s = store?.MyPulseIdentity;
-        if (s) return String(s.id || s.localId || s.userID || s.name || "").replace(/-\d+$/, "").trim();
-      }
-    } catch (_) {}
-    return "";
+  async function resolveCurrentIdentity() {
+    let idObj = globalScope.MyPulseIdentity || globalScope.PulseRealm?.PulseIdentity || null;
+    if (!idObj || (!idObj.id && !idObj.localId && !idObj.userID && !idObj.name)) {
+      try {
+        if (typeof chrome !== "undefined" && chrome.storage?.local) {
+          const store = await chrome.storage.local.get(["MyPulseIdentity"]);
+          if (store?.MyPulseIdentity) idObj = store.MyPulseIdentity;
+        }
+      } catch (_) {}
+    }
+    const pulseId = String(idObj?.id || idObj?.localId || idObj?.userID || "").trim();
+    const rawName = String(idObj?.name || "").replace(/-\d+$/, "").trim();
+    const aliasEmail = String(idObj?.aliasEmail || idObj?.attrs?.aliasEmail || (rawName ? `${rawName}@pulseworld.net` : "")).trim();
+    return {
+      pulseId: pulseId || rawName || "",
+      userID: String(idObj?.userID || "").trim(),
+      name: rawName || "PulseWorld User",
+      aliasEmail,
+      raw: idObj || {},
+    };
   }
 
-  // 2. Listen for Always-On Background AI Email Subject Monitor alerts
+  async function resolveCurrentPulseId() {
+    const id = await resolveCurrentIdentity();
+    return id.pulseId;
+  }
+
+  // --------------------------------------------------------------------------
+  // 2. Integrated Half-Screen PulseWorld Frame Overlay (Admin & Check Emails)
+  //    Matches Aldwyn's PulseEarnerFrame / PulseBrowserOSFrame glass style!
+  // --------------------------------------------------------------------------
+  function ensureHalfFrameOverlay() {
+    let wrap = document.getElementById("pwHalfFrameOverlay");
+    if (wrap) return wrap;
+    wrap = document.createElement("div");
+    wrap.id = "pwHalfFrameOverlay";
+    wrap.style.cssText =
+      "display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(1180px,93vw);height:54vh;min-height:360px;z-index:99990;" +
+      "border-radius:22px;overflow:hidden;background:rgba(2,11,26,0.96);border:2px solid rgba(0,234,255,0.65);" +
+      "box-shadow:0 0 34px rgba(0,170,255,0.45),0 18px 50px rgba(0,0,0,0.85);backdrop-filter:blur(14px);" +
+      "flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
+    wrap.innerHTML = `
+      <div id="pwHalfFrameHeader" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 14px;background:linear-gradient(90deg,rgba(4,24,54,0.98),rgba(2,14,34,0.96));border-bottom:1px solid rgba(0,234,255,0.35);flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span style="width:9px;height:9px;border-radius:50%;background:#00ffc8;box-shadow:0 0 8px #00ffc8;display:inline-block;flex-shrink:0;"></span>
+          <strong id="pwHalfFrameTitle" style="color:#0FF;font-size:13px;letter-spacing:0.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PulseWorld Panel</strong>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button id="pwHalfFrameSizeBtn" type="button" title="Toggle Half / Full Screen" style="cursor:pointer;background:rgba(0,200,255,0.14);border:1px solid rgba(0,234,255,0.45);color:#bdf6ff;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;">⛶ Full</button>
+          <button id="pwHalfFrameReloadBtn" type="button" title="Reload Frame" style="cursor:pointer;background:rgba(0,200,255,0.12);border:1px solid rgba(0,234,255,0.35);color:#bdf6ff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;">🔄</button>
+          <button id="pwHalfFramePopBtn" type="button" title="Open in New Tab (Optional Backup)" style="cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.22);color:#cde8ff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:600;">↗ Tab</button>
+          <button id="pwHalfFrameCloseBtn" type="button" title="Close Frame (Esc)" style="cursor:pointer;background:rgba(255,70,95,0.22);border:1px solid rgba(255,107,129,0.65);color:#ff9aa8;border-radius:8px;padding:3px 10px;font-size:11px;font-weight:800;">✕ Close</button>
+        </div>
+      </div>
+      <iframe id="pwHalfFrameEl" src="about:blank" style="flex:1;width:100%;height:100%;border:0;background:#030c1c;" allow="clipboard-read *; clipboard-write *; webnn *" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    `;
+    document.body.appendChild(wrap);
+
+    const frameEl = document.getElementById("pwHalfFrameEl");
+    const sizeBtn = document.getElementById("pwHalfFrameSizeBtn");
+    let isFull = false;
+    sizeBtn.onclick = () => {
+      isFull = !isFull;
+      wrap.style.height = isFull ? "88vh" : "54vh";
+      wrap.style.width = isFull ? "96vw" : "min(1180px,93vw)";
+      sizeBtn.textContent = isFull ? "◧ Half" : "⛶ Full";
+    };
+    document.getElementById("pwHalfFrameReloadBtn").onclick = () => {
+      if (frameEl && frameEl.dataset.url) frameEl.src = frameEl.dataset.url;
+    };
+    document.getElementById("pwHalfFramePopBtn").onclick = () => {
+      if (frameEl && frameEl.dataset.url) window.open(frameEl.dataset.url, "_blank");
+    };
+    document.getElementById("pwHalfFrameCloseBtn").onclick = () => {
+      wrap.style.display = "none";
+      if (frameEl) frameEl.src = "about:blank";
+    };
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && wrap.style.display !== "none") {
+        wrap.style.display = "none";
+        if (frameEl) frameEl.src = "about:blank";
+      }
+    });
+    return wrap;
+  }
+
+  function openIntegratedHalfFrame(title, url) {
+    const wrap = ensureHalfFrameOverlay();
+    const titleEl = document.getElementById("pwHalfFrameTitle");
+    const frameEl = document.getElementById("pwHalfFrameEl");
+    if (titleEl) titleEl.textContent = title;
+    if (frameEl) {
+      frameEl.dataset.url = url;
+      frameEl.src = url;
+    }
+    wrap.style.display = "flex";
+  }
+
+  globalScope.openPulseHalfFrame = openIntegratedHalfFrame;
+
+  // --------------------------------------------------------------------------
+  // 3. HeroGPU / ZeroGPU Live Strip Integrated Inside #earner-inner-panel
+  // --------------------------------------------------------------------------
+  let lastHeroState = { status: "standby_no_key", maxMemoryBudgetMb: 512, enabled: false, hasOperatorKey: false };
+  let lastHeroLoggedStatus = "";
+
+  function renderHeroGpuEarnerBar(state) {
+    if (state && typeof state === "object") lastHeroState = { ...lastHeroState, ...state };
+    const bar = document.getElementById("pwHeroGpuEarnerBar");
+    if (!bar) return;
+
+    const status = String(lastHeroState.status || "standby_no_key");
+    const budget = lastHeroState.maxMemoryBudgetMb || 512;
+    let dotColor = "#ffbe76";
+    let statusLabel = "Standby (Add Key)";
+    if (status === "running") {
+      dotColor = "#00ff9c";
+      statusLabel = `Active · ${budget}MB cap`;
+    } else if (status === "starting") {
+      dotColor = "#20d9ff";
+      statusLabel = "Starting SDK…";
+    } else if (status === "paused_for_ai") {
+      dotColor = "#ffd166";
+      statusLabel = "Paused (AI Active)";
+    } else if (status === "disabled") {
+      dotColor = "#94a3b8";
+      statusLabel = lastHeroState.hasOperatorKey ? `Off (${lastHeroState.keyPreview || "Key Saved"})` : "Off";
+    } else if (status === "error") {
+      dotColor = "#ff6b81";
+      statusLabel = `Error`;
+    }
+
+    const uptimeStr =
+      status === "running" && lastHeroState.startedAt
+        ? ` · ${Math.max(1, Math.round((Date.now() - Date.parse(lastHeroState.startedAt)) / 60000))}m`
+        : "";
+
+    const statusEl = bar.querySelector("[data-hero-status]");
+    const dotEl = bar.querySelector("[data-hero-dot]");
+    const toggleBtn = bar.querySelector("[data-hero-toggle]");
+    if (dotEl) {
+      dotEl.style.background = dotColor;
+      dotEl.style.boxShadow = `0 0 8px ${dotColor}`;
+    }
+    if (statusEl) {
+      statusEl.textContent = `HeroGPU: ${statusLabel}${uptimeStr}`;
+      statusEl.title = lastHeroState.lastError
+        ? `HeroGPU Error: ${lastHeroState.lastError}`
+        : `HeroGPU / ZeroGPU Offscreen Compute (${status} | ${budget} MB cap)`;
+    }
+    if (toggleBtn) {
+      const isOn = status === "running" || status === "starting";
+      toggleBtn.textContent = isOn ? "Stop" : "Start";
+      toggleBtn.style.borderColor = isOn ? "rgba(255,107,129,0.65)" : "rgba(0,255,156,0.65)";
+      toggleBtn.style.color = isOn ? "#ff9aa8" : "#00ff9c";
+    }
+
+    // Echo milestone status transition cleanly into #CompanionMessage once per state change
+    if (status === "running" && lastHeroLoggedStatus !== "running") {
+      lastHeroLoggedStatus = "running";
+      const cm = document.getElementById("CompanionMessage");
+      if (cm && typeof globalScope.appendEarnerMessage === "function") {
+        globalScope.appendEarnerMessage(
+          cm,
+          "⚡",
+          `<strong><font color="#00ff9c">HeroGPU / ZeroGPU</font></strong> Active (${budget}MB GPU guardrail · Offscreen Compute Ready)`
+        );
+      }
+    } else if (status !== "running") {
+      lastHeroLoggedStatus = status;
+    }
+  }
+
+  function mountHeroGpuInEarnerPanel() {
+    const earnerInner = document.getElementById("earner-inner-panel");
+    if (!earnerInner || document.getElementById("pwHeroGpuEarnerBar")) return;
+
+    const bar = document.createElement("div");
+    bar.id = "pwHeroGpuEarnerBar";
+    bar.style.cssText =
+      "position:absolute;left:12px;right:12px;bottom:8px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:6px;" +
+      "padding:4px 9px;border-radius:14px;background:rgba(3,16,36,0.88);border:1px solid rgba(0,255,156,0.42);" +
+      "box-shadow:0 4px 14px rgba(0,0,0,0.65);backdrop-filter:blur(8px);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;font-size:10.5px;color:#dffaff;";
+    bar.innerHTML = `
+      <div style="display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;">
+        <span data-hero-dot style="width:7px;height:7px;border-radius:50%;background:#ffbe76;flex-shrink:0;display:inline-block;"></span>
+        <span data-hero-status style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;">HeroGPU: Checking…</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+        <button type="button" data-hero-toggle style="cursor:pointer;background:rgba(0,255,156,0.12);border:1px solid rgba(0,255,156,0.55);color:#00ff9c;border-radius:8px;padding:1px 7px;font-size:10px;font-weight:700;">Start</button>
+        <button type="button" data-hero-key title="Set HeroGPU Operator Key" style="cursor:pointer;background:rgba(0,200,255,0.14);border:1px solid rgba(0,200,255,0.5);color:#7ef9ff;border-radius:8px;padding:1px 6px;font-size:10px;font-weight:700;">🔑 Key</button>
+      </div>
+    `;
+    earnerInner.appendChild(bar);
+
+    const promptHeroKey = async () => {
+      const st = await PulseHeroGPU.getStatus();
+      const cur = st?.state || lastHeroState;
+      const entered = window.prompt(
+        `HeroGPU / ZeroGPU Offscreen Earner\nCurrent status: ${cur.status || "standby_no_key"} (RAM cap: ${cur.maxMemoryBudgetMb || 512} MB)\n\nPaste your HeroGPU edgeOperatorKey to activate:`,
+        ""
+      );
+      if (entered && entered.trim()) {
+        const res = await PulseHeroGPU.setKey(entered.trim(), { enable: true, maxMemoryBudgetMb: 512 });
+        if (res?.state) renderHeroGpuEarnerBar(res.state);
+      }
+    };
+
+    bar.querySelector("[data-hero-key]").onclick = (ev) => {
+      ev.stopPropagation();
+      promptHeroKey();
+    };
+    bar.querySelector("[data-hero-toggle]").onclick = async (ev) => {
+      ev.stopPropagation();
+      const isOn = lastHeroState.status === "running" || lastHeroState.status === "starting";
+      if (!isOn && !lastHeroState.hasOperatorKey) {
+        await promptHeroKey();
+        return;
+      }
+      const res = await PulseHeroGPU.toggle(!isOn, { maxMemoryBudgetMb: lastHeroState.maxMemoryBudgetMb || 512 });
+      if (res?.state) renderHeroGpuEarnerBar(res.state);
+    };
+
+    PulseHeroGPU.getStatus().then((res) => {
+      if (res?.state) renderHeroGpuEarnerBar(res.state);
+    }).catch(() => {});
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. Live Pulse Messenger + "Ask AI" Inside Aldwyn's Front-Page PNG Popup
+  //    Uses his exact #messenger-panel, #consoleMessagesCompanion,
+  //    #consoleMessengerCompanion, #consoleMessages2Companion, Home/Notify/Discover!
+  // --------------------------------------------------------------------------
+  const pngMessengerState = {
+    initialized: false,
+    contacts: [],
+    activePeer: null,
+    messages: [],
+    lastMsgId: 0,
+    resolvedUserId: "",
+    pollTimer: null,
+    inboxItems: [],
+  };
+
+  const MESSENGER_COMPANION_IDS = [
+    "consoleMessagesCompanion",
+    "consoleMessages2Companion",
+    "consoleMessengerCompanion",
+    "consoleHomeCompanion",
+    "consoleHomeCompanion2",
+    "consoleNotificationCompanion",
+    "consoleNotifyHomeCompanion",
+    "consoleNotify2HomeCompanion",
+    "consoleNotify3HomeCompanion",
+    "consoleNotify4HomeCompanion",
+    "consoleDiscoverCompanion",
+    "consoleDiscover2Companion",
+    "consoleDiscover3Companion",
+    "consoleDiscoverHomeCompanion",
+  ];
+
+  function syncMessengerPointerEvents() {
+    for (const id of MESSENGER_COMPANION_IDS) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const visible = el.style.opacity === "1" || parseFloat(getComputedStyle(el).opacity || "0") > 0.5;
+      el.style.pointerEvents = visible ? "auto" : "none";
+    }
+  }
+
+  async function askLocalAiForMessenger(promptText, contextLines = []) {
+    const cleanPrompt = String(promptText || "").trim();
+    if (!cleanPrompt) return { ok: false, error: "Enter a prompt for AI first." };
+    const ctxText = contextLines.length
+      ? `Recent Pulse Messenger chat context:\n${contextLines.slice(-8).join("\n")}\n\n`
+      : "";
+    const fullPrompt = `${ctxText}User request inside Pulse Messenger: ${cleanPrompt}\n\nRespond concisely and helpfully so it can be shared directly in chat.`;
+
+    // 1. Try Chrome Built-in Gemini Nano directly (fastest, instant, zero VRAM conflict)
+    try {
+      if (typeof LanguageModel !== "undefined" && typeof LanguageModel.availability === "function") {
+        const avail = await LanguageModel.availability();
+        if (avail === "available" || avail === "readily") {
+          const sess = await LanguageModel.create({
+            systemPrompt: "You are PulseWorld AI Overmind assisting inside Pulse Messenger. Keep answers crisp, helpful, and natural for messaging.",
+          });
+          const reply = await sess.prompt(fullPrompt);
+          try { sess.destroy(); } catch (_) {}
+          if (reply && String(reply).trim()) {
+            return { ok: true, model: "AI Overmind Prime", text: String(reply).trim() };
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Try Offscreen DeepAgent / Higher AI if available
+    try {
+      if (typeof globalScope.runPulseDeepAgent === "function") {
+        const res = await globalScope.runPulseDeepAgent(fullPrompt, { threadId: `messenger_ai_${Date.now()}` });
+        const txt = String(res?.text || res?.result || "").trim();
+        if (res?.ok && txt) {
+          return { ok: true, model: res.modelLabel || "Higher AI", text: txt };
+        }
+      }
+    } catch (_) {}
+
+    // 3. Fallback: $0 live PulseWorld Web/Belize search for factual queries
+    try {
+      if (typeof globalScope.PulseRealm?.SearchWeb === "function") {
+        const ws = await globalScope.PulseRealm.SearchWeb(cleanPrompt, { mode: "free", maxResults: 3 });
+        if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+          const top = ws.results[0];
+          return { ok: true, model: "PulseWeb AI", text: `${top.title}: ${String(top.snippet || "").slice(0, 320)}` };
+        }
+      }
+    } catch (_) {}
+
+    return { ok: false, error: "Enable Chrome Gemini Nano or Higher AI to use Ask AI in Messenger." };
+  }
+
+  function renderPngContactsList(filterText = "") {
+    const leftBox = document.getElementById("consoleMessagesCompanion");
+    if (!leftBox) return;
+    let listEl = document.getElementById("pwPngContactList");
+    if (!listEl) {
+      leftBox.style.display = "flex";
+      leftBox.style.flexDirection = "column";
+      leftBox.style.gap = "5px";
+      leftBox.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;flex-shrink:0;">
+          <span style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;">💬 CONTACTS</span>
+          <button id="pwPngAddFriendBtn" type="button" style="cursor:pointer;background:rgba(0,255,156,0.16);border:1px solid rgba(0,255,156,0.5);color:#7ef9d4;border-radius:6px;padding:1px 6px;font-size:10px;font-weight:700;">+ Add</button>
+        </div>
+        <input id="pwPngContactSearch" type="search" placeholder="Search friends…" style="width:100%;box-sizing:border-box;background:rgba(2,10,24,0.9);border:1px solid rgba(0,200,255,0.35);color:#eaf6ff;border-radius:7px;padding:4px 7px;font-size:11px;outline:none;flex-shrink:0;" />
+        <div id="pwPngContactList" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+      `;
+      listEl = document.getElementById("pwPngContactList");
+      const searchEl = document.getElementById("pwPngContactSearch");
+      searchEl.addEventListener("input", () => renderPngContactsList(searchEl.value));
+      document.getElementById("pwPngAddFriendBtn").onclick = () => {
+        const target = window.prompt("Enter friend's PulseWorld handle or world-... ID:", "");
+        if (target && target.trim()) {
+          const clean = target.trim();
+          const newPeer = { id: clean, userID: clean, name: clean, handle: clean, isAI: false, online: false, avatar: "⚡" };
+          if (!pngMessengerState.contacts.some((c) => c.id === clean)) {
+            pngMessengerState.contacts.push(newPeer);
+          }
+          selectPngPeer(newPeer);
+          renderPngContactsList(searchEl.value);
+        }
+      };
+    }
+
+    const q = String(filterText || "").trim().toLowerCase();
+    const filtered = pngMessengerState.contacts.filter((c) => {
+      if (!q) return true;
+      return `${c.name || ""} ${c.handle || ""} ${c.id || ""}`.toLowerCase().includes(q);
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div style="color:#89b8d9;font-size:11px;padding:8px 4px;text-align:center;">No contacts matched. Click + Add to message any handle!</div>`;
+      return;
+    }
+
+    listEl.innerHTML = "";
+    for (const c of filtered) {
+      const isActive = pngMessengerState.activePeer && pngMessengerState.activePeer.id === c.id;
+      const row = document.createElement("button");
+      row.type = "button";
+      row.style.cssText =
+        `width:100%;text-align:left;cursor:pointer;display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:8px;border:1px solid ${
+          isActive ? "rgba(0,255,200,0.7)" : "rgba(0,180,255,0.22)"
+        };background:${isActive ? "rgba(0,180,255,0.22)" : "rgba(6,22,46,0.78)"};color:#eef8ff;font-size:11px;`;
+      row.innerHTML = `
+        <span style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:${
+          c.isAI ? "radial-gradient(circle,#00eaff,#09254a)" : "radial-gradient(circle,#168aff,#07142a)"
+        };font-size:12px;">${esc(c.avatar || (c.name || "P").charAt(0).toUpperCase())}</span>
+        <span style="flex:1;min-width:0;overflow:hidden;">
+          <span style="display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</span>
+          <span style="display:block;font-size:9.5px;color:${c.isAI || c.online ? "#4dff9e" : "#8eb5d6"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">● ${esc(
+            c.isAI ? "Desktop Bunker AI" : (c.online ? "Online" : (c.handle || "PulseWorld"))
+          )}</span>
+        </span>
+      `;
+      row.onclick = () => selectPngPeer(c);
+      listEl.appendChild(row);
+    }
+  }
+
+  function renderPngRightTools() {
+    const rightBox = document.getElementById("consoleMessages2Companion");
+    if (!rightBox) return;
+    const peer = pngMessengerState.activePeer;
+    rightBox.style.display = "flex";
+    rightBox.style.flexDirection = "column";
+    rightBox.style.gap = "6px";
+    rightBox.innerHTML = `
+      <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;">✨ MESSENGER AI TOOLS</div>
+      <div style="padding:7px;border-radius:8px;background:rgba(4,20,42,0.85);border:1px solid rgba(0,200,255,0.25);font-size:11px;color:#d6f3ff;">
+        <div style="font-weight:700;color:#fff;margin-bottom:2px;">${esc(peer ? peer.name : "Select a Contact")}</div>
+        <div style="font-size:10px;color:#7fdfff;word-break:break-word;">${esc(peer ? (peer.isAI ? "Live Desktop Bunker AI Session" : (peer.handle || peer.id)) : "Pick a friend on the left")}</div>
+      </div>
+      <button type="button" id="pwPngAiDraftBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,255,200,0.5);background:rgba(0,255,200,0.12);color:#aefee8;font-size:11px;font-weight:700;">✨ AI Draft Reply</button>
+      <button type="button" id="pwPngAiAnswerBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(32,217,255,0.5);background:rgba(32,217,255,0.12);color:#bdf3ff;font-size:11px;font-weight:700;">🧠 Ask AI &amp; Post to Chat</button>
+      <button type="button" id="pwPngCopyLinkBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.8);color:#e2e8f0;font-size:11px;font-weight:600;">📋 Copy Mobile AI Link</button>
+      <button type="button" id="pwPngOpenEmailsBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.8);color:#e2e8f0;font-size:11px;font-weight:600;">📬 Check Emails (Frame)</button>
+      <button type="button" id="pwPngOpenAdminBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.8);color:#e2e8f0;font-size:11px;font-weight:600;">🛡️ Admin Panel (Frame)</button>
+      <button type="button" id="pwPngRefreshBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,200,255,0.35);background:rgba(6,22,46,0.85);color:#7fdfff;font-size:11px;font-weight:600;">🔄 Sync Now</button>
+      <div id="pwPngAiSideStatus" style="font-size:10px;color:#93c5fd;min-height:14px;"></div>
+    `;
+
+    const sideStatus = document.getElementById("pwPngAiSideStatus");
+    document.getElementById("pwPngAiDraftBtn").onclick = async () => {
+      const input = document.getElementById("pwPngMsgInput");
+      if (!pngMessengerState.activePeer) return;
+      sideStatus.textContent = "🧠 Drafting reply…";
+      const recent = pngMessengerState.messages.slice(-6).map((m) => `${m.sender_name || "User"}: ${m.body}`);
+      const aiRes = await askLocalAiForMessenger("Write a friendly, clear reply to the latest message in this chat.", recent);
+      if (aiRes.ok && input) {
+        input.value = aiRes.text;
+        input.focus();
+        sideStatus.textContent = `✅ Draft ready (${aiRes.model})`;
+      } else {
+        sideStatus.textContent = `⚠️ ${aiRes.error || "AI unavailable"}`;
+      }
+    };
+
+    document.getElementById("pwPngAiAnswerBtn").onclick = async () => {
+      if (!pngMessengerState.activePeer) return;
+      const q = window.prompt("Ask PulseWorld AI anything to post directly into this chat:", "");
+      if (!q || !q.trim()) return;
+      sideStatus.textContent = "🧠 Asking AI…";
+      const recent = pngMessengerState.messages.slice(-6).map((m) => `${m.sender_name || "User"}: ${m.body}`);
+      const aiRes = await askLocalAiForMessenger(q.trim(), recent);
+      if (aiRes.ok) {
+        await sendPngMessage(`✨ [Ask AI · ${aiRes.model}] ${aiRes.text}`);
+        sideStatus.textContent = "✅ Posted AI answer to chat!";
+      } else {
+        sideStatus.textContent = `⚠️ ${aiRes.error || "AI unavailable"}`;
+      }
+    };
+
+    document.getElementById("pwPngCopyLinkBtn").onclick = async () => {
+      const pid = await resolveCurrentPulseId();
+      const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        sideStatus.textContent = "✅ Mobile AI link copied!";
+      } catch (_) {
+        window.prompt("Copy your Mobile AI link:", link);
+      }
+    };
+
+    document.getElementById("pwPngOpenEmailsBtn").onclick = async () => {
+      const pid = await resolveCurrentPulseId();
+      openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`);
+    };
+    document.getElementById("pwPngOpenAdminBtn").onclick = () => {
+      openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
+    };
+    document.getElementById("pwPngRefreshBtn").onclick = async () => {
+      sideStatus.textContent = "🔄 Syncing…";
+      await loadPngMessengerDirectory();
+      await refreshPngActiveThread(true);
+      sideStatus.textContent = "✅ Synced";
+    };
+  }
+
+  function ensurePngCenterChatUI() {
+    const centerBox = document.getElementById("consoleMessengerCompanion");
+    if (!centerBox) return null;
+    if (document.getElementById("pwPngMsgFeed")) return centerBox;
+
+    centerBox.style.display = "flex";
+    centerBox.style.flexDirection = "column";
+    centerBox.style.gap = "5px";
+    centerBox.innerHTML = `
+      <div id="MessengerTitle" class="MessengerTitle" style="display:flex;align-items:center;justify-content:space-between;padding-bottom:4px;border-bottom:1px solid rgba(0,234,255,0.28);flex-shrink:0;">
+        <span id="pwPngPeerHeading" style="color:#0FF;font-size:11px;font-weight:800;">💬 Pulse Messenger</span>
+        <span id="pwPngPeerBadge" style="font-size:9.5px;color:#00ff9c;font-weight:600;">Live Sync</span>
+      </div>
+      <div id="pwPngMsgFeed" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px;"></div>
+      <div id="pwPngAiAssistRow" style="display:none;gap:4px;align-items:center;padding:4px 6px;border-radius:8px;background:rgba(0,45,70,0.85);border:1px solid rgba(0,255,200,0.45);flex-shrink:0;">
+        <input id="pwPngAiPromptInput" type="text" placeholder="Ask AI to draft or answer in chat…" style="flex:1;min-width:0;background:rgba(2,10,24,0.92);border:1px solid rgba(0,255,200,0.35);color:#eafffb;border-radius:6px;padding:4px 7px;font-size:11px;outline:none;" />
+        <button id="pwPngAiInsertBtn" type="button" style="cursor:pointer;background:rgba(0,255,200,0.18);border:1px solid #00ffc8;color:#b8fff0;border-radius:6px;padding:3px 7px;font-size:10px;font-weight:700;">Draft</button>
+        <button id="pwPngAiPostBtn" type="button" style="cursor:pointer;background:linear-gradient(135deg,#00eaff,#00ff9c);border:none;color:#02101e;border-radius:6px;padding:3px 7px;font-size:10px;font-weight:800;">Post</button>
+      </div>
+      <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+        <button id="pwPngAskAiToggle" type="button" title="Ask AI to draft a reply or answer directly inside chat" style="cursor:pointer;flex-shrink:0;background:rgba(0,255,200,0.14);border:1px solid rgba(0,255,200,0.55);color:#7ef9d4;border-radius:8px;padding:5px 7px;font-size:11px;font-weight:700;">✨ AI</button>
+        <input id="pwPngMsgInput" type="text" placeholder="Type a live message…" style="flex:1;min-width:0;background:rgba(2,10,24,0.92);border:1px solid rgba(32,217,255,0.45);color:#eef8ff;border-radius:8px;padding:6px 9px;font-size:11.5px;outline:none;" />
+        <button id="pwPngSendBtn" type="button" style="cursor:pointer;flex-shrink:0;border:none;border-radius:8px;padding:6px 11px;font-weight:800;font-size:11px;background:linear-gradient(135deg,#20d9ff,#00ff9c);color:#02101e;">Send</button>
+      </div>
+    `;
+
+    const inputEl = document.getElementById("pwPngMsgInput");
+    const sendBtn = document.getElementById("pwPngSendBtn");
+    const aiRow = document.getElementById("pwPngAiAssistRow");
+    const aiInput = document.getElementById("pwPngAiPromptInput");
+
+    const handleSend = async () => {
+      const txt = (inputEl.value || "").trim();
+      if (!txt) return;
+      inputEl.value = "";
+      sendBtn.disabled = true;
+      try {
+        await sendPngMessage(txt);
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    };
+    sendBtn.onclick = handleSend;
+    inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") handleSend(); });
+
+    document.getElementById("pwPngAskAiToggle").onclick = () => {
+      aiRow.style.display = aiRow.style.display === "flex" ? "none" : "flex";
+      if (aiRow.style.display === "flex") aiInput.focus();
+    };
+
+    const runInlineAskAi = async (autoPost) => {
+      const q = (aiInput.value || inputEl.value || "Draft a helpful reply to the last message").trim();
+      const badge = document.getElementById("pwPngPeerBadge");
+      if (badge) badge.textContent = "🧠 Asking AI…";
+      const recent = pngMessengerState.messages.slice(-6).map((m) => `${m.sender_name || "User"}: ${m.body}`);
+      const aiRes = await askLocalAiForMessenger(q, recent);
+      if (aiRes.ok) {
+        aiInput.value = "";
+        aiRow.style.display = "none";
+        if (autoPost) {
+          await sendPngMessage(`✨ [Ask AI · ${aiRes.model}] ${aiRes.text}`);
+        } else {
+          inputEl.value = aiRes.text;
+          inputEl.focus();
+        }
+        if (badge) badge.textContent = `✅ ${aiRes.model}`;
+      } else {
+        if (badge) badge.textContent = "⚠️ AI Offline";
+      }
+    };
+    document.getElementById("pwPngAiInsertBtn").onclick = () => runInlineAskAi(false);
+    document.getElementById("pwPngAiPostBtn").onclick = () => runInlineAskAi(true);
+    aiInput.addEventListener("keydown", (e) => { if (e.key === "Enter") runInlineAskAi(false); });
+
+    return centerBox;
+  }
+
+  function renderPngMessages(messages) {
+    const feedEl = document.getElementById("pwPngMsgFeed");
+    if (!feedEl) return;
+    pngMessengerState.messages = Array.isArray(messages) ? messages : [];
+    if (!pngMessengerState.messages.length) {
+      feedEl.innerHTML = `<div style="margin:auto;text-align:center;color:#8bb9dc;font-size:11.5px;padding:18px 8px;">No messages yet with <strong>${esc(pngMessengerState.activePeer?.name || "this contact")}</strong>.<br/>Send a message or tap <strong>✨ AI</strong> below!</div>`;
+      return;
+    }
+
+    resolveCurrentIdentity().then((me) => {
+      const meLower = String(me.pulseId || "").toLowerCase();
+      const resLower = String(pngMessengerState.resolvedUserId || "").toLowerCase();
+      feedEl.innerHTML = pngMessengerState.messages.map((m) => {
+        const sId = String(m.sender_id || "").toLowerCase();
+        const isMe =
+          ((resLower && sId === resLower) || (meLower && sId === meLower)) &&
+          m.message_type !== "ai_reply" &&
+          sId !== "ai-bunker";
+        const time = m.created_at
+          ? new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+          : "";
+        return `
+          <div style="display:flex;flex-direction:column;align-items:${isMe ? "flex-end" : "flex-start"};">
+            <div style="max-width:86%;padding:6px 9px;border-radius:10px;font-size:11.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word;background:${
+              isMe ? "linear-gradient(135deg,rgba(22,138,255,0.42),rgba(0,217,255,0.22))" : "rgba(7,25,52,0.94)"
+            };border:1px solid ${isMe ? "rgba(32,217,255,0.55)" : "rgba(0,255,156,0.34)"};color:#eef8ff;">
+              <div style="font-size:9.5px;color:#20d9ff;font-weight:700;margin-bottom:2px;">${esc(m.sender_name || (isMe ? me.name : pngMessengerState.activePeer?.name))} ${time ? "• " + esc(time) : ""}</div>
+              ${formatMsgHtml(m.body)}
+            </div>
+          </div>
+        `;
+      }).join("");
+      feedEl.scrollTop = feedEl.scrollHeight;
+    });
+  }
+
+  async function refreshPngActiveThread(force = false) {
+    const panel = document.getElementById("messenger-inner-panel");
+    if (!force && (!panel || panel.style.display === "none")) return;
+    if (!pngMessengerState.activePeer) return;
+    const me = await resolveCurrentIdentity();
+    if (!me.pulseId) return;
+    try {
+      const res = await fetch(
+        `${MSG_API}?action=thread&userID=${encodeURIComponent(me.pulseId)}&peerId=${encodeURIComponent(pngMessengerState.activePeer.id)}`
+      ).then((r) => r.json());
+      if (res?.resolvedUserId) pngMessengerState.resolvedUserId = String(res.resolvedUserId);
+      if (res?.ok && Array.isArray(res.messages)) {
+        const newest = res.messages.length ? Number(res.messages[res.messages.length - 1].id || 0) : 0;
+        if (force || newest !== pngMessengerState.lastMsgId) {
+          pngMessengerState.lastMsgId = newest;
+          renderPngMessages(res.messages);
+        }
+      }
+    } catch (_) {}
+  }
+
+  async function sendPngMessage(text) {
+    if (!pngMessengerState.activePeer || !text) return;
+    const me = await resolveCurrentIdentity();
+    const senderId = me.pulseId || window.prompt("Enter your PulseWorld Handle or world-... ID:", "");
+    if (!senderId) return;
+    const peer = pngMessengerState.activePeer;
+    const badge = document.getElementById("pwPngPeerBadge");
+    if (badge) badge.textContent = "Sending…";
+    try {
+      const res = await fetch(MSG_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          senderId,
+          senderName: me.name,
+          recipientId: peer.id,
+          recipientName: peer.name,
+          body: text,
+        }),
+      }).then((r) => r.json());
+      if (res?.ok) {
+        if (badge) badge.textContent = "Synced ✓";
+        await refreshPngActiveThread(true);
+        // Notify synced pulseworld.net iframe so website stays updated too
+        try {
+          const frame = document.getElementById("PulseEarnerFrame");
+          frame?.contentWindow?.postMessage({ type: "PW_MESSENGER_SYNC", peerId: peer.id, ts: Date.now() }, "*");
+        } catch (_) {}
+        if (peer.isAI && res.commandId) {
+          if (badge) badge.textContent = "🧠 Desktop AI running…";
+          const idFields = {
+            userID: pngMessengerState.resolvedUserId || (/^[0-9a-f-]{36}$/i.test(senderId) ? senderId : undefined),
+            localId: senderId,
+          };
+          for (let i = 0; i < 24; i++) {
+            await new Promise((r) => setTimeout(r, 2500));
+            const pRes = await fetch(SQL_API, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "getHigherResponse", ...idFields }),
+            }).then((r) => r.json()).catch(() => null);
+            const matched = Array.isArray(pRes?.commandHistory)
+              ? pRes.commandHistory.find((c) => c && c.id === res.commandId && c.response)
+              : null;
+            if (matched?.response || (pRes?.commandId === res.commandId && pRes?.HigherResponse)) {
+              await refreshPngActiveThread(true);
+              if (badge) badge.textContent = "Live Sync";
+              break;
+            }
+          }
+        }
+      } else if (badge) {
+        badge.textContent = "⚠️ Send error";
+      }
+    } catch (_) {
+      if (badge) badge.textContent = "⚠️ Offline";
+    }
+  }
+
+  async function selectPngPeer(peer) {
+    pngMessengerState.activePeer = peer;
+    pngMessengerState.lastMsgId = -1;
+    ensurePngCenterChatUI();
+    const heading = document.getElementById("pwPngPeerHeading");
+    const badge = document.getElementById("pwPngPeerBadge");
+    if (heading) heading.textContent = `${peer.avatar || "💬"} ${peer.name}`;
+    if (badge) badge.textContent = peer.isAI ? "Desktop AI Live" : (peer.online ? "Online" : "Supabase Sync");
+    renderPngContactsList(document.getElementById("pwPngContactSearch")?.value || "");
+    renderPngRightTools();
+    await refreshPngActiveThread(true);
+  }
+
+  async function loadPngMessengerDirectory() {
+    // Render default Desktop Bunker AI + center chat + right AI tools IMMEDIATELY (<5ms) before network fetch!
+    if (!pngMessengerState.contacts.length) {
+      pngMessengerState.contacts = [
+        { id: "ai-bunker", userID: "ai-bunker", name: "My Desktop Bunker AI", handle: "AI Overmind Prime", isAI: true, online: true, avatar: "🧠" },
+      ];
+    }
+    if (!pngMessengerState.activePeer) {
+      pngMessengerState.activePeer = pngMessengerState.contacts[0];
+    }
+    renderPngContactsList(document.getElementById("pwPngContactSearch")?.value || "");
+    ensurePngCenterChatUI();
+    renderPngRightTools();
+    renderPngHomeView();
+    renderPngDiscoverView();
+
+    const me = await resolveCurrentIdentity();
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+    try {
+      const res = await fetch(`${MSG_API}?action=directory&userID=${encodeURIComponent(me.pulseId)}`, ctrl ? { signal: ctrl.signal } : undefined).then((r) => r.json());
+      if (res?.ok && Array.isArray(res.contacts) && res.contacts.length > 0) {
+        pngMessengerState.contacts = res.contacts;
+        if (!pngMessengerState.activePeer || !res.contacts.some((c) => c.id === pngMessengerState.activePeer.id)) {
+          pngMessengerState.activePeer = res.contacts[0];
+        }
+        renderPngContactsList(document.getElementById("pwPngContactSearch")?.value || "");
+        renderPngRightTools();
+        renderPngHomeView();
+        renderPngDiscoverView();
+      }
+    } catch (_) {
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function renderPngHomeView() {
+    const h1 = document.getElementById("consoleHomeCompanion");
+    const h2 = document.getElementById("consoleHomeCompanion2");
+    if (!h1 || !h2) return;
+    const me = await resolveCurrentIdentity();
+    h1.innerHTML = `
+      <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;margin-bottom:6px;">🌐 PULSE IDENTITY</div>
+      <div style="font-size:12px;font-weight:800;color:#fff;margin-bottom:4px;">🧑 ${esc(me.name)}</div>
+      <div style="font-size:10.5px;color:#7fdfff;margin-bottom:4px;word-break:break-all;">ID: <code>${esc(me.pulseId || "Syncing…")}</code></div>
+      <div style="font-size:10.5px;color:#9be7ff;margin-bottom:8px;word-break:break-all;">Alias: ${esc(me.aliasEmail || "Not linked")}</div>
+      <div style="padding:6px 8px;border-radius:8px;background:rgba(0,255,156,0.12);border:1px solid rgba(0,255,156,0.4);color:#7ef9d4;font-size:10.5px;font-weight:700;">🟢 Desktop Bunker Online · ${pngMessengerState.contacts.length} Contacts</div>
+    `;
+    h2.innerHTML = `
+      <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;margin-bottom:6px;">⚡ QUICK CONTROLS</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" data-home-act="talk" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,234,255,0.45);background:rgba(0,200,255,0.14);color:#eaf8ff;font-size:11px;font-weight:700;">💬 Open Live Messages</button>
+        <button type="button" data-home-act="emails" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,255,156,0.4);background:rgba(0,255,156,0.1);color:#c9ffe9;font-size:11px;font-weight:700;">📬 Check Emails (Half Frame)</button>
+        <button type="button" data-home-act="admin" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:11px;font-weight:700;">🛡️ Admin Dashboard (Half Frame)</button>
+        <button type="button" data-home-act="copy" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#7ef9d4;font-size:11px;font-weight:700;">📋 Copy Mobile AI Link</button>
+      </div>
+    `;
+    h2.querySelectorAll("button[data-home-act]").forEach((btn) => {
+      btn.onclick = async () => {
+        const act = btn.getAttribute("data-home-act");
+        const pid = await resolveCurrentPulseId();
+        if (act === "talk") document.getElementById("PulseMessengerMessages")?.click();
+        else if (act === "emails") openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`);
+        else if (act === "admin") openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
+        else if (act === "copy") {
+          const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`;
+          try { await navigator.clipboard.writeText(link); btn.textContent = "✅ Mobile AI Link Copied!"; } catch (_) { window.prompt("Copy Mobile AI Link:", link); }
+        }
+      };
+    });
+  }
+
+  async function renderPngNotifyView() {
+    const center = document.getElementById("consoleNotificationCompanion");
+    const left = document.getElementById("consoleNotifyHomeCompanion");
+    if (!center) return;
+    const me = await resolveCurrentIdentity();
+    if (left) {
+      left.innerHTML = `
+        <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;margin-bottom:6px;">🔔 ALERT FEEDS</div>
+        <div style="font-size:11px;color:#cde9ff;margin-bottom:8px;">Monitors your PulseWorld alias emails &amp; unread Messenger threads automatically.</div>
+        <button type="button" id="pwPngNotifyScanBtn" style="width:100%;cursor:pointer;padding:6px 8px;border-radius:8px;border:1px solid #00ffc8;background:rgba(0,255,200,0.14);color:#b8fff0;font-size:11px;font-weight:700;margin-bottom:6px;">🔄 Check Emails Now</button>
+        <button type="button" id="pwPngNotifyFrameBtn" style="width:100%;cursor:pointer;padding:6px 8px;border-radius:8px;border:1px solid rgba(32,217,255,0.45);background:rgba(32,217,255,0.12);color:#d0f4ff;font-size:11px;font-weight:700;">📬 Open Email Reader</button>
+      `;
+      document.getElementById("pwPngNotifyScanBtn").onclick = async () => {
+        await PulseHeroGPU.checkEmailsNow();
+        renderPngNotifyView();
+      };
+      document.getElementById("pwPngNotifyFrameBtn").onclick = () => {
+        openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${me.pulseId ? `?pulseId=${encodeURIComponent(me.pulseId)}` : ""}`);
+      };
+    }
+
+    center.innerHTML = `<div style="color:#0FF;font-size:10px;font-weight:800;margin-bottom:6px;">🔔 LIVE INBOX &amp; MESSAGE ALERTS</div><div style="color:#89b8d9;font-size:11px;">Loading alerts…</div>`;
+    try {
+      const res = await fetch(
+        `${ADMIN_API}?action=emails&localId=${encodeURIComponent(me.pulseId)}&alias=${encodeURIComponent(me.aliasEmail || me.name)}`
+      ).then((r) => r.json());
+      const inbox = Array.isArray(res?.inbox) ? res.inbox : [];
+      pngMessengerState.inboxItems = inbox;
+      if (!inbox.length) {
+        center.innerHTML = `
+          <div style="color:#0FF;font-size:10px;font-weight:800;margin-bottom:6px;">🔔 LIVE INBOX &amp; MESSAGE ALERTS</div>
+          <div style="padding:10px;border-radius:8px;background:rgba(5,22,44,0.85);border:1px solid rgba(0,200,255,0.22);font-size:11.5px;color:#bfe7ff;">
+            No unread alias emails yet for <code>${esc(res?.aliasEmail || me.aliasEmail || "your alias")}</code>.<br/>
+            Forward any email or reply to your <code>@pulseworld.me</code> alias and AI will triage it here!
+          </div>
+        `;
+        return;
+      }
+      center.innerHTML =
+        `<div style="color:#0FF;font-size:10px;font-weight:800;margin-bottom:6px;">🔔 ALIAS EMAILS (${inbox.length})</div>` +
+        inbox.slice(0, 12).map((em) => `
+          <div style="padding:6px 8px;margin-bottom:5px;border-radius:8px;background:rgba(5,20,42,0.9);border:1px solid ${
+            em.important ? "rgba(255,190,118,0.65)" : "rgba(0,200,255,0.25)"
+          };font-size:11px;color:#eef8ff;">
+            <div style="font-weight:700;color:${em.important ? "#ffd166" : "#7fdfff"};">${em.important ? "⚠️ " : "📧 "}${esc(em.subject || "(No Subject)")}</div>
+            <div style="font-size:10px;color:#94b8d8;">From: ${esc(em.from || "Unknown")} • ${esc(em.category || "general")}</div>
+          </div>
+        `).join("");
+    } catch (_) {
+      center.innerHTML = `<div style="color:#ff9aa8;font-size:11px;">Could not load alerts right now.</div>`;
+    }
+  }
+
+  function renderPngDiscoverView() {
+    const disc = document.getElementById("consoleDiscoverCompanion");
+    if (!disc) return;
+    disc.innerHTML = `
+      <div id="DiscoverTitle" class="DiscoverTitle" style="text-align:center;margin-bottom:6px;">🌍 DISCOVER PULSEWORLD MEMBERS (${pngMessengerState.contacts.length})</div>
+      <div id="pwPngDiscoverList" style="display:flex;flex-direction:column;gap:5px;"></div>
+    `;
+    const list = document.getElementById("pwPngDiscoverList");
+    for (const c of pngMessengerState.contacts) {
+      const card = document.createElement("div");
+      card.style.cssText =
+        "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(6,22,46,0.88);border:1px solid rgba(0,200,255,0.28);font-size:11px;color:#eaf6ff;";
+      card.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.avatar || "⚡")} ${esc(c.name)}</div>
+          <div style="font-size:9.5px;color:#8cc8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.handle || c.id)}</div>
+        </div>
+        <button type="button" style="cursor:pointer;flex-shrink:0;background:linear-gradient(135deg,#20d9ff,#00ff9c);border:none;color:#02101e;border-radius:7px;padding:4px 9px;font-size:10.5px;font-weight:800;">💬 Chat</button>
+      `;
+      card.querySelector("button").onclick = () => {
+        document.getElementById("PulseMessengerMessages")?.click();
+        setTimeout(() => selectPngPeer(c), 40);
+      };
+      list.appendChild(card);
+    }
+  }
+
+  function openFrontPagePngMessenger(jumpToTalk = true) {
+    const inner = document.getElementById("messenger-inner-panel");
+    const bubble = document.getElementById("pbPulseMessenger");
+    if (inner && (inner.style.display === "none" || getComputedStyle(inner).display === "none") && bubble) {
+      bubble.click();
+    }
+    setTimeout(() => {
+      if (jumpToTalk) {
+        document.getElementById("PulseMessengerMessages")?.click();
+      }
+      syncMessengerPointerEvents();
+      loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
+    }, 80);
+  }
+  globalScope.openFrontPagePngMessenger = openFrontPagePngMessenger;
+
+  function wireFrontPagePngMessenger() {
+    if (pngMessengerState.initialized) return;
+    if (!document.getElementById("messenger-inner-panel")) return;
+    pngMessengerState.initialized = true;
+
+    const hookClick = (id, fn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("click", () => setTimeout(() => { syncMessengerPointerEvents(); fn(); }, 40));
+    };
+
+    hookClick("PulseMessengerMessages", () => {
+      ensurePngCenterChatUI();
+      loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
+    });
+    hookClick("HomeMessenger", () => renderPngHomeView());
+    hookClick("NotifyMessenger", () => renderPngNotifyView());
+    hookClick("DiscoverMessenger", () => loadPngMessengerDirectory());
+    hookClick("PulseMessengerWallet", () => {});
+    hookClick("PulseMessengerWorlds", () => {});
+    hookClick("pbPulseMessenger", () => {
+      const inner = document.getElementById("messenger-inner-panel");
+      if (inner && inner.style.display !== "none") {
+        // Default into Talk view if no companion panel is visible yet
+        const anyVis = MESSENGER_COMPANION_IDS.some((id) => document.getElementById(id)?.style.opacity === "1");
+        if (!anyVis) {
+          document.getElementById("PulseMessengerMessages")?.click();
+        }
+        loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
+      }
+    });
+
+    if (pngMessengerState.pollTimer) clearInterval(pngMessengerState.pollTimer);
+    pngMessengerState.pollTimer = setInterval(() => {
+      if (document.hidden) return;
+      const inner = document.getElementById("messenger-inner-panel");
+      if (inner && inner.style.display !== "none" && document.getElementById("consoleMessengerCompanion")?.style.opacity === "1") {
+        refreshPngActiveThread(false);
+      }
+    }, 4500);
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. Runtime listeners (Email Monitor Alerts + HeroGPU State Push)
+  // --------------------------------------------------------------------------
   if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     chrome.runtime.onMessage.addListener((msg) => {
-      if (!msg || msg.type !== "PB_EMAIL_MONITOR_ALERT") return;
-      const items = Array.isArray(msg.items) ? msg.items : [];
-      if (!items.length) return;
-      const area = document.getElementById("consoleOvermindCompanion");
-      if (area && typeof globalScope.appendCompanionMessage === "function") {
-        const lines = items.map((it) => `- **${it.subject || "(No Subject)"}** *(from ${it.from || "Unknown"})*`).join("\n");
-        globalScope.appendCompanionMessage(
-          area,
-          "📬 Email Monitor Alert",
-          `New important email subject(s) arrived for \`${msg.aliasEmail || "your alias"}\`:\n${lines}\n\nOpen **Check Emails** to review full details with consent.`,
-          { persist: false, skipGravity: true }
-        );
+      if (!msg) return;
+      if (msg.type === "PB_HEROGPU_STATE_PUSH" && msg.state) {
+        renderHeroGpuEarnerBar(msg.state);
+        return;
+      }
+      if (msg.type === "PB_EMAIL_MONITOR_ALERT") {
+        const items = Array.isArray(msg.items) ? msg.items : [];
+        if (!items.length) return;
+        const area = document.getElementById("consoleOvermindCompanion");
+        if (area && typeof globalScope.appendCompanionMessage === "function") {
+          const lines = items.map((it) => `- **${it.subject || "(No Subject)"}** *(from ${it.from || "Unknown"})*`).join("\n");
+          globalScope.appendCompanionMessage(
+            area,
+            "📬 Email Monitor Alert",
+            `New important email subject(s) arrived for \`${msg.aliasEmail || "your alias"}\`:\n${lines}\n\nOpen **Check Emails** in the Hub or Messenger Notify tab to review with consent.`,
+            { persist: false, skipGravity: true }
+          );
+        }
       }
     });
   }
 
-  // 3. Lightweight Desktop Bunker online heartbeat (every 45s while visible)
+  // --------------------------------------------------------------------------
+  // 6. Lightweight Desktop Bunker online heartbeat (every 45s while visible)
+  // --------------------------------------------------------------------------
   async function sendDesktopBunkerHeartbeat() {
     if (document.hidden) return;
     const pulseId = await resolveCurrentPulseId();
@@ -99,7 +998,9 @@
     } catch (_) {}
   }
 
-  // 4. Sleek collapsible Front-Tab Ecosystem Hub Pill (bottom-right)
+  // --------------------------------------------------------------------------
+  // 7. Compact Front-Page Hub Dock — ALL items stay integrated inside Front Page!
+  // --------------------------------------------------------------------------
   function mountEcosystemDock() {
     if (document.getElementById("pwEcosystemHubDock")) return;
     const wrap = document.createElement("div");
@@ -107,16 +1008,15 @@
     wrap.style.cssText =
       "position:fixed;right:14px;bottom:14px;z-index:9998;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
     wrap.innerHTML = `
-      <div id="pwEcosystemMenu" style="display:none;position:absolute;right:0;bottom:44px;width:240px;background:rgba(5,16,36,0.96);border:1px solid rgba(32,217,255,0.5);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,0.75);backdrop-filter:blur(10px);">
-        <div style="font-size:11px;font-weight:800;color:#20d9ff;letter-spacing:0.05em;padding:4px 6px 6px;border-bottom:1px solid rgba(32,217,255,0.2);margin-bottom:6px;">⚡ PULSEWORLD HUB</div>
-        <button type="button" data-eco="messenger" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">💬 Pulse Messenger</button>
-        <button type="button" data-eco="signal" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📡 Mobile Signal Router</button>
-        <button type="button" data-eco="copy-mobile" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#7ef9d4;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📋 Copy Phone Pairing Link</button>
-        <button type="button" data-eco="emails" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📬 Check Emails &amp; AI Mod</button>
-        <button type="button" data-eco="admin" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">🛡️ Admin Dashboard</button>
-        <button type="button" data-eco="herogpu" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#00ff9c;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">⚡ HeroGPU / ZeroGPU Setup</button>
+      <div id="pwEcosystemMenu" style="display:none;position:absolute;right:0;bottom:44px;width:248px;background:rgba(5,16,36,0.96);border:1px solid rgba(32,217,255,0.5);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,0.75);backdrop-filter:blur(10px);">
+        <div style="font-size:11px;font-weight:800;color:#20d9ff;letter-spacing:0.05em;padding:4px 6px 6px;border-bottom:1px solid rgba(32,217,255,0.2);margin-bottom:6px;">⚡ PULSEWORLD FRONT-PAGE HUB</div>
+        <button type="button" data-eco="messenger" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">💬 Pulse Messenger (Front Popup)</button>
+        <button type="button" data-eco="emails" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📬 Check Emails (Half Frame)</button>
+        <button type="button" data-eco="admin" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">🛡️ Admin Dashboard (Half Frame)</button>
+        <button type="button" data-eco="copy-mobile" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#7ef9d4;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📋 Copy Mobile AI Pairing Link</button>
+        <button type="button" data-eco="herogpu" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#00ff9c;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">⚡ HeroGPU / ZeroGPU Key</button>
       </div>
-      <button id="pwEcosystemToggleBtn" type="button" title="PulseWorld Ecosystem Hub (Messenger, Signal Router, Emails, Admin, HeroGPU)" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(32,217,255,0.55);background:rgba(5,18,40,0.9);color:#eaf6ff;font-size:12px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,0.55);backdrop-filter:blur(8px);">⚡ Hub</button>
+      <button id="pwEcosystemToggleBtn" type="button" title="PulseWorld Front-Page Hub (Messenger, Half-Screen Emails & Admin, Mobile Link, HeroGPU)" style="cursor:pointer;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(32,217,255,0.55);background:rgba(5,18,40,0.9);color:#eaf6ff;font-size:12px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,0.55);backdrop-filter:blur(8px);">⚡ Hub</button>
     `;
     document.body.appendChild(wrap);
 
@@ -139,24 +1039,19 @@
         const pulseId = await resolveCurrentPulseId();
         const q = pulseId ? `?pulseId=${encodeURIComponent(pulseId)}` : "";
         if (kind === "messenger") {
-          const extUrl = typeof chrome !== "undefined" && chrome.runtime?.getURL
-            ? chrome.runtime.getURL(`PBMessenger.html${q}`)
-            : `${SITE_ORIGIN}/PBMessenger.html${q}`;
-          window.open(extUrl, "_blank");
-        } else if (kind === "signal") {
-          window.open(`${SITE_ORIGIN}/PulseSignalRouter.html${q}`, "_blank");
+          openFrontPagePngMessenger(true);
+        } else if (kind === "emails") {
+          openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${q}`);
+        } else if (kind === "admin") {
+          openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
         } else if (kind === "copy-mobile") {
-          const link = `${SITE_ORIGIN}/PulseSignalRouter.html${q}`;
+          const link = `${SITE_ORIGIN}/${q}`;
           try {
             await navigator.clipboard.writeText(link);
-            window.alert(`Mobile Signal Router link copied!\n\n${link}\n\nOpen this on your phone (or open PulseWorld from Chrome synced history) to send live commands to your Desktop Bunker AI!`);
+            window.alert(`Paired Mobile AI Link copied!\n\n${link}\n\nOpen PulseWorld on your phone (or tap it in Chrome Synced History) and talk directly inside the website AI chat — your Desktop Bunker executes and replies right in chat!`);
           } catch (_) {
-            window.prompt("Copy this paired Mobile Signal Router link to open on your phone:", link);
+            window.prompt("Copy this paired Mobile AI link to open on your phone:", link);
           }
-        } else if (kind === "emails") {
-          window.open(`${SITE_ORIGIN}/PulseCheckEmails.html${q}`, "_blank");
-        } else if (kind === "admin") {
-          window.open(`${SITE_ORIGIN}/PulseAdminDashboard.html`, "_blank");
         } else if (kind === "herogpu") {
           const st = await PulseHeroGPU.getStatus();
           const cur = st?.state || {};
@@ -166,6 +1061,7 @@
           );
           if (entered && entered.trim()) {
             const setRes = await PulseHeroGPU.setKey(entered.trim(), { enable: true, maxMemoryBudgetMb: 512 });
+            if (setRes?.state) renderHeroGpuEarnerBar(setRes.state);
             window.alert(`HeroGPU updated -> status: ${setRes?.state?.status || (setRes?.ok ? "running" : setRes?.error)}`);
           }
         }
@@ -173,10 +1069,16 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", mountEcosystemDock, { once: true });
-  } else {
+  function bootEcosystemUI() {
     mountEcosystemDock();
+    mountHeroGpuInEarnerPanel();
+    wireFrontPagePngMessenger();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootEcosystemUI, { once: true });
+  } else {
+    bootEcosystemUI();
   }
 
   setTimeout(() => {

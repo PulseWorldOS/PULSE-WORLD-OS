@@ -2386,6 +2386,8 @@ function deliverHigherReply(payload) {
       id: payload.id,
       prompt: payload.prompt || null,
       text: payload.text,
+      modelKey: payload.modelKey || higherActiveModelKey || null,
+      modelLabel: payload.modelLabel || (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]?.label) || null,
       error: Boolean(payload.error),
       ts: Date.now(),
     },
@@ -2405,6 +2407,11 @@ function deliverHigherReply(payload) {
 
 async function callHigherAI(MyLowerIntellect, explicitId) {
   await higherInitStoragePromise;
+  // Wait briefly for any in-flight model switch/enable so ask ALWAYS targets the newly selected model!
+  await Promise.race([
+    higherControlQueue.catch(() => {}),
+    new Promise((r) => setTimeout(r, 3000)),
+  ]);
   const id = explicitId || (++higherReqCounter);
   if (!higherEnabled || higherUserDisabled) {
     deliverHigherReply({
@@ -2467,6 +2474,8 @@ async function callHigherAI(MyLowerIntellect, explicitId) {
           id,
           prompt: MyLowerIntellect || null,
           text: String(offscreenRes.text || offscreenRes.result),
+          modelKey: offscreenRes.modelKey || higherActiveModelKey || null,
+          modelLabel: offscreenRes.modelLabel || (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]?.label) || "Higher AI Agent",
           error: false,
         });
       }
@@ -2769,6 +2778,7 @@ function pbDecodeWarm() {
 // REALM WARM (PulseWorld OS warm-path)
 // ---------------------------------------------------------------------------
 function pbHomeRealmWarm(origin) {
+  if (!origin || !/^https?:/i.test(origin)) return;
   const urls = [
     origin + "/PULSEConfig/PulseWorldReality.txt",
     origin + "/PULSEConfig/PulseWorldInventory.txt",
@@ -4084,6 +4094,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         id: msg.id,
         prompt: msg.prompt || null,
         text: msg.text,
+        modelKey: msg.modelKey || higherActiveModelKey || null,
+        modelLabel: msg.modelLabel || (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]?.label) || null,
         error: Boolean(msg.error),
         ts: msg.ts || Date.now(),
       },

@@ -160,6 +160,7 @@ function pbDecodeWarm() {
 // REALM WARM (PulseWorld OS warm-path)
 // ---------------------------------------------------------------------------
 function pbHomeRealmWarm(origin) {
+  if (!origin || !/^https?:/i.test(origin)) return;
   const urls = [
     origin + "/PULSEConfig/PulseWorldReality.txt",
     origin + "/PULSEConfig/PulseWorldInventory.txt",

@@ -4965,23 +4965,33 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, localId) {
 };
 
 PulseRealm.SendHigherCommand = async function(commandText, opts = {}) {
+  const savedPid = (() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get("pulseId") || "";
+      return (p || localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+    } catch (_) { return ""; }
+  })();
   const sid = opts.stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
-  const lid = opts.localId || PulseRealm.PulseIdentity?.id || "";
-  const nameHint = opts.name || PulseRealm.PulseIdentity?.name || "";
-  if (!commandText || (!sid && !lid && !nameHint)) {
-    return { ok: false, error: "Command text and a Pulse Identity (localId, stripeID, or name) are required." };
+  const rawId = opts.localId || opts.userID || PulseRealm.PulseIdentity?.id || PulseRealm.PulseIdentity?.localId || PulseRealm.PulseIdentity?.userID || savedPid || "";
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawId);
+  const lid = isUuid ? (opts.localId || "") : rawId;
+  const uid = opts.userID || (isUuid ? rawId : (PulseRealm.PulseIdentity?.userID || ""));
+  const nameHint = opts.name || PulseRealm.PulseIdentity?.name || (!rawId.startsWith("world-") && !isUuid ? rawId : "");
+  if (!commandText || (!sid && !lid && !uid && !nameHint)) {
+    return { ok: false, error: "Command text and a Pulse Identity (pulseId, localId, stripeID, or name) are required." };
   }
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "higherCommand" },
     body: JSON.stringify({
       action: "sendHigherCommand",
+      userID: uid || undefined,
       stripeID: sid || undefined,
       localId: lid || undefined,
       name: nameHint || undefined,
       command: String(commandText).trim(),
       commandId: opts.commandId || undefined,
-      source: opts.source || "website"
+      source: opts.source || "website-ai"
     })
   });
   return res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
@@ -12359,6 +12369,128 @@ async function disableHigherAI() {
   if (area) appendHigherMessage(area, "🌐 Overmind", "Higher AI's Falling Asleep. Model Unloaded to Free Memory!", { persist: false });
 }
 
+function openWebIntegratedHalfFrame(title, url) {
+  let wrap = document.getElementById("pwWebHalfFrameOverlay");
+  if (!wrap && document.body) {
+    wrap = document.createElement("div");
+    wrap.id = "pwWebHalfFrameOverlay";
+    wrap.style.cssText =
+      "display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(1100px,95vw);height:62vh;min-height:360px;z-index:99992;" +
+      "border-radius:20px;overflow:hidden;background:rgba(2,11,26,0.97);border:2px solid rgba(0,234,255,0.65);" +
+      "box-shadow:0 0 32px rgba(0,170,255,0.45),0 18px 50px rgba(0,0,0,0.85);backdrop-filter:blur(12px);" +
+      "flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
+    wrap.innerHTML =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:rgba(4,24,54,0.98);border-bottom:1px solid rgba(0,234,255,0.35);">' +
+      '<strong id="pwWebHalfFrameTitle" style="color:#0FF;font-size:13px;">PulseWorld Panel</strong>' +
+      '<div style="display:flex;gap:6px;">' +
+      '<button id="pwWebHalfFrameSize" type="button" style="cursor:pointer;background:rgba(0,200,255,0.14);border:1px solid rgba(0,234,255,0.45);color:#bdf6ff;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;">⛶ Full</button>' +
+      '<button id="pwWebHalfFrameClose" type="button" style="cursor:pointer;background:rgba(255,70,95,0.22);border:1px solid rgba(255,107,129,0.65);color:#ff9aa8;border-radius:8px;padding:3px 10px;font-size:11px;font-weight:800;">✕ Close</button>' +
+      '</div></div>' +
+      '<iframe id="pwWebHalfFrameEl" src="about:blank" style="flex:1;width:100%;height:100%;border:0;background:#030c1c;" allow="clipboard-read *; clipboard-write *; webnn *"></iframe>';
+    document.body.appendChild(wrap);
+    let full = false;
+    document.getElementById("pwWebHalfFrameSize").onclick = () => {
+      full = !full;
+      wrap.style.height = full ? "88vh" : "62vh";
+      document.getElementById("pwWebHalfFrameSize").textContent = full ? "◧ Half" : "⛶ Full";
+    };
+    document.getElementById("pwWebHalfFrameClose").onclick = () => {
+      wrap.style.display = "none";
+      const f = document.getElementById("pwWebHalfFrameEl");
+      if (f) f.src = "about:blank";
+    };
+  }
+  if (!wrap) return;
+  const t = document.getElementById("pwWebHalfFrameTitle");
+  const f = document.getElementById("pwWebHalfFrameEl");
+  if (t) t.textContent = title;
+  if (f) f.src = url;
+  wrap.style.display = "flex";
+}
+
+function focusWebsiteAIConsole() {
+  const inner = document.getElementById("earner-inner-helper-panel");
+  const vid = document.getElementById("pbPulseDetailsEarn") || document.getElementById("pbPulseDetailsEarning");
+  if (inner && (inner.style.display === "none" || getComputedStyle(inner).display === "none") && vid) {
+    vid.click();
+  }
+  setTimeout(() => {
+    const inp = document.getElementById("CompanionConsoleInput");
+    if (inp) inp.focus();
+  }, 150);
+}
+
+function mountMobileBunkerStripInAIChat(pulseId) {
+  const hasExtRuntime = typeof chrome !== "undefined" && Boolean(chrome.runtime?.sendMessage);
+  if (hasExtRuntime || !pulseId) return;
+  const compArea = document.getElementById("consoleOvermindCompanion");
+  if (!compArea || !compArea.parentElement || document.getElementById("pwWebBunkerBar")) return;
+
+  const bar = document.createElement("div");
+  bar.id = "pwWebBunkerBar";
+  bar.style.cssText =
+    "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;padding:5px 8px;margin-bottom:5px;" +
+    "border-radius:10px;background:rgba(3,20,44,0.92);border:1px solid rgba(0,255,156,0.4);font-size:11px;color:#d8f8ff;flex-shrink:0;";
+  bar.innerHTML =
+    '<div style="display:flex;align-items:center;gap:6px;">' +
+    '<span id="pwWebBunkerDot" style="width:8px;height:8px;border-radius:50%;background:#ffd166;display:inline-block;"></span>' +
+    '<strong id="pwWebBunkerLabel" style="color:#7ef9d4;">📡 Linking Desktop Bunker…</strong>' +
+    '</div>' +
+    '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
+    '<button type="button" data-qcmd="bunker scan" style="cursor:pointer;background:rgba(0,234,255,0.14);border:1px solid rgba(0,234,255,0.45);color:#bdf6ff;border-radius:7px;padding:2px 7px;font-size:10.5px;font-weight:700;">🔍 Bunker Scan</button>' +
+    '<button type="button" data-qcmd="belize live conditions and power status" style="cursor:pointer;background:rgba(0,255,156,0.14);border:1px solid rgba(0,255,156,0.45);color:#aefee8;border-radius:7px;padding:2px 7px;font-size:10.5px;font-weight:700;">🌴 Belize</button>' +
+    '<button type="button" data-qpanel="emails" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.4);color:#e2e8f0;border-radius:7px;padding:2px 7px;font-size:10.5px;font-weight:700;">📬 Emails</button>' +
+    '<button type="button" data-qpanel="admin" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.4);color:#e2e8f0;border-radius:7px;padding:2px 7px;font-size:10.5px;font-weight:700;">🛡️ Admin</button>' +
+    '</div>';
+  compArea.parentElement.insertBefore(bar, compArea);
+
+  bar.querySelectorAll("button[data-qcmd]").forEach((btn) => {
+    btn.onclick = () => {
+      const inp = document.getElementById("CompanionConsoleInput");
+      const sendBtn = document.getElementById("consoleOvermindCompanionSend");
+      if (inp && sendBtn) {
+        inp.value = btn.getAttribute("data-qcmd");
+        sendBtn.click();
+      }
+    };
+  });
+  bar.querySelectorAll("button[data-qpanel]").forEach((btn) => {
+    btn.onclick = () => {
+      const p = btn.getAttribute("data-qpanel");
+      const q = `?pulseId=${encodeURIComponent(String(pulseId))}`;
+      if (p === "emails") openWebIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `https://www.pulseworld.net/PulseCheckEmails.html${q}`);
+      if (p === "admin") openWebIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", "https://www.pulseworld.net/PulseAdminDashboard.html");
+    };
+  });
+
+  const refreshBunkerStatus = () => {
+    fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(String(pulseId))}`)
+      .then((r) => r.json())
+      .then((st) => {
+        const dot = document.getElementById("pwWebBunkerDot");
+        const lbl = document.getElementById("pwWebBunkerLabel");
+        if (!dot || !lbl) return;
+        if (st?.desktopOnline) {
+          dot.style.background = "#00ff9c";
+          dot.style.boxShadow = "0 0 8px #00ff9c";
+          lbl.textContent = `🟢 Desktop Bunker Online (${st.handle || "Linked"})`;
+        } else {
+          dot.style.background = "#ffd166";
+          dot.style.boxShadow = "none";
+          lbl.textContent = `🟡 Bunker Linked (${st?.handle || pulseId}) · Ready`;
+        }
+      })
+      .catch(() => {});
+  };
+  refreshBunkerStatus();
+  // Register mobile presence heartbeat once
+  fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "bunker_heartbeat", pulseId: String(pulseId), source: "mobile" })
+  }).catch(() => {});
+}
+
 function savePulseIdentityToHistory() {
   const url = new URL(window.location.href);
   const urlPulseId = (url.searchParams.get("pulseId") || "").trim();
@@ -12378,7 +12510,9 @@ function savePulseIdentityToHistory() {
     window.history.pushState({ pulseId }, "", url.toString());
   }
 
-  // Mount unobtrusive 1-tap Signal Router & Messenger mobile launcher once paired via ?pulseId=
+  mountMobileBunkerStripInAIChat(pulseId);
+
+  // Integrated in-site launcher (opens existing AI chat & integrated half-screen panels — NO separate detached pages!)
   if (!document.getElementById("pwHistorySignalPill") && document.body) {
     const pill = document.createElement("div");
     pill.id = "pwHistorySignalPill";
@@ -12386,10 +12520,19 @@ function savePulseIdentityToHistory() {
       "position:fixed;right:12px;bottom:12px;z-index:9997;display:flex;gap:6px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
     const q = `?pulseId=${encodeURIComponent(String(pulseId))}`;
     pill.innerHTML =
-      `<a href="https://www.pulseworld.net/PulseSignalRouter.html${q}" style="text-decoration:none;padding:7px 11px;border-radius:999px;background:rgba(4,18,40,0.92);border:1px solid rgba(0,255,156,0.55);color:#00ff9c;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);">📡 Signal Router</a>` +
-      `<a href="https://www.pulseworld.net/PBMessenger.html${q}" style="text-decoration:none;padding:7px 11px;border-radius:999px;background:rgba(4,18,40,0.92);border:1px solid rgba(32,217,255,0.55);color:#20d9ff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);">💬 Messenger</a>`;
+      `<button type="button" id="pwPillTalkAiBtn" style="cursor:pointer;padding:7px 11px;border-radius:999px;background:rgba(4,18,40,0.92);border:1px solid rgba(0,255,156,0.55);color:#00ff9c;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);">🧠 Talk to Desktop AI</button>` +
+      `<button type="button" id="pwPillMessengerBtn" style="cursor:pointer;padding:7px 11px;border-radius:999px;background:rgba(4,18,40,0.92);border:1px solid rgba(32,217,255,0.55);color:#20d9ff;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,0.5);">💬 Messenger</button>`;
     document.body.appendChild(pill);
+    document.getElementById("pwPillTalkAiBtn").onclick = () => focusWebsiteAIConsole();
+    document.getElementById("pwPillMessengerBtn").onclick = () => openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PULSEConfig/PulseMessenger.txt${q}`);
   }
+}
+
+// Auto-hydrate paired ?pulseId= immediately on mobile/website page load
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => setTimeout(savePulseIdentityToHistory, 600), { once: true });
+} else {
+  setTimeout(savePulseIdentityToHistory, 600);
 }
 
 
@@ -12429,15 +12572,84 @@ if (CompanionConsoleSend) {
     const match = text.match(urlRegex);
     CompanionConsoleInput.value = "";
     if (!HigherAuthorityShown) {
+      // Mobile / Remote Browser direct Desktop Bunker AI routing ("talk to AI through AI — no extra pages!")
+      const hasExtRuntime = typeof chrome !== "undefined" && Boolean(chrome.runtime?.sendMessage);
+      const pairedPid = (() => {
+        try {
+          return (
+            new URLSearchParams(window.location.search).get("pulseId") ||
+            PulseRealm.PulseIdentity?.id ||
+            localStorage.getItem("pwSignalRouterPulseId") ||
+            ""
+          ).trim();
+        } catch (_) { return ""; }
+      })();
+
+      if (!hasExtRuntime && pairedPid && !aiSession && typeof PulseRealm.SendHigherCommand === "function") {
+        appendCompanionMessage(CompanionDetailsMessage, "user", originalText || order);
+        appendCompanionMessage(
+          CompanionDetailsMessage,
+          "📡 Desktop Bunker AI",
+          "Relaying live command to your Desktop PulseBrowser AI (waiting for result)…",
+          { persist: false }
+        );
+        const sent = await PulseRealm.SendHigherCommand(originalText || order, { localId: pairedPid, source: "mobile-web-ai" });
+        if (sent?.ok) {
+          const cmdId = sent.commandId;
+          const sid = PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
+          const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pairedPid);
+          const nameHint = PulseRealm.PulseIdentity?.name || (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : "");
+          let gotReply = false;
+          for (let attempt = 0; attempt < 36; attempt++) {
+            await new Promise((r) => setTimeout(r, 2500));
+            const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "getHigherResponse",
+                userID: isUuid ? pairedPid : (sent.userID || undefined),
+                stripeID: sid || undefined,
+                localId: !isUuid ? pairedPid : undefined,
+                name: nameHint || undefined
+              })
+            }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+            const histItem = Array.isArray(res?.commandHistory)
+              ? res.commandHistory.find((h) => h && h.id === cmdId && h.status === "completed" && h.response)
+              : null;
+            const replyText = histItem?.response || (res?.commandId === cmdId && res?.HigherResponse ? res.HigherResponse : null);
+            if (replyText) {
+              appendCompanionMessage(CompanionDetailsMessage, "🧠 Desktop Bunker AI", replyText, { persist: true });
+              if (typeof window.__pwRenderWebGravityAd === "function") {
+                window.__pwRenderWebGravityAd(CompanionDetailsMessage, originalText || order, replyText);
+              }
+              gotReply = true;
+              break;
+            }
+          }
+          if (!gotReply) {
+            appendCompanionMessage(
+              CompanionDetailsMessage,
+              "📡 Desktop Bunker AI",
+              "⏳ Command queued in Supabase! Keep your Desktop PulseBrowser New Tab open and your answer will appear automatically.",
+              { persist: false }
+            );
+          }
+        } else {
+          appendCompanionMessage(
+            CompanionDetailsMessage,
+            "📡 Desktop Bunker AI",
+            `⚠️ Could not link to Desktop Bunker (${sent?.error || "sync your PulseWorld Identity first"}).`,
+            { persist: false }
+          );
+        }
+        return;
+      }
+
       // 3. Fire the wrapped prompt
       if (text.includes("overmind orders")) {
         order = "(Please Follow up this Overmind Process by responding with a Order to your other Overmind AI.) " + text;
         appendCompanionMessage(CompanionDetailsMessage, "user", order);
       } else if (hasExplicitRequest || (match && !hasQuestionCue)) {
-        // Finds any URL starting with http:// or https:// until a space or the end of the text
-        // const urlRegex = /https?:\/\/[^\s]+/i;
-        // const match = text.match(urlRegex);
-        // Matches URLs with or without http/https (e.g., crocsbar.com, https://crocsbar.com)
         const urlRegex = /(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}(?:\/[^\s]*)?/i;
         const match = text.match(urlRegex);
         let texturl = text;
@@ -12461,8 +12673,7 @@ if (CompanionConsoleSend) {
         } catch (_) {}
       }
       if (!aiSession) {
-        // Mobile / Website Remote Control Bridge -> Dispatch command to Desktop New Tab AI via Supabase!
-        const hasExtRuntime = typeof chrome !== "undefined" && Boolean(chrome.runtime?.sendMessage);
+        // Fallback: Mobile / Website Remote Control Bridge if Identity was synced after initial check
         if (!hasExtRuntime && typeof PulseRealm.SendHigherCommand === "function") {
           appendCompanionMessage(
             CompanionDetailsMessage,
@@ -12474,20 +12685,20 @@ if (CompanionConsoleSend) {
           if (sent?.ok) {
             const cmdId = sent.commandId;
             let gotReply = false;
-            for (let attempt = 0; attempt < 18; attempt++) {
+            for (let attempt = 0; attempt < 36; attempt++) {
               await new Promise((r) => setTimeout(r, 2500));
               const sid = PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
-              const lid = PulseRealm.PulseIdentity?.id || "";
+              const lid = PulseRealm.PulseIdentity?.id || pairedPid || "";
               const nameHint = PulseRealm.PulseIdentity?.name || "";
               const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "getHigherResponse", stripeID: sid || undefined, localId: lid || undefined, name: nameHint || undefined })
+                body: JSON.stringify({ action: "getHigherResponse", userID: sent.userID || undefined, stripeID: sid || undefined, localId: lid || undefined, name: nameHint || undefined })
               }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
               const histItem = Array.isArray(res?.commandHistory)
                 ? res.commandHistory.find((h) => h && h.id === cmdId && h.status === "completed" && h.response)
                 : null;
-              const replyText = histItem?.response || (attempt >= 1 && res?.HigherResponse ? res.HigherResponse : null);
+              const replyText = histItem?.response || (res?.commandId === cmdId && res?.HigherResponse ? res.HigherResponse : null);
               if (replyText) {
                 appendCompanionMessage(CompanionDetailsMessage, "🧠 Desktop AI", replyText, { persist: true });
                 if (typeof window.__pwRenderWebGravityAd === "function") {

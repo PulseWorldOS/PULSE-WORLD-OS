@@ -88,11 +88,12 @@ function getCurrentCoordinates() {
     document.head.appendChild(emaillink);
   } catch (_) {}
   
-  // ⭐ 4. Route warm + world promises
+  // ⭐ 4. Route warm + world promises (only on http/https website origins — never fetch /PULSEConfig inside chrome-extension://!)
   try {
+    const isExtOrigin = typeof location !== "undefined" && location.protocol === "chrome-extension:";
     const route = PulseRealm.PulsePageRouteSnapshot;
 
-    if (route && typeof route === "string") {
+    if (!isExtOrigin && route && typeof route === "string") {
       const base = route;
 
       const variants = new Set([

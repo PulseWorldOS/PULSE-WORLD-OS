@@ -6390,7 +6390,10 @@ if (CompanionConsoleSend) {
     // 2b. Explicit Deep Research / Tavily command works on BOTH consoles!
     const isExplicitResearch = !/^\/swarm\b/i.test(text) && /\b(?:deep research|tavily\b|deep search|research in detail|^research\s+)\b/i.test(text);
     if (isExplicitResearch) {
-      const cleanResearchQ = text.replace(/^(?:please\s+)?(?:deep research|tavily|deep search|research(?:\s+in\s+detail)?)\s*[:,-]?\s*/i, "").trim() || text;
+      const cleanResearchQ = text
+        .replace(/^(?:please\s+)?(?:deep\s+research|tavily|deep\s+search|research(?:\s+in\s+detail)?)\s*(?:into|about|on|for|regarding|of)?\s*[:,-]?\s*/i, "")
+        .replace(/^(?:into|about|regarding)\s+/i, "")
+        .trim() || text;
       const higherArea = document.getElementById("consoleOvermindCognition");
       if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
         appendHigherMessage(higherArea, "user", originalText || order);

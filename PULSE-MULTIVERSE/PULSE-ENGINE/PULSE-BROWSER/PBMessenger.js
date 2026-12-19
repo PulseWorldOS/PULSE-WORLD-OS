@@ -191,10 +191,16 @@
             <div style="font-size:11px;color:#9dbce1;">${esc(contact.isAI ? "Real Desktop Bunker AI Session • Commands execute on your PC" : (contact.handle || contact.id))}</div>
           </div>
         </div>
-        <a href="https://www.pulseworld.net/PulseSignalRouter.html?pulseId=${encodeURIComponent(currentUserId)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;white-space:nowrap;">📡 Mobile View</a>
+        <a href="https://www.pulseworld.net/?pulseId=${encodeURIComponent(currentUserId)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;white-space:nowrap;">🧠 Website AI</a>
       </div>
       <div id="pmLiveFeed" style="flex:1;width:100%;min-height:260px;max-height:420px;overflow-y:auto;padding:12px 4px;"></div>
+      <div id="pmAiAssistBar" style="display:none;gap:6px;width:100%;padding:8px 0 4px;">
+        <input id="pmAiPrompt" type="text" placeholder="Ask PulseWorld AI to draft a reply or answer directly in chat..." style="flex:1;background:rgba(2,14,32,.95);color:#eafffb;border:1px solid rgba(0,255,200,.5);border-radius:9px;padding:7px 10px;font-size:12px;outline:none;" />
+        <button id="pmAiDraftBtn" type="button" style="cursor:pointer;border:1px solid #00ffc8;background:rgba(0,255,200,.14);color:#b8fff0;border-radius:9px;padding:0 11px;font-weight:700;font-size:12px;">Draft</button>
+        <button id="pmAiPostBtn" type="button" style="cursor:pointer;border:none;background:linear-gradient(135deg,#00eaff,#00ff9c);color:#02101e;border-radius:9px;padding:0 11px;font-weight:800;font-size:12px;">Post</button>
+      </div>
       <div style="display:flex;gap:8px;width:100%;padding-top:10px;border-top:1px solid rgba(39,159,255,.3);">
+        <button id="pmAskAiBtn" type="button" title="Ask AI to draft or answer in this conversation" style="cursor:pointer;border:1px solid rgba(0,255,200,.55);background:rgba(0,255,200,.12);color:#7ef9d4;border-radius:10px;padding:0 12px;font-weight:800;font-size:12px;white-space:nowrap;">✨ Ask AI</button>
         <input id="pmMsgInput" type="text" placeholder="${contact.isAI ? "Send real command to your Desktop Bunker AI..." : "Type a live message..."}" style="flex:1;background:rgba(2,10,24,.9);color:#eef7ff;border:1px solid rgba(32,217,255,.45);border-radius:10px;padding:10px 12px;font-size:13px;outline:none;" />
         <button id="pmSendBtn" type="button" style="cursor:pointer;border:none;border-radius:10px;padding:0 16px;font-weight:800;background:linear-gradient(135deg,#20d9ff,#00ff9c);color:#02101e;">Send</button>
       </div>
@@ -268,6 +274,67 @@
     };
     sendBtn.addEventListener("click", doSend);
     inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") doSend(); });
+
+    // Wire "✨ Ask AI" directly inside Pulse Messenger chat
+    const askAiBtn = document.getElementById("pmAskAiBtn");
+    const aiBar = document.getElementById("pmAiAssistBar");
+    const aiPromptEl = document.getElementById("pmAiPrompt");
+    const runAskAiInChat = async (autoPost) => {
+      const q = (aiPromptEl?.value || inputEl?.value || "Draft a friendly helpful reply").trim();
+      if (!q) return;
+      showToast("🧠 Asking PulseWorld AI…");
+      let answer = "";
+      let modelLabel = "PulseWorld AI";
+      try {
+        if (typeof LanguageModel !== "undefined" && typeof LanguageModel.availability === "function") {
+          const av = await LanguageModel.availability();
+          if (av === "available" || av === "readily") {
+            const sess = await LanguageModel.create({
+              systemPrompt: "You are PulseWorld AI inside Pulse Messenger. Write crisp, helpful replies ready to share in chat.",
+            });
+            answer = String(await sess.prompt(q) || "").trim();
+            try { sess.destroy(); } catch (_) {}
+            modelLabel = "AI Overmind Prime";
+          }
+        }
+      } catch (_) {}
+      if (!answer) {
+        try {
+          const ws = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-WEBSEARCH", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query: q, mode: "free", maxResults: 3 }),
+          }).then((r) => r.json());
+          if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+            answer = `${ws.results[0].title}: ${String(ws.results[0].snippet || "").slice(0, 320)}`;
+            modelLabel = "PulseWeb AI";
+          }
+        } catch (_) {}
+      }
+      if (!answer) {
+        showToast("AI offline — try messaging My Desktop Bunker AI!");
+        return;
+      }
+      if (aiPromptEl) aiPromptEl.value = "";
+      if (aiBar) aiBar.style.display = "none";
+      if (autoPost) {
+        inputEl.value = `✨ [Ask AI · ${modelLabel}] ${answer}`;
+        await doSend();
+      } else {
+        inputEl.value = answer;
+        inputEl.focus();
+        showToast(`✨ Draft ready (${modelLabel})`);
+      }
+    };
+    if (askAiBtn && aiBar) {
+      askAiBtn.addEventListener("click", () => {
+        aiBar.style.display = aiBar.style.display === "flex" ? "none" : "flex";
+        if (aiBar.style.display === "flex" && aiPromptEl) aiPromptEl.focus();
+      });
+    }
+    document.getElementById("pmAiDraftBtn")?.addEventListener("click", () => runAskAiInChat(false));
+    document.getElementById("pmAiPostBtn")?.addEventListener("click", () => runAskAiInChat(true));
+    aiPromptEl?.addEventListener("keydown", (e) => { if (e.key === "Enter") runAskAiInChat(false); });
 
     await refreshActiveThread();
     pollTimer = setInterval(refreshActiveThread, 3500);

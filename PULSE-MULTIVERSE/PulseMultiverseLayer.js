@@ -50,25 +50,26 @@ time("🔧 Attaching core publish layer", () => {
   import("../PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-WORLD-UNDERSTANDING-PAST.js");
   import("./_PROOF/PULSE-PROOF.js");
 
-  console.log("%c📜 [MultiverseLayer] Loading world TXT configs…", "color:#f8f; font-size:12px;");
-  
-        fetch("/PULSEConfig/PulseWorldReality.txt");
-        fetch("/PULSEConfig/PulseWorldDomain.txt");
-        fetch("/PULSEConfig/PULSE-ENGINE-BLOCK.txt");
-        fetch("/PULSEConfig/PulseWorldInventory.txt");
-        fetch("/PULSEConfig/PulseWorldRewards.txt");
-        fetch("/PULSEConfig/PulseWorldVault.txt");
-        fetch("/PULSEConfig/PulseWorldAssets.txt");
-        fetch("/PULSEConfig/PulseWorldChallenge.txt");
-        fetch("/PULSEConfig/PulsePalSettings.txt");
-        fetch("/PULSEConfig/PulseWorldScanner.txt");
-        fetch("/PULSEConfig/PulseWorldEmail.txt");
+  if (typeof location === "undefined" || location.protocol !== "chrome-extension:") {
+    console.log("%c📜 [MultiverseLayer] Loading world TXT configs…", "color:#f8f; font-size:12px;");
+    fetch("/PULSEConfig/PulseWorldReality.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldDomain.txt").catch(() => {});
+    fetch("/PULSEConfig/PULSE-ENGINE-BLOCK.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldInventory.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldRewards.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldVault.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldAssets.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldChallenge.txt").catch(() => {});
+    fetch("/PULSEConfig/PulsePalSettings.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldScanner.txt").catch(() => {});
+    fetch("/PULSEConfig/PulseWorldEmail.txt").catch(() => {});
 
-  console.log("%c📁 [MultiverseLayer] Loading manifests…", "color:#0ff; font-size:12px;");
-  fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-EXECUTABLE-MANIFEST.json").catch(() => {});
-  fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-RUNTIME-MANIFEST.json").catch(() => {});
-  fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-FORMAT-MANIFEST.json").catch(() => {});
-  fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-MANIFEST.json").catch(() => {});
+    console.log("%c📁 [MultiverseLayer] Loading manifests…", "color:#0ff; font-size:12px;");
+    fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-EXECUTABLE-MANIFEST.json").catch(() => {});
+    fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-RUNTIME-MANIFEST.json").catch(() => {});
+    fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-FORMAT-MANIFEST.json").catch(() => {});
+    fetch("/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/P-E-X/WORLD-MANIFEST.json").catch(() => {});
+  }
 });
 
 // ------------------------------------------------------------

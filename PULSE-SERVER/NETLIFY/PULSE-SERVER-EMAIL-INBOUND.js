@@ -77,7 +77,7 @@ function isImportantEmailSubject(subject = "", from = "") {
   return IMPORTANT_SUBJECT_RE.test(s) || /\b(stripe|bank|security|billing|noreply@brevo|paypal|belize)\b/i.test(f);
 }
 
-async function logInboundSubjectMetadata(resolution, { from, fromName, subject, messageId }) {
+async function logInboundSubjectMetadata(resolution, { from, fromName, subject, text, messageId }) {
   try {
     const supabase = getSupabaseAdmin();
     let targetRow = resolution.matchedRow || null;
@@ -95,11 +95,55 @@ async function logInboundSubjectMetadata(resolution, { from, fromName, subject, 
       const { data } = await supabase
         .from("PulseIdentity")
         .select("userID, attrs")
-        .order("updated_at", { ascending: false })
+        .order("lastUpdated", { ascending: false })
         .limit(1)
         .maybeSingle();
       targetRow = data || null;
     }
+
+    const cleanSubject = String(subject || "(No Subject)").trim().slice(0, 180);
+    const cleanFrom = String(from || "").trim().toLowerCase().slice(0, 120);
+    const cleanFromName = String(fromName || "").trim().slice(0, 80);
+    const cleanSnippet = String(text || "").replace(/\s+/g, " ").trim().slice(0, 800);
+    const nowIso = new Date().toISOString();
+
+    const entry = {
+      id: messageId || `inb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      from: cleanFrom,
+      fromName: cleanFromName || cleanFrom,
+      subject: cleanSubject,
+      snippet: cleanSnippet || null,
+      alias: resolution.aliasEmail || "",
+      routeType: resolution.routeType || "user_alias",
+      important: isImportantEmailSubject(cleanSubject, cleanFrom),
+      read: false,
+      receivedAt: nowIso
+    };
+
+    // Always record inbound arrival in global SQL command audit table (non-blocking)
+    try {
+      const adminEmails = String(process.env.PULSE_ADMIN_EMAILS || process.env.ADMIN_FALLBACK_EMAIL || "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+      const isOwner = Boolean(
+        resolution.routeType === "admin_alias" ||
+        (resolution.destinationEmail && adminEmails.includes(resolution.destinationEmail.toLowerCase())) ||
+        (cleanFrom && adminEmails.includes(cleanFrom))
+      );
+      await supabase.from("pulse_command_audit").insert({
+        command_type: "email_inbound",
+        user_id: targetRow?.userID || resolution.userID || null,
+        user_name: resolution.ownerName || null,
+        from_address: cleanFrom,
+        to_address: resolution.aliasEmail || null,
+        subject: cleanSubject,
+        status: "received",
+        is_owner_email: isOwner,
+        message_body: isOwner ? (cleanSnippet || null) : null,
+        meta: { routeType: resolution.routeType, important: entry.important }
+      });
+    } catch (_) {}
 
     if (!targetRow?.userID) return false;
 
@@ -109,33 +153,22 @@ async function logInboundSubjectMetadata(resolution, { from, fromName, subject, 
       ? existingAttrs.recentInboxSubjects
       : [];
 
-    const cleanSubject = String(subject || "(No Subject)").trim().slice(0, 180);
-    const cleanFrom = String(from || "").trim().toLowerCase().slice(0, 120);
-    const cleanFromName = String(fromName || "").trim().slice(0, 80);
-
-    const entry = {
-      id: messageId || `inb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      from: cleanFrom,
-      fromName: cleanFromName || cleanFrom,
-      subject: cleanSubject,
-      alias: resolution.aliasEmail || "",
-      routeType: resolution.routeType || "user_alias",
-      important: isImportantEmailSubject(cleanSubject, cleanFrom),
-      read: false,
-      receivedAt: new Date().toISOString()
-    };
-
-    const deduped = [entry, ...prevList.filter((item) => item && item.id !== entry.id)].slice(0, 25);
+    const deduped = [entry, ...prevList.filter((item) => item && item.id !== entry.id)].slice(0, 35);
     existingAttrs.recentInboxSubjects = deduped;
     existingAttrs.lastInboxAt = entry.receivedAt;
 
-    await supabase
+    const { error: updErr } = await supabase
       .from("PulseIdentity")
       .update({
         attrs: existingAttrs,
-        updated_at: new Date().toISOString()
+        lastUpdated: nowIso
       })
       .eq("userID", targetRow.userID);
+
+    if (updErr) {
+      console.warn("[PULSE-INBOUND] PulseIdentity attrs update failed:", updErr.message);
+      return false;
+    }
 
     return true;
   } catch (err) {
@@ -403,9 +436,24 @@ export async function handler(event) {
         continue;
       }
 
-      // Prevent forwarding loops
+      // Prevent SMTP forwarding loops back to sender's own mailbox —
+      // STILL log the reply/forwarded email into PulseWorld's Check Emails inbox & AI Monitor!
       if (originalSender === resolution.destinationEmail) {
-        results.push({ ok: true, to: msg.to, routed: false, reason: "loop_prevented" });
+        const selfLogged = await logInboundSubjectMetadata(resolution, {
+          from: originalSender,
+          fromName: msg.fromName,
+          subject: msg.subject,
+          text: msg.text,
+          messageId: msg.messageId || null
+        });
+        results.push({
+          ok: true,
+          to: msg.to,
+          routed: false,
+          subjectLogged: selfLogged,
+          alias: resolution.aliasEmail,
+          reason: "self_logged_no_loop"
+        });
         continue;
       }
 
@@ -461,6 +509,7 @@ export async function handler(event) {
         from: originalSender,
         fromName: msg.fromName,
         subject: msg.subject,
+        text: msg.text,
         messageId: brevoData.messageId || msg.messageId || null
       });
       results.push({

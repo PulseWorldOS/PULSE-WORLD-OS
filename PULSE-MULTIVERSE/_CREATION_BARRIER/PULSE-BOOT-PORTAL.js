@@ -1504,6 +1504,7 @@ try {
           returntoapp: "returntoapp",
         };
 
+        if (typeof location !== "undefined" && location.protocol === "chrome-extension:") return;
         const resolvedId = PULSE_ROUTE_CASE_MAP[pageId.toLowerCase()] || pageId;
 
         const htmlPath = `./PULSEConfig/${resolvedId}.txt`;
@@ -1553,6 +1554,7 @@ try {
     preloadWorld(routeId) {
       try {
         if (!routeId || routeId === "index") return;
+        if (typeof location !== "undefined" && location.protocol === "chrome-extension:") return;
 
         // ⭐ Reuse the same case-mapping as preloadPage
         const resolvedId =
