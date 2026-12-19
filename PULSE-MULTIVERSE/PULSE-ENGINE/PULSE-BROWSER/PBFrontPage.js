@@ -918,25 +918,164 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   if (!aiFileInput || !fileInput || !attachBtn || !textInput) return;
 
 
-  // Trigger the hidden file input when the custom button is clicked
-  uploadBtn.addEventListener("click", () => {
-    aiFileInput.click();
-  });
+  // Built-in MV3-compliant pure-JS .xlsx extractor (uses Chrome native DecompressionStream, zero external CDN!)
+  async function extractXlsxToCsvNative(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const dv = new DataView(arrayBuffer);
+    // Locate End of Central Directory (EOCD: 0x06054b50)
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("Not a valid .xlsx zip archive (for legacy .xls, save as .csv or .xlsx).");
+    const cdSize = dv.getUint32(eocd + 12, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    const entries = new Map();
+    const td = new TextDecoder("utf-8");
+    let p = cdOffset;
+    while (p < cdOffset + cdSize && dv.getUint32(p, true) === 0x02014b50) {
+      const compMethod = dv.getUint16(p + 10, true);
+      const compSize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const commentLen = dv.getUint16(p + 32, true);
+      const localOffset = dv.getUint32(p + 42, true);
+      const name = td.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+      if (name === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/i.test(name)) {
+        const lhNameLen = dv.getUint16(localOffset + 26, true);
+        const lhExtraLen = dv.getUint16(localOffset + 28, true);
+        const dataStart = localOffset + 30 + lhNameLen + lhExtraLen;
+        const rawSlice = bytes.subarray(dataStart, dataStart + compSize);
+        let xmlText = "";
+        if (compMethod === 0) {
+          xmlText = td.decode(rawSlice);
+        } else if (compMethod === 8 && typeof DecompressionStream !== "undefined") {
+          const ds = new DecompressionStream("deflate-raw");
+          const writer = ds.writable.getWriter();
+          writer.write(rawSlice);
+          writer.close();
+          const outBuf = await new Response(ds.readable).arrayBuffer();
+          xmlText = td.decode(new Uint8Array(outBuf));
+        }
+        if (xmlText) entries.set(name, xmlText);
+      }
+      p += 46 + nameLen + extraLen + commentLen;
+    }
 
-  // Handle the selected file
+    const parser = new DOMParser();
+    const sharedStrings = [];
+    if (entries.has("xl/sharedStrings.xml")) {
+      const ssDoc = parser.parseFromString(entries.get("xl/sharedStrings.xml"), "application/xml");
+      ssDoc.querySelectorAll("si").forEach((si) => {
+        const t = Array.from(si.querySelectorAll("t")).map((n) => n.textContent || "").join("");
+        sharedStrings.push(t);
+      });
+    }
+
+    const sheetKeys = Array.from(entries.keys()).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k)).sort();
+    if (!sheetKeys.length) throw new Error("No worksheet XML found inside .xlsx file.");
+    const csvCell = (v) => {
+      const s = String(v ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const parts = [];
+    for (const sk of sheetKeys) {
+      const doc = parser.parseFromString(entries.get(sk), "application/xml");
+      const lines = [];
+      doc.querySelectorAll("row").forEach((row) => {
+        const vals = [];
+        row.querySelectorAll("c").forEach((c) => {
+          const type = c.getAttribute("t");
+          const vNode = c.querySelector("v");
+          const isNode = c.querySelector("is");
+          let val = "";
+          if (type === "s" && vNode) val = sharedStrings[Number(vNode.textContent)] ?? "";
+          else if (type === "inlineStr" && isNode) val = isNode.textContent || "";
+          else if (vNode) val = vNode.textContent || "";
+          vals.push(csvCell(val));
+        });
+        if (vals.some((x) => x !== "")) lines.push(vals.join(","));
+      });
+      parts.push(`--- ${sk.replace(/^xl\/worksheets\/|\.xml$/g, "")} ---\n${lines.join("\n")}`);
+    }
+    return parts.join("\n\n").trim();
+  }
+
+  const fileStrip = document.getElementById("aiAttachedFileStrip");
+  const fileMeta = document.getElementById("aiAttachedFileMeta");
+  const fileClearBtn = document.getElementById("aiAttachedFileClearBtn");
+  const fileCsvBtn = document.getElementById("aiAttachedCsvBtn");
+
+  function clearAttachedAiFile() {
+    window.__pwPendingAttachedFile = null;
+    if (fileStrip) fileStrip.style.display = "none";
+    if (fileMeta) fileMeta.textContent = "File Attached";
+  }
+  window.clearPulseAttachedFile = clearAttachedAiFile;
+
+  if (fileClearBtn) {
+    fileClearBtn.addEventListener("click", clearAttachedAiFile);
+  }
+  if (fileCsvBtn) {
+    fileCsvBtn.addEventListener("click", () => {
+      if (!window.__pwPendingAttachedFile) return;
+      if (textInput) {
+        textInput.value =
+          "Add up every item and price from this attached file, calculate the grand total, and output a clean import-ready Inventory CSV inside a ```csv code block with columns: Item,Quantity,UnitPrice,Total,Category";
+      }
+      const sendBtn = document.getElementById("consoleOvermindCompanionSend");
+      if (sendBtn) sendBtn.click();
+    });
+  }
+
+  // Trigger the hidden file input when the custom button is clicked
+  if (uploadBtn) {
+    uploadBtn.addEventListener("click", () => {
+      aiFileInput.click();
+    });
+  }
+
+  // Handle the selected file -> attach cleanly for BOTH Master Nano Prime & Higher AI!
   aiFileInput.addEventListener("change", async (event) => {
     const file = event.target.files[0];
     if (!file) return;
 
     try {
+      // If user picked an image through the file button, route cleanly to the Vision strip!
+      if (/^image\//i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name)) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+        fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+        return;
+      }
+
       const extractedText = await extractTextFromFile(file);
-      
-      // Pass the formatted file content to your AI session
-      await sendFileToAI(file.name, extractedText);
+      const lineCount = extractedText ? extractedText.split(/\r?\n/).length : 0;
+      window.__pwPendingAttachedFile = {
+        name: file.name,
+        size: file.size || extractedText.length,
+        lines: lineCount,
+        text: extractedText,
+      };
+      if (fileMeta) {
+        fileMeta.textContent = `${file.name} (${formatBytes(file.size || extractedText.length)} · ${lineCount} lines) — ready for ${HigherAuthorityShown ? "Higher AI" : "Master Nano"}`;
+      }
+      if (fileStrip) fileStrip.style.display = "flex";
+      if (textInput) {
+        textInput.placeholder = `Ask AI about ${file.name} (or click 📊 Inventory CSV / Send)…`;
+        textInput.focus();
+      }
     } catch (err) {
       console.error("Failed to read file:", err);
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const errMsg = `⚠️ Could not read "${file.name}": ${err?.message || err}`;
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "📄 File Reader", errMsg, { persist: false });
+      } else if (CompanionDetailsMessage) {
+        appendCompanionMessage(CompanionDetailsMessage, "📄 File Reader", errMsg, { persist: false });
+      }
     } finally {
-      // Reset input so the same file can be selected again if needed
       aiFileInput.value = "";
     }
   });
@@ -944,57 +1083,27 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   async function extractTextFromFile(file) {
     const fileName = file.name.toLowerCase();
 
-    // 1. Handle Excel files (.xlsx, .xls) using SheetJS
+    // 1. Handle Excel files (.xlsx natively via DecompressionStream, or SheetJS if present)
     if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
-      if (typeof XLSX === "undefined") {
-        throw new Error("SheetJS (XLSX) library is required to parse Excel files.");
-      }
       const arrayBuffer = await file.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: "array" });
-      
-      let combinedSheets = "";
-      workbook.SheetNames.forEach((sheetName) => {
-        const sheet = workbook.Sheets[sheetName];
-        // Convert each Excel sheet into clean CSV text for the AI
-        const csvData = XLSX.utils.sheet_to_csv(sheet);
-        combinedSheets += `--- Sheet: ${sheetName} ---\n${csvData}\n\n`;
-      });
-      return combinedSheets.trim();
+      if (typeof XLSX !== "undefined" && XLSX.read) {
+        const workbook = XLSX.read(arrayBuffer, { type: "array" });
+        let combinedSheets = "";
+        workbook.SheetNames.forEach((sheetName) => {
+          const sheet = workbook.Sheets[sheetName];
+          const csvData = XLSX.utils.sheet_to_csv(sheet);
+          combinedSheets += `--- Sheet: ${sheetName} ---\n${csvData}\n\n`;
+        });
+        return combinedSheets.trim();
+      }
+      if (fileName.endsWith(".xlsx")) {
+        return await extractXlsxToCsvNative(arrayBuffer);
+      }
+      throw new Error("Legacy binary .xls requires saving as .xlsx or .csv first.");
     }
 
-    // 2. Handle plain text, CSV, JSON, Markdown, XML, etc. natively
+    // 2. Handle plain text, CSV, TSV, JSON, Markdown, XML, code, receipts natively
     return await file.text();
-  }
-
-  async function sendFileToAI(fileName, content) {
-    // Trim content if your local model has a tight context window
-    const maxChars = 50000; 
-    const safeContent = content.length > maxChars 
-      ? content.slice(0, maxChars) + "\n...[TRUNCATED]" 
-      : content;
-
-    const prompt = `Analyze the following data from "${fileName}":\n\n${safeContent}`;
-    
-    console.log("Ready for AI:", prompt);
-    const bridgedOrder = await buildNanoPromptWithSharedContext(prompt);
-    const response = await aiSession.prompt(bridgedOrder);
-    console.log("🧠 AI Overmind: ", response);
-    // Sync Prime Nano turn immediately into the Shared Dual-AI Context Bus
-    pushSharedAIContext({
-      source: "nano",
-      modelLabel: "Gemini Nano Prime",
-      userText: prompt,
-      assistantText: response,
-    });
-    await appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
-    const higherArea = document.getElementById("consoleOvermindCognition");
-
-    if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
-      appendHigherMessage(higherArea, "user", prompt, { persist: true });
-    } else {
-      appendCompanionMessage(CompanionDetailsMessage, "user", prompt, { persist: true });
-    }
-    // Example: const response = await aiSession.prompt(prompt);
   }
 
   function formatBytes(bytes) {
@@ -3983,12 +4092,19 @@ function renderAIMarkdown(raw, opts = {}) {
     );
   });
 
-  // 2. fenced code blocks -> <pre> with a copy button
-  text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n?([\s\S]*?)(?:```|$)/g, (_, lang, code) =>
-    keep(`<div class="pw-code" style="margin:4px 0;border:1px solid #234;border-radius:6px;background:#050a12">` +
-      `<div style="display:flex;justify-content:space-between;padding:2px 6px;background:#0b1626;color:#7fdfff">` +
-      `<span>${escapeHTML(lang || "code")}</span><button data-pw-copy="1" style="cursor:pointer;background:none;border:0;color:#0FF;font-size:inherit">copy</button></div>` +
-      `<pre style="margin:0;padding:6px;overflow:auto;white-space:pre-wrap;word-break:break-word"><code>${escapeHTML(code.replace(/\n$/, ""))}</code></pre></div>`));
+  // 2. fenced code blocks -> <pre> with copy + 1-click CSV download button when CSV content is detected
+  text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n?([\s\S]*?)(?:```|$)/g, (_, lang, code) => {
+    const cleanCode = code.replace(/\n$/, "");
+    const lines = cleanCode.split(/\r?\n/).filter((l) => l.trim());
+    const looksCsv = /^csv$/i.test(lang || "") || (lines.length >= 2 && lines[0].includes(",") && lines[1].includes(","));
+    const csvBtn = looksCsv
+      ? `<button data-pw-download-csv="1" style="cursor:pointer;background:rgba(0,255,156,0.16);border:1px solid #00ff9c;border-radius:4px;color:#aefee8;padding:0 6px;margin-right:6px;font-size:inherit;font-weight:700;">📥 Download CSV</button>`
+      : "";
+    return keep(`<div class="pw-code" style="margin:4px 0;border:1px solid #234;border-radius:6px;background:#050a12">` +
+      `<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 6px;background:#0b1626;color:#7fdfff">` +
+      `<span>${escapeHTML(lang || (looksCsv ? "csv" : "code"))}</span><span>${csvBtn}<button data-pw-copy="1" style="cursor:pointer;background:none;border:0;color:#0FF;font-size:inherit">copy</button></span></div>` +
+      `<pre style="margin:0;padding:6px;overflow:auto;white-space:pre-wrap;word-break:break-word"><code>${escapeHTML(cleanCode)}</code></pre></div>`);
+  });
 
   // 3. inline code
   text = text.replace(/`([^`\n]+)`/g, (_, c) =>
@@ -5247,7 +5363,18 @@ function renderHigherStatusPanel(status, checkingText) {
 
       loadBtn.disabled = true;
       try {
-        if (!higherAIEnabled) {
+        // Always check live enabled status first so Load NEVER leaves a previous model (like Vision) masquerading as the new pick!
+        const liveStatus = await checkHigherAIStatus(false);
+        const isActuallyEnabled = Boolean(liveStatus?.enabled && !liveStatus?.userDisabled);
+        higherAIEnabled = isActuallyEnabled;
+        if (higherLastStatus) {
+          higherLastStatus.modelKey = chosen;
+          higherLastStatus.modelLabel = picked?.label || chosen;
+          higherLastStatus.userChosen = true;
+          higherLastStatus.ready = false;
+          higherLastStatus.loading = true;
+        }
+        if (!isActuallyEnabled) {
           await enableHigherAI(chosen, routeOpts);
         } else {
           await switchHigherModel(chosen, routeOpts);
@@ -6319,6 +6446,24 @@ document.addEventListener("click", (e) => {
   }
   if (PulseStreamingLive) StreamDragANDDrop(true);
   if (CustomizePanelsDragNDrop) DragANDDrop(true);
+  const csvDlBtn = e.target.closest && e.target.closest("[data-pw-download-csv]");
+  if (csvDlBtn) {
+    const code = csvDlBtn.closest(".pw-code")?.querySelector("pre");
+    if (code) {
+      const blob = new Blob([code.textContent || ""], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `pulseworld-inventory-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      csvDlBtn.textContent = "✅ Downloaded";
+      setTimeout(() => { csvDlBtn.textContent = "📥 Download CSV"; }, 1600);
+    }
+    return;
+  }
   const btn = e.target.closest && e.target.closest("[data-pw-copy]");
   if (!btn) return;
   const code = btn.closest(".pw-code")?.querySelector("pre");
@@ -6507,13 +6652,14 @@ if (CompanionConsoleSend) {
       /\b(what|how|why|can|does|do|is|are|where|when|should|would|could)\b/i.test(text) ||
       /\?\s*$/.test(text.trim());
     
-    // Check if an image is attached/pasted BEFORE returning on empty text!
+    // Check if an image OR text/CSV/Excel file is attached BEFORE returning on empty text!
     const hasPendingVisionImage = Boolean(
       document.getElementById("higherVisionPreviewStrip")?.style.display === "flex" ||
       document.getElementById("higherVisionImageInput")?.files?.length > 0
     );
+    const attachedFile = window.__pwPendingAttachedFile || null;
 
-    if (!text && !hasPendingVisionImage) return;
+    if (!text && !hasPendingVisionImage && !attachedFile) return;
 
     // Auto-route image attachments directly to Higher Authority (Phi-3.5 Vision)
     if (hasPendingVisionImage && !HigherAuthorityShown) {
@@ -6526,8 +6672,33 @@ if (CompanionConsoleSend) {
       }
     }
 
-    let order = text;
-    window.__pwLastUserPromptText = originalText || text;
+    // Consume attached file cleanly and bundle its contents into the prompt for BOTH Master Nano & Higher AI!
+    let effectiveOriginalText = originalText;
+    let effectiveText = text;
+    if (attachedFile && attachedFile.text) {
+      const maxChars = HigherAuthorityShown ? 18000 : 7500;
+      const safeFileBody =
+        attachedFile.text.length > maxChars
+          ? attachedFile.text.slice(0, maxChars) + "\n...[TRUNCATED]"
+          : attachedFile.text;
+      const userQuestion =
+        originalText ||
+        `Analyze "${attachedFile.name}", add up any items/totals, and provide an import-ready Inventory CSV inside a \`\`\`csv code block if applicable.`;
+      effectiveOriginalText = `${userQuestion}\n\n[ATTACHED FILE: ${attachedFile.name} (${attachedFile.lines || 0} lines)]\n${safeFileBody}`;
+      effectiveText = effectiveOriginalText;
+      if (typeof window.clearPulseAttachedFile === "function") {
+        window.clearPulseAttachedFile();
+      }
+      if (CompanionConsoleInput) {
+        CompanionConsoleInput.placeholder = HigherAuthorityShown
+          ? "Ask AI Overmind or use [PW ReVision 1.0]..."
+          : "Ask AI Overmind Prime or Do a Bunker Scan...";
+      }
+    }
+
+    let order = effectiveText;
+    const originalTextFinal = effectiveOriginalText;
+    window.__pwLastUserPromptText = originalTextFinal || effectiveText;
     const isBunkerScanIntent = /\bbunker\s*scan\b/i.test(text);
     const emailMatch = text.match(/\b(?:send(?:\s+an?)?\s+email|email)\b(?:[\s\S]*?\bto)?\s+([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
     const isInboxCheckIntent = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?|email\s+subjects?)\b/i.test(text);
@@ -6715,13 +6886,16 @@ if (CompanionConsoleSend) {
         await askLocalModelWithLiveWeb(texturl);
         return;
       } else {
-        appendCompanionMessage(CompanionDetailsMessage, "user", order);
+        const displayBubble = attachedFile
+          ? `📄 **${attachedFile.name}** — ${originalText || "Analyze file & export Inventory CSV"}`
+          : order;
+        appendCompanionMessage(CompanionDetailsMessage, "user", displayBubble);
       }
       await ensureNanoSessionHealthy();
       if (!aiSession) {
         // Seamless fallback to local Qwen/WebLLM when Chrome's experimental Gemini Nano isn't enabled
         presentFallbackPending = true;
-        presentFallbackOrderText = text;
+        presentFallbackOrderText = effectiveText;
         if (!higherAIEnabled) {
           const selectedKey = document.getElementById("higherModelSelect")?.value || null;
           const started = await enableHigherAI(selectedKey);
@@ -6739,7 +6913,7 @@ if (CompanionConsoleSend) {
           CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
         }
         showHigherThinking("🧠 AI Overmind is thinking…");
-        MyLowerIntellect = originalText;
+        MyLowerIntellect = originalTextFinal;
         loadOrders();
         return;
       }
@@ -6912,7 +7086,7 @@ if (CompanionConsoleSend) {
 
       // Direct DeepAgents Swarm shortcut: `/agent <goal>` or `/swarm <goal>`
       if (/^\/(agent|swarm)\b/i.test((originalText || "").trim())) {
-        const swarmPrompt = originalText.trim().replace(/^\/(agent|swarm)\s*/i, "").trim();
+        const swarmPrompt = originalTextFinal.trim().replace(/^\/(agent|swarm)\s*/i, "").trim();
         // If an image/receipt is attached alongside `/swarm`, run the live Phi-3.5 Vision -> Exact Math -> Analyst Nano swarm!
         const attachedSwarmImg = typeof window.getPulseVisionPayload === "function"
           ? window.getPulseVisionPayload(swarmPrompt || "Scan and total this document", { consume: false })
@@ -6969,6 +7143,7 @@ if (CompanionConsoleSend) {
 
       const userDisplayPrompt =
         (originalText && originalText.trim()) ||
+        (attachedFile ? `📄 [File Attached: ${attachedFile.name}] Analyze & export CSV` : "") ||
         (visionPayload.hasImage
           ? "👁️ [Image Attached] Analyze & build Reverse-Vision SVG avatar"
           : "");
@@ -7046,10 +7221,10 @@ if (CompanionConsoleSend) {
             : "🧠 AI Overmind is thinking…")
       );
 
-      // Pass multimodal array when an image is attached, or plain text otherwise
+      // Pass multimodal array when an image is attached, or full text (including any attached file!) otherwise
       MyLowerIntellect = visionPayload.hasImage
         ? visionPayload.content
-        : originalText;
+        : originalTextFinal;
       window.lastPulseVisionPayload = visionPayload;
 
       loadOrders();
@@ -12580,6 +12755,18 @@ async function setTheStage() {
   setInterval(pbRefreshWarmDocument, interval); 
    
   document.addEventListener("keydown", (e) => {
+    // NEVER steal keystrokes when user is typing inside Messenger, AI chat, Half-Screen panels, or any input/textarea!
+    const targetEl = e.target;
+    if (
+      targetEl &&
+      (targetEl.tagName === "INPUT" ||
+        targetEl.tagName === "TEXTAREA" ||
+        targetEl.tagName === "SELECT" ||
+        targetEl.isContentEditable ||
+        targetEl.closest?.("#messenger-panel, #pwHalfFrameOverlay, #pwEcosystemHubDock, .consoleOvermindCompanion, .consoleOvermindCognition"))
+    ) {
+      return;
+    }
     CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
     CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
     pwPngMsgInput = document.getElementById("pwPngMsgInput");

@@ -62,18 +62,40 @@ function updateHeroState(patch) {
   } catch (_) {}
 }
 
+// NOTE: Chrome MV3 Offscreen Documents ONLY have chrome.runtime (NOT chrome.storage!).
+// All persistence lives in PBCompanion.js (Service Worker), which passes operatorKey/enabled/maxMemoryBudgetMb
+// directly in messages and answers PB_HEROGPU_GET_CONFIG on offscreen boot.
+let activeConfig = {
+  enabled: false,
+  operatorKey: "",
+  maxMemoryBudgetMb: 512,
+};
+
 async function readSavedHeroConfig() {
+  if (isValidOperatorKey(activeConfig.operatorKey)) {
+    return { ...activeConfig };
+  }
   try {
-    if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      const store = await chrome.storage.local.get([STORAGE_KEY_ENABLED, STORAGE_KEY_OPKEY, STORAGE_KEY_BUDGET_MB]);
-      return {
-        enabled: store[STORAGE_KEY_ENABLED] === true,
-        operatorKey: String(store[STORAGE_KEY_OPKEY] || "").trim(),
-        maxMemoryBudgetMb: Number(store[STORAGE_KEY_BUDGET_MB]) || 512,
+    const res = await new Promise((resolve) => {
+      if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) {
+        resolve(null);
+        return;
+      }
+      chrome.runtime.sendMessage({ type: "PB_HEROGPU_GET_CONFIG" }, (r) => {
+        if (chrome.runtime.lastError) resolve(null);
+        else resolve(r || null);
+      });
+    });
+    if (res && res.ok) {
+      activeConfig = {
+        enabled: Boolean(res.enabled),
+        operatorKey: String(res.operatorKey || "").trim(),
+        maxMemoryBudgetMb: Number(res.maxMemoryBudgetMb) || 512,
       };
+      return { ...activeConfig };
     }
   } catch (_) {}
-  return { enabled: false, operatorKey: "", maxMemoryBudgetMb: 512 };
+  return { ...activeConfig };
 }
 
 async function stopHeroGpu(reason = "disabled") {
@@ -136,17 +158,22 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 512) {
     }
 
     const budgetMb = Math.min(Math.max(Number(maxMemoryBudgetMb) || 512, 256), 2048);
-    sdkController = await initFn({
+    const initResult = await initFn({
       edgeOperatorKey: operatorKey,
       enableConsoleLogs: false,
       memoryBudgetFraction: 0.25,
       maxMemoryBudgetMb: budgetMb,
       maxCachedModels: 2,
     });
+    const liveSdk = typeof sdkModule.getHeroGpuSdk === "function" ? sdkModule.getHeroGpuSdk() : null;
+    sdkController = initResult || liveSdk || { active: true };
 
     updateHeroState({
       status: "running",
       startedAt: new Date().toISOString(),
+      activeModelId: liveSdk?.activeModelId || null,
+      contributionState: liveSdk?.contributionState || "connected",
+      deviceId: liveSdk?.deviceId || null,
       lastError: null,
       lastEvent: "sdk_running_with_guardrails",
     });
@@ -172,13 +199,30 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
     (async () => {
       try {
         if (msg.op === "status") {
-          const cfg = await readSavedHeroConfig();
+          const cfg = msg.operatorKey !== undefined
+            ? {
+                enabled: Boolean(msg.enabled),
+                operatorKey: String(msg.operatorKey || "").trim(),
+                maxMemoryBudgetMb: Number(msg.maxMemoryBudgetMb) || 512,
+              }
+            : await readSavedHeroConfig();
+          activeConfig = { ...cfg };
           heroState.enabled = cfg.enabled;
           heroState.hasOperatorKey = isValidOperatorKey(cfg.operatorKey);
           heroState.keyPreview = maskKey(cfg.operatorKey);
           heroState.maxMemoryBudgetMb = cfg.maxMemoryBudgetMb;
+          try {
+            const liveSdk = typeof sdkModule?.getHeroGpuSdk === "function" ? sdkModule.getHeroGpuSdk() : null;
+            if (liveSdk) {
+              heroState.activeModelId = liveSdk.activeModelId || heroState.activeModelId || null;
+              heroState.contributionState = liveSdk.contributionState || heroState.contributionState || null;
+              heroState.deviceId = liveSdk.deviceId || heroState.deviceId || null;
+            }
+          } catch (_) {}
           if (!heroState.hasOperatorKey && heroState.status !== "running") {
             heroState.status = "standby_no_key";
+          } else if (heroState.hasOperatorKey && heroState.enabled && !sdkController && !isStarting && heroState.status !== "paused_for_ai") {
+            startHeroGpu(cfg.operatorKey, cfg.maxMemoryBudgetMb).catch(() => {});
           }
           sendResponse({ ok: true, state: { ...heroState } });
           return;
@@ -187,11 +231,7 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
           const cleanKey = String(msg.operatorKey || "").trim();
           const maxMb = Number(msg.maxMemoryBudgetMb) || heroState.maxMemoryBudgetMb || 512;
           const enableNow = msg.enable !== false && isValidOperatorKey(cleanKey);
-          await chrome.storage.local.set({
-            [STORAGE_KEY_OPKEY]: cleanKey,
-            [STORAGE_KEY_BUDGET_MB]: maxMb,
-            [STORAGE_KEY_ENABLED]: enableNow,
-          });
+          activeConfig = { enabled: enableNow, operatorKey: cleanKey, maxMemoryBudgetMb: maxMb };
           await stopHeroGpu("reconfiguring");
           if (enableNow) {
             const res = await startHeroGpu(cleanKey, maxMb);
@@ -210,9 +250,15 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
         }
         if (msg.op === "toggle") {
           const wantOn = Boolean(msg.enabled);
-          const cfg = await readSavedHeroConfig();
+          const cfg = msg.operatorKey !== undefined
+            ? {
+                enabled: wantOn,
+                operatorKey: String(msg.operatorKey || "").trim(),
+                maxMemoryBudgetMb: Number(msg.maxMemoryBudgetMb) || 512,
+              }
+            : await readSavedHeroConfig();
           const maxMb = Number(msg.maxMemoryBudgetMb) || cfg.maxMemoryBudgetMb || 512;
-          await chrome.storage.local.set({ [STORAGE_KEY_ENABLED]: wantOn, [STORAGE_KEY_BUDGET_MB]: maxMb });
+          activeConfig = { enabled: wantOn, operatorKey: cfg.operatorKey, maxMemoryBudgetMb: maxMb };
           if (wantOn) {
             const res = await startHeroGpu(cfg.operatorKey, maxMb);
             sendResponse({ ...res, state: { ...heroState } });

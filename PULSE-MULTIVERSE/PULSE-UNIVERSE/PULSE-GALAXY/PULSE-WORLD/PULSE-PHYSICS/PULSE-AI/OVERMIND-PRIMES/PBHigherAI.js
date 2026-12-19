@@ -5312,6 +5312,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
+          modelKey: hostState.modelKey || null,
           sharedContext: enrichedSharedContext,
           recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
         });

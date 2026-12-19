@@ -112,6 +112,21 @@ export async function handler(event) {
         const cleanName = stripTimestamp(u.name || "") || u.userID;
         if (meId && String(u.userID) === meId) continue;
         const attrs = u.attrs && typeof u.attrs === "object" ? u.attrs : {};
+        const rawPhoto =
+          attrs.photo ||
+          attrs.avatar ||
+          attrs.avatarUrl ||
+          attrs.profilePhoto ||
+          attrs.picture ||
+          attrs.image ||
+          attrs.PulsePhoto ||
+          "";
+        const avatarUrl =
+          typeof rawPhoto === "string" &&
+          (/^(https?:\/\/|data:image\/)/i.test(rawPhoto.trim())) &&
+          rawPhoto.length <= 65000
+            ? rawPhoto.trim()
+            : null;
         contacts.push({
           id: String(u.userID),
           userID: String(u.userID),
@@ -120,6 +135,7 @@ export async function handler(event) {
           isAI: false,
           online: Boolean(u.lastUpdated && (Date.now() - Date.parse(u.lastUpdated)) < 20 * 60 * 1000),
           avatar: "⚡",
+          avatarUrl,
           lastUpdated: u.lastUpdated,
         });
       }

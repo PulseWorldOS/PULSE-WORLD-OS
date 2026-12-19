@@ -181,7 +181,8 @@
     let statusLabel = "Standby (Add Key)";
     if (status === "running") {
       dotColor = "#00ff9c";
-      statusLabel = `Active · ${budget}MB cap`;
+      const modelBit = lastHeroState.activeModelId ? ` · ${String(lastHeroState.activeModelId).slice(0, 18)}` : "";
+      statusLabel = `Active · ${budget}MB cap${modelBit}`;
     } else if (status === "starting") {
       dotColor = "#20d9ff";
       statusLabel = "Starting SDK…";
@@ -325,12 +326,43 @@
     "consoleDiscoverHomeCompanion",
   ];
 
+  function getLocalUserAvatarUrl() {
+    try {
+      const picEl = document.getElementById("identityPicture") || document.getElementById("miniidentityPicture");
+      const src = String(picEl?.getAttribute("src") || picEl?.src || "").trim();
+      if (src && /^(https?:\/\/|data:image\/|blob:)/i.test(src)) return src;
+      const raw = globalScope.MyPulseIdentity || globalScope.PulseRealm?.PulseIdentity || {};
+      const p = String(raw.photo || raw.avatar || raw.avatarUrl || raw.PulsePhoto || raw.attrs?.photo || "").trim();
+      if (p && /^(https?:\/\/|data:image\/)/i.test(p)) return p;
+    } catch (_) {}
+    return "";
+  }
+
+  function renderAvatarHtml(contact, size = 26) {
+    const imgUrl = contact?.avatarUrl || "";
+    const fallbackGlyph = esc(contact?.avatar || (contact?.name || "P").charAt(0).toUpperCase());
+    const bg = contact?.isAI
+      ? "radial-gradient(circle,#00eaff,#09254a)"
+      : "radial-gradient(circle,#168aff,#07142a)";
+    if (imgUrl && /^(https?:\/\/|data:image\/|blob:)/i.test(imgUrl)) {
+      return `<img src="${esc(imgUrl)}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;border:1.5px solid #20d9ff;flex-shrink:0;background:#07142a;" />`;
+    }
+    return `<span style="width:${size}px;height:${size}px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:${bg};border:1px solid rgba(32,217,255,0.45);font-size:${Math.round(size * 0.5)}px;color:#fff;font-weight:800;">${fallbackGlyph}</span>`;
+  }
+
   function syncMessengerPointerEvents() {
     for (const id of MESSENGER_COMPANION_IDS) {
       const el = document.getElementById(id);
       if (!el) continue;
       const visible = el.style.opacity === "1" || parseFloat(getComputedStyle(el).opacity || "0") > 0.5;
       el.style.pointerEvents = visible ? "auto" : "none";
+      if (visible) {
+        // Rich dark glass backdrop over PNG visuals so contacts, chats, and buttons stay super readable
+        el.style.background = "linear-gradient(180deg, rgba(2, 10, 24, 0.94), rgba(1, 6, 16, 0.96))";
+        el.style.border = "1px solid rgba(0, 234, 255, 0.34)";
+        el.style.backdropFilter = "blur(10px)";
+        el.style.boxShadow = "inset 0 0 18px rgba(0, 0, 0, 0.85), 0 4px 16px rgba(0, 0, 0, 0.55)";
+      }
     }
   }
 
@@ -438,9 +470,7 @@
           isActive ? "rgba(0,255,200,0.7)" : "rgba(0,180,255,0.22)"
         };background:${isActive ? "rgba(0,180,255,0.22)" : "rgba(6,22,46,0.78)"};color:#eef8ff;font-size:11px;`;
       row.innerHTML = `
-        <span style="width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:${
-          c.isAI ? "radial-gradient(circle,#00eaff,#09254a)" : "radial-gradient(circle,#168aff,#07142a)"
-        };font-size:12px;">${esc(c.avatar || (c.name || "P").charAt(0).toUpperCase())}</span>
+        ${renderAvatarHtml(c, 26)}
         <span style="flex:1;min-width:0;overflow:hidden;">
           <span style="display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</span>
           <span style="display:block;font-size:9.5px;color:${c.isAI || c.online ? "#4dff9e" : "#8eb5d6"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">● ${esc(
@@ -462,9 +492,12 @@
     rightBox.style.gap = "6px";
     rightBox.innerHTML = `
       <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;">✨ MESSENGER AI TOOLS</div>
-      <div style="padding:7px;border-radius:8px;background:rgba(4,20,42,0.85);border:1px solid rgba(0,200,255,0.25);font-size:11px;color:#d6f3ff;">
-        <div style="font-weight:700;color:#fff;margin-bottom:2px;">${esc(peer ? peer.name : "Select a Contact")}</div>
-        <div style="font-size:10px;color:#7fdfff;word-break:break-word;">${esc(peer ? (peer.isAI ? "Live Desktop Bunker AI Session" : (peer.handle || peer.id)) : "Pick a friend on the left")}</div>
+      <div style="display:flex;align-items:center;gap:8px;padding:7px;border-radius:8px;background:rgba(4,20,42,0.92);border:1px solid rgba(0,200,255,0.28);font-size:11px;color:#d6f3ff;">
+        ${renderAvatarHtml(peer || { name: "?", avatar: "💬" }, 32)}
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;color:#fff;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(peer ? peer.name : "Select a Contact")}</div>
+          <div style="font-size:10px;color:#7fdfff;word-break:break-word;">${esc(peer ? (peer.isAI ? "Live Desktop Bunker AI Session" : (peer.handle || peer.id)) : "Pick a friend on the left")}</div>
+        </div>
       </div>
       <button type="button" id="pwPngAiDraftBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(0,255,200,0.5);background:rgba(0,255,200,0.12);color:#aefee8;font-size:11px;font-weight:700;">✨ AI Draft Reply</button>
       <button type="button" id="pwPngAiAnswerBtn" style="cursor:pointer;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid rgba(32,217,255,0.5);background:rgba(32,217,255,0.12);color:#bdf3ff;font-size:11px;font-weight:700;">🧠 Ask AI &amp; Post to Chat</button>
@@ -622,6 +655,7 @@
     resolveCurrentIdentity().then((me) => {
       const meLower = String(me.pulseId || "").toLowerCase();
       const resLower = String(pngMessengerState.resolvedUserId || "").toLowerCase();
+      const myPhoto = getLocalUserAvatarUrl();
       feedEl.innerHTML = pngMessengerState.messages.map((m) => {
         const sId = String(m.sender_id || "").toLowerCase();
         const isMe =
@@ -631,11 +665,15 @@
         const time = m.created_at
           ? new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
           : "";
+        const avatarObj = isMe
+          ? { name: me.name, avatar: "🧑", avatarUrl: myPhoto }
+          : (pngMessengerState.activePeer || { name: m.sender_name || "User", avatar: "⚡" });
         return `
-          <div style="display:flex;flex-direction:column;align-items:${isMe ? "flex-end" : "flex-start"};">
-            <div style="max-width:86%;padding:6px 9px;border-radius:10px;font-size:11.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word;background:${
-              isMe ? "linear-gradient(135deg,rgba(22,138,255,0.42),rgba(0,217,255,0.22))" : "rgba(7,25,52,0.94)"
-            };border:1px solid ${isMe ? "rgba(32,217,255,0.55)" : "rgba(0,255,156,0.34)"};color:#eef8ff;">
+          <div style="display:flex;align-items:flex-end;gap:6px;flex-direction:${isMe ? "row-reverse" : "row"};">
+            ${renderAvatarHtml(avatarObj, 22)}
+            <div style="max-width:82%;padding:6px 9px;border-radius:10px;font-size:11.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word;background:${
+              isMe ? "linear-gradient(135deg,rgba(22,138,255,0.46),rgba(0,217,255,0.24))" : "rgba(7,25,52,0.96)"
+            };border:1px solid ${isMe ? "rgba(32,217,255,0.58)" : "rgba(0,255,156,0.36)"};color:#eef8ff;">
               <div style="font-size:9.5px;color:#20d9ff;font-weight:700;margin-bottom:2px;">${esc(m.sender_name || (isMe ? me.name : pngMessengerState.activePeer?.name))} ${time ? "• " + esc(time) : ""}</div>
               ${formatMsgHtml(m.body)}
             </div>
@@ -879,9 +917,12 @@
       card.style.cssText =
         "display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(6,22,46,0.88);border:1px solid rgba(0,200,255,0.28);font-size:11px;color:#eaf6ff;";
       card.innerHTML = `
-        <div style="min-width:0;">
-          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.avatar || "⚡")} ${esc(c.name)}</div>
-          <div style="font-size:9.5px;color:#8cc8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.handle || c.id)}</div>
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+          ${renderAvatarHtml(c, 28)}
+          <div style="min-width:0;flex:1;">
+            <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</div>
+            <div style="font-size:9.5px;color:#8cc8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.handle || c.id)}</div>
+          </div>
         </div>
         <button type="button" style="cursor:pointer;flex-shrink:0;background:linear-gradient(135deg,#20d9ff,#00ff9c);border:none;color:#02101e;border-radius:7px;padding:4px 9px;font-size:10.5px;font-weight:800;">💬 Chat</button>
       `;
@@ -911,8 +952,22 @@
 
   function wireFrontPagePngMessenger() {
     if (pngMessengerState.initialized) return;
+    const messengerPanelEl = document.getElementById("messenger-panel");
     if (!document.getElementById("messenger-inner-panel")) return;
     pngMessengerState.initialized = true;
+
+    // Belt-and-suspenders guard: stop keystrokes typed inside Messenger from bubbling up
+    // to any global console hotkey or search-box capture listener!
+    if (messengerPanelEl) {
+      ["keydown", "keypress", "keyup"].forEach((evtName) => {
+        messengerPanelEl.addEventListener(evtName, (e) => {
+          const tag = e.target?.tagName;
+          if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable) {
+            e.stopPropagation();
+          }
+        });
+      });
+    }
 
     const hookClick = (id, fn) => {
       const el = document.getElementById(id);

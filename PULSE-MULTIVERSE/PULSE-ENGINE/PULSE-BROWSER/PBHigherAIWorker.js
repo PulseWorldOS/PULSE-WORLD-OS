@@ -850,7 +850,7 @@ function pwLooksDegenerateVisionCutoff(text, userPlainPrompt, finishReason = nul
   return false;
 }
 
-async function runAsk(id, promptText, sharedContext = "", recentTurns = [], isRecoveryRetry = false) {
+async function runAsk(id, promptText, sharedContext = "", recentTurns = [], isRecoveryRetry = false, explicitModelKey = null) {
   if (!enabled) {
     post({
       kind: "reply",
@@ -862,7 +862,15 @@ async function runAsk(id, promptText, sharedContext = "", recentTurns = [], isRe
     return;
   }
 
-  const chosenKey = activeModelKey || HIGHER_DEFAULT_KEY;
+  // Strictly enforce explicit requested modelKey so a previously loaded model (like Phi 3.5 Vision)
+  // can NEVER silently answer when the user selected/loaded a different model!
+  if (explicitModelKey && HIGHER_MODELS[explicitModelKey] && activeModelKey !== explicitModelKey) {
+    epoch++;
+    await unloadCurrentEngine();
+    activeModelKey = explicitModelKey;
+  }
+
+  const chosenKey = (explicitModelKey && HIGHER_MODELS[explicitModelKey]) ? explicitModelKey : (activeModelKey || HIGHER_DEFAULT_KEY);
   const entry = HIGHER_MODELS[chosenKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
 
   try {
@@ -1539,9 +1547,10 @@ self.onmessage = async (event) => {
     if (msg.op === "ask") {
       const promptId = msg.promptId;
       const promptText = msg.prompt;
+      const explicitKey = msg.modelKey && HIGHER_MODELS[msg.modelKey] ? msg.modelKey : null;
       const sharedContext = typeof msg.sharedContext === "string" ? msg.sharedContext : "";
       const recentTurns = Array.isArray(msg.recentTurns) ? msg.recentTurns : [];
-      const run = queue.then(() => runAsk(promptId, promptText, sharedContext, recentTurns));
+      const run = queue.then(() => runAsk(promptId, promptText, sharedContext, recentTurns, false, explicitKey));
       queue = run.catch(() => {});
       post({ kind: "rpc", reqId, data: { ok: true, id: promptId } });
       return;

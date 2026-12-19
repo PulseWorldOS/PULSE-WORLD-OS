@@ -3920,16 +3920,26 @@
         <button id="higherVisionClearBtn" type="button" title="Remove attached image" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:1px 6px;font-size:11px;flex-shrink:0;">✕</button>
       </div>
 
+      <!-- Attached File Preview Strip (TXT, CSV, JSON, MD, XML, XLSX for BOTH Master Nano & Higher AI) -->
+      <div id="aiAttachedFileStrip" style="display:none;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;margin-bottom:4px;background:rgba(6,24,38,0.94);border:1px solid #00ff9c;border-radius:8px;font-size:11px;color:#d6ffef;">
+        <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+          <span style="flex-shrink:0;">📄</span>
+          <span id="aiAttachedFileMeta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;">File Attached</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button id="aiAttachedCsvBtn" type="button" title="Ask AI to total items &amp; generate an import-ready Inventory CSV" style="cursor:pointer;background:rgba(0,255,156,0.16);border:1px solid #00ff9c;color:#aefee8;border-radius:5px;padding:1px 6px;font-size:10.5px;font-weight:700;">📊 Inventory CSV</button>
+          <button id="aiAttachedFileClearBtn" type="button" title="Remove attached file" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:1px 6px;font-size:11px;">✕</button>
+        </div>
+      </div>
+
       <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
         <img src="AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
         <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
         <button id="higherVisionAttachBtn" type="button" title="Attach or Paste Image for PW ReVision (Reverse-Vision Avatar / Analysis)" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📷</button>
         <!-- Custom visible button -->
-        <button id="uploadFileBtn" type="button" title="Attach or Paste File for More Detailed Analysis" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📄</button>
+        <button id="uploadFileBtn" type="button" title="Attach File (.txt, .csv, .json, .md, .xml, .xlsx) for Master Nano or Higher AI Analysis &amp; CSV Export" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📄</button>
         <!-- Hidden native file picker -->
-        <input type="file" id="aiFileInput" accept=".txt,.csv,.json,.md,.log,.xml,.xlsx,.xls" style="display: none;" />
-        <!-- Optional: SheetJS CDN if you want to read binary Excel (.xlsx/.xls) files -->
-        <script src="https://sheetjs.com"></script>
+        <input type="file" id="aiFileInput" accept=".txt,.csv,.tsv,.json,.md,.log,.xml,.html,.js,.css,.py,.sql,.xlsx,.xls,image/*" style="display: none;" />
         <input id="CompanionConsoleInput" class="CompanionConsoleInput" type="text" placeholder="Ask AI Overmind Prime or Do a Bunker Scan..." />
         <button id="consoleOvermindCompanionSend" class="consoleOvermindCompanionSend">Send</button><span class="HigherAuthority" id="HigherAuthority">🧠</span>
       </div>

@@ -4757,6 +4757,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    case "PB_HEROGPU_GET_CONFIG": {
+      (async () => {
+        try {
+          const saved = await chrome.storage.local.get(["pwHeroGpuOperatorKey", "pwHeroGpuEnabled", "pwHeroGpuMaxMemoryMb"]);
+          sendResponse({
+            ok: true,
+            operatorKey: String(saved?.pwHeroGpuOperatorKey || "").trim(),
+            enabled: saved?.pwHeroGpuEnabled === true,
+            maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || 512,
+          });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
     case "PB_HEROGPU_STATE_PUSH": {
       if (msg.state && typeof msg.state === "object") {
         lastHeroGpuState = { ...msg.state };
@@ -4771,30 +4788,123 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case "PB_HEROGPU_SET_KEY": {
       (async () => {
         try {
-          if (typeof ensureHigherOffscreenDocument === "function") {
-            await ensureHigherOffscreenDocument();
-          }
           const op = msg.type === "PB_HEROGPU_STATUS"
             ? "status"
             : (msg.type === "PB_HEROGPU_TOGGLE" ? "toggle" : "set_key");
-          chrome.runtime.sendMessage(
-            {
-              target: "pb-offscreen-herogpu",
-              op,
-              enabled: msg.enabled,
-              operatorKey: msg.operatorKey,
-              maxMemoryBudgetMb: msg.maxMemoryBudgetMb,
-              enable: msg.enable,
-            },
-            (res) => {
-              if (chrome.runtime.lastError || !res) {
-                sendResponse({ ok: false, state: lastHeroGpuState, error: chrome.runtime.lastError?.message || "Offscreen HeroGPU host unavailable" });
-                return;
-              }
-              if (res.state) lastHeroGpuState = res.state;
-              sendResponse(res);
+
+          const maskHeroKey = (k) => {
+            const s = String(k || "").trim();
+            if (!s || /REPLACE_WITH|YOUR_OPERATOR_KEY/i.test(s)) return "";
+            return s.length <= 8 ? "****" : `${s.slice(0, 4)}...${s.slice(-4)}`;
+          };
+          const isValidHeroKey = (k) => {
+            const s = String(k || "").trim();
+            return Boolean(s && s.length >= 8 && !/REPLACE_WITH|YOUR_OPERATOR_KEY/i.test(s));
+          };
+
+          // Persist key / toggle state immediately in chrome.storage.local BEFORE messaging offscreen
+          // so the key is NEVER lost even if the offscreen document is still waking up!
+          if (op === "set_key") {
+            const cleanKey = String(msg.operatorKey || "").trim();
+            const maxMb = Number(msg.maxMemoryBudgetMb) || 512;
+            const enableNow = msg.enable !== false && isValidHeroKey(cleanKey);
+            await chrome.storage.local.set({
+              pwHeroGpuOperatorKey: cleanKey,
+              pwHeroGpuMaxMemoryMb: maxMb,
+              pwHeroGpuEnabled: enableNow,
+            });
+            lastHeroGpuState = {
+              ...lastHeroGpuState,
+              enabled: enableNow,
+              hasOperatorKey: isValidHeroKey(cleanKey),
+              keyPreview: maskHeroKey(cleanKey),
+              maxMemoryBudgetMb: maxMb,
+              status: enableNow ? "starting" : (isValidHeroKey(cleanKey) ? "disabled" : "standby_no_key"),
+              updatedAt: new Date().toISOString(),
+            };
+          } else if (op === "toggle") {
+            const wantOn = Boolean(msg.enabled);
+            await chrome.storage.local.set({ pwHeroGpuEnabled: wantOn });
+            lastHeroGpuState = {
+              ...lastHeroGpuState,
+              enabled: wantOn,
+              status: wantOn ? "starting" : (lastHeroGpuState.hasOperatorKey ? "disabled" : "standby_no_key"),
+              updatedAt: new Date().toISOString(),
+            };
+          } else {
+            // Sync accurate status from chrome.storage.local even before offscreen replies
+            const saved = await chrome.storage.local.get(["pwHeroGpuOperatorKey", "pwHeroGpuEnabled", "pwHeroGpuMaxMemoryMb"]);
+            const savedKey = String(saved?.pwHeroGpuOperatorKey || "").trim();
+            const hasKey = isValidHeroKey(savedKey);
+            const isEnabled = saved?.pwHeroGpuEnabled === true;
+            lastHeroGpuState = {
+              ...lastHeroGpuState,
+              enabled: isEnabled,
+              hasOperatorKey: hasKey,
+              keyPreview: maskHeroKey(savedKey),
+              maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || lastHeroGpuState.maxMemoryBudgetMb || 512,
+              status: hasKey
+                ? (lastHeroGpuState.status === "running" ? "running" : (isEnabled ? "starting" : "disabled"))
+                : "standby_no_key",
+            };
+          }
+
+          // Wake the single MV3 Offscreen Document (real function name: ensureHigherOffscreen!)
+          if (typeof ensureHigherOffscreen === "function") {
+            const hadDoc = typeof hasLiveHigherOffscreen === "function" ? await hasLiveHigherOffscreen() : false;
+            await ensureHigherOffscreen();
+            if (!hadDoc) {
+              await new Promise((r) => setTimeout(r, 350));
             }
-          );
+          }
+
+          const savedNow = await chrome.storage.local.get(["pwHeroGpuOperatorKey", "pwHeroGpuEnabled", "pwHeroGpuMaxMemoryMb"]);
+          const resolvedOpKey =
+            op === "set_key"
+              ? String(msg.operatorKey || "").trim()
+              : String(savedNow?.pwHeroGpuOperatorKey || "").trim();
+          const resolvedEnabled =
+            op === "toggle"
+              ? Boolean(msg.enabled)
+              : (op === "set_key" ? (msg.enable !== false && isValidHeroKey(resolvedOpKey)) : savedNow?.pwHeroGpuEnabled === true);
+          const resolvedMaxMb = Number(msg.maxMemoryBudgetMb || savedNow?.pwHeroGpuMaxMemoryMb) || 512;
+
+          const sendToHeroOffscreen = () =>
+            new Promise((resolve) => {
+              chrome.runtime.sendMessage(
+                {
+                  target: "pb-offscreen-herogpu",
+                  op,
+                  enabled: resolvedEnabled,
+                  operatorKey: resolvedOpKey,
+                  maxMemoryBudgetMb: resolvedMaxMb,
+                  enable: msg.enable,
+                },
+                (res) => {
+                  if (chrome.runtime.lastError || !res) {
+                    resolve(null);
+                    return;
+                  }
+                  resolve(res);
+                }
+              );
+            });
+
+          let offRes = await sendToHeroOffscreen();
+          if (!offRes) {
+            await new Promise((r) => setTimeout(r, 450));
+            offRes = await sendToHeroOffscreen();
+          }
+          if (offRes) {
+            if (offRes.state) lastHeroGpuState = { ...lastHeroGpuState, ...offRes.state };
+            sendResponse(offRes);
+            return;
+          }
+          sendResponse({
+            ok: op === "set_key" || op === "status",
+            state: lastHeroGpuState,
+            note: "Key saved to extension storage; HeroGPU offscreen initializing.",
+          });
         } catch (err) {
           sendResponse({ ok: false, state: lastHeroGpuState, error: err?.message || String(err) });
         }
