@@ -748,7 +748,7 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 //   }
 // })();
 
-// if (isInIframe()) {
+if (isInIframe()) {
 //   console.log("Running inside an iframe");
   
 //   const pwTopBand = document.getElementById("pwTopBand");
@@ -765,6 +765,9 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 //   const topBar = document.getElementById("topBar");
 //   if (topBar) topBar.style.display = "none";
 
+     const hidePulsepal = document.getElementById("pulseband-overlay");
+     if (hidePulsepal) hidePulsepal.style.display = "none";
+
 //   const evotogglebtn = document.getElementById("evotogglebtn");
 //   if (evotogglebtn) evotogglebtn.style.display = "none";
 
@@ -778,7 +781,7 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 //   document.querySelectorAll('button, input[type="button"], input[type="submit"]').forEach(btn => {
 //     btn.style.display = "none";
 //   });
-// }
+}
 
 
 function getReadableName(url) {
