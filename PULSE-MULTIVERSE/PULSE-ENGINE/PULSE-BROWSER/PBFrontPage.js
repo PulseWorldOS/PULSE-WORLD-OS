@@ -904,8 +904,80 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   const clearBtn = document.getElementById("higherVisionClearBtn");
   const textInput = document.getElementById("CompanionConsoleInput");
   const inputRow = document.getElementById("CompanionConsoleInputRow");
+  const uploadBtn = document.getElementById("uploadFileBtn");
+  const aiFileInput = document.getElementById("aiFileInput");
 
-  if (!fileInput || !attachBtn || !textInput) return;
+  
+  if (!aiFileInput || !fileInput || !attachBtn || !textInput) return;
+
+
+  // Trigger the hidden file input when the custom button is clicked
+  uploadBtn.addEventListener("click", () => {
+    aiFileInput.click();
+  });
+
+  // Handle the selected file
+  aiFileInput.addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const extractedText = await extractTextFromFile(file);
+      
+      // Pass the formatted file content to your AI session
+      await sendFileToAI(file.name, extractedText);
+    } catch (err) {
+      console.error("Failed to read file:", err);
+    } finally {
+      // Reset input so the same file can be selected again if needed
+      aiFileInput.value = "";
+    }
+  });
+
+  async function extractTextFromFile(file) {
+    const fileName = file.name.toLowerCase();
+
+    // 1. Handle Excel files (.xlsx, .xls) using SheetJS
+    if (fileName.endsWith(".xlsx") || fileName.endsWith(".xls")) {
+      if (typeof XLSX === "undefined") {
+        throw new Error("SheetJS (XLSX) library is required to parse Excel files.");
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: "array" });
+      
+      let combinedSheets = "";
+      workbook.SheetNames.forEach((sheetName) => {
+        const sheet = workbook.Sheets[sheetName];
+        // Convert each Excel sheet into clean CSV text for the AI
+        const csvData = XLSX.utils.sheet_to_csv(sheet);
+        combinedSheets += `--- Sheet: ${sheetName} ---\n${csvData}\n\n`;
+      });
+      return combinedSheets.trim();
+    }
+
+    // 2. Handle plain text, CSV, JSON, Markdown, XML, etc. natively
+    return await file.text();
+  }
+
+  async function sendFileToAI(fileName, content) {
+    // Trim content if your local model has a tight context window
+    const maxChars = 12000; 
+    const safeContent = content.length > maxChars 
+      ? content.slice(0, maxChars) + "\n...[TRUNCATED]" 
+      : content;
+
+    const prompt = `Analyze the following data from "${fileName}":\n\n${safeContent}`;
+    
+    console.log("Ready for AI:", prompt);
+    const higherArea = document.getElementById("consoleOvermindCognition");
+
+    if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+      appendHigherMessage(higherArea, "user", prompt, { persist: true });
+    } else {
+      appendCompanionMessage(CompanionDetailsMessage, "user", prompt, { persist: true });
+    }
+    // Example: const response = await aiSession.prompt(prompt);
+  }
 
   function formatBytes(bytes) {
     if (!bytes || bytes < 1024) return `${bytes || 0} B`;
