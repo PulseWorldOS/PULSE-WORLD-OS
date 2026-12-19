@@ -2814,6 +2814,51 @@ function pbRealmWarm(origin) {
   console.log("%c[PBAccelerator] Realm Warm:", "color:#00C8FF;", origin);
 }
 
+/**
+ * Deletes ALL cookies in the browser EXCEPT those belonging to `mySiteDomain`.
+ * @param {string} mySiteDomain - Your root domain (e.g., "yoursite.com")
+ */
+async function clearAllCookiesExceptMySite(mySiteDomain) {
+  // Normalize your domain (strip protocol, paths, or leading dots)
+  const cleanMyDomain = mySiteDomain
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    .replace(/^\./, "")
+    .toLowerCase();
+
+  // Fetch all cookies across all stores and partitions
+  const allCookies = await chrome.cookies.getAll({});
+  let deletedCount = 0;
+
+  for (const cookie of allCookies) {
+    const cookieDomain = cookie.domain.replace(/^\./, "").toLowerCase();
+
+    // Check if the cookie belongs to your site or a subdomain of your site
+    const isMySite =
+      cookieDomain === cleanMyDomain ||
+      cookieDomain.endsWith(`.${cleanMyDomain}`);
+
+    // Keep your site's cookies; delete everything else
+    if (!isMySite) {
+      const protocol = cookie.secure ? "https:" : "http:";
+      const removalUrl = `${protocol}//${cookieDomain}${cookie.path}`;
+
+      try {
+        await chrome.cookies.remove({
+          url: removalUrl,
+          name: cookie.name,
+          storeId: cookie.storeId,
+          ...(cookie.partitionKey ? { partitionKey: cookie.partitionKey } : {})
+        });
+        deletedCount++;
+      } catch (err) {
+        console.warn(`Failed to remove cookie ${cookie.name} (${cookieDomain}):`, err);
+      }
+    }
+  }
+
+  return deletedCount;
+}
 
 
 async function pbWarmPaths(origins) {
@@ -3006,6 +3051,11 @@ chrome.runtime.onInstalled.addListener(async () => {
     contexts: ['all']
   });
   chrome.contextMenus.create({
+    id: 'ClearCookies',
+    title: '🖼️ PulseBrowser OS - Wipe Cookies Clean',
+    contexts: ['all']
+  });
+  chrome.contextMenus.create({
     id: 'openSidePanel',
     title: '🧠 PulseBrowser OS - Panel',
     contexts: ['all']
@@ -3103,6 +3153,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     } else {
       CustomizePanelsDragNDrop = true;
     }
+  } else if (info.menuItemId === 'ClearCookies') {
+    clearAllCookiesExceptMySite();
   } else if (info.menuItemId === 'openSettings') {
     // This will open the panel in all the pages on the current window.
     chrome.sidePanel.setOptions({
