@@ -244,7 +244,7 @@
     const bar = document.createElement("div");
     bar.id = "pwHeroGpuEarnerBar";
     bar.style.cssText =
-      "position:absolute;left:12px;right:12px;bottom:8px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:6px;" +
+      "position:absolute;left:12px;right:12px; bottom:-28px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:6px;" +
       "padding:4px 9px;border-radius:14px;background:rgba(3,16,36,0.88);border:1px solid rgba(0,255,156,0.42);" +
       "box-shadow:0 4px 14px rgba(0,0,0,0.65);backdrop-filter:blur(8px);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;font-size:10.5px;color:#dffaff;";
     bar.innerHTML = `
