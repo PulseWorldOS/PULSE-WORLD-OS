@@ -728,7 +728,7 @@ async function handlePulseRequest(req) {
 
     if (req.url.startsWith('chrome-extension://')) {
       let originalUrl = req.url
-      const pulseworldURL = originalUrl.replace(location.origin, "https://pulseworld.net/pulse-engine/pulse-browser");
+      const pulseworldURL = originalUrl.replace(location.origin, "https://pulseworld.net/pulse-engine/pulse-browser/");
       const pulseworldFallback = await cache.match(pulseworldURL);
       if (pulseworldFallback) return pulseworldFallback;
     }
@@ -3154,7 +3154,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       CustomizePanelsDragNDrop = true;
     }
   } else if (info.menuItemId === 'ClearCookies') {
-    clearAllCookiesExceptMySite();
+    clearAllCookiesExceptMySite(location.origin);
   } else if (info.menuItemId === 'openSettings') {
     // This will open the panel in all the pages on the current window.
     chrome.sidePanel.setOptions({
