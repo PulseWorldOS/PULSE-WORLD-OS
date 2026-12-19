@@ -1856,10 +1856,6 @@ async function injectHUD() {
     }
   }
   
-  const vid = document.getElementById("video");
-  setTimeout(() => {
-    fadeHUD(vid);
-  }, 4000);
   // If tab opened in background / before layout, wait for visibility or resize instead of giving up permanently
   if (window.innerHeight < 200 || window.innerWidth < 200) {
     if (!_pbHudRetryArmed) {
@@ -1878,6 +1874,11 @@ async function injectHUD() {
     }
     return;
   }
+  
+  const vid = document.getElementById("video");
+  setTimeout(() => {
+    fadeHUD(vid);
+  }, 4000);
 
   const wrap = document.createElement("div");
   wrap.id = "pulsebrowser-dev-overlay";
@@ -2800,12 +2801,12 @@ document.addEventListener("click", e => {
 
 function injectPulseFlag() {
   if (document.getElementById("pulseworld-flag")) return;
+  if (window.innerHeight < 200 || window.innerWidth < 200) return;
   if (!document.body) {
     setTimeout(injectPulseFlag, 50);
     return;
   }
   const vid = document.getElementById("video");
-  if (window.innerHeight < 200 || window.innerWidth < 200) return;
 
   const flag = document.createElement("div");
   flag.id = "pulseworld-flag";
