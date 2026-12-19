@@ -4765,7 +4765,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             ok: true,
             operatorKey: String(saved?.pwHeroGpuOperatorKey || "").trim(),
             enabled: saved?.pwHeroGpuEnabled === true,
-            maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || 512,
+            maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || 2512,
           });
         } catch (err) {
           sendResponse({ ok: false, error: err?.message || String(err) });
@@ -4806,7 +4806,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           // so the key is NEVER lost even if the offscreen document is still waking up!
           if (op === "set_key") {
             const cleanKey = String(msg.operatorKey || "").trim();
-            const maxMb = Number(msg.maxMemoryBudgetMb) || 512;
+            const maxMb = Number(msg.maxMemoryBudgetMb) || 2512;
             const enableNow = msg.enable !== false && isValidHeroKey(cleanKey);
             await chrome.storage.local.set({
               pwHeroGpuOperatorKey: cleanKey,
@@ -4842,7 +4842,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               enabled: isEnabled,
               hasOperatorKey: hasKey,
               keyPreview: maskHeroKey(savedKey),
-              maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || lastHeroGpuState.maxMemoryBudgetMb || 512,
+              maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || lastHeroGpuState.maxMemoryBudgetMb || 2512,
               status: hasKey
                 ? (lastHeroGpuState.status === "running" ? "running" : (isEnabled ? "starting" : "disabled"))
                 : "standby_no_key",
@@ -4867,7 +4867,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             op === "toggle"
               ? Boolean(msg.enabled)
               : (op === "set_key" ? (msg.enable !== false && isValidHeroKey(resolvedOpKey)) : savedNow?.pwHeroGpuEnabled === true);
-          const resolvedMaxMb = Number(msg.maxMemoryBudgetMb || savedNow?.pwHeroGpuMaxMemoryMb) || 512;
+          const resolvedMaxMb = Number(msg.maxMemoryBudgetMb || savedNow?.pwHeroGpuMaxMemoryMb) || 2512;
 
           const sendToHeroOffscreen = () =>
             new Promise((resolve) => {
@@ -6532,7 +6532,7 @@ let lastHeroGpuState = {
   enabled: false,
   hasOperatorKey: false,
   status: "standby_no_key",
-  maxMemoryBudgetMb: 512,
+  maxMemoryBudgetMb: 2512,
 };
 
 const EMAIL_MONITOR_ALARM = "pw_email_subject_monitor";

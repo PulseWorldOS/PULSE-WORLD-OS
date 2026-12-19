@@ -68,7 +68,7 @@ function updateHeroState(patch) {
 let activeConfig = {
   enabled: false,
   operatorKey: "",
-  maxMemoryBudgetMb: 512,
+  maxMemoryBudgetMb: 2512,
 };
 
 async function readSavedHeroConfig() {
@@ -90,7 +90,7 @@ async function readSavedHeroConfig() {
       activeConfig = {
         enabled: Boolean(res.enabled),
         operatorKey: String(res.operatorKey || "").trim(),
-        maxMemoryBudgetMb: Number(res.maxMemoryBudgetMb) || 512,
+        maxMemoryBudgetMb: Number(res.maxMemoryBudgetMb) || 2512,
       };
       return { ...activeConfig };
     }
@@ -119,7 +119,7 @@ async function stopHeroGpu(reason = "disabled") {
   });
 }
 
-async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 512) {
+async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 2512) {
   if (!isOffscreenContext()) {
     return { ok: false, error: "HeroGPU runs strictly inside the hidden MV3 Offscreen Document (PBHigherAI.html)." };
   }
@@ -157,7 +157,7 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 512) {
       throw new Error("HeroGPU SDK initZeroGpuOffscreen export not found.");
     }
 
-    const budgetMb = Math.min(Math.max(Number(maxMemoryBudgetMb) || 512, 256), 2048);
+    const budgetMb = Math.min(Math.max(Number(maxMemoryBudgetMb) || 2512, 256), 4096);
     const initResult = await initFn({
       edgeOperatorKey: operatorKey,
       enableConsoleLogs: false,
@@ -203,7 +203,7 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
             ? {
                 enabled: Boolean(msg.enabled),
                 operatorKey: String(msg.operatorKey || "").trim(),
-                maxMemoryBudgetMb: Number(msg.maxMemoryBudgetMb) || 512,
+                maxMemoryBudgetMb: Number(msg.maxMemoryBudgetMb) || 2512,
               }
             : await readSavedHeroConfig();
           activeConfig = { ...cfg };
@@ -229,7 +229,7 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
         }
         if (msg.op === "set_key") {
           const cleanKey = String(msg.operatorKey || "").trim();
-          const maxMb = Number(msg.maxMemoryBudgetMb) || heroState.maxMemoryBudgetMb || 512;
+          const maxMb = Number(msg.maxMemoryBudgetMb) || heroState.maxMemoryBudgetMb || 2512;
           const enableNow = msg.enable !== false && isValidOperatorKey(cleanKey);
           activeConfig = { enabled: enableNow, operatorKey: cleanKey, maxMemoryBudgetMb: maxMb };
           await stopHeroGpu("reconfiguring");
@@ -254,10 +254,10 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
             ? {
                 enabled: wantOn,
                 operatorKey: String(msg.operatorKey || "").trim(),
-                maxMemoryBudgetMb: Number(msg.maxMemoryBudgetMb) || 512,
+                maxMemoryBudgetMb: Number(msg.maxMemoryBudgetMb) || 2512,
               }
             : await readSavedHeroConfig();
-          const maxMb = Number(msg.maxMemoryBudgetMb) || cfg.maxMemoryBudgetMb || 512;
+          const maxMb = Number(msg.maxMemoryBudgetMb) || cfg.maxMemoryBudgetMb || 2512;
           activeConfig = { enabled: wantOn, operatorKey: cfg.operatorKey, maxMemoryBudgetMb: maxMb };
           if (wantOn) {
             const res = await startHeroGpu(cfg.operatorKey, maxMb);

@@ -112,6 +112,10 @@
   }
 
   async function loadDirectory() {
+    // Immediately replace static placeholder items with live Desktop Bunker AI so users never click stale demo rows
+    renderContactList([
+      { id: "ai-bunker", userID: "ai-bunker", name: "My Desktop Bunker AI", handle: "AI Overmind Prime", isAI: true, online: true, avatar: "🧠" },
+    ]);
     try {
       const res = await fetch(`${MSG_API}?action=directory&userID=${encodeURIComponent(currentUserId)}`).then((r) => r.json());
       if (res?.ok && Array.isArray(res.contacts) && res.contacts.length > 0) {

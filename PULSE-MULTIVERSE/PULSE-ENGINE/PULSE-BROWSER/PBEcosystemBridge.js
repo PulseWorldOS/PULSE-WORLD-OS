@@ -45,14 +45,16 @@
   // --------------------------------------------------------------------------
   // 1. Public HeroGPU / ZeroGPU control API
   // --------------------------------------------------------------------------
+  const DEFAULT_HEROGPU_BUDGET_MB = 2512;
+
   const PulseHeroGPU = {
     async getStatus() {
       return await sendRuntimeMsg({ type: "PB_HEROGPU_STATUS" });
     },
-    async setKey(operatorKey, { enable = true, maxMemoryBudgetMb = 512 } = {}) {
+    async setKey(operatorKey, { enable = true, maxMemoryBudgetMb = DEFAULT_HEROGPU_BUDGET_MB } = {}) {
       return await sendRuntimeMsg({ type: "PB_HEROGPU_SET_KEY", operatorKey, enable, maxMemoryBudgetMb });
     },
-    async toggle(enabled, { maxMemoryBudgetMb = 512 } = {}) {
+    async toggle(enabled, { maxMemoryBudgetMb = DEFAULT_HEROGPU_BUDGET_MB } = {}) {
       return await sendRuntimeMsg({ type: "PB_HEROGPU_TOGGLE", enabled: Boolean(enabled), maxMemoryBudgetMb });
     },
     async checkEmailsNow() {
@@ -167,7 +169,7 @@
   // --------------------------------------------------------------------------
   // 3. HeroGPU / ZeroGPU Live Strip Integrated Inside #earner-inner-panel
   // --------------------------------------------------------------------------
-  let lastHeroState = { status: "standby_no_key", maxMemoryBudgetMb: 512, enabled: false, hasOperatorKey: false };
+  let lastHeroState = { status: "standby_no_key", maxMemoryBudgetMb: DEFAULT_HEROGPU_BUDGET_MB, enabled: false, hasOperatorKey: false };
   let lastHeroLoggedStatus = "";
 
   function renderHeroGpuEarnerBar(state) {
@@ -176,7 +178,7 @@
     if (!bar) return;
 
     const status = String(lastHeroState.status || "standby_no_key");
-    const budget = lastHeroState.maxMemoryBudgetMb || 512;
+    const budget = lastHeroState.maxMemoryBudgetMb || DEFAULT_HEROGPU_BUDGET_MB;
     let dotColor = "#ffbe76";
     let statusLabel = "Standby (Add Key)";
     if (status === "running") {
@@ -264,11 +266,11 @@
       const st = await PulseHeroGPU.getStatus();
       const cur = st?.state || lastHeroState;
       const entered = window.prompt(
-        `HeroGPU / ZeroGPU Offscreen Earner\nCurrent status: ${cur.status || "standby_no_key"} (RAM cap: ${cur.maxMemoryBudgetMb || 512} MB)\n\nPaste your HeroGPU edgeOperatorKey to activate:`,
+        `HeroGPU / ZeroGPU Offscreen Earner\nCurrent status: ${cur.status || "standby_no_key"} (RAM cap: ${cur.maxMemoryBudgetMb || DEFAULT_HEROGPU_BUDGET_MB} MB)\n\nPaste your HeroGPU edgeOperatorKey to activate:`,
         ""
       );
       if (entered && entered.trim()) {
-        const res = await PulseHeroGPU.setKey(entered.trim(), { enable: true, maxMemoryBudgetMb: 512 });
+        const res = await PulseHeroGPU.setKey(entered.trim(), { enable: true, maxMemoryBudgetMb: cur.maxMemoryBudgetMb || DEFAULT_HEROGPU_BUDGET_MB });
         if (res?.state) renderHeroGpuEarnerBar(res.state);
       }
     };
@@ -284,7 +286,7 @@
         await promptHeroKey();
         return;
       }
-      const res = await PulseHeroGPU.toggle(!isOn, { maxMemoryBudgetMb: lastHeroState.maxMemoryBudgetMb || 512 });
+      const res = await PulseHeroGPU.toggle(!isOn, { maxMemoryBudgetMb: lastHeroState.maxMemoryBudgetMb || DEFAULT_HEROGPU_BUDGET_MB });
       if (res?.state) renderHeroGpuEarnerBar(res.state);
     };
 
@@ -1005,14 +1007,25 @@
   function openFrontPagePngMessenger(jumpToTalk = true) {
     const inner = document.getElementById("messenger-inner-panel");
     const bubble = document.getElementById("pbPulseMessenger");
-    if (inner && (inner.style.display === "none" || getComputedStyle(inner).display === "none") && bubble) {
-      bubble.click();
+    if (inner && (inner.style.display === "none" || getComputedStyle(inner).display === "none")) {
+      if (bubble) bubble.click();
+      if (inner.style.display === "none" || getComputedStyle(inner).display === "none") {
+        inner.style.display = "flex";
+      }
     }
     setTimeout(() => {
       if (jumpToTalk) {
         document.getElementById("PulseMessengerMessages")?.click();
+        ["consoleMessagesCompanion", "consoleMessages2Companion", "consoleMessengerCompanion"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.style.opacity = "1";
+            el.style.pointerEvents = "auto";
+          }
+        });
       }
       syncMessengerPointerEvents();
+      setTimeout(syncMessengerPointerEvents, 140);
       syncOwnAvatarThumbOnce();
       loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
     }, 80);
@@ -1180,11 +1193,11 @@
           const st = await PulseHeroGPU.getStatus();
           const cur = st?.state || {};
           const entered = window.prompt(
-            `HeroGPU / ZeroGPU Offscreen Earner\nCurrent status: ${cur.status || "standby_no_key"} (RAM cap: ${cur.maxMemoryBudgetMb || 512} MB)\n\nPaste your HeroGPU edgeOperatorKey to activate (or leave blank to keep current):`,
+            `HeroGPU / ZeroGPU Offscreen Earner\nCurrent status: ${cur.status || "standby_no_key"} (RAM cap: ${cur.maxMemoryBudgetMb || DEFAULT_HEROGPU_BUDGET_MB} MB)\n\nPaste your HeroGPU edgeOperatorKey to activate (or leave blank to keep current):`,
             ""
           );
           if (entered && entered.trim()) {
-            const setRes = await PulseHeroGPU.setKey(entered.trim(), { enable: true, maxMemoryBudgetMb: 512 });
+            const setRes = await PulseHeroGPU.setKey(entered.trim(), { enable: true, maxMemoryBudgetMb: cur.maxMemoryBudgetMb || DEFAULT_HEROGPU_BUDGET_MB });
             if (setRes?.state) renderHeroGpuEarnerBar(setRes.state);
             window.alert(`HeroGPU updated -> status: ${setRes?.state?.status || (setRes?.ok ? "running" : setRes?.error)}`);
           }
