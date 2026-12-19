@@ -756,6 +756,7 @@ if (isInIframe()) {
     if (PulseRealm.CurrentHost.includes("pulseworld.biz") || PulseRealm.CurrentHost.includes("pulseworld.me")) {
       const pulseStatus = document.getElementById("pulseStatus");
       if (pulseStatus) {
+        pulseStatus.style.zIndex = "9999999999";
         pulseStatus.style.width = "100%";
         pulseStatus.style.height = "100%";
         pulseStatus.style.top = "1dvh";
