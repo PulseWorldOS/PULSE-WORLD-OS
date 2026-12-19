@@ -974,6 +974,17 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     const prompt = `Analyze the following data from "${fileName}":\n\n${safeContent}`;
     
     console.log("Ready for AI:", prompt);
+    const bridgedOrder = await buildNanoPromptWithSharedContext(prompt);
+    const response = await aiSession.prompt(bridgedOrder);
+    console.log("🧠 AI Overmind: ", response);
+    // Sync Prime Nano turn immediately into the Shared Dual-AI Context Bus
+    pushSharedAIContext({
+      source: "nano",
+      modelLabel: "Gemini Nano Prime",
+      userText: prompt,
+      assistantText: response,
+    });
+    await appendCompanionMessage(CompanionDetailsMessage, "🧠 AI Overmind", response);
     const higherArea = document.getElementById("consoleOvermindCognition");
 
     if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
