@@ -138,22 +138,31 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 2512) {
   }
 
   isStarting = true;
+  const startingSince = new Date().toISOString();
   updateHeroState({
     enabled: true,
     hasOperatorKey: true,
     keyPreview: maskKey(operatorKey),
     maxMemoryBudgetMb,
     status: "starting",
+    startingSince,
     lastError: null,
     lastEvent: "sdk_init_starting",
   });
 
-  // const params = new URLSearchParams({ appId: operatorKey, range: "30d" });
-  // const res = await fetch(`https://api-analytics.herogpu.com/app/edge-operator?${params}`, {
-  //   headers: { Authorization: "Bearer zgsk_R1fBZEtg_fbw7myVmHcApU1FYI-jQm55D3Q-799Qf3Q" },
-  // });
-  // if (!res.ok) throw new Error(`Reporting API ${res.status}`);
-  // console.log(`Reporting API: ` + await res.json());
+  // Watchdog: first start can download a model (several minutes). Keep the UI honest and never hang forever.
+  const START_TIMEOUT_MS = 8 * 60 * 1000;
+  let progressTimer = null;
+  let timeoutId = null;
+  const timeoutPromise = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error("HeroGPU SDK start timed out after 8 minutes (model download or network blocked). Press Start to retry.")), START_TIMEOUT_MS);
+  });
+  progressTimer = setInterval(() => {
+    if (heroState.status === "starting") {
+      const mins = Math.max(1, Math.round((Date.now() - Date.parse(startingSince)) / 60000));
+      updateHeroState({ lastEvent: `sdk_init_waiting_${mins}m` });
+    }
+  }, 30000);
 
   try {
     if (!sdkModule) {
@@ -165,13 +174,16 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 2512) {
     }
 
     const budgetMb = Math.min(Math.max(Number(maxMemoryBudgetMb) || 2512, 256), 4096);
-    const initResult = await initFn({
-      edgeOperatorKey: operatorKey,
-      enableConsoleLogs: false,
-      memoryBudgetFraction: 0.25,
-      maxMemoryBudgetMb: budgetMb,
-      maxCachedModels: 2,
-    });
+    const initResult = await Promise.race([
+      initFn({
+        edgeOperatorKey: operatorKey,
+        enableConsoleLogs: false,
+        memoryBudgetFraction: 0.25,
+        maxMemoryBudgetMb: budgetMb,
+        maxCachedModels: 2,
+      }),
+      timeoutPromise,
+    ]);
     const liveSdk = typeof sdkModule.getHeroGpuSdk === "function" ? sdkModule.getHeroGpuSdk() : null;
     sdkController = initResult || liveSdk || { active: true };
 
@@ -195,6 +207,8 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 2512) {
     });
     return { ok: false, error: msg };
   } finally {
+    if (progressTimer) clearInterval(progressTimer);
+    if (timeoutId) clearTimeout(timeoutId);
     isStarting = false;
   }
 }

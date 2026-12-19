@@ -187,7 +187,10 @@
       statusLabel = `Active · ${budget}MB cap${modelBit}`;
     } else if (status === "starting") {
       dotColor = "#20d9ff";
-      statusLabel = "Starting SDK…";
+      const sMins = lastHeroState.startingSince ? Math.max(1, Math.round((Date.now() - Date.parse(lastHeroState.startingSince)) / 60000)) : 0;
+      statusLabel = sMins >= 2
+        ? `Starting SDK… ${sMins}m (first start downloads a model)`
+        : "Starting SDK…";
     } else if (status === "paused_for_ai") {
       dotColor = "#ffd166";
       statusLabel = "Paused (AI Active)";
@@ -196,7 +199,7 @@
       statusLabel = lastHeroState.hasOperatorKey ? `Off (${lastHeroState.keyPreview || "Key Saved"})` : "Off";
     } else if (status === "error") {
       dotColor = "#ff6b81";
-      statusLabel = `Error`;
+      statusLabel = lastHeroState.lastError ? `Error: ${String(lastHeroState.lastError).slice(0, 70)}` : `Error`;
     }
 
     let uptimeStr = "";
