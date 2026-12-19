@@ -753,14 +753,15 @@ if (isInIframe()) {
   
 //   const pwTopBand = document.getElementById("pwTopBand");
 //   if (pwTopBand) pwTopBand.style.display = "none";
-  
-//   const pulseStatus = document.getElementById("pulseStatus");
-//   if (pulseStatus) {
-//     pulseStatus.style.zIndex = "100%";
-//     pulseStatus.style.height = "100%";
-//     pulseStatus.style.top = "1dvh";
-//     pulseStatus.style.right = "0";
-//   }
+    if (PulseRealm.CurrentHost.includes("pulseworld.biz") || PulseRealm.CurrentHost.includes("pulseworld.me")) {
+      const pulseStatus = document.getElementById("pulseStatus");
+      if (pulseStatus) {
+        pulseStatus.style.zIndex = "100%";
+        pulseStatus.style.height = "100%";
+        pulseStatus.style.top = "1dvh";
+        pulseStatus.style.right = "0";
+      }
+    }
   
 //   const topBar = document.getElementById("topBar");
 //   if (topBar) topBar.style.display = "none";
