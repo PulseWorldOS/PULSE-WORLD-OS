@@ -137,9 +137,9 @@ function syncFrontTabPulseRealm(extra = {}) {
     if (typeof MyPulseIdentity !== "undefined" && MyPulseIdentity) {
       PulseRealm.MyPulseIdentity = MyPulseIdentity;
       PulseRealm.PulseIdentity = MyPulseIdentity;
-      PulseRealm.PulseName = MyPulseIdentity.name || PulseRealm.PulseName || null;
-      PulseRealm.PulseEmail = MyPulseIdentity.email || PulseRealm.PulseEmail || null;
-      PulseRealm.PulseBankID = MyPulseIdentity.tokenID || MyPulseIdentity.stripeID || PulseRealm.PulseBankID || null;
+      PulseRealm.PulseName = PulseRealm.PulseUser || PulseRealm.PulseName || null;
+      PulseRealm.PulseEmail = PulseRealm.PulseEmail || MyPulseIdentity.email || null;
+      PulseRealm.PulseBankID = PulseRealm.PulseBankID || MyPulseIdentity.tokenID || MyPulseIdentity.stripeID || null;
       try {
         const backupObj = {
           localId: MyPulseIdentity.id || MyPulseIdentity.localId || "",
