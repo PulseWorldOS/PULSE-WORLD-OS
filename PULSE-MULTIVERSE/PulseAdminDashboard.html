@@ -360,8 +360,9 @@
       ).join("") + tablePills;
 
       $("heroGpuBox").innerHTML =
-        `<span class="pill ${sv.heroGpuEnvKey ? "ok" : "warn"}">${sv.heroGpuEnvKey ? "● HEROGPU_OPERATOR_KEY Configured in Netlify" : "○ Standby — Add HEROGPU_OPERATOR_KEY in Netlify"}</span>` +
-        `<span class="pill ${sv.heroGpuReportingKey ? "ok" : "warn"}">${sv.heroGpuReportingKey ? "● HEROGPU_REPORTING_KEY Live Reporting Active" : "○ Add HEROGPU_REPORTING_KEY in Netlify for Earnings & Jobs"}</span>`;
+        `<span class="pill ${sv.heroGpuEnvKey ? "ok" : "warn"}">${sv.heroGpuEnvKey ? "● HEROGPU_OPERATOR_KEY Configured" : "○ Add HEROGPU_OPERATOR_KEY in Netlify"}</span>` +
+        `<span class="pill ${sv.heroGpuReportingKey ? "ok" : "warn"}">${sv.heroGpuReportingKey ? "● HEROGPU_REPORTING_KEY Active" : "○ Add HEROGPU_REPORTING_KEY in Netlify"}</span>` +
+        `<span class="pill ${sv.heroGpuAppId ? "ok" : "warn"}">${sv.heroGpuAppId ? "● HEROGPU_APP_ID Linked" : "○ Add HEROGPU_APP_ID (App UUID) in Netlify"}</span>`;
       loadHeroGpuEarnings(false);
 
       renderAuditTable();

@@ -204,7 +204,8 @@ export async function handler(event) {
         gravityAds: Boolean(process.env.GRAVITY_API_KEY),
         stripe: Boolean(process.env.STRIPE_SECRET_KEY),
         heroGpuEnvKey: Boolean(process.env.HEROGPU_OPERATOR_KEY),
-        heroGpuReportingKey: Boolean(process.env.HEROGPU_REPORTING_KEY),
+        heroGpuReportingKey: Boolean(process.env.HEROGPU_REPORTING_KEY || process.env.HGPU_REPORTING_KEY),
+        heroGpuAppId: Boolean(process.env.HEROGPU_APP_ID || process.env.HGPU_APP_ID),
       },
     });
   }
@@ -212,8 +213,9 @@ export async function handler(event) {
   // Public aggregate HeroGPU / ZeroGPU Reporting API proxy (ZERO secrets exposed — 60s cache)
   if (action === "herogpu_earnings") {
     try {
-      const reportingKey = String(process.env.HEROGPU_REPORTING_KEY || "").trim();
-      const appId = String(process.env.HEROGPU_APP_ID || process.env.HEROGPU_OPERATOR_KEY || "").trim();
+      const reportingKey = String(process.env.HEROGPU_REPORTING_KEY || process.env.HGPU_REPORTING_KEY || "").trim();
+      const rawAppId = String(body.appId || qs.appId || process.env.HEROGPU_APP_ID || process.env.HGPU_APP_ID || "").trim();
+      const hasOperatorKey = Boolean(process.env.HEROGPU_OPERATOR_KEY);
       const rawRange = String(body.range || qs.range || "30d").trim();
       const range = /^(24h|1d|7d|14d|30d|90d|all)$/i.test(rawRange) ? rawRange : "30d";
 
@@ -221,16 +223,39 @@ export async function handler(event) {
         return jsonResponse(200, {
           ok: true,
           configured: false,
-          hasOperatorKey: Boolean(appId),
+          hasReportingKey: false,
+          hasAppId: Boolean(rawAppId && !/^zgpu-api-/i.test(rawAppId)),
+          hasOperatorKey,
           range,
           earningsUsd: 0,
           totalRequests: 0,
+          inputTokens: 0,
+          outputTokens: 0,
           totalTokens: 0,
           devices: 0,
-          note: "Add HEROGPU_REPORTING_KEY (from HeroGPU Edge Operator Portal -> Reporting) in Netlify Environment Variables to sync live earnings.",
+          note: "Add HEROGPU_REPORTING_KEY and HEROGPU_APP_ID (App UUID from HeroGPU Portal -> Apps) in Netlify Environment Variables to sync live earnings.",
         });
       }
 
+      if (!rawAppId || /^zgpu-api-/i.test(rawAppId)) {
+        return jsonResponse(200, {
+          ok: true,
+          configured: false,
+          hasReportingKey: true,
+          hasAppId: false,
+          hasOperatorKey,
+          range,
+          earningsUsd: 0,
+          totalRequests: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          totalTokens: 0,
+          devices: 0,
+          note: "HEROGPU_REPORTING_KEY is active! Add HEROGPU_APP_ID (your App UUID like 4f0c2a1e-... from HeroGPU Edge Operator Portal -> Apps, not your zgpu-api- operator key) in Netlify Environment Variables.",
+        });
+      }
+
+      const appId = rawAppId;
       globalThis.__pwHeroEarningsCache = globalThis.__pwHeroEarningsCache || {};
       const cacheKey = `${range}:${appId.slice(0, 12)}`;
       const cached = globalThis.__pwHeroEarningsCache[cacheKey];
@@ -238,9 +263,7 @@ export async function handler(event) {
         return jsonResponse(200, { ...cached.payload, cached: true });
       }
 
-      const params = new URLSearchParams({ range });
-      if (appId) params.set("appId", appId);
-
+      const params = new URLSearchParams({ appId, range });
       const resp = await fetch(`https://api-analytics.herogpu.com/app/edge-operator?${params.toString()}`, {
         method: "GET",
         headers: {
@@ -253,17 +276,22 @@ export async function handler(event) {
       try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { rawText: text.slice(0, 300) }; }
 
       if (!resp.ok) {
+        const errMsg = data?.error?.message || data?.message || (typeof data?.error === "string" ? data.error : "") || `HeroGPU Reporting API returned HTTP ${resp.status}`;
         return jsonResponse(200, {
           ok: false,
           configured: true,
-          hasOperatorKey: Boolean(appId),
+          hasReportingKey: true,
+          hasAppId: true,
+          hasOperatorKey,
           range,
           httpStatus: resp.status,
           earningsUsd: 0,
           totalRequests: 0,
+          inputTokens: 0,
+          outputTokens: 0,
           totalTokens: 0,
           devices: 0,
-          error: data?.message || data?.error || `HeroGPU Reporting API returned HTTP ${resp.status}`,
+          error: errMsg,
         });
       }
 
@@ -276,35 +304,38 @@ export async function handler(event) {
       };
       const cents = pickNum(root.estimatedEarningsCents, root.earningsCents, data.estimatedEarningsCents, data.earningsCents);
       const rawUsd = pickNum(
+        data.earningsUsd,
+        root.earningsUsd,
         root.estimatedEarningsUsd,
         root.estimated_earnings_usd,
-        root.earningsUsd,
         root.earnings_usd,
         root.estimatedEarnings,
         root.earnings,
         data.estimatedEarningsUsd,
-        data.earningsUsd,
         data.earnings
       );
       const earningsUsd = rawUsd || (cents ? Number((cents / 100).toFixed(4)) : 0);
       const totalRequests = pickNum(
+        data.requests,
+        root.requests,
         root.totalRequests,
         root.inferenceRequests,
-        root.requests,
         root.jobs,
         root.completedJobs,
-        data.totalRequests,
-        data.requests
+        data.totalRequests
       );
+      const inputTokens = pickNum(data.inputTokens, root.inputTokens);
+      const outputTokens = pickNum(data.outputTokens, root.outputTokens);
       const totalTokens = pickNum(
+        data.totalTokens,
         root.totalTokens,
         root.tokens,
-        data.totalTokens,
-        pickNum(root.inputTokens, data.inputTokens) + pickNum(root.outputTokens, data.outputTokens)
+        inputTokens + outputTokens
       );
       const devices = pickNum(
-        root.distinctDevices,
+        data.registeredDevices,
         root.registeredDevices,
+        root.distinctDevices,
         root.activeDevices,
         root.devices,
         data.distinctDevices,
@@ -314,10 +345,16 @@ export async function handler(event) {
       const payload = {
         ok: true,
         configured: true,
-        hasOperatorKey: Boolean(appId),
+        hasReportingKey: true,
+        hasAppId: true,
+        hasOperatorKey,
+        appName: data.appName || root.appName || null,
         range,
+        rangeWindow: data.range || null,
         earningsUsd: Number(earningsUsd.toFixed(4)),
         totalRequests,
+        inputTokens,
+        outputTokens,
         totalTokens,
         devices,
         updatedAt: new Date().toISOString(),
@@ -691,7 +728,8 @@ export async function handler(event) {
           gravityAds: Boolean(process.env.GRAVITY_API_KEY),
           stripe: Boolean(process.env.STRIPE_SECRET_KEY),
           heroGpuEnvKey: Boolean(process.env.HEROGPU_OPERATOR_KEY),
-          heroGpuReportingKey: Boolean(process.env.HEROGPU_REPORTING_KEY),
+          heroGpuReportingKey: Boolean(process.env.HEROGPU_REPORTING_KEY || process.env.HGPU_REPORTING_KEY),
+          heroGpuAppId: Boolean(process.env.HEROGPU_APP_ID || process.env.HGPU_APP_ID),
         },
         kpis: {
           totalUsers: identities.length,
