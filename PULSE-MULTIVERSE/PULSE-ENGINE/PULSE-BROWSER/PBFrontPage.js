@@ -143,7 +143,7 @@ function syncFrontTabPulseRealm(extra = {}) {
       try {
         const backupObj = {
           localId: MyPulseIdentity.id || MyPulseIdentity.localId || "",
-          name: MyPulseIdentity.name || "",
+          name: PulseRealm.PulseUser || "",
           aliasHandle: MyPulseIdentity.aliasHandle || "",
           aliasEmail: MyPulseIdentity.aliasEmail || "",
           emailDomain: MyPulseIdentity.emailDomain || "pulseworld.net",
@@ -9087,7 +9087,7 @@ async function pbRenderCacheList2() {
   identityNameMe = document.getElementById("identityNameMe");
   if (identityNameMe) {
     if (MyPulseIdentity) {
-      identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+      identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
     } else {
       identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
     }
@@ -9307,7 +9307,7 @@ async function pbRenderCacheList2() {
   identityNameMe = document.getElementById("identityNameMe");
   if (identityNameMe) {
     if (MyPulseIdentity) {
-      identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+      identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
     } else {
       identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
     }
@@ -14572,7 +14572,7 @@ function CheckBackTab() {
       identityNameMe = document.getElementById("identityNameMe");
       if (identityNameMe) {
         if (MyPulseIdentity) {
-          identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+          identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
         } else {
           identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
         }
@@ -14772,7 +14772,7 @@ function CheckBackTab() {
     identityNameMe = document.getElementById("identityNameMe");
     if (identityNameMe) {
       if (MyPulseIdentity) {
-        identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+        identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
       } else {
         identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
       }
