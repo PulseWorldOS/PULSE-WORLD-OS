@@ -3713,7 +3713,7 @@ async function runLocalAI() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -3898,7 +3898,7 @@ ${rawPrompt}
         MyPulseIdentity = response.MyPulseIdentity;
         PulsesafeStorageSet({ MyPulseIdentity }); 
         identityName = document.getElementById("identityName");
-        identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+        identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
         console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
         identityrunonce = true;
         let identitySQL = document.getElementById("identitySQL");
@@ -6598,7 +6598,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -7033,7 +7033,7 @@ if (CompanionConsoleSend) {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -7358,7 +7358,7 @@ if (CompanionConsoleSend) {
             PulsesafeStorageSet({ MyPulseIdentity });
             identityName = document.getElementById("identityName");
             identityName.textContent =
-              "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+              "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
             console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
             identityrunonce = true;
             let identitySQL = document.getElementById("identitySQL");
@@ -8260,18 +8260,18 @@ let socketsRunOnce = false;
       const PulseTech2 = await chrome.storage.local.get(["MyPulseBusiness"]);
       MyPulseBusiness = PulseTech2.MyPulseBusiness ?? {};
       console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseBusiness);
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       identityLogin = document.getElementById("identityLogin");
       identityPicture = document.getElementById("identityPicture");
       miniidentityLogin = document.getElementById("miniidentityLogin");
       miniidentityPicture = document.getElementById("miniidentityPicture");
       middleidentityLogin = document.getElementById("middleidentityLogin");
       middleidentityPicture = document.getElementById("middleidentityPicture");
-      if (MyPulseIdentity) identityLogin.textContent = MyPulseIdentity.name;      
+      if (MyPulseIdentity) identityLogin.textContent = PulseRealm.PulseUser;      
       if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
-      if (MyPulseIdentity) miniidentityLogin.textContent = MyPulseIdentity.name;      
+      if (MyPulseIdentity) miniidentityLogin.textContent = PulseRealm.PulseUser;      
       if (MyPulseIdentity) miniidentityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
-      if (MyPulseIdentity) middleidentityLogin.textContent = MyPulseIdentity.name;      
+      if (MyPulseIdentity) middleidentityLogin.textContent = PulseRealm.PulseUser;      
       if (MyPulseIdentity) middleidentityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
       // // 4. Only save to storage if MyPulseIdentity actually has data
       // if (MyPulseIdentity && Object.keys(MyPulseIdentity).length > 0) {
@@ -8287,7 +8287,7 @@ let socketsRunOnce = false;
         pbPulseDetailsEarn.style.pointerEvents = "auto";
         higherVisionAttachBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
-        pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
+        pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
         CognitionTitle.style.display = "block";
         aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
@@ -8301,7 +8301,7 @@ let socketsRunOnce = false;
         pbPulseDetailsEarn.style.pointerEvents = "auto";
         higherVisionAttachBtn.style.display = "none";
         PBBunker.style.display = "inline-flex";
-        pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
+        pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
         consoleOvermindCognition.style.display = "none";
         CognitionTitle.style.display = "none";
         aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
@@ -8531,7 +8531,7 @@ let socketsRunOnce = false;
           HigherAuthority.textContent = "🧠";
           higherVisionAttachBtn.style.display = "inline-flex";
           PBBunker.style.display = "none";
-          pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
+          pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
           consoleOvermindCognition.style.display = "block";
           CognitionTitle.style.display = "block";
           aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
@@ -8546,7 +8546,7 @@ let socketsRunOnce = false;
           HigherAuthority.textContent = "🌐";
           higherVisionAttachBtn.style.display = "none";
           PBBunker.style.display = "inline-flex";
-          pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
+          pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
           consoleOvermindCognition.style.display = "none";
           CognitionTitle.style.display = "none";
           aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
@@ -9087,7 +9087,7 @@ async function pbRenderCacheList2() {
   identityNameMe = document.getElementById("identityNameMe");
   if (identityNameMe) {
     if (MyPulseIdentity) {
-      identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+      identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
     } else {
       identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
     }
@@ -9307,7 +9307,7 @@ async function pbRenderCacheList2() {
   identityNameMe = document.getElementById("identityNameMe");
   if (identityNameMe) {
     if (MyPulseIdentity) {
-      identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+      identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
     } else {
       identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
     }
@@ -10181,7 +10181,7 @@ setInterval(async () => {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -10309,7 +10309,7 @@ setInterval(async () => {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -11122,7 +11122,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     const MemoryLayer = snapshot.tabMemory ?? WeLocalMemoryLayerMB;
     const ValueFromTab = ALLassumedValue ?? snapshot.assumedValue;
     identityName = document.getElementById("identityName");
-    const PulseIdentity = identityName.textContent ?? snapshot.MyPulseIdentity.name ?? MyPulseIdentity.name;
+    const PulseIdentity = identityName.textContent ?? snapshot.PulseRealm.PulseUser ?? PulseRealm.PulseUser;
     let URLLink = null;
     if (realm) {
       URLLink = realm;
@@ -12498,7 +12498,7 @@ async function updateModuleIcons(settings, browser) {
       MyPulseIdentity = response.MyPulseIdentity;
       PulsesafeStorageSet({ MyPulseIdentity }); 
       identityName = document.getElementById("identityName");
-      identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+      identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
       console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
       identityrunonce = true;
       let identitySQL = document.getElementById("identitySQL");
@@ -14572,7 +14572,7 @@ function CheckBackTab() {
       identityNameMe = document.getElementById("identityNameMe");
       if (identityNameMe) {
         if (MyPulseIdentity) {
-          identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+          identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
         } else {
           identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
         }
@@ -14772,7 +14772,7 @@ function CheckBackTab() {
     identityNameMe = document.getElementById("identityNameMe");
     if (identityNameMe) {
       if (MyPulseIdentity) {
-        identityNameMe.textContent = "🧑‍🎨 " + (MyPulseIdentity.name || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
+        identityNameMe.textContent = "🧑‍🎨 " + (PulseRealm.PulseUser || MyPulseIdentity.PulseUser || "Fellow Multiversal Drifter");
       } else {
         identityNameMe.textContent = "🧑‍🎨 Fellow Multiversal Drifter";
       }
@@ -14881,7 +14881,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -15005,7 +15005,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
@@ -15330,7 +15330,7 @@ function CheckBackTab() {
           MyPulseIdentity = response.MyPulseIdentity;
           PulsesafeStorageSet({ MyPulseIdentity }); 
           identityName = document.getElementById("identityName");
-          identityName.textContent = "🧑 " + MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter";
+          identityName.textContent = "🧑 " + PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter";
           console.log("PulseWorld Identity Pulled:", MyPulseIdentity);
           identityrunonce = true;
           let identitySQL = document.getElementById("identitySQL");
