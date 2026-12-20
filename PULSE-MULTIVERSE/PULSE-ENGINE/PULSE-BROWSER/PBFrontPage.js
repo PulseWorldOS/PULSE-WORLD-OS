@@ -6993,9 +6993,9 @@ if (CompanionConsoleSend) {
       if (/overmind orders/i.test(text)) OvermindOrders = "[Transmission from 🧠 AI Overmind PRIME] " + response;
       swSize = await getSWSize();
       aiswSize = await getSWAISize();
-      aisw2Size = await getSWAI2Size();
-      aisw3Size = await getSWAI3Size();
-      aisw4Size = await getSWAI4Size();
+      if (!aisw2Size) aisw2Size = await getSWAI2Size();
+      if (!aisw3Size) aisw3Size = await getSWAI3Size();
+      if (!aisw4Size) aisw4Size = await getSWAI4Size();
       aiSize = await getAISize();
       higherAISize = await getHigherAISize();
       loadOrders();
@@ -9461,9 +9461,9 @@ async function pbRenderStorageStats2(history) {
   const localQuota = estimate.quota || 1;
   swSize = await getSWSize();
   aiswSize = await getSWAISize();
-  aisw2Size = await getSWAI2Size();
-  aisw3Size = await getSWAI3Size();
-  aisw4Size = await getSWAI4Size();
+  if (!aisw2Size) aisw2Size = await getSWAI2Size();
+  if (!aisw3Size) aisw3Size = await getSWAI3Size();
+  if (!aisw4Size) aisw4Size = await getSWAI4Size();
   aiSize = await getAISize();
   higherAISize = await getHigherAISize();
   // ⭐ SYNC STORAGE (chrome.storage.sync)
