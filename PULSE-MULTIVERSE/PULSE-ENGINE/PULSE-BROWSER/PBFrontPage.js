@@ -7899,7 +7899,7 @@ let socketsRunOnce = false;
     const applyMessengerFullscreenScale = () => {
       if (!messengerIsFullscreen || !messengerinnerpanel) return;
       const scale = Math.max(
-        1,
+        0.5,
         Math.min((window.innerWidth - 28) / 930, (window.innerHeight - 28) / 550)
       );
       messengerinnerpanel.style.transform = `scale(${scale.toFixed(4)})`;

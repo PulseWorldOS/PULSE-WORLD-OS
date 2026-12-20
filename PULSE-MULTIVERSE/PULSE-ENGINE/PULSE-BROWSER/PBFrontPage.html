@@ -449,7 +449,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 999999999999;
+      z-index: 2147483647 !important;
     }
 
     .exit-inner-panel {
@@ -466,7 +466,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 999999999999;
+      z-index: 2147483647 !important;
     }
 
     .PulseMessengerWorlds {
@@ -579,7 +579,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 999999999999;
+      z-index: 2147483647 !important;
     }
 
     .minimizeBtn {
@@ -596,7 +596,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 999999999999;
+      z-index: 2147483647 !important;
     }
     
     .earner-mini-wallet-panel {
@@ -703,6 +703,12 @@
       flex-shrink: 0 !important;
       transform-origin: center center !important;
       background-size: 100% 100% !important;
+      transform-style: flat !important;
+    }
+
+    .messenger-panel.pw-messenger-fullscreen .messenger-inner-panel > * {
+      transform: none !important;
+      transform-style: flat !important;
     }
 
     .messenger-panel.pw-messenger-fullscreen #pbPulseMessenger {
