@@ -204,8 +204,129 @@ export async function handler(event) {
         gravityAds: Boolean(process.env.GRAVITY_API_KEY),
         stripe: Boolean(process.env.STRIPE_SECRET_KEY),
         heroGpuEnvKey: Boolean(process.env.HEROGPU_OPERATOR_KEY),
+        heroGpuReportingKey: Boolean(process.env.HEROGPU_REPORTING_KEY),
       },
     });
+  }
+
+  // Public aggregate HeroGPU / ZeroGPU Reporting API proxy (ZERO secrets exposed — 60s cache)
+  if (action === "herogpu_earnings") {
+    try {
+      const reportingKey = String(process.env.HEROGPU_REPORTING_KEY || "").trim();
+      const appId = String(process.env.HEROGPU_APP_ID || process.env.HEROGPU_OPERATOR_KEY || "").trim();
+      const rawRange = String(body.range || qs.range || "30d").trim();
+      const range = /^(24h|1d|7d|14d|30d|90d|all)$/i.test(rawRange) ? rawRange : "30d";
+
+      if (!reportingKey) {
+        return jsonResponse(200, {
+          ok: true,
+          configured: false,
+          hasOperatorKey: Boolean(appId),
+          range,
+          earningsUsd: 0,
+          totalRequests: 0,
+          totalTokens: 0,
+          devices: 0,
+          note: "Add HEROGPU_REPORTING_KEY (from HeroGPU Edge Operator Portal -> Reporting) in Netlify Environment Variables to sync live earnings.",
+        });
+      }
+
+      globalThis.__pwHeroEarningsCache = globalThis.__pwHeroEarningsCache || {};
+      const cacheKey = `${range}:${appId.slice(0, 12)}`;
+      const cached = globalThis.__pwHeroEarningsCache[cacheKey];
+      if (cached && Date.now() - cached.ts < 60 * 1000 && body.force !== true && qs.force !== "1") {
+        return jsonResponse(200, { ...cached.payload, cached: true });
+      }
+
+      const params = new URLSearchParams({ range });
+      if (appId) params.set("appId", appId);
+
+      const resp = await fetch(`https://api-analytics.herogpu.com/app/edge-operator?${params.toString()}`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${reportingKey}`,
+          Accept: "application/json",
+        },
+      });
+      const text = await resp.text();
+      let data = {};
+      try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { rawText: text.slice(0, 300) }; }
+
+      if (!resp.ok) {
+        return jsonResponse(200, {
+          ok: false,
+          configured: true,
+          hasOperatorKey: Boolean(appId),
+          range,
+          httpStatus: resp.status,
+          earningsUsd: 0,
+          totalRequests: 0,
+          totalTokens: 0,
+          devices: 0,
+          error: data?.message || data?.error || `HeroGPU Reporting API returned HTTP ${resp.status}`,
+        });
+      }
+
+      const root = data?.totals || data?.summary || data?.data || data || {};
+      const pickNum = (...vals) => {
+        for (const v of vals) {
+          if (v !== undefined && v !== null && v !== "" && !Number.isNaN(Number(v))) return Number(v);
+        }
+        return 0;
+      };
+      const cents = pickNum(root.estimatedEarningsCents, root.earningsCents, data.estimatedEarningsCents, data.earningsCents);
+      const rawUsd = pickNum(
+        root.estimatedEarningsUsd,
+        root.estimated_earnings_usd,
+        root.earningsUsd,
+        root.earnings_usd,
+        root.estimatedEarnings,
+        root.earnings,
+        data.estimatedEarningsUsd,
+        data.earningsUsd,
+        data.earnings
+      );
+      const earningsUsd = rawUsd || (cents ? Number((cents / 100).toFixed(4)) : 0);
+      const totalRequests = pickNum(
+        root.totalRequests,
+        root.inferenceRequests,
+        root.requests,
+        root.jobs,
+        root.completedJobs,
+        data.totalRequests,
+        data.requests
+      );
+      const totalTokens = pickNum(
+        root.totalTokens,
+        root.tokens,
+        data.totalTokens,
+        pickNum(root.inputTokens, data.inputTokens) + pickNum(root.outputTokens, data.outputTokens)
+      );
+      const devices = pickNum(
+        root.distinctDevices,
+        root.registeredDevices,
+        root.activeDevices,
+        root.devices,
+        data.distinctDevices,
+        data.devices
+      );
+
+      const payload = {
+        ok: true,
+        configured: true,
+        hasOperatorKey: Boolean(appId),
+        range,
+        earningsUsd: Number(earningsUsd.toFixed(4)),
+        totalRequests,
+        totalTokens,
+        devices,
+        updatedAt: new Date().toISOString(),
+      };
+      globalThis.__pwHeroEarningsCache[cacheKey] = { ts: Date.now(), payload };
+      return jsonResponse(200, payload);
+    } catch (err) {
+      return jsonResponse(500, { ok: false, configured: true, error: err?.message || String(err) });
+    }
   }
 
   // User-accessible Check Emails & AI Subject Moderator (subject-only by default, body opt-in via includeBody=true)
@@ -570,6 +691,7 @@ export async function handler(event) {
           gravityAds: Boolean(process.env.GRAVITY_API_KEY),
           stripe: Boolean(process.env.STRIPE_SECRET_KEY),
           heroGpuEnvKey: Boolean(process.env.HEROGPU_OPERATOR_KEY),
+          heroGpuReportingKey: Boolean(process.env.HEROGPU_REPORTING_KEY),
         },
         kpis: {
           totalUsers: identities.length,

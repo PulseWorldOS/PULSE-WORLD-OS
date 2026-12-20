@@ -170,7 +170,52 @@
   // 3. HeroGPU / ZeroGPU Live Strip Integrated Inside #earner-inner-panel
   // --------------------------------------------------------------------------
   let lastHeroState = { status: "standby_no_key", maxMemoryBudgetMb: DEFAULT_HEROGPU_BUDGET_MB, enabled: false, hasOperatorKey: false };
+  let lastHeroEarnings = { configured: false, earningsUsd: 0, totalRequests: 0, totalTokens: 0, devices: 0, note: "" };
   let lastHeroLoggedStatus = "";
+
+  function renderHeroGpuEarningsSlot() {
+    const slot = document.getElementById("earner-mini-rate-panel");
+    if (!slot) return;
+    slot.dataset.pwHeroOwned = "1";
+    const usd = Number(lastHeroEarnings?.earningsUsd || 0);
+    const jobs = Number(lastHeroEarnings?.totalRequests || 0);
+    const devs = Number(lastHeroEarnings?.devices || 0);
+    if (lastHeroEarnings?.configured) {
+      slot.textContent = `⚡ $${usd.toFixed(2)}`;
+      slot.title = `HeroGPU Earnings (30d): $${usd.toFixed(4)} | ${jobs.toLocaleString()} jobs | ${devs} device(s) — click to refresh`;
+    } else {
+      slot.textContent = `⚡ $0.00`;
+      slot.title = "HeroGPU Earnings slot ready — add HEROGPU_REPORTING_KEY in Netlify Environment Variables to display live HeroGPU payouts";
+    }
+    const meBal = document.getElementById("accountBalanceMe");
+    if (meBal && lastHeroEarnings?.configured) {
+      meBal.textContent = `⚡ $${usd.toFixed(2)}`;
+    }
+  }
+
+  async function refreshHeroGpuEarnings(force = false) {
+    try {
+      const res = await fetch(`${ADMIN_API}?action=herogpu_earnings&range=30d${force ? "&force=1" : ""}`)
+        .then((r) => r.json())
+        .catch(() => null);
+      if (res && typeof res === "object") {
+        lastHeroEarnings = {
+          configured: Boolean(res.configured),
+          earningsUsd: Number(res.earningsUsd || 0),
+          totalRequests: Number(res.totalRequests || 0),
+          totalTokens: Number(res.totalTokens || 0),
+          devices: Number(res.devices || 0),
+          note: res.note || res.error || "",
+        };
+        renderHeroGpuEarningsSlot();
+        renderHeroGpuEarnerBar();
+      }
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+  PulseHeroGPU.getEarnings = refreshHeroGpuEarnings;
 
   function renderHeroGpuEarnerBar(state) {
     if (state && typeof state === "object") lastHeroState = { ...lastHeroState, ...state };
@@ -216,10 +261,13 @@
       dotEl.style.boxShadow = `0 0 8px ${dotColor}`;
     }
     if (statusEl) {
-      statusEl.textContent = `HeroGPU: ${statusLabel}${uptimeStr}`;
+      const earnBit = lastHeroEarnings?.configured
+        ? ` · $${Number(lastHeroEarnings.earningsUsd || 0).toFixed(2)} (${Number(lastHeroEarnings.totalRequests || 0)} jobs)`
+        : "";
+      statusEl.textContent = `HeroGPU: ${statusLabel}${uptimeStr}${earnBit}`;
       statusEl.title = lastHeroState.lastError
         ? `HeroGPU Error: ${lastHeroState.lastError}`
-        : `HeroGPU / ZeroGPU Offscreen Compute (${status} | ${budget} MB cap)`;
+        : `HeroGPU / ZeroGPU Offscreen Compute (${status} | ${budget} MB cap${earnBit})`;
     }
     if (toggleBtn) {
       const isOn = status === "running" || status === "starting";
@@ -298,7 +346,16 @@
       if (res?.state) renderHeroGpuEarnerBar(res.state);
     }).catch(() => {});
 
-    // Keep the label alive: refresh uptime text every 30s and re-sync real status every 60s
+    // Wire Aldwyn's cleared bottom-left slot (#earner-mini-rate-panel) to live HeroGPU earnings
+    renderHeroGpuEarningsSlot();
+    const heroLeftSlot = document.getElementById("earner-mini-rate-panel");
+    if (heroLeftSlot && !heroLeftSlot.dataset.pwHeroClickWired) {
+      heroLeftSlot.dataset.pwHeroClickWired = "1";
+      heroLeftSlot.addEventListener("click", () => { refreshHeroGpuEarnings(true); });
+    }
+    refreshHeroGpuEarnings(false);
+
+    // Keep the label alive: refresh uptime text every 30s, status every 60s, and live earnings every 5 min
     if (!globalScope.__pwHeroBarTimers) {
       globalScope.__pwHeroBarTimers = true;
       setInterval(() => { if (!document.hidden) renderHeroGpuEarnerBar(); }, 30000);
@@ -306,6 +363,9 @@
         if (document.hidden) return;
         PulseHeroGPU.getStatus().then((res) => { if (res?.state) renderHeroGpuEarnerBar(res.state); }).catch(() => {});
       }, 60000);
+      setInterval(() => {
+        if (!document.hidden) refreshHeroGpuEarnings(false);
+      }, 5 * 60 * 1000);
     }
   }
 

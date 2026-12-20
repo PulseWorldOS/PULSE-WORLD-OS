@@ -3741,7 +3741,7 @@ async function runLocalAI() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -3926,7 +3926,7 @@ ${rawPrompt}
       // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
       OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
       const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
       accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -3995,7 +3995,7 @@ function appendEarnerMessage(area, role, text) {
   bubble.style.color = role === "user" ? "#f9f9f9" : "#f9f9f9";
   bubble.innerHTML = (role === "user" ? `<font color="gold">You: </font> ` : `<font color="#0FF">${role}: </font> `) + text + `<br>`;
   const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
   accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -6211,8 +6211,10 @@ async function ensureNanoSessionHealthy() {
   return Boolean(aiSession);
 }
 
-async function buildNanoPromptWithSharedContext(userOrder) {
-  const cleanOrder = String(userOrder || "");
+async function buildNanoNetworkContext(userOrder) {
+  const cleanOrder = String(userOrder || "").trim();
+  const isCasualGreeting = /^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|awesome|nice|lol|haha)[\s!?.]*$/i.test(cleanOrder);
+
   const delta = await fetchSharedAIContext({
     sinceTs: lastNanoSyncedContextTs,
     excludeSource: "nano",
@@ -6220,6 +6222,12 @@ async function buildNanoPromptWithSharedContext(userOrder) {
   });
   if (delta.latestTs && delta.latestTs > lastNanoSyncedContextTs) {
     lastNanoSyncedContextTs = delta.latestTs;
+  }
+
+  // Casual greetings / short pleasantries never get unsolicited links, stats, or system dumps!
+  if (isCasualGreeting) {
+    queuedNanoTavilyOffer = null;
+    return { networkFeed: "", userMessage: cleanOrder };
   }
 
   const contextBlocks = [];
@@ -6237,30 +6245,36 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     }
   }
 
-  // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence links captured by PBContent.js ($0 local data!)
-  // The extension's own Front Page text is mostly earner/system stats, so never feed it back as "page context" (it made the AI fixate on stats)
+  // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence ONLY when relevant to the user's question!
   const isOwnExtensionPage = typeof location !== "undefined" && location.protocol === "chrome-extension:";
-  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage) {
+  const wantsLinksOrWeb = /\b(link|links|site|sites|website|page|tab|google|search|look\s*up|find|web|realm|browser|url|recommend|where\s+can\s+i)\b/i.test(cleanOrder);
+  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage && wantsLinksOrWeb) {
     contextBlocks.push(
-      `[ACTIVE PAGE REALM SUMMARY — $0 Local Page Data]\n${realmSummary.trim().slice(0, 900)}`
+      `[ACTIVE PAGE REALM SUMMARY — Network Page Feed]\n${realmSummary.trim().slice(0, 900)}`
     );
   }
-  if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0) {
-    const qTerms = cleanOrder.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
-    const rankedLinks = realmIntelligence
+  if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0 && !wantsTelemetry) {
+    const stopWords = new Set(["the","and","for","are","but","not","you","all","can","her","was","one","our","out","with","that","this","from","have","they","will","what","when","your","about","there","their","which","would","could","should","please","just","some","into","than","then","them","been","were","also","make","like","more","very","much","does","know","help","tell","give","list","read","count"]);
+    const qTerms = cleanOrder
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3 && !stopWords.has(t));
+    const scoredLinks = realmIntelligence
       .filter((l) => l && l.href)
       .map((l, idx) => {
         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
-        let score = Math.max(1, 20 - idx);
-        for (const t of qTerms) if (hay.includes(t)) score += 10;
-        return { ...l, rank: l.rank || idx + 1, score };
+        let keywordHits = 0;
+        for (const t of qTerms) if (hay.includes(t)) keywordHits++;
+        const score = Math.max(1, 20 - idx) + keywordHits * 15;
+        return { ...l, rank: l.rank || idx + 1, score, keywordHits };
       })
+      .filter((l) => wantsLinksOrWeb || l.keywordHits > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 8);
-    if (rankedLinks.length > 0) {
+      .slice(0, 6);
+    if (scoredLinks.length > 0) {
       contextBlocks.push(
-        `[REALM INTELLIGENCE — Non-Google Links Ranked by Google Importance]\n` +
-        rankedLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
+        `[PULSEWORLD NETWORK LINK FEED — Background non-Google links ranked by relevance]\n` +
+        scoredLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
       );
     }
   }
@@ -6287,7 +6301,7 @@ async function buildNanoPromptWithSharedContext(userOrder) {
       });
       if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
         contextBlocks.push(
-          `[LIVE VERIFIED FREE-FIRST WEB CONTEXT (${ws.provider || "free web"} — $0 cost, MUST USE AS GROUND TRUTH OVER OLDER TRAINING DATA)]\n` +
+          `[LIVE VERIFIED FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost, treat as current ground truth)]\n` +
           ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1300)
         );
         if (!ws.tavilyUsed) {
@@ -6313,12 +6327,37 @@ async function buildNanoPromptWithSharedContext(userOrder) {
       .join("\n")
       .trim();
     if (cleanDelta) {
-      contextBlocks.push(`[RECENT DUAL-AI CONTEXT]\n${cleanDelta}`);
+      contextBlocks.push(`[OTHER PULSEWORLD AI ACTIVITY]\n${cleanDelta}`);
     }
   }
 
-  if (contextBlocks.length === 0) return cleanOrder;
-  return `${contextBlocks.join("\n\n")}\n\n[CURRENT USER MESSAGE]\n${cleanOrder}`;
+  return { networkFeed: contextBlocks.join("\n\n"), userMessage: cleanOrder };
+}
+
+async function promptNanoWithNetworkContext(session, userOrder) {
+  const { networkFeed, userMessage } = await buildNanoNetworkContext(userOrder);
+  if (!networkFeed) {
+    return await session.prompt(userMessage);
+  }
+  const sysContent =
+    "[PULSEWORLD NETWORK SYSTEM FEED — supplied automatically by the PulseBrowser network, NOT written or mentioned by the user. " +
+    "Never say 'you mentioned', 'you provided', or 'you shared' about this feed. Only reference facts from it if they directly answer the user's message.]\n\n" +
+    networkFeed;
+  // Prefer structured system-role message so Chrome Gemini Nano strictly separates Network Feed from User speech!
+  try {
+    return await session.prompt([
+      { role: "system", content: sysContent },
+      { role: "user", content: userMessage },
+    ]);
+  } catch (_) {
+    return await session.prompt(`${sysContent}\n\nUser says: ${userMessage}`);
+  }
+}
+
+async function buildNanoPromptWithSharedContext(userOrder) {
+  const { networkFeed, userMessage } = await buildNanoNetworkContext(userOrder);
+  if (!networkFeed) return userMessage;
+  return `[PULSEWORLD NETWORK SYSTEM FEED — supplied automatically by the network, NOT written by the user. Never say "you mentioned" about this feed.]\n${networkFeed}\n\nUser says: ${userMessage}`;
 }
 
 window.getPulseSharedContext = fetchSharedAIContext;
@@ -6588,7 +6627,7 @@ async function appendCompanionMessage(area, role, text, opts = {}) {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -6936,8 +6975,7 @@ if (CompanionConsoleSend) {
         loadOrders();
         return;
       }
-      const bridgedOrder = await buildNanoPromptWithSharedContext(order);
-      const response = await aiSession.prompt(bridgedOrder);
+      const response = await promptNanoWithNetworkContext(aiSession, order);
       console.log("🧠 AI Overmind: ", response);
       // Sync Prime Nano turn immediately into the Shared Dual-AI Context Bus
       pushSharedAIContext({
@@ -7022,7 +7060,7 @@ if (CompanionConsoleSend) {
         }
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -7360,7 +7398,7 @@ if (CompanionConsoleSend) {
           OurassumedValue =
             (Number(OurassumedValue) || 0) + (cleanValue || 0);
           const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
           accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -7857,7 +7895,46 @@ let socketsRunOnce = false;
       }, 0);
     }
 
+    let messengerIsFullscreen = false;
+    const applyMessengerFullscreenScale = () => {
+      if (!messengerIsFullscreen || !messengerinnerpanel) return;
+      const scale = Math.max(
+        1,
+        Math.min((window.innerWidth - 28) / 930, (window.innerHeight - 28) / 550)
+      );
+      messengerinnerpanel.style.transform = `scale(${scale.toFixed(4)})`;
+    };
+    const handleMessengerEscape = (e) => {
+      if (e.key === "Escape" && messengerIsFullscreen) {
+        setMessengerFullscreen(false);
+      }
+    };
+    const setMessengerFullscreen = (enable) => {
+      const wantOn = Boolean(enable);
+      if (wantOn === messengerIsFullscreen) return;
+      messengerIsFullscreen = wantOn;
+      if (wantOn) {
+        messengerpanel.classList.add("pw-messenger-fullscreen");
+        applyMessengerFullscreenScale();
+        window.addEventListener("resize", applyMessengerFullscreenScale);
+        document.addEventListener("keydown", handleMessengerEscape);
+        if (typeof PulseBrowserPreview === "function") {
+          PulseBrowserPreview("Full Screen Messenger active — click □ or press ESCAPE to restore!");
+        }
+      } else {
+        messengerpanel.classList.remove("pw-messenger-fullscreen");
+        messengerpanel.style.height = "";
+        messengerpanel.style.width = "";
+        messengerpanel.style.inset = "";
+        messengerpanel.style.objectFit = "";
+        if (messengerinnerpanel) messengerinnerpanel.style.transform = "";
+        window.removeEventListener("resize", applyMessengerFullscreenScale);
+        document.removeEventListener("keydown", handleMessengerEscape);
+      }
+    };
+
     minimizeBtn.onclick = async () => {
+      setMessengerFullscreen(false);
       MessengerHidden = true;
       pbPulseMessenger.id = "pbPulseMessenger";
       pbPulseMessenger.className = "pbPulseMessenger";          // or put back any original class if you had one
@@ -7883,35 +7960,7 @@ let socketsRunOnce = false;
     };
 
     maximizeBtn.onclick = async () => {
-      PulseBrowserPreview("Please Press ESCAPE to close the Full Screen View!");
-      
-      // 1. Save the original inline styles so you can revert to them accurately
-      const originalStyles = {
-        height: messengerpanel.style.height,
-        width: messengerpanel.style.width,
-        inset: messengerpanel.style.inset,
-        objectFit: messengerpanel.style.objectFit,
-      };
-
-      // 2. Apply maximized styles
-      messengerpanel.style.height = "100vh";
-      messengerpanel.style.width = "100vw";
-      messengerpanel.style.inset = "0";
-      messengerpanel.style.objectFit = "contain";
-
-      // 3. Define the Escape handler and remove it once triggered
-      const handleEscape = (e) => {
-        if (e.key === "Escape") {
-          messengerpanel.style.height = originalStyles.height;
-          messengerpanel.style.width = originalStyles.width;
-          messengerpanel.style.inset = originalStyles.inset;
-          messengerpanel.style.objectFit = originalStyles.objectFit;
-
-          document.removeEventListener("keydown", handleEscape);
-        }
-      };
-
-      document.addEventListener("keydown", handleEscape);
+      setMessengerFullscreen(!messengerIsFullscreen);
     };
 
     editinnerpanel.onclick = async () => {
@@ -7920,6 +7969,7 @@ let socketsRunOnce = false;
     };
 
     exitinnerpanel.onclick = async () => {
+      setMessengerFullscreen(false);
       MessengerHidden = true;
       pbPulseMessenger.id = "pbPulseMessenger";
       pbPulseMessenger.className = "pbPulseMessenger";          // or put back any original class if you had one
@@ -10160,7 +10210,7 @@ setInterval(async () => {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -10288,7 +10338,7 @@ setInterval(async () => {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -10464,12 +10514,21 @@ setInterval(async () => {
             await ensureNanoSessionHealthy().catch(() => {});
           }
           if (aiSession && typeof aiSession.prompt === "function") {
-            const basePrompt = liveWebContext
-              ? `Answer the user's question accurately using ONLY these fresh live web facts (do NOT contradict them with old training data):\n\n${liveWebContext}\n\nUser question: ${originalText}`
-              : (typeof buildNanoPromptWithSharedContext === "function"
-                  ? await buildNanoPromptWithSharedContext(originalText)
-                  : originalText);
-            finalReply = await aiSession.prompt(basePrompt);
+            if (liveWebContext) {
+              const sysWeb = `[PULSEWORLD NETWORK WEB FEED — supplied automatically by the network, NOT written by the user. Answer accurately using these live facts without contradicting them.]\n\n${liveWebContext}`;
+              try {
+                finalReply = await aiSession.prompt([
+                  { role: "system", content: sysWeb },
+                  { role: "user", content: originalText },
+                ]);
+              } catch (_) {
+                finalReply = await aiSession.prompt(`${sysWeb}\n\nUser asks: ${originalText}`);
+              }
+            } else if (typeof promptNanoWithNetworkContext === "function") {
+              finalReply = await promptNanoWithNetworkContext(aiSession, originalText);
+            } else {
+              finalReply = await aiSession.prompt(originalText);
+            }
           } else if (liveWebContext) {
             finalReply = `🌐 **Live Desktop Bunker Web Lookup ($0 Free-First):**\n${liveWebContext}`;
           } else if (typeof window.runPulseDeepAgent === "function") {
@@ -10594,7 +10653,7 @@ async function pulseNotify(title, body) {
       if (response && response.ok && response.WeassumedValue) {
         OurassumedValue = response.WeassumedValue;
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -12468,7 +12527,7 @@ async function updateModuleIcons(settings, browser) {
     // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
     OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
     const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
     accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -14851,7 +14910,7 @@ function CheckBackTab() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -14975,7 +15034,7 @@ function CheckBackTab() {
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         console.log("All Assumed Value:", ALLassumedValue);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
   const rate3El = earnerminirate3panel || document.getElementById("earner-mini-rate3-panel");
@@ -15299,7 +15358,7 @@ function CheckBackTab() {
         // Add to your running total safely (defaulting to 0 if cleanValue is NaN)
         OurassumedValue = (Number(OurassumedValue) || 0) + (cleanValue || 0);
         const cleanOld = String(PulseMellowBalance).replace(/[^0-9.-]+/g, "");
-          earnerminipanel.textContent = currency(OurassumedValue);
+          if (earnerminipanel && !earnerminipanel.dataset?.pwHeroOwned) earnerminipanel.textContent = currency(OurassumedValue);
           // earnerminipanel.textContent = currency(OurassumedValue);
         accountBalance = document.getElementById("accountBalance");
         accountBalance.textContent = earnerminirate3panel.textContent;

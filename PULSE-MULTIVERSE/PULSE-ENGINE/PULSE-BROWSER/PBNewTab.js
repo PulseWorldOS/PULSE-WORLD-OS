@@ -5810,8 +5810,10 @@ async function ensureNanoSessionHealthy() {
   return Boolean(aiSession);
 }
 
-async function buildNanoPromptWithSharedContext(userOrder) {
-  const cleanOrder = String(userOrder || "");
+async function buildNanoNetworkContext(userOrder) {
+  const cleanOrder = String(userOrder || "").trim();
+  const isCasualGreeting = /^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|awesome|nice|lol|haha)[\s!?.]*$/i.test(cleanOrder);
+
   const delta = await fetchSharedAIContext({
     sinceTs: lastNanoSyncedContextTs,
     excludeSource: "nano",
@@ -5821,49 +5823,61 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     lastNanoSyncedContextTs = delta.latestTs;
   }
 
+  if (isCasualGreeting) {
+    queuedNanoTavilyOffer = null;
+    return { networkFeed: "", userMessage: cleanOrder };
+  }
+
   const contextBlocks = [];
 
-  // 1) Always provide live PulseBrowser OS telemetry whenever the user asks about MB/GB/RAM/Storage/Warm Paths/GPU/Bunker/Stats
-  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|data|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
-  if (wantsTelemetry || lastBunkerScanTelemetry) {
-    const liveTelemetry = wantsTelemetry ? getCleanPageText(2400) : lastBunkerScanTelemetry.slice(0, 1400);
+  // 1) Provide live PulseBrowser OS telemetry ONLY when user asks about system stats
+  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
+  if (wantsTelemetry) {
+    const liveTelemetry = getCleanPageText(2400);
     if (liveTelemetry) {
       lastBunkerScanTelemetry = liveTelemetry;
       syncFrontTabPulseRealm();
       contextBlocks.push(
-        `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page (RAM MB, Storage MB, GPU, Warm Paths, Ratios, Earner Rates)]\n${liveTelemetry}`
+        `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page]\n${liveTelemetry}`
       );
     }
   }
 
-  // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence links captured by PBContent.js ($0 local data!)
+  // 2) Inject realmSummary + realmIntelligence ONLY when relevant to the user's question
   const isOwnExtensionPage = typeof location !== "undefined" && location.protocol === "chrome-extension:";
-  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage) {
+  const wantsLinksOrWeb = /\b(link|links|site|sites|website|page|tab|google|search|look\s*up|find|web|realm|browser|url|recommend|where\s+can\s+i)\b/i.test(cleanOrder);
+  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage && wantsLinksOrWeb) {
     contextBlocks.push(
-      `[ACTIVE PAGE REALM SUMMARY — $0 Local Page Data]\n${realmSummary.trim().slice(0, 900)}`
+      `[ACTIVE PAGE REALM SUMMARY — Network Page Feed]\n${realmSummary.trim().slice(0, 900)}`
     );
   }
-  if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0) {
-    const qTerms = cleanOrder.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
-    const rankedLinks = realmIntelligence
+  if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0 && !wantsTelemetry) {
+    const stopWords = new Set(["the","and","for","are","but","not","you","all","can","her","was","one","our","out","with","that","this","from","have","they","will","what","when","your","about","there","their","which","would","could","should","please","just","some","into","than","then","them","been","were","also","make","like","more","very","much","does","know","help","tell","give","list","read","count"]);
+    const qTerms = cleanOrder
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3 && !stopWords.has(t));
+    const scoredLinks = realmIntelligence
       .filter((l) => l && l.href)
       .map((l, idx) => {
         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
-        let score = Math.max(1, 20 - idx);
-        for (const t of qTerms) if (hay.includes(t)) score += 10;
-        return { ...l, rank: l.rank || idx + 1, score };
+        let keywordHits = 0;
+        for (const t of qTerms) if (hay.includes(t)) keywordHits++;
+        const score = Math.max(1, 20 - idx) + keywordHits * 15;
+        return { ...l, rank: l.rank || idx + 1, score, keywordHits };
       })
+      .filter((l) => wantsLinksOrWeb || l.keywordHits > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 8);
-    if (rankedLinks.length > 0) {
+      .slice(0, 6);
+    if (scoredLinks.length > 0) {
       contextBlocks.push(
-        `[REALM INTELLIGENCE — Non-Google Links Ranked by Google Importance]\n` +
-        rankedLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
+        `[PULSEWORLD NETWORK LINK FEED — Background non-Google links ranked by relevance]\n` +
+        scoredLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
       );
     }
   }
 
-  // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize / San Pedro / Crocs Bar / weather / waves / sargassum / wildlife / storms / power
+  // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize
   if (/\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife)\b/i.test(cleanOrder)) {
     try {
       const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, { namespace: "belize", limit: 5 });
@@ -5873,7 +5887,7 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     } catch (_) {}
   }
 
-  // 4) Zero-cost free-first web lookup if user asks to search/look up something factual (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
+  // 4) Zero-cost free-first web lookup if user asks to search/look up something factual
   queuedNanoTavilyOffer = null;
   if (/\b(search|look up|what is|who is|tell me about|find info|latest news|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
     try {
@@ -5885,7 +5899,7 @@ async function buildNanoPromptWithSharedContext(userOrder) {
       });
       if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
         contextBlocks.push(
-          `[FREE-FIRST WEB CONTEXT (${ws.provider || "free web"} — $0 cost)]\n` +
+          `[FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost)]\n` +
           ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1100)
         );
         if (!ws.tavilyUsed) {
@@ -5897,15 +5911,50 @@ async function buildNanoPromptWithSharedContext(userOrder) {
     } catch (_) {}
   }
 
-  // 5) Dual-AI Shared Bus (keep Security Nano clearly labeled as secondary port info so it never dominates Master Nano!)
+  // 5) Dual-AI Shared Bus — filter out Security Port scans & Belize entries unless asked
   if (delta.formatted) {
-    contextBlocks.push(
-      `[SHARED DUAL-AI CONTEXT (includes Higher AI & Secondary Security Port Checks — do not let port checks override telemetry or user questions)]\n${delta.formatted}`
-    );
+    const asksSecurity = /\b(port|ports|bunker\s*scan|security|websocket|firewall|open\s*ports?)\b/i.test(cleanOrder);
+    const asksBelize = /\b(belize|san pedro|ambergris|sargassum|crocs\s*bar|power outage)\b/i.test(cleanOrder);
+    const cleanDelta = delta.formatted
+      .split("\n")
+      .filter((line) => {
+        if (!asksSecurity && /Security Nano|WebSocket Scanner|\bRDP\b|\bSSH\b|\bVNC\b|\bport\s*\d+/i.test(line)) return false;
+        if (!asksBelize && /\b(belize|san pedro|ambergris|sargassum)\b/i.test(line)) return false;
+        return true;
+      })
+      .join("\n")
+      .trim();
+    if (cleanDelta) {
+      contextBlocks.push(`[OTHER PULSEWORLD AI ACTIVITY]\n${cleanDelta}`);
+    }
   }
 
-  if (contextBlocks.length === 0) return cleanOrder;
-  return `${contextBlocks.join("\n\n")}\n\n[CURRENT USER MESSAGE]\n${cleanOrder}`;
+  return { networkFeed: contextBlocks.join("\n\n"), userMessage: cleanOrder };
+}
+
+async function promptNanoWithNetworkContext(session, userOrder) {
+  const { networkFeed, userMessage } = await buildNanoNetworkContext(userOrder);
+  if (!networkFeed) {
+    return await session.prompt(userMessage);
+  }
+  const sysContent =
+    "[PULSEWORLD NETWORK SYSTEM FEED — supplied automatically by the PulseBrowser network, NOT written or mentioned by the user. " +
+    "Never say 'you mentioned', 'you provided', or 'you shared' about this feed. Only reference facts from it if they directly answer the user's message.]\n\n" +
+    networkFeed;
+  try {
+    return await session.prompt([
+      { role: "system", content: sysContent },
+      { role: "user", content: userMessage },
+    ]);
+  } catch (_) {
+    return await session.prompt(`${sysContent}\n\nUser says: ${userMessage}`);
+  }
+}
+
+async function buildNanoPromptWithSharedContext(userOrder) {
+  const { networkFeed, userMessage } = await buildNanoNetworkContext(userOrder);
+  if (!networkFeed) return userMessage;
+  return `[PULSEWORLD NETWORK SYSTEM FEED — supplied automatically by the network, NOT written by the user. Never say "you mentioned" about this feed.]\n${networkFeed}\n\nUser says: ${userMessage}`;
 }
 
 window.getPulseSharedContext = fetchSharedAIContext;
@@ -6459,8 +6508,7 @@ if (CompanionConsoleSend) {
         loadOrders();
         return;
       }
-      const bridgedOrder = await buildNanoPromptWithSharedContext(order);
-      const response = await aiSession.prompt(bridgedOrder);
+      const response = await promptNanoWithNetworkContext(aiSession, order);
       console.log("🧠 AI Overmind: ", response);
       // Sync Prime Nano turn immediately into the Shared Dual-AI Context Bus
       pushSharedAIContext({
@@ -9864,10 +9912,9 @@ setInterval(async () => {
             await ensureNanoSessionHealthy().catch(() => {});
           }
           if (aiSession && typeof aiSession.prompt === "function") {
-            const bridged = typeof buildNanoPromptWithSharedContext === "function"
-              ? await buildNanoPromptWithSharedContext(originalText)
-              : originalText;
-            finalReply = await aiSession.prompt(bridged);
+            finalReply = typeof promptNanoWithNetworkContext === "function"
+              ? await promptNanoWithNetworkContext(aiSession, originalText)
+              : await aiSession.prompt(originalText);
           } else if (typeof window.runPulseDeepAgent === "function") {
             const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
             finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";

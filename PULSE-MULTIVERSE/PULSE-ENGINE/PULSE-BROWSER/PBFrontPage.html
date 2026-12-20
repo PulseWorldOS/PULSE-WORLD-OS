@@ -449,7 +449,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 5;
+      z-index: 999999999999;
     }
 
     .exit-inner-panel {
@@ -466,7 +466,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      z-index: 5;
+      z-index: 999999999999;
     }
 
     .PulseMessengerWorlds {
@@ -579,8 +579,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      
-      z-index: 5;
+      z-index: 999999999999;
     }
 
     .minimizeBtn {
@@ -597,8 +596,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      
-      z-index: 5;
+      z-index: 999999999999;
     }
     
     .earner-mini-wallet-panel {
@@ -678,6 +676,37 @@
       scrollbar-width: thin;
       perspective: 1200px;
       transform-style: preserve-3d;
+    }
+
+    .messenger-panel.pw-messenger-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      margin: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      border-radius: 0 !important;
+      z-index: 999999 !important;
+      background: rgba(2, 8, 22, 0.92) !important;
+      backdrop-filter: blur(16px) !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      perspective: none !important;
+      transform-style: flat !important;
+    }
+
+    .messenger-panel.pw-messenger-fullscreen .messenger-inner-panel {
+      width: 930px !important;
+      height: 550px !important;
+      flex-shrink: 0 !important;
+      transform-origin: center center !important;
+      background-size: 100% 100% !important;
+    }
+
+    .messenger-panel.pw-messenger-fullscreen #pbPulseMessenger {
+      display: none !important;
     }
 
     .security-panel {
@@ -3902,10 +3931,10 @@
   <div class="messenger-panel" id="messenger-panel">
     <video id="pbPulseMessenger" class="pbPulseMessenger" src="PulseMessenger.mp4" autoplay muted playsinline aria-label="pbPulseMessenger"></video>
     <div class="messenger-inner-panel" id="messenger-inner-panel">
-      <div class="exit-inner-panel" id="exit-inner-panel"></div>
-      <div class="edit-inner-panel" id="edit-inner-panel"></div>
-      <div class="maximizeBtn" id="maximizeBtn"></div>
-      <div class="minimizeBtn" id="minimizeBtn"></div>
+      <div class="exit-inner-panel" id="exit-inner-panel" title="Close Pulse Messenger"></div>
+      <div class="edit-inner-panel" id="edit-inner-panel" title="Edit Pulse Identity"></div>
+      <div class="maximizeBtn" id="maximizeBtn" title="Toggle Full Screen Messenger"></div>
+      <div class="minimizeBtn" id="minimizeBtn" title="Minimize Pulse Messenger"></div>
       <div id="identityLogin" class="identityLogin"></div>
       <img src="" class="identityPicture" id="identityPicture">
       <div id="miniidentityLogin" class="miniidentityLogin"></div>

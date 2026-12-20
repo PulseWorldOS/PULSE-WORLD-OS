@@ -4903,18 +4903,32 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             };
           } else {
             // Sync accurate status from chrome.storage.local even before offscreen replies
-            const saved = await chrome.storage.local.get(["pwHeroGpuOperatorKey", "pwHeroGpuEnabled", "pwHeroGpuMaxMemoryMb"]);
+            // (hydrates pwHeroGpuLastState + pwHeroGpuRunSince so MV3 SW sleep never flips "running" back to "starting")
+            const saved = await chrome.storage.local.get([
+              "pwHeroGpuOperatorKey",
+              "pwHeroGpuEnabled",
+              "pwHeroGpuMaxMemoryMb",
+              "pwHeroGpuLastState",
+              "pwHeroGpuRunSince",
+            ]);
             const savedKey = String(saved?.pwHeroGpuOperatorKey || "").trim();
             const hasKey = isValidHeroKey(savedKey);
             const isEnabled = saved?.pwHeroGpuEnabled === true;
+            const prevStatus = lastHeroGpuState.status === "running"
+              ? "running"
+              : (saved?.pwHeroGpuLastState?.status === "running" ? "running" : lastHeroGpuState.status);
+            const runSinceIso = saved?.pwHeroGpuRunSince
+              ? new Date(Number(saved.pwHeroGpuRunSince)).toISOString()
+              : (lastHeroGpuState.startedAt || saved?.pwHeroGpuLastState?.startedAt || null);
             lastHeroGpuState = {
               ...lastHeroGpuState,
               enabled: isEnabled,
               hasOperatorKey: hasKey,
               keyPreview: maskHeroKey(savedKey),
               maxMemoryBudgetMb: Number(saved?.pwHeroGpuMaxMemoryMb) || lastHeroGpuState.maxMemoryBudgetMb || 2512,
+              startedAt: prevStatus === "running" ? runSinceIso : lastHeroGpuState.startedAt,
               status: hasKey
-                ? (lastHeroGpuState.status === "running" ? "running" : (isEnabled ? "starting" : "disabled"))
+                ? (prevStatus === "running" ? "running" : (isEnabled ? "starting" : "disabled"))
                 : "standby_no_key",
             };
           }
@@ -4966,7 +4980,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             offRes = await sendToHeroOffscreen();
           }
           if (offRes) {
-            if (offRes.state) lastHeroGpuState = { ...lastHeroGpuState, ...offRes.state };
+            if (offRes.state) {
+              if (offRes.state.status === "running") {
+                const rs = await chrome.storage.local.get(["pwHeroGpuRunSince"]).catch(() => ({}));
+                if (rs?.pwHeroGpuRunSince) {
+                  offRes.state.startedAt = new Date(Number(rs.pwHeroGpuRunSince)).toISOString();
+                }
+              }
+              lastHeroGpuState = { ...lastHeroGpuState, ...offRes.state };
+              safeStorageSet({ pwHeroGpuLastState: lastHeroGpuState });
+            }
             sendResponse(offRes);
             return;
           }

@@ -133,7 +133,13 @@ async function startHeroGpu(operatorKey, maxMemoryBudgetMb = 2512) {
     });
     return { ok: true, status: "standby_no_key", note: "Add your HeroGPU edgeOperatorKey to activate background earning." };
   }
-  if (isStarting || sdkController) {
+  if (sdkController) {
+    if (heroState.status !== "running") {
+      updateHeroState({ status: "running", lastError: null, lastEvent: "sdk_already_running" });
+    }
+    return { ok: true, status: "running", alreadyRunning: true };
+  }
+  if (isStarting) {
     return { ok: true, status: heroState.status, alreadyRunning: true };
   }
 
@@ -240,7 +246,9 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
               heroState.deviceId = liveSdk.deviceId || heroState.deviceId || null;
             }
           } catch (_) {}
-          if (!heroState.hasOperatorKey && heroState.status !== "running") {
+          if (sdkController && heroState.status !== "paused_for_ai") {
+            heroState.status = "running";
+          } else if (!heroState.hasOperatorKey && heroState.status !== "running") {
             heroState.status = "standby_no_key";
           } else if (heroState.hasOperatorKey && heroState.enabled && !sdkController && !isStarting && heroState.status !== "paused_for_ai") {
             startHeroGpu(cfg.operatorKey, cfg.maxMemoryBudgetMb).catch(() => {});
@@ -304,8 +312,11 @@ if (isOffscreenContext() && typeof chrome !== "undefined" && chrome.runtime?.onM
   });
 
   // Boot lazily ONLY if the user already saved a real operator key AND turned HeroGPU on
+  // AND nothing has already started or paused the SDK before this timer fired!
   setTimeout(async () => {
+    if (sdkController || isStarting || heroState.status === "running" || heroState.status === "paused_for_ai") return;
     const cfg = await readSavedHeroConfig();
+    if (sdkController || isStarting || heroState.status === "running" || heroState.status === "paused_for_ai") return;
     updateHeroState({
       enabled: cfg.enabled,
       hasOperatorKey: isValidOperatorKey(cfg.operatorKey),

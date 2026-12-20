@@ -262,9 +262,14 @@
       </section>
 
       <section id="tab-users" class="card tab-panel">
-        <h3 style="margin-top:0;color:var(--cyan);">HeroGPU / ZeroGPU Earner Status</h3>
-        <p class="muted">HeroGPU is merged directly into your PulseBrowser MV3 Offscreen Host (<code>PBHigherAI.html</code> + <code>PBHeroGPU.js</code>) with built-in 512 MB RAM guardrails. In the extension console, run <code>window.PulseHeroGPU.setKey("YOUR_OPERATOR_KEY")</code> or set <code>HEROGPU_OPERATOR_KEY</code> in Netlify.</p>
-        <div id="heroGpuBox" class="pills"></div>
+        <div class="row-flex" style="justify-content:space-between;margin-bottom:8px;">
+          <h3 style="margin:0;color:var(--cyan);">HeroGPU / ZeroGPU Earner Status &amp; 30-Day Earnings</h3>
+          <button id="refreshHeroEarningsBtn" class="btn btn-outline" type="button" style="padding:5px 10px;font-size:0.78rem;">↻ Refresh HeroGPU Earnings</button>
+        </div>
+        <p class="muted">HeroGPU runs inside your PulseBrowser MV3 Offscreen Host (<code>PBHigherAI.html</code> + <code>PBHeroGPU.js</code>). Add <code>HEROGPU_REPORTING_KEY</code> in Netlify Environment Variables (from HeroGPU Portal → Reporting) to stream live earnings, jobs, and devices here and into your Front-Page Earner slot.</p>
+        <div id="heroGpuBox" class="pills" style="margin-bottom:10px;"></div>
+        <div id="heroEarningsGrid" class="kpi-grid" style="margin-bottom:14px;"></div>
+        <div id="heroEarningsNote" class="muted" style="margin-bottom:12px;"></div>
         <h3 style="color:var(--cyan);margin-top:16px;">Recent Synced PulseWorld Identities</h3>
         <div class="table-wrap">
           <table>
@@ -354,7 +359,10 @@
         `<span class="pill ${on ? "ok" : "warn"}">${on ? "●" : "○"} ${esc(name)}: ${on ? "READY" : "Awaiting Env Key"}</span>`
       ).join("") + tablePills;
 
-      $("heroGpuBox").innerHTML = `<span class="pill ${sv.heroGpuEnvKey ? "ok" : "warn"}">${sv.heroGpuEnvKey ? "● HEROGPU_OPERATOR_KEY Configured in Netlify" : "○ Standby — Add HEROGPU_OPERATOR_KEY in Netlify or Extension Storage"}</span>`;
+      $("heroGpuBox").innerHTML =
+        `<span class="pill ${sv.heroGpuEnvKey ? "ok" : "warn"}">${sv.heroGpuEnvKey ? "● HEROGPU_OPERATOR_KEY Configured in Netlify" : "○ Standby — Add HEROGPU_OPERATOR_KEY in Netlify"}</span>` +
+        `<span class="pill ${sv.heroGpuReportingKey ? "ok" : "warn"}">${sv.heroGpuReportingKey ? "● HEROGPU_REPORTING_KEY Live Reporting Active" : "○ Add HEROGPU_REPORTING_KEY in Netlify for Earnings & Jobs"}</span>`;
+      loadHeroGpuEarnings(false);
 
       renderAuditTable();
 
@@ -463,6 +471,34 @@
         if (box) box.innerHTML = `<span class="pill warn">⚠ Brevo Inbound check failed: ${esc(err?.message || err)}</span>`;
       }
     }
+
+    async function loadHeroGpuEarnings(force = false) {
+      const grid = $("heroEarningsGrid");
+      const note = $("heroEarningsNote");
+      if (!grid) return;
+      try {
+        const res = await fetch(`${API_BASE}/PULSE-SERVER-ADMIN-DASHBOARD?action=herogpu_earnings&range=30d${force ? "&force=1" : ""}`)
+          .then((r) => r.json());
+        const cards = [
+          ["HeroGPU 30d Earnings", `$${Number(res?.earningsUsd || 0).toFixed(2)}`, res?.configured ? "Live Reporting API" : "Awaiting HEROGPU_REPORTING_KEY"],
+          ["Inference Jobs", Number(res?.totalRequests || 0).toLocaleString(), "Requests served (30d)"],
+          ["Tokens Served", Number(res?.totalTokens || 0).toLocaleString(), "Input + output tokens"],
+          ["Active Devices", Number(res?.devices || 0).toLocaleString(), "Registered operator nodes"],
+        ];
+        grid.innerHTML = cards.map(([l, v, s]) =>
+          `<div class="kpi"><div class="label">${esc(l)}</div><div class="val">${esc(v)}</div><div class="sub">${esc(s)}</div></div>`
+        ).join("");
+        if (note) {
+          note.textContent = res?.error
+            ? `HeroGPU Reporting API note: ${res.error}`
+            : (res?.note || (res?.updatedAt ? `Last synced from HeroGPU Reporting API at ${fmtTime(res.updatedAt)}` : ""));
+        }
+      } catch (err) {
+        if (note) note.textContent = `Could not reach HeroGPU Reporting proxy: ${err?.message || err}`;
+      }
+    }
+
+    $("refreshHeroEarningsBtn")?.addEventListener("click", () => loadHeroGpuEarnings(true));
 
     $("loginBtn").addEventListener("click", () => {
       adminKey = $("adminKeyInput").value.trim();
