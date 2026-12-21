@@ -710,6 +710,15 @@ async function handlePulseRequest(req) {
       pulseInc(PULSE_SHARED_INDEX.CACHE_MISS_COUNT);
     }
 
+    if (req.url.startsWith('chrome-extension://')) {
+      let originalUrl = req.url
+      // Replaces "chrome-extension://[any-id]" with "https://www.pulseworld.net" (no trailing slash)
+      const pulseworldURL = originalUrl.replace(/^chrome-extension:\/\/[^/]+/, "https://www.pulseworld.net");
+      // const pulseworldURL = originalUrl.replace(location.origin, "https://www.pulseworld.net/");
+      const pulseworldFallback = await cache.match(pulseworldURL);
+      if (pulseworldFallback) return pulseworldFallback;
+    }
+
     return net;
 
   } catch (err) {
@@ -722,10 +731,7 @@ async function handlePulseRequest(req) {
     PULSE_ONLINE = false;
     pulseSetFlag(PULSE_SHARED_INDEX.ONLINE_FLAG, 0);
 
-    // Offline fallback: return last known cached version
-    const fallback = await cache.match(req);
-    if (fallback) return fallback;
-
+    
     if (req.url.startsWith('chrome-extension://')) {
       let originalUrl = req.url
       // Replaces "chrome-extension://[any-id]" with "https://www.pulseworld.net" (no trailing slash)
@@ -742,6 +748,10 @@ async function handlePulseRequest(req) {
       const originalFallback = await cache.match(originalUrl);
       if (originalFallback) return originalFallback;
     }
+
+    // Offline fallback: return last known cached version
+    const fallback = await cache.match(req);
+    if (fallback) return fallback;
 
     // Final fallback: offline message
     return new Response("<h1>You are Offline without a Realm!</h1><p>Please Check your Connection!</p>", {
