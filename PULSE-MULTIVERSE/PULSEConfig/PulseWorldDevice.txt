@@ -787,10 +787,10 @@
           <div>
             <!-- HERO ARTWORK SLOT -->
             <div class="img-slot hero-slot">
-              <img src="./assets/pulseengine-hero.webp" alt="PulseEngine OS Hero Artwork" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+              <img src="./_EXPRESSIONS/_PICTURES/PulseWorldTier3Engine.webp" alt="PulseEngine OS Hero Artwork" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
               <div class="slot-tag">
                 <strong>HERO BANNER SLOT</strong>
-                ./assets/pulseengine-hero.webp • 16:9 Landscape
+                ./_EXPRESSIONS/_PICTURES/PulseWorldTier3Engine.webp • 16:9 Landscape
               </div>
             </div>
 
@@ -862,10 +862,10 @@
 
               <!-- FEATURED PORTRAIT POSTER SLOT -->
               <div class="img-slot poster-slot">
-                <img src="./assets/pulseengine-poster.webp" alt="PulseEngine OS Poster Preview" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                <img src="./_EXPRESSIONS/_PICTURES/PulseWorldTier3Engine.webp" alt="PulseEngine OS Poster Preview" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
                 <div class="slot-tag">
                   <strong>FEATURED POSTER SLOT</strong>
-                  ./assets/pulseengine-poster.webp • 4:5 Portrait
+                  ./_EXPRESSIONS/_PICTURES/PulseWorldTier3Engine.webp • 4:5 Portrait
                 </div>
               </div>
 
