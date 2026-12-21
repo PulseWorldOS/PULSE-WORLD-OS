@@ -143,7 +143,7 @@
         <div class="engine-strip-line"></div>
       </div>
 
-      <a href="#tier3-capabilities" class="tier3-strip">
+      <a href="https://www.pulseworld.net/?Impulse=PulseWorldDevice" class="tier3-strip">
         <span>⚡ Click Here for Tier 3 Engine Capabilities</span>
         <span class="tier3-strip-sub">Native GPU/NPU • Local AI Models • 24/7 Background Earn →</span>
       </a>
