@@ -3,6 +3,7 @@
 //  Full DOM physics engine: warm-path, GPU, decode, mutation, performance,
 //  realm sync, HUD, world-band extraction, kernel bridge.
 // ============================================================================
+let EarnDetailsHidden = false;
 const SiteName = location.href;
 const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
@@ -1287,6 +1288,7 @@ function HelperHud() {
 // ---------------------------------------------------------------------------
 chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowCT  }, (response) => {
   if (chrome.runtime.lastError) return;
+  if (!response) return;
   if (response.time && isValid(response.time)) nowCT = response.time;
   if (response.HelperHudBoolean) HelperHud();
   if (response.pulseTabs) pulseTabs = response.pulseTabs;
@@ -1386,8 +1388,8 @@ async function gpuWarmExtra() {
   
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
-    if (response.MoveableAIConsole) {
-      MoveableAIConsole = response.MoveableAIConsole;
+    if (response) {
+      if (response.MoveableAIConsole) MoveableAIConsole = response.MoveableAIConsole;
       AIDragANDDrop(false);
     }
   });
@@ -1607,6 +1609,109 @@ async function AIDragANDDrop(skip) {
     MoveAILive(savedPositions, skip),
   ]);
 }
+
+
+/**
+ * Makes a floating panel draggable on the document.
+ *
+ * @param {HTMLElement} panel - The container element to move.
+ * @param {HTMLElement} [handle=panel] - Optional drag handle (defaults to the whole panel).
+ * @param {Object} [options] - Optional settings.
+ * @param {boolean} [options.keepInBounds=true] - Prevents dragging outside the screen.
+ * @param {Function} [options.onDragEnd] - Callback receiving { x, y } when dropped.
+ * @returns {Function} Cleanup function to remove event listeners.
+ */
+function makePanelDraggable(panel, handle = panel, options = {}) {
+  const { keepInBounds = true, onDragEnd = null } = options;
+
+  let offsetX = 0;
+  let offsetY = 0;
+  let iframes = [];
+
+  // Ensure the panel uses fixed positioning and won't conflict with right/bottom anchors
+  const computed = window.getComputedStyle(panel);
+  if (computed.position === "static") {
+    panel.style.position = "fixed";
+  }
+
+  handle.style.cursor = "grab";
+  handle.style.userSelect = "none";
+  handle.style.touchAction = "none"; // Prevents mobile/touch scrolling while dragging
+
+  function onPointerDown(e) {
+    // Only trigger on primary click (left mouse button or touch)
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+
+    const rect = panel.getBoundingClientRect();
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+
+    // Anchor strictly to top/left so resizing doesn't break coordinates
+    panel.style.left = `${rect.left}px`;
+    panel.style.top = `${rect.top}px`;
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+
+    // Disable pointer events on any iframes inside the panel so they don't swallow the drag
+    iframes = Array.from(panel.querySelectorAll("iframe"));
+    iframes.forEach((iframe) => {
+      iframe.dataset.prevPointerEvents = iframe.style.pointerEvents || "";
+      iframe.style.pointerEvents = "none";
+    });
+
+    handle.style.cursor = "grabbing";
+    handle.setPointerCapture(e.pointerId);
+
+    handle.addEventListener("pointermove", onPointerMove);
+    handle.addEventListener("pointerup", onPointerUp);
+    handle.addEventListener("pointercancel", onPointerUp);
+  }
+
+  function onPointerMove(e) {
+    let nextX = e.clientX - offsetX;
+    let nextY = e.clientY - offsetY;
+
+    if (keepInBounds) {
+      const maxX = window.innerWidth - panel.offsetWidth;
+      const maxY = window.innerHeight - panel.offsetHeight;
+      nextX = Math.max(0, Math.min(maxX, nextX));
+      nextY = Math.max(0, Math.min(maxY, nextY));
+    }
+
+    panel.style.left = `${nextX}px`;
+    panel.style.top = `${nextY}px`;
+  }
+
+  function onPointerUp(e) {
+    handle.releasePointerCapture(e.pointerId);
+    handle.removeEventListener("pointermove", onPointerMove);
+    handle.removeEventListener("pointerup", onPointerUp);
+    handle.removeEventListener("pointercancel", onPointerUp);
+
+    handle.style.cursor = "grab";
+
+    // Restore iframe interactivity
+    iframes.forEach((iframe) => {
+      iframe.style.pointerEvents = iframe.dataset.prevPointerEvents;
+      delete iframe.dataset.prevPointerEvents;
+    });
+
+    if (typeof onDragEnd === "function") {
+      onDragEnd({
+        x: parseFloat(panel.style.left),
+        y: parseFloat(panel.style.top),
+      });
+    }
+  }
+
+  handle.addEventListener("pointerdown", onPointerDown);
+
+  // Return a teardown function in case you destroy the panel later
+  return () => {
+    handle.removeEventListener("pointerdown", onPointerDown);
+  };
+}
+
 // --- Initialization ---
 
 function createPanelLiveController({
@@ -1742,6 +1847,7 @@ setInterval(async () => {
   // ---------------------------------------------------------------------------
   chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowCT  }, (response) => {
     if (chrome.runtime.lastError) return;
+    if (!response) return;
     if (response.time && isValid(response.time)) nowCT = response.time;
     if (response.HelperHudBoolean) HelperHud();
     if (response.pulseTabs) pulseTabs = response.pulseTabs;

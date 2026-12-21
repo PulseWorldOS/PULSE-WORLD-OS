@@ -1937,6 +1937,7 @@ if (!online) {
   setInterval(() => {
     chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP }, (response) => {
       if (chrome.runtime.lastError) return;
+      if (!response) return;
       if (response.time && isValid(response.time)) {
           nowFP = response.time;
       }
@@ -8279,12 +8280,14 @@ let socketsRunOnce = false;
       miniidentityPicture = document.getElementById("miniidentityPicture");
       middleidentityLogin = document.getElementById("middleidentityLogin");
       middleidentityPicture = document.getElementById("middleidentityPicture");
+      let IdentityPhotoURL = MyPulseIdentity.aliasPhotoURL;
+      IdentityPhotoURL = IdentityPhotoURL.replace("./","https://www.pulseworld.net/");
       if (MyPulseIdentity) identityLogin.textContent = PulseRealm.PulseUser;      
-      if (MyPulseIdentity) identityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+      if (MyPulseIdentity) identityPicture.src = IdentityPhotoURL ?? "";
       if (MyPulseIdentity) miniidentityLogin.textContent = PulseRealm.PulseUser;      
-      if (MyPulseIdentity) miniidentityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+      if (MyPulseIdentity) miniidentityPicture.src = IdentityPhotoURL ?? "";
       if (MyPulseIdentity) middleidentityLogin.textContent = PulseRealm.PulseUser;      
-      if (MyPulseIdentity) middleidentityPicture.src = MyPulseIdentity.aliasPhotoURL ?? "";
+      if (MyPulseIdentity) middleidentityPicture.src = IdentityPhotoURL ?? "";
       // // 4. Only save to storage if MyPulseIdentity actually has data
       // if (MyPulseIdentity && Object.keys(MyPulseIdentity).length > 0) {
       //     await PulsesafeStorageSet({ MyPulseIdentity });
@@ -9911,6 +9914,7 @@ chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
 // ---------------------------------------------------------------------------
 chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP }, (response) => {
   if (chrome.runtime.lastError) return;
+  
   if (response.time && isValid(response.time)) {
       nowFP = response.time;
   }
