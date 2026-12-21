@@ -8251,6 +8251,11 @@ let socketsRunOnce = false;
     const Aly = await chrome.storage.local.get(["HigherAuthorityShown"]);
     identityName = document.getElementById("identityName");
     HigherAuthorityShown = Aly.HigherAuthorityShown ?? true;
+    if (HigherAuthorityShown && HigherStatusPanel) {
+      HigherPanelSwitch.style.opacity = "0.3";
+    } else {
+      HigherPanelSwitch.style.opacity = "1";
+    }
     // [Phase 2+] Check GPU status & resume ONLY if user previously enabled a model (never auto-download if Off/unpicked)
     initHigherAIConsoleOnTabStart(false);
     
@@ -15536,12 +15541,21 @@ class NanoVoiceAssistant {
     if (!('LanguageModel' in self)) {
       throw new Error("Chrome LanguageModel API is not available in this context.");
     }
+    navigator.mediaDevices.getUserMedia({ audio: true });
 
-    this.session = await LanguageModel.create({
-      systemPrompt: "You are Overmind Prime, a concise, sharp local AI assistant. Keep responses brief and natural for spoken audio without markdown formatting or asterisks.",
-      expectedOutputs: [{ type: "text", languages: ["en"] }]
-    });
+    // 3. Re-instantiate a clean slate
+    if (typeof LanguageModel !== "undefined") {
+      try { 
+        await initializeExoskeleton();
+       } catch (_) {}
+    }
 
+    // this.session = await LanguageModel.create({
+    //   systemPrompt: "You are Overmind Prime, a concise, sharp local AI assistant. Keep responses brief and natural for spoken audio without markdown formatting or asterisks.",
+    //   expectedOutputs: [{ type: "text", languages: ["en"] }]
+    // });
+    this.session = aiSession;
+    
     // 2. Initialize Speech Recognition
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
