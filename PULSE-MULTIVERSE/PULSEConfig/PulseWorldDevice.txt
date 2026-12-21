@@ -738,7 +738,7 @@
     <!-- TOP BAR -->
     <header class="topbar">
       <div class="brand">
-        <h1>PULSEENGINE</h1>
+        <h1>PulseEngine OS</h1>
         <span>Tier 3 • Device OS</span>
       </div>
     </header>
