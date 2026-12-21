@@ -745,6 +745,7 @@ let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
 let earnerenginepanel = document.getElementById("earner-mini-engine-panel");
 let earnerwalletpanel = document.getElementById("earner-mini-wallet-panel");
+let voiceRecog = documenet.getElementById("voiceRecog");
 let PulseClaw = document.getElementById("PulseClaw");
 let PulseClaw2 = document.getElementById("PulseClaw2");
 let PulseClaw3 = document.getElementById("PulseClaw3");
@@ -15501,3 +15502,151 @@ function documentTitle() {
   }
   return document.title;
 }
+
+class NanoVoiceAssistant {
+  constructor() {
+    this.session = null;
+    this.recognition = null;
+    this.isSpeaking = false;
+    this.isListening = false;
+
+    // Matches all requested wake phrases (case-insensitive)
+    // Ordered longest-first so longer phrases match cleanly before shorter ones
+    this.wakeWordRegex = /^(?:hey\s+)?(?:hey\s+ai\s+over\s*mind\s+prime|hey\s+ai\s+over\s*mind|hey\s+over\s*mind|hey\s+ai\s+prime|hey\s+prime|hey\s+ai)\b[,.\s]*/i;
+  }
+
+  async init() {
+    // 1. Initialize Chrome's local Gemini Nano model
+    if (!('LanguageModel' in self)) {
+      throw new Error("Chrome LanguageModel API is not available in this context.");
+    }
+
+    this.session = await LanguageModel.create({
+      systemPrompt: "You are Overmind Prime, a concise, sharp local AI assistant. Keep responses brief and natural for spoken audio without markdown formatting or asterisks.",
+      expectedOutputs: [{ type: "text", languages: ["en"] }]
+    });
+
+    // 2. Initialize Speech Recognition
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      throw new Error("Web Speech Recognition is not supported in this browser.");
+    }
+
+    this.recognition = new SpeechRecognition();
+    this.recognition.lang = 'en-US';
+    this.recognition.continuous = true;
+    this.recognition.interimResults = false;
+
+    this.setupListeners();
+  }
+
+  setupListeners() {
+    this.recognition.onresult = async (event) => {
+      // Ignore input if the AI is currently speaking
+      if (this.isSpeaking) return;
+
+      const lastResult = event.results[event.results.length - 1];
+      if (!lastResult.isFinal) return;
+
+      const transcript = lastResult[0].transcript.trim();
+      console.log("[Heard]:", transcript);
+
+      // Check if transcript starts with one of the wake phrases
+      if (this.wakeWordRegex.test(transcript)) {
+        // Strip the wake word out to isolate the actual question/command
+        const promptText = transcript.replace(this.wakeWordRegex, '').trim();
+
+        if (!promptText) {
+          // User only said the wake word without a command yet
+          this.speak("Online. What do you need?");
+          return;
+        }
+
+        await this.processAndReply(promptText);
+      }
+    };
+
+    // Auto-restart recognition when Chrome's continuous listener times out
+    this.recognition.onend = () => {
+      if (this.isListening && !this.isSpeaking) {
+        try {
+          this.recognition.start();
+        } catch (e) {
+          // Ignore rapid restart race conditions
+        }
+      }
+    };
+
+    this.recognition.onerror = (event) => {
+      console.warn("[Speech Error]:", event.error);
+      if (event.error === 'not-allowed') {
+        this.isListening = false;
+      }
+    };
+  }
+
+  async processAndReply(promptText) {
+    try {
+      console.log("[Prompting Nano]:", promptText);
+      const rawReply = await this.session.prompt(promptText);
+      
+      // Strip markdown symbols (*, #, `) so TTS doesn't read them aloud
+      const cleanReply = rawReply.replace(/[*#_`]/g, '').trim();
+      console.log("[Nano Reply]:", cleanReply);
+
+      this.speak(cleanReply);
+    } catch (err) {
+      console.error("[Nano Error]:", err);
+      this.speak("My local model hit an error processing that.");
+    }
+  }
+
+  speak(text) {
+    // Pause mic while speaking so it doesn't hear itself
+    this.isSpeaking = true;
+    this.recognition.stop();
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.05;
+    utterance.pitch = 1.0;
+
+    utterance.onend = () => {
+      this.isSpeaking = false;
+      if (this.isListening) {
+        this.recognition.start();
+      }
+    };
+
+    utterance.onerror = () => {
+      this.isSpeaking = false;
+      if (this.isListening) {
+        this.recognition.start();
+      }
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  start() {
+    this.isListening = true;
+    this.recognition.start();
+    console.log("[Voice Listener Active]");
+  }
+
+  stop() {
+    this.isListening = false;
+    this.recognition.stop();
+    window.speechSynthesis.cancel();
+    console.log("[Voice Listener Stopped]");
+  }
+}
+
+// --- Usage Example ---
+// Must be triggered once by a user gesture (like a button click) for mic & audio permissions
+const assistant = new NanoVoiceAssistant();
+
+voiceRecog.addEventListener('click', async () => {
+  await assistant.init();
+  assistant.start();
+});
