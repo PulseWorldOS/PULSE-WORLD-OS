@@ -8282,6 +8282,12 @@ let socketsRunOnce = false;
     
     if (HigherAuthority) {
       if (HigherAuthorityShown) {
+        voiceRecog.style.display = "none";
+        if (HigherStatusPanel) {
+          HigherPanelSwitch.style.opacity = "0.3";
+        } else {
+          HigherPanelSwitch.style.opacity = "1";
+        }
         pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
         CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
         HigherAuthority.textContent = "🧠";
@@ -8296,6 +8302,7 @@ let socketsRunOnce = false;
         // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
         // initHigherAIConsoleOnTabStart(true);
       } else {
+        voiceRecog.style.display = "block";
         pbPulseDetailsEarn.src = "PulsePalDetails.mp4";        
         CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
         HigherAuthority.textContent = "🌐";
@@ -8321,6 +8328,7 @@ let socketsRunOnce = false;
     }
 
     if (HigherAuthorityShown) {
+      voiceRecog.style.display = "none";
       HigherStatusPanel = document.getElementById("higherStatusPanel");
       HigherPanelSwitch.style.display = "block";
       if (HigherStatusPanel) {
@@ -8339,6 +8347,7 @@ let socketsRunOnce = false;
         HigherStatusPanel.style.display = "none";
       }
     } else {
+      voiceRecog.style.display = "block";
       pbPulseDetailsEarn.style.pointerEvents = "auto";
       HigherPanelSwitch.style.display = "none";
     }
@@ -8491,6 +8500,11 @@ let socketsRunOnce = false;
         }, 1000);
       } else {
         EarnDetailsHidden = false;
+        if (HigherStatusPanel) {
+          HigherPanelSwitch.style.opacity = "0.3";
+        } else {
+          HigherPanelSwitch.style.opacity = "1";
+        }
         // ——— Turn OFF (restore original) ———
         pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
         pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
@@ -8519,6 +8533,7 @@ let socketsRunOnce = false;
     if (HigherAuthority) {
       HigherAuthority.onclick = async () => {
         if (!HigherAuthorityShown) {
+          voiceRecog.style.display = "none";
           HigherAuthorityShown = true;
           CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
           HigherPanelSwitch.style.display = "block"
@@ -8540,6 +8555,7 @@ let socketsRunOnce = false;
           // Keep Prime Nano alive in memory while checking/refreshing Higher AI offscreen status
           initHigherAIConsoleOnTabStart(false);
         } else {
+          voiceRecog.style.display = "block";
           HigherAuthorityShown = false;
           CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
           HigherPanelSwitch.style.display = "none"
