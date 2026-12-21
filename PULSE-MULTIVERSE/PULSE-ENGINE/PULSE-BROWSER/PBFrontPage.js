@@ -14863,8 +14863,6 @@ function CheckBackTab() {
     clearInterval(intervalId2);
     intervalId2 = null;
     intervalId = setInterval(async () => {
-      PulseFrame = document.getElementById("PulseEarnerFrame");
-      sendProjectionDisplayThrottled(PulseFrame);
       chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
         if (chrome.runtime.lastError) return;
         if (response.time && isValid(response.time)) {
@@ -14888,7 +14886,7 @@ function CheckBackTab() {
         if (response.ActiveWebSocketsAIResponse) {
       ActiveWebSocketsAIResponse = response.ActiveWebSocketsAIResponse;
     }
-    if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
+        if (response.ActiveWebSockets) CheckforSecurityState(response.ActiveWebSockets);
         if (response.WeassumedValue) OurassumedValue = response.WeassumedValue;
         if (response.HisassumedValue && response.HisassumedValue !== ALLassumedValue) ALLassumedValue = response.HisassumedValue;
         // Clean the incoming value (handles both formatted strings and existing numbers)
@@ -14977,6 +14975,8 @@ function CheckBackTab() {
       });
       await pbRenderCacheList2();
       await CheckTime();
+      PulseFrame = document.getElementById("PulseEarnerFrame");
+      sendProjectionDisplayThrottled(PulseFrame);
     }, interval);
 
     setTimeout(pulseRehydrateTabs, 500);
