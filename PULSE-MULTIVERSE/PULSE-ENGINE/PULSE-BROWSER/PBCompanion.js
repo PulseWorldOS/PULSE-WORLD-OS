@@ -728,7 +728,9 @@ async function handlePulseRequest(req) {
 
     if (req.url.startsWith('chrome-extension://')) {
       let originalUrl = req.url
-      const pulseworldURL = originalUrl.replace(location.origin, "https://www.pulseworld.net/");
+      // Replaces "chrome-extension://[any-id]" with "https://www.pulseworld.net" (no trailing slash)
+      const pulseworldURL = originalUrl.replace(/^chrome-extension:\/\/[^/]+/, "https://www.pulseworld.net");
+      // const pulseworldURL = originalUrl.replace(location.origin, "https://www.pulseworld.net/");
       const pulseworldFallback = await cache.match(pulseworldURL);
       if (pulseworldFallback) return pulseworldFallback;
     }
