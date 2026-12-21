@@ -207,9 +207,11 @@
       font-weight: bold;
       cursor: pointer;
       margin-bottom: 20px;
-      left: 20px;
+      inset-inline: 0;
+      margin-inline: auto;
       display: flex;
-      height: 18px;
+      height: 18px;      
+      width: clamp(71px, 12vw, 76px);
       justify-content: center;
       align-items: center;
       backdrop-filter: blur(64px);
@@ -230,8 +232,7 @@
       font-weight: bold;
       cursor: pointer;
       margin-bottom: 20px;
-      inset-inline: 0;
-      margin-inline: auto;
+      left: 20px;
       height: 18px;      
       width: clamp(71px, 12vw, 76px);
       display: flex;

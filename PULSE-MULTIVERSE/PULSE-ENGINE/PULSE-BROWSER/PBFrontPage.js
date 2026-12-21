@@ -734,13 +734,13 @@ let toppanel = document.getElementById("top-panel left-panel");
 let topPanel = document.querySelector(".top-panel");
 const timerBtn = document.getElementById("timerBtn");
 const earnerpanel = document.getElementById("earner-panel");
-let earnerminipanel = document.getElementById("earner-mini-rate2-panel");
+let earnerminipanel = document.getElementById("earner-mini-rate-panel");
 let accountBalance = document.getElementById("accountBalance");
 let accountBalanceMe = document.getElementById("accountBalanceMe");
 let accountBalanceBiz = document.getElementById("accountBalanceBiz");
 let earnerminiratepanel = document.getElementById("earner-mini-panel");
 let earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
-let earnerminirate3panel = document.getElementById("earner-mini-rate-panel");
+let earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
 let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
 let earnerenginepanel = document.getElementById("earner-mini-engine-panel");
@@ -9066,8 +9066,8 @@ async function pbRenderCacheList2() {
     <div style="font-weight:bold; text-align: center; border-radius: 40px; padding: 4px 4px; border: 1px solid rgba(255, 255, 255, 0.18); backdrop-filter: blur(6px); color: #0FF; font-size:13px; margin-top: 2px; margin-bottom:-2px;">
       PulseBrowser OS - System Details
     </div>
-    <div id="identityName" class="identityName"></div><div id="accountBalanceMe" class="accountBalanceMe"></div>
-    <div id="identityNameMe" class="identityNameMe"></div><div id="accountBalance" class="accountBalance"></div>
+    <div id="identityName" class="identityName"></div><div id="accountBalance" class="accountBalance"></div>
+    <div id="identityNameMe" class="identityNameMe"></div><div id="accountBalanceMe" class="accountBalanceMe"></div>
     <div id="identityNameBiz" class="identityNameBiz"></div><div id="accountBalanceBiz" class="accountBalanceBiz"></div>
   `;
   
