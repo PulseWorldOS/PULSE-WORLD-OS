@@ -10651,7 +10651,7 @@ async function CheckEarnDetailsState() {
     MyPulseIdentity = PulseRealm?.PulseIdentity || storedIdentity || {};
     console.log("Attempted Previous PulseWorld Identity Pulled:", MyPulseIdentity);
     // 3. Wrap the fallback in parentheses so '??' evaluates before '+'
-    identityName.textContent = "🧑 " + (MyPulseIdentity.name ?? "Fellow Multiversal Drifter");
+    identityName.textContent = "🧑 " + (PulseRealm.PulseUser ?? "Fellow Multiversal Drifter");
     const identityLogin = document.getElementById("identityLogin");
     if (identityLogin && MyPulseIdentity.name) {
         identityLogin.textContent = MyPulseIdentity.name;

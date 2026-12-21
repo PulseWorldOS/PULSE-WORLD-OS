@@ -11122,7 +11122,7 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     const MemoryLayer = snapshot.tabMemory ?? WeLocalMemoryLayerMB;
     const ValueFromTab = ALLassumedValue ?? snapshot.assumedValue;
     identityName = document.getElementById("identityName");
-    const PulseIdentity = identityName.textContent ?? snapshot.PulseRealm.PulseUser ?? PulseRealm.PulseUser;
+    const PulseIdentity = identityName.textContent ?? snapshot.MyPulseIdentity.name ?? PulseRealm.PulseUser;
     let URLLink = null;
     if (realm) {
       URLLink = realm;
