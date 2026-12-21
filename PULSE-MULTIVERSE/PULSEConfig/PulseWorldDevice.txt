@@ -909,8 +909,8 @@
     <footer class="telemetry-bar">
       <!-- BOTTOM-LEFT CORE ORB / AVATAR -->
       <div class="img-slot orb-slot">
-        <img src="./assets/core-orb.webp" alt="PulseEngine Core Orb" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
-        <div class="slot-tag" style="padding: 2px 4px; font-size: 0.56rem;"><strong>ORB</strong></div>
+        <img src="./_EXPRESSIONS/_PICTURES/PulseEngineIcon.webp" alt="PulseEngine Core Orb" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+        <div class="slot-tag" style="border-radius: 99px; padding: 2px 4px; font-size: 0.56rem;"><strong>ORB</strong></div>
       </div>
 
       <div class="metric">
