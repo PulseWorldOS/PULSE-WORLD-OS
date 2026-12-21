@@ -710,15 +710,8 @@ async function handlePulseRequest(req) {
       pulseInc(PULSE_SHARED_INDEX.CACHE_MISS_COUNT);
     }
 
-    if (req.url.startsWith('chrome-extension://')) {
-      let originalUrl = req.url
-      // Replaces "chrome-extension://[any-id]" with "https://www.pulseworld.net" (no trailing slash)
-      const pulseworldURL = originalUrl.replace(/^chrome-extension:\/\/[^/]+/, "https://www.pulseworld.net");
-      // const pulseworldURL = originalUrl.replace(location.origin, "https://www.pulseworld.net/");
-      const pulseworldFallback = await cache.match(pulseworldURL);
-      if (pulseworldFallback) return pulseworldFallback;
-    }
-
+    // Never replace local chrome-extension:// JS/HTML files with remote pulseworld.net cache entries
+    // when the local extension fetch succeeded (that breaks MV3 CSP and offscreen scripts like PBHigherAI.html).
     return net;
 
   } catch (err) {
@@ -2172,7 +2165,7 @@ async function sendToOffscreenAI(op, payload = {}) {
           const errMsg = chrome.runtime.lastError?.message || "";
           if (errMsg) {
             lastErr = errMsg;
-            resolve({ __retryable: /Receiving end does not exist|Could not establish connection/i.test(errMsg) });
+            resolve({ __retryable: /Receiving end does not exist|Could not establish connection|message port closed before a response/i.test(errMsg) });
             return;
           }
           resolve({ __res: res || null });

@@ -4773,7 +4773,10 @@ function showHigherReply({ id, text, prompt, modelKey, modelLabel }) {
 }
 
 // The background/offscreen AI pushes streamed chunks, replies, and load progress here
-chrome.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
+// IMPORTANT: Must NEVER be `async`! An async chrome.runtime.onMessage listener returns
+// a Promise<undefined> for every message and hijacks PBHigherAI / PBHeroGPU / PBCompanion RPCs.
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.target === "pb-offscreen-ai" || msg.target === "pb-offscreen-herogpu") return;
   if (msg && msg.type === "PB_HIGHER_REPLY") {
     showHigherReply({ id: msg.id, text: msg.text, prompt: msg.prompt, modelKey: msg.modelKey, modelLabel: msg.modelLabel });
     sendResponse({ ok: true });
@@ -8059,9 +8062,11 @@ let socketsRunOnce = false;
 
     if (MessengerMode) messengerinnerpanel.style.backgroundImage = `url("PulseMessenger${MessengerMode}.webp")`;
 
-    notifyBtn.onclick = async () => {
-      NotifyMessenger.click();
-    };
+    if (notifyBtn) {
+      notifyBtn.onclick = async () => {
+        NotifyMessenger?.click();
+      };
+    }
 
     PulseMessengerMessages.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerTalk.webp")`;
@@ -8280,8 +8285,9 @@ let socketsRunOnce = false;
       miniidentityPicture = document.getElementById("miniidentityPicture");
       middleidentityLogin = document.getElementById("middleidentityLogin");
       middleidentityPicture = document.getElementById("middleidentityPicture");
-      let IdentityPhotoURL = MyPulseIdentity.aliasPhotoURL;
-      IdentityPhotoURL = IdentityPhotoURL.replace("./","https://www.pulseworld.net/");
+      let IdentityPhotoURL = typeof MyPulseIdentity?.aliasPhotoURL === "string"
+        ? MyPulseIdentity.aliasPhotoURL.replace("./", "https://www.pulseworld.net/")
+        : "";
       if (MyPulseIdentity) identityLogin.textContent = PulseRealm.PulseUser;      
       if (MyPulseIdentity) identityPicture.src = IdentityPhotoURL ?? "";
       if (MyPulseIdentity) miniidentityLogin.textContent = PulseRealm.PulseUser;      
