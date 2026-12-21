@@ -796,7 +796,7 @@
         </div>
         <div class="side-tile">
           <div id="media-wrapper" class="media-wrapper">
-            <video id="earnerVideo" src="./_EXPRESSIONS/_VIDEOS/BackgroundEarnerTier3" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Background Earn" alt="Background Earn" onerror="this.style.display='none'" />
+            <video id="earnerVideo" src="./_EXPRESSIONS/_VIDEOS/BackgroundEarnerTier3" autoplay muted playsinline aria-label="Background Earn" alt="Background Earn" onerror="this.style.display='none'" />
           </div>
           <span class="tile-file">nav-earn</span>
           <div class="tile-title">Background Earn</div>
