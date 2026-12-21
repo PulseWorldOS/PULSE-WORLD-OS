@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PulseWorld OS — Trust System & AI Trial Chamber</title>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseWorldArbiter.webp" type="image/webp"/>
   <style>
     :root {
       --bg-void: #05080f;
@@ -622,7 +623,9 @@
       <!-- JUDGE BENCH -->
       <div class="bench-card">
         <div style="display:flex; align-items:center; gap:18px;">
-          <div class="avatar-bubble judge-bubble" id="judgeAvatar" title="Replace inside with Judge <img> or <video>">
+          <img src="./_EXPRESSIONS/_PICTURES/PulseWorldArbiter.webp" 
+             alt="Pulse Arbiter" 
+             class="avatar-bubble judge-bubble">
             <span class="bubble-icon" style="font-size:2.3rem;">⚖️</span>
             <span class="bubble-tag">JUDGE SLOT</span>
           </div>
