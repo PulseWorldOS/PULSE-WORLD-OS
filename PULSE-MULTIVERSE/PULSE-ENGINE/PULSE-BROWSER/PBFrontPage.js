@@ -8588,7 +8588,6 @@ let socketsRunOnce = false;
 
     if (HigherPanelSwitch) {
       HigherPanelSwitch.onclick = async () => {
-        HigherStatusPanel = document.getElementById("higherStatusPanel");
         if (!HigherPanelShown) {
           HigherPanelShown = true;
           if (!EarnDetailsHidden) pbPulseDetailsEarn.style.pointerEvents = "none";
