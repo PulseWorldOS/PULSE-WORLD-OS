@@ -5,6 +5,9 @@ let PulseBusinessRealm = globalThis.PulseBusinessRealm ?? (globalThis.PulseBusin
 let PulseNeurolovRealm = globalThis.PulseNeurolovRealm ?? (globalThis.PulseNeurolovRealm = {});
 let disablesw = document.getElementById("disable-sw");
 let ActiveWebSocketsAIResponse = null;
+let PulseWorldCacheUsedMB = 0;
+let PulseIdentityCacheUsedMB = 0;
+let PulseBusinessCacheUsedMB = 0;
 let identityName = document.getElementById("identityName");
 let SwarmTechLive = false;
 let LastHistory = null;
@@ -9279,8 +9282,11 @@ async function pbRenderCacheList2() {
     realmKey = REALM_MAP[frameUrl.hostname] || frameUrl.hostname.replace(/[^a-zA-Z0-9]/g, "_");
     const targetBIZRealm = PulseBusinessRealm[realmKey] ??= {};
     const pwMB = Number(targetRealm.PulseCacheUsedMB);
+    PulseWorldCacheUsedMB = pwMB;
     const idMB = Number(targetIDRealm.PulseCacheUsedMB);
+    PulseIdentityCacheUsedMB = idMB;
     const bizMB = Number(targetBIZRealm.PulseCacheUsedMB);
+    PulseBusinessCacheUsedMB = bizMB;
     const hasAnyMB = !isNaN(pwMB) || !isNaN(idMB) || !isNaN(bizMB);
     let TotalCacheUsedMB = hasAnyMB ? ((isNaN(pwMB) ? 0 : pwMB) + (isNaN(idMB) ? 0 : idMB) + (isNaN(bizMB) ? 0 : bizMB)) : NaN;
     let TotalCacheQuotaGB = Number(targetRealm.PulseCacheQuotaGB || 0) + Number(targetIDRealm.PulseCacheQuotaGB || 0) + Number(targetBIZRealm.PulseCacheQuotaGB || 0);
