@@ -718,10 +718,10 @@ export function PulseIdentity() {
     drift: PulseRealm.DriftSignature ?? PulseRealm.GenerateDriftSignature,
     device: PulseRealm.PulseTrustedDevice ?? true,
 
-    photoURL: PulseRealm.PulsePhoto ?? "./_EXPRESSIONS/_PEX/BUILD/FrustratedLogo.webp.pex",
-    aliasPhotoURL: PulseRealm.PulseAliasPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/FrustratedAlias.webp.pex",
-    bizphotoURL: PulseRealm.PulseBizPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizLogo.webp.pex",
-    bizaliasPhotoURL: PulseRealm.PulseBizAliasPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/FrustratedBizAlias.webp.pex",
+    photoURL: PulseRealm.PulsePhoto ?? "./_EXPRESSIONS/_PICTURES/FrustratedLogo.webp",
+    aliasPhotoURL: PulseRealm.PulseAliasPhoto ?? "./_EXPRESSIONS/_PICTURES/FrustratedAlias.webp",
+    bizphotoURL: PulseRealm.PulseBizPhoto ?? "./_EXPRESSIONS/_PICTURES/FrustratedBizLogo.webp",
+    bizaliasPhotoURL: PulseRealm.PulseBizAliasPhoto ?? "./_EXPRESSIONS/_PICTURES/FrustratedBizAlias.webp",
 
     PulsePoints: PulseRealm.PulsePoints || 0,
     PulseLoyalty: PulseRealm.PulseTierPhoto ?? "./_EXPRESSIONS/_PEX/BUILD/PulseSeed.webp.pex",
