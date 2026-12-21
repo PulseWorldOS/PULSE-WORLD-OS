@@ -4769,10 +4769,29 @@ function showHigherReply({ id, text, prompt, modelKey, modelLabel }) {
 }
 
 // The background/offscreen AI pushes streamed chunks, replies, and load progress here
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
   if (msg && msg.type === "PB_HIGHER_REPLY") {
     showHigherReply({ id: msg.id, text: msg.text, prompt: msg.prompt, modelKey: msg.modelKey, modelLabel: msg.modelLabel });
     sendResponse({ ok: true });
+  }
+  if (msg === "PRESS_TAB") {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const target = { tabId: tab.id };
+
+    await chrome.debugger.attach(target, "1.3");
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
+      type: "keyDown",
+      windowsVirtualKeyCode: 9,
+      key: "Tab",
+      code: "Tab"
+    });
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
+      type: "keyUp",
+      windowsVirtualKeyCode: 9,
+      key: "Tab",
+      code: "Tab"
+    });
+    await chrome.debugger.detach(target);
   }
   if (msg && msg.type === "PB_HIGHER_STREAM") {
     updateHigherStream(msg);
@@ -14351,15 +14370,40 @@ function CheckBackTab() {
         left: "0",
         width: "100%",
         height: "100%",
-        zIndex: "2147483647", // Max z-index to stay above all page elements
+        zIndex: "2147483647",
         border: "none"
       });
       isFullscreen = true;
+
+      requestAnimationFrame(() => {
+        chrome.runtime.sendMessage("PRESS_TAB");
+      });
     } else {
       Object.assign(PulseFrame.style, originalStyles);
       isFullscreen = false;
+      PulseFrame.blur();
     }
   }
+
+
+  // Run in your Chrome extension background script (requires "debugger" permission in manifest.json)
+  async function sendRealTabKey(tabId) {
+    await chrome.debugger.attach({ tabId }, "1.3");
+    await chrome.debugger.sendCommand({ tabId }, "Input.dispatchKeyEvent", {
+      type: "keyDown",
+      windowsVirtualKeyCode: 9,
+      key: "Tab",
+      code: "Tab"
+    });
+    await chrome.debugger.sendCommand({ tabId }, "Input.dispatchKeyEvent", {
+      type: "keyUp",
+      windowsVirtualKeyCode: 9,
+      key: "Tab",
+      code: "Tab"
+    });
+    await chrome.debugger.detach({ tabId });
+  }
+
 
   // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
   const frameContainer = PulseFrame.parentElement; 
