@@ -32,6 +32,36 @@
 
 </head>
 
+<style>
+  .tier3-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 10px 12px 0;
+    padding: 10px 16px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #08111f;
+    font-weight: 800;
+    font-size: 0.84rem;
+    letter-spacing: 0.4px;
+    background: linear-gradient(90deg, #27f2ff, #f5d04c);
+    box-shadow: 0 0 18px rgba(39, 242, 255, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+
+  .tier3-strip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 24px rgba(245, 208, 76, 0.4);
+  }
+
+  .tier3-strip-sub {
+    font-size: 0.74rem;
+    font-weight: 700;
+    opacity: 0.9;
+  }
+</style>
 <body>
   <video id="engineVideo" src="./_EXPRESSIONS/_VIDEOS/PulseEngineBlock2" autoplay muted playsinline style="display:block;" aria-label="Engine Video"></video>
 
@@ -49,7 +79,7 @@
 
       <div class="engine-header">
         <div class="engine-title-block">
-          <div class="engine-title">PULSEENGINEBLOCK · OVERMIND PRIME</div>
+          <div class="engine-title">PULSE-ENGINE-BLOCK · Tier 3</div>
           <div class="engine-subtitle">
             Multiversal continuity core.  
             This block keeps your sessions, identity, and presence stitched across timelines—without overreaching.
@@ -112,6 +142,11 @@
         <div class="engine-strip-label">ENGINE HEARTLINE · v33</div>
         <div class="engine-strip-line"></div>
       </div>
+
+      <a href="#tier3-capabilities" class="tier3-strip">
+        <span>⚡ Click Here for Tier 3 Engine Capabilities</span>
+        <span class="tier3-strip-sub">Native GPU/NPU • Local AI Models • 24/7 Background Earn →</span>
+      </a>
 
       <!-- FOOTER -->
       <div class="engine-footer">
