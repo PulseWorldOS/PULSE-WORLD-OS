@@ -395,7 +395,7 @@ self.addEventListener('install', event => {
         '/_EXPRESSIONS/_PEX/BUILD/PulseWorldOSBootLoader.webp.pex',
         "/_EXPRESSIONS/_PEX/BUILD/PulseWorldOSLogo.webp.pex",
         '/_EXPRESSIONS/_PEX/BUILD/FrustratedLogo.webp.pex',
-        '/_EXPRESSIONS/_PEX/BUILD/FrustratedAlias.webp.pex',        
+        '/_EXPRESSIONS/_PICTURES/FrustratedAlias.webp',        
         '/_EXPRESSIONS/_PEX/BUILD/FrustratedBizLogo.webp.pex',
         '/_EXPRESSIONS/_PEX/BUILD/FrustratedBizAlias.webp.pex',
         '/_EXPRESSIONS/_PEX/BUILD/AIOvermindPal.webp.pex',
