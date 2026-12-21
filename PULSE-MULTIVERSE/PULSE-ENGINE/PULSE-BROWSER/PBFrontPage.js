@@ -4774,25 +4774,6 @@ chrome.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
     showHigherReply({ id: msg.id, text: msg.text, prompt: msg.prompt, modelKey: msg.modelKey, modelLabel: msg.modelLabel });
     sendResponse({ ok: true });
   }
-  if (msg === "PRESS_TAB") {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const target = { tabId: tab.id };
-
-    await chrome.debugger.attach(target, "1.3");
-    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
-      type: "keyDown",
-      windowsVirtualKeyCode: 9,
-      key: "Tab",
-      code: "Tab"
-    });
-    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
-      type: "keyUp",
-      windowsVirtualKeyCode: 9,
-      key: "Tab",
-      code: "Tab"
-    });
-    await chrome.debugger.detach(target);
-  }
   if (msg && msg.type === "PB_HIGHER_STREAM") {
     updateHigherStream(msg);
     sendResponse({ ok: true });
@@ -14376,7 +14357,7 @@ function CheckBackTab() {
       isFullscreen = true;
 
       requestAnimationFrame(() => {
-        chrome.runtime.sendMessage("PRESS_TAB");
+        PulseFrame.focus();
       });
     } else {
       Object.assign(PulseFrame.style, originalStyles);

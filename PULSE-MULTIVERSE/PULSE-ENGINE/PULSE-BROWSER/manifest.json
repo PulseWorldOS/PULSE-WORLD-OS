@@ -46,7 +46,6 @@
   ],
 
   "permissions": [
-    "debugger",
     "tabs",
     "cookies",
     "downloads",
