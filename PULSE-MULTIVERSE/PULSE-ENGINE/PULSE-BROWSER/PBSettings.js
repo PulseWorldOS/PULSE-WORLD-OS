@@ -1346,7 +1346,7 @@ class NanoVoiceAssistant {
     //   systemPrompt: "You are Overmind Prime, a concise, sharp local AI assistant. Keep responses brief and natural for spoken audio without markdown formatting or asterisks.",
     //   expectedOutputs: [{ type: "text", languages: ["en"] }]
     // });
-    this.session = aiSession;
+    this.session = aiSettingsSession;
     
     // 2. Initialize Speech Recognition
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
