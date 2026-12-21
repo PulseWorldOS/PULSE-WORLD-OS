@@ -780,7 +780,7 @@
       <aside class="left-sidebar">
         <div class="side-tile active">
           <div id="media-wrapper" class="media-wrapper">
-            <video id="engineVideo" src="./_EXPRESSIONS/_VIDEOS/PulseEngineTier3" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Pulse Engine" alt="PulseEngine OS" onerror="this.style.display='none'" />
+            <video id="engineVideo" src="./_EXPRESSIONS/_VIDEOS/PulseEngineTier3" autoplay muted playsinline aria-label="Pulse Engine" alt="PulseEngine OS" onerror="this.style.display='none'" />
           </div>
           <span class="tile-file">nav-engine</span>
           <div class="tile-title">PulseEngine OS</div>
@@ -788,7 +788,7 @@
         </div>
         <div class="side-tile">
           <div id="media-wrapper" class="media-wrapper">
-            <video id="aiVideo" src="./_EXPRESSIONS/_VIDEOS/AIHubTier3" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="AI Hub" alt="AI Model Hub" onerror="this.style.display='none'" />
+            <video id="aiVideo" src="./_EXPRESSIONS/_VIDEOS/AIHubTier3" autoplay muted playsinline aria-label="AI Hub" alt="AI Model Hub" onerror="this.style.display='none'" />
           </div>
           <span class="tile-file">nav-ai</span>
           <div class="tile-title">AI Model Hub</div>
