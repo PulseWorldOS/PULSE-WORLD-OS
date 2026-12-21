@@ -75,6 +75,7 @@ const PulseGlobal2a=(typeof global!=="undefined"?global:PulseGlobal1a);
 const PulseGlobal3a=(typeof globalThis!=="undefined"?globalThis:PulseGlobal2a);
 PulseRealm.PulseGlobalNow=Object.assign({},PulseGlobal1a,PulseGlobal2a,PulseGlobal3a,PulseGlobalPastA);
 PulseRealm.__DOM_START=performance.now();
+let IframeOpen = false;
 console.log(
   "🌐 PULSE MULTIVERSAL BOOT v40.0 — %c[PULSEWORLD] SYSTEM SPIN READY, COOKIE ONLINE, Attempting to Register Pulse EVO Console.. [NORMAL BROWSER: EXTENSIONS WARN YOU, BUT ONLY CAUSE THEIR NOT READY FOR MY STYLE!]",
   "color:#00FF9C; font-weight:bold; font-family:monospace;"
@@ -748,7 +749,7 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 //   }
 // })();
 
-if (isInIframe()) {
+if (isInIframe() && !IframeOpen) {
 //   console.log("Running inside an iframe");
   
 //   const pwTopBand = document.getElementById("pwTopBand");
@@ -4220,6 +4221,19 @@ function pulseAddressContainerDown(e) {
 
 function checkMe() {
   document.addEventListener("click", (e) => {
+    IframeOpen = true;
+    if (PulseRealm.CurrentHost.includes("pulseworld.biz") || PulseRealm.CurrentHost.includes("pulseworld.me")) {
+      const pulseStatus = document.getElementById("pulseStatus");
+      if (pulseStatus) {
+        pulseStatus.style.zIndex = "9999999999";
+        pulseStatus.style.width = "10.2dvw";
+        pulseStatus.style.height = "16.5dvh";
+        pulseStatus.style.top = "1dvh";
+        pulseStatus.style.right = "0";
+      }
+    }
+    const hidePulsepal = document.getElementById("pulsepal-overlay");
+    if (hidePulsepal) hidePulsepal.style.display = "block";
     // 3. Define the Escape handler and remove it once triggered
     const handleEscape = (e) => {
       if (e.key === "Escape") {
