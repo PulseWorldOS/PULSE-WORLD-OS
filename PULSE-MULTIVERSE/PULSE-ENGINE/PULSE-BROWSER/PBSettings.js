@@ -1316,7 +1316,7 @@ if (location.href.includes("PBSettings.html")) {
 }
 
 
-class NanoVoiceAssistant {
+class NanoVoiceAssistant2 {
   constructor() {
     this.session = null;
     this.recognition = null;
@@ -1466,9 +1466,9 @@ class NanoVoiceAssistant {
 
 // --- Usage Example ---
 // Must be triggered once by a user gesture (like a button click) for mic & audio permissions
-const assistant = new NanoVoiceAssistant();
+const assistant2 = new NanoVoiceAssistant2();
 
 voiceRecog.addEventListener('click', async () => {
-  await assistant.init();
-  assistant.start();
+  await assistant2.init();
+  assistant2.start();
 });
