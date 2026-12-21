@@ -7,9 +7,10 @@
 
   <title>PulseEngine OS (Tier 3) — Device Preview</title>
   <link rel="prefetch" fetchpriority="high" href="/">
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/AIHubTier3.webp" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/BackgroundEarnerTier3.webp" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/AIHubTier3" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/BackgroundEarnerTier3" type="video/mp4">
+  <link rel="preload" fetchpriority="high" as="video" href="./_EXPRESSIONS/_VIDEOS/PulseEngineTier3" type="video/mp4">
+  
 
   <style>
     :root {
@@ -768,19 +769,19 @@
       <!-- LEFT SIDEBAR (With image slots for every module) -->
       <aside class="left-sidebar">
         <div class="side-tile active">
-          <img src="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" alt="PulseEngine OS" onerror="this.style.display='none'" />
+          <video id="engineVideo" src="./_EXPRESSIONS/_VIDEOS/PulseEngineTier3" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Pulse Engine" alt="PulseEngine OS" onerror="this.style.display='none'" />
           <span class="tile-file">nav-engine</span>
           <div class="tile-title">PulseEngine OS</div>
           <div class="tile-sub">Tier 3 Native Core</div>
         </div>
         <div class="side-tile">
-          <img src="./_EXPRESSIONS/_PICTURES/AIHubTier3.webp" alt="AI Model Hub" onerror="this.style.display='none'" />
+          <video id="aiVideo" src="./_EXPRESSIONS/_VIDEOS/AIHubTier3" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="AI Hub" alt="AI Model Hub" onerror="this.style.display='none'" />
           <span class="tile-file">nav-ai</span>
           <div class="tile-title">AI Model Hub</div>
           <div class="tile-sub">Local GPU / NPU</div>
         </div>
         <div class="side-tile">
-          <img src="./_EXPRESSIONS/_PICTURES/BackgroundEarnerTier3.webp" alt="Background Earn" onerror="this.style.display='none'" />
+          <video id="earnerVideo" src="./_EXPRESSIONS/_VIDEOS/BackgroundEarnerTier3" autoplay muted playsinline style="display:block;width: 100%;height: 100%;" aria-label="Background Earn" alt="Background Earn" onerror="this.style.display='none'" />
           <span class="tile-file">nav-earn</span>
           <div class="tile-title">Background Earn</div>
           <div class="tile-sub">24/7 Worker Pool</div>
