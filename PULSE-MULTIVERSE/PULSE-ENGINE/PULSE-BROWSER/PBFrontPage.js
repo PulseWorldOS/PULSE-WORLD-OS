@@ -723,6 +723,7 @@ let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
 let pwPngMsgInput = document.getElementById("pwPngMsgInput");
 let pwPngAiPromptInput = document.getElementById("pwPngAiPromptInput");
 let PulseMessengerMessages = document.getElementById("PulseMessengerMessages");
+let notifyBtn = document.getElementById("notifyBtn");
 let PulseMessengerWallet = document.getElementById("PulseMessengerWallet");
 let PulseMessengerWorlds = document.getElementById("PulseMessengerWorlds");
 let HomeMessenger = document.getElementById("HomeMessenger");
@@ -3095,6 +3096,7 @@ function getCleanPageText(maxLength = 6000) {
     readCleanEl("identityNameMe", 120),
     readCleanEl("identityNameBiz", 120),
     readCleanEl("accountBalance", 120),
+    readCleanEl("accountBalanceMe", 120),
     readCleanEl("accountBalanceBiz", 120),
     readCleanEl("earner-mini-rate-panel", 120),
     readCleanEl("earner-mini-rate2-panel", 120),
@@ -8055,6 +8057,10 @@ let socketsRunOnce = false;
     };
 
     if (MessengerMode) messengerinnerpanel.style.backgroundImage = `url("PulseMessenger${MessengerMode}.webp")`;
+
+    notifyBtn.onclick = async () => {
+      NotifyMessenger.click();
+    };
 
     PulseMessengerMessages.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerTalk.webp")`;
