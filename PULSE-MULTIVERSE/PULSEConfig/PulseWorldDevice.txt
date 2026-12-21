@@ -741,26 +741,6 @@
         <h1>PULSEENGINE</h1>
         <span>Tier 3 • Device OS</span>
       </div>
-
-      <div class="nav-center">
-        <div class="search-bar">
-          <span style="color: var(--cyan);">⌕</span>
-          <input type="text" placeholder="Run local AI model, mount realm, or command PulseEngine..." />
-        </div>
-        <nav class="top-links">
-          <a href="#">Come Home</a>
-          <a href="#" class="active">PulseEngine OS</a>
-          <a href="#">Pulse Inventory</a>
-          <a href="#">Pulse Banking</a>
-          <a href="#">Pulse Business</a>
-        </nav>
-      </div>
-
-      <div class="top-actions">
-        <button class="hud-btn">Pulse Scanner</button>
-        <button class="hud-btn">Ghost Protocol</button>
-        <button class="hud-btn">PulsePal</button>
-      </div>
     </header>
 
     <!-- MAIN WORKSPACE -->
@@ -923,33 +903,6 @@
           </div>
         </div>
       </section>
-
-      <!-- RIGHT SIDEBAR -->
-      <aside class="right-sidebar">
-        <div class="status-panel">
-          <h3>♥ Pulse Status</h3>
-          <canvas id="waveCanvas"></canvas>
-          <div class="status-label" id="statusLabel">OPTIMAL</div>
-          <div class="status-sub">All Device Systems Go</div>
-        </div>
-
-        <div class="status-panel">
-          <h3>PulseMesh</h3>
-          <div class="img-slot mesh-slot">
-            <img src="./assets/pulsemesh-node.webp" alt="PulseMesh Network Visual" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
-            <div class="slot-tag">
-              <strong>MESH MAP SLOT</strong>
-              pulsemesh-node.webp
-            </div>
-          </div>
-          <div class="node-list">
-            <div class="node-item"><span>Tier 1 Realms</span><span>10 / 10</span></div>
-            <div class="node-item"><span>Tier 2 Bridge</span><span>LINKED</span></div>
-            <div class="node-item"><span>Local AI Agent</span><span>READY</span></div>
-            <div class="node-item"><span>Earn Daemon</span><span id="daemonBadge">ON</span></div>
-          </div>
-        </div>
-      </aside>
     </main>
 
     <!-- BOTTOM TELEMETRY BAR -->
