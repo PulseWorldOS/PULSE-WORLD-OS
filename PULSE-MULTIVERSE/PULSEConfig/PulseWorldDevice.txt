@@ -395,7 +395,7 @@
 
     /* 1. HERO ARTWORK SLOT */
     .hero-slot {
-      height: 230px;
+      height: 260px;
       border-radius: 10px;
       margin-bottom: 16px;
       box-shadow: 0 0 22px rgba(39, 242, 255, 0.18);
