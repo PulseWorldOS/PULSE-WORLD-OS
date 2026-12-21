@@ -9,10 +9,7 @@
   <link rel="prefetch" fetchpriority="high" href="/">
   <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/AIHubTier3.webp" type="image/webp"/>
   <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/BackgroundEarnerTier3.webp" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/DriftRealitiesTier3.webp" type="image/webp"/>
   <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseBankTier3.webp" type="image/webp"/>
-  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseVaultTier3.webp" type="image/webp"/>
 
   <style>
     :root {
@@ -770,12 +767,6 @@
     <main class="workspace">
       <!-- LEFT SIDEBAR (With image slots for every module) -->
       <aside class="left-sidebar">
-        <div class="side-tile">
-          <img src="./_EXPRESSIONS/_PICTURES/DriftRealitiesTier3.webp" alt="Drift Realities" onerror="this.style.display='none'" />
-          <span class="tile-file">nav-drift</span>
-          <div class="tile-title">Drift Realities</div>
-          <div class="tile-sub">10 Realm Sync</div>
-        </div>
         <div class="side-tile active">
           <img src="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" alt="PulseEngine OS" onerror="this.style.display='none'" />
           <span class="tile-file">nav-engine</span>
@@ -793,24 +784,6 @@
           <span class="tile-file">nav-earn</span>
           <div class="tile-title">Background Earn</div>
           <div class="tile-sub">24/7 Worker Pool</div>
-        </div>
-        <div class="side-tile">
-          <img src="./_EXPRESSIONS/_PICTURES/PulseVaultTier3.webp" alt="Pulse Vault" onerror="this.style.display='none'" />
-          <span class="tile-file">nav-vault</span>
-          <div class="tile-title">Pulse Vault</div>
-          <div class="tile-sub">Encrypted Storage</div>
-        </div>
-        <div class="side-tile">
-          <img src="./_EXPRESSIONS/_PICTURES/PulseBankTier3.webp" alt="Pulse Bank" onerror="this.style.display='none'" />
-          <span class="tile-file">nav-bank</span>
-          <div class="tile-title">Pulse Bank</div>
-          <div class="tile-sub">Rewards Ledger</div>
-        </div>
-        <div class="side-tile">
-          <img src="./_EXPRESSIONS/_PICTURES/PulseMessenger.webp" alt="PulseMessenger" onerror="this.style.display='none'" />
-          <span class="tile-file">nav-msg</span>
-          <div class="tile-title">PulseMessenger</div>
-          <div class="tile-sub">Mesh Comms</div>
         </div>
       </aside>
 
