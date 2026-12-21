@@ -143,10 +143,10 @@
         <div class="engine-strip-line"></div>
       </div>
 
-      <a href="https://www.pulseworld.net/?Impulse=PulseWorldDevice" class="tier3-strip">
+      <div class="tier3-strip">
         <span>⚡ Click Here for Tier 3 Engine Capabilities</span>
         <span class="tier3-strip-sub">Native GPU/NPU • Local AI Models • 24/7 Background Earn →</span>
-      </a>
+      </div>
 
       <!-- FOOTER -->
       <div class="engine-footer">
@@ -171,7 +171,11 @@
 
     log("✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::WARP] Cinematic: Pulse Multiversal Warp Gate Pulse Rift Collapsed!",
       "color:gold; font-weight:bold; font-family:monospace;");
-   
+
+      const tier3Strip = document.querySelector(".tier3-strip");
+      tier3Strip.onclick = async () => {
+        openNamedTab("PulseTiersLink", "https://www.pulseworld.net/?Impulse=PulseWorldDevice");
+      };
     // =========================================================================
     // IMPORTS — EVOLUTIONARY ORGANS + MOTION STACK v31++++
     // =========================================================================
