@@ -40,6 +40,8 @@
     gap: 12px;
     cursor: pointer;
     margin: 10px 12px 0;
+    inset-inline: 0;
+    margin-inline: auto;
     padding: 10px 16px;
     border-radius: 8px;
     text-decoration: none;
@@ -175,7 +177,7 @@
 
       const tier3Strip = document.getElementById("tier3-strip");
       tier3Strip.onclick = async () => {
-        openNamedTab("PulseTiersLink", "https://www.pulseworld.net/?Impulse=PulseWorldDevice");
+        loadInternalPage("PulseWorldDevice");
       };
     // =========================================================================
     // IMPORTS — EVOLUTIONARY ORGANS + MOTION STACK v31++++

@@ -996,10 +996,10 @@
     const btnPrimary = document.querySelector(".btn-primary");
     const btnSecondary = document.querySelector(".btn-secondary");
     btnSecondary.onclick = async () => {
-      openNamedTab("PulseTiersLink", "https://www.pulseworld.net/?Impulse=PulseWorldTiers");
+      loadInternalPage("PulseWorldTiers");
     };
     btnPrimary.onclick = async () => {
-      openNamedTab("PulseTiersLink", "https://www.pulseworld.net/?Impulse=PulseWorldDeviceInstall");
+      loadInternalPage("PulseWorldDeviceInstall");
     };
     const bgToggle = document.getElementById('bgToggle');
     bgToggle.addEventListener('change', () => {
