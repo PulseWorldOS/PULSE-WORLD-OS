@@ -4103,7 +4103,7 @@ self.addEventListener('error', (event) => {
   safeSpeak(event.error);
 });
 
-chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener(async (msg, sender, sendResponse) => {
   if (!msg) return;
   if (msg.target === "pb-offscreen-ai") return;
   if (!msg.type) return;
@@ -4133,6 +4133,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       higherEngineLoading = true;
     }
     return;
+  }
+  if (msg === "PRESS_TAB") {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const target = { tabId: tab.id };
+
+    await chrome.debugger.attach(target, "1.3");
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
+      type: "keyDown",
+      windowsVirtualKeyCode: 9,
+      key: "Tab",
+      code: "Tab"
+    });
+    await chrome.debugger.sendCommand(target, "Input.dispatchKeyEvent", {
+      type: "keyUp",
+      windowsVirtualKeyCode: 9,
+      key: "Tab",
+      code: "Tab"
+    });
+    await chrome.debugger.detach(target);
   }
   if (msg.type === "PB_HIGHER_STREAM") {
     return;
