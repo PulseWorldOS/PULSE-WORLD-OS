@@ -1020,6 +1020,14 @@
   </div>
 
   <script>
+    const btnPrimary = document.querySelector(".btn-primary");
+    const btnSecondary = document.querySelector(".btn-secondary");
+    btnSecondary.onclick = async () => {
+      openNamedTab("PulseTiersLink", "https://www.pulseworld.net/?Impulse=PulseWorldTiers");
+    };
+    btnPrimary.onclick = async () => {
+      openNamedTab("PulseTiersLink", "https://www.pulseworld.net/?Impulse=PulseWorldDeviceInstall");
+    };
     const bgToggle = document.getElementById('bgToggle');
     bgToggle.addEventListener('change', () => {
       const active = bgToggle.checked;
