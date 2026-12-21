@@ -12928,7 +12928,7 @@ async function setTheStage() {
     if ((e.key === "Escape" || e.key === "Tab" || e.key === "`" || e.ctrlKey || e.shiftKey || e.metaKey)) return;
     if ((e.target === CompanionConsoleInput) || (e.target === pwPngAiPromptInput) || (e.target === pwPngMsgInput) || (e.target === searchArea) || (e.target === CompanionDetailsMessage)) return;
     const key = e.key.toLowerCase();
-    const moduleKeys = ["Tab", "`","b","m","s","w","t","e"];
+    const moduleKeys = ["Tab","`","b","m","s","w","t","e"];
     if (moduleKeys.includes(key) && e.repeat) { 
       e.preventDefault();
       // ⭐ If NOT a module key → send key to search box
@@ -14384,26 +14384,6 @@ function CheckBackTab() {
       PulseFrame.blur();
     }
   }
-
-
-  // Run in your Chrome extension background script (requires "debugger" permission in manifest.json)
-  async function sendRealTabKey(tabId) {
-    await chrome.debugger.attach({ tabId }, "1.3");
-    await chrome.debugger.sendCommand({ tabId }, "Input.dispatchKeyEvent", {
-      type: "keyDown",
-      windowsVirtualKeyCode: 9,
-      key: "Tab",
-      code: "Tab"
-    });
-    await chrome.debugger.sendCommand({ tabId }, "Input.dispatchKeyEvent", {
-      type: "keyUp",
-      windowsVirtualKeyCode: 9,
-      key: "Tab",
-      code: "Tab"
-    });
-    await chrome.debugger.detach({ tabId });
-  }
-
 
   // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
   const frameContainer = PulseFrame.parentElement; 
