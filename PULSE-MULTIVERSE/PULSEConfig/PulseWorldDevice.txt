@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="PulseEngine OS (Tier 3) — World-Layer Performance, Proximity Identity, and Multi-Domain Integration." />
+
+  <title>PulseEngine OS (Tier 3) — Device Preview</title>
+  <link rel="prefetch" fetchpriority="high" href="/">
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/AIHubTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/BackgroundEarnerTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/DriftRealitiesTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseBankTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseVaultTier3.webp" type="image/webp"/>
+
+  <style>
+    :root {
+      --bg-deep: #040914;
+      --bg-panel: rgba(7, 17, 34, 0.86);
+      --bg-card: rgba(9, 23, 46, 0.78);
+      --cyan: #27f2ff;
+      --blue: #2d7dff;
+      --gold: #f5d04c;
+      --orange: #ff9c2a;
+      --green: #38f28d;
+      --text-main: #e6f4ff;
+      --text-muted: #8ea9c4;
+      --border: 1px solid rgba(39, 242, 255, 0.28);
+      --glow: 0 0 18px rgba(39, 242, 255, 0.16);
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(45, 125, 255, 0.16), transparent 40%),
+        radial-gradient(circle at 80% 70%, rgba(39, 242, 255, 0.12), transparent 45%),
+        linear-gradient(135deg, #030710 0%, #071225 50%, #040914 100%);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Full-page subtle grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(39, 242, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(39, 242, 255, 0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    /* Reusable themed image slot */
+    .img-slot {
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(135deg, rgba(9, 24, 52, 0.92), rgba(4, 11, 24, 0.96)),
+        repeating-linear-gradient(
+          45deg,
+          rgba(39, 242, 255, 0.04) 0px,
+          rgba(39, 242, 255, 0.04) 8px,
+          transparent 8px,
+          transparent 16px
+        );
+      border: 1px dashed rgba(39, 242, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .img-slot img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      transition: transform 0.35s ease, opacity 0.25s ease;
+    }
+
+    .img-slot:hover img {
+      transform: scale(1.03);
+    }
+
+    .img-slot .slot-tag {
+      position: relative;
+      z-index: 2;
+      background: rgba(3, 10, 22, 0.82);
+      border: 1px solid rgba(39, 242, 255, 0.35);
+      border-radius: 6px;
+      padding: 6px 10px;
+      text-align: center;
+      font-size: 0.68rem;
+      color: var(--cyan);
+      letter-spacing: 0.6px;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+
+    .img-slot .slot-tag strong {
+      display: block;
+      color: var(--gold);
+      font-size: 0.72rem;
+      margin-bottom: 2px;
+    }
+
+    /* Hide label automatically once real image loads */
+    .img-slot.loaded {
+      border-style: solid;
+      border-color: rgba(39, 242, 255, 0.35);
+    }
+    .img-slot.loaded .slot-tag {
+      opacity: 0;
+    }
+    .img-slot.loaded:hover .slot-tag {
+      opacity: 0.92;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: grid;
+      grid-template-columns: 230px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 16px;
+      background: rgba(4, 11, 24, 0.92);
+      border-bottom: var(--border);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      letter-spacing: 2px;
+      color: #fff;
+      text-shadow: 0 0 10px rgba(39, 242, 255, 0.5);
+    }
+
+    .brand span {
+      font-size: 0.65rem;
+      letter-spacing: 2.2px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .nav-center {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .search-bar {
+      display: flex;
+      align-items: center;
+      background: rgba(3, 10, 22, 0.9);
+      border: var(--border);
+      border-radius: 6px;
+      padding: 5px 12px;
+      gap: 8px;
+    }
+
+    .search-bar input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      width: 100%;
+      font-size: 0.85rem;
+    }
+
+    .top-links {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      font-size: 0.8rem;
+    }
+
+    .top-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.2s;
+    }
+
+    .top-links a.active,
+    .top-links a:hover {
+      color: var(--gold);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      background: var(--bg-card);
+      border: var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      color: var(--cyan);
+      font-size: 0.72rem;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .hud-btn:hover {
+      background: rgba(39, 242, 255, 0.14);
+      box-shadow: var(--glow);
+      color: #fff;
+    }
+
+    /* MAIN WORKSPACE */
+    .workspace {
+      display: grid;
+      grid-template-columns: 165px 1fr 220px;
+      gap: 12px;
+      padding: 12px;
+      flex: 1;
+    }
+
+    /* LEFT SIDEBAR WITH THEMED IMAGE THUMBNAILS */
+    .left-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .side-tile {
+      position: relative;
+      height: 76px;
+      border-radius: 8px;
+      border: var(--border);
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 8px 10px;
+      background: linear-gradient(145deg, rgba(11, 28, 56, 0.9), rgba(5, 13, 28, 0.95));
+    }
+
+    .side-tile img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.52;
+      z-index: 0;
+      transition: opacity 0.25s, transform 0.3s;
+    }
+
+    .side-tile::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(3, 9, 20, 0.92), rgba(3, 9, 20, 0.25));
+      z-index: 1;
+    }
+
+    .side-tile:hover img {
+      opacity: 0.78;
+      transform: scale(1.05);
+    }
+
+    .side-tile.active {
+      border-color: var(--gold);
+      box-shadow: 0 0 12px rgba(245, 208, 76, 0.25);
+    }
+
+    .side-tile .tile-title,
+    .side-tile .tile-sub,
+    .side-tile .tile-file {
+      position: relative;
+      z-index: 2;
+    }
+
+    .side-tile .tile-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .side-tile.active .tile-title {
+      color: var(--gold);
+    }
+
+    .side-tile .tile-sub {
+      font-size: 0.64rem;
+      color: var(--text-muted);
+    }
+
+    .side-tile .tile-file {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      font-size: 0.56rem;
+      color: rgba(39, 242, 255, 0.75);
+      background: rgba(3, 10, 22, 0.7);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    /* CENTER OS STAGE */
+    .os-stage {
+      position: relative;
+      background: var(--bg-panel);
+      border: var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--glow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Optional background watermark image behind the stage */
+    .stage-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.12;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .stage-header,
+    .stage-grid {
+      position: relative;
+      z-index: 1;
+    }
+
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: rgba(3, 10, 22, 0.75);
+      border-bottom: 1px solid rgba(39, 242, 255, 0.16);
+      font-size: 0.78rem;
+    }
+
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .tier-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulseDot 1.8s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.65; }
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 18px;
+      padding: 18px;
+      flex: 1;
+      align-items: start;
+    }
+
+    /* 1. HERO ARTWORK SLOT */
+    .hero-slot {
+      height: 230px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 22px rgba(39, 242, 255, 0.18);
+    }
+
+    .main-title {
+      font-size: 2rem;
+      color: var(--gold);
+      margin-bottom: 10px;
+      text-shadow: 0 0 14px rgba(245, 208, 76, 0.28);
+    }
+
+    .main-copy {
+      font-size: 0.91rem;
+      line-height: 1.56;
+      color: #d3e7fa;
+      margin-bottom: 14px;
+    }
+
+    /* 2. CAPABILITY CARDS WITH MINI VISUAL ICONS/BANNERS */
+    .capabilities {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .cap-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(39, 242, 255, 0.22);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .cap-thumb {
+      height: 62px;
+      width: 100%;
+      border-bottom: 1px solid rgba(39, 242, 255, 0.18);
+    }
+
+    .cap-body {
+      padding: 9px 11px;
+    }
+
+    .cap-body h4 {
+      font-size: 0.78rem;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .cap-body p {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      line-height: 1.38;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(90deg, var(--gold), var(--orange));
+      color: #08111f;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--cyan);
+      border: var(--border);
+      border-radius: 6px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    /* RIGHT PREVIEW COLUMN */
+    .preview-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .preview-card {
+      background: rgba(4, 12, 26, 0.88);
+      border: var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .preview-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .pill {
+      background: rgba(39, 242, 255, 0.14);
+      border: 1px solid rgba(39, 242, 255, 0.35);
+      color: var(--cyan);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    /* 3. FEATURED ENGINE POSTER SLOT (Matches PulseBrowser portrait preview) */
+    .poster-slot {
+      height: 250px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(39, 242, 255, 0.14);
+      color: var(--text-muted);
+    }
+
+    .spec-row strong {
+      color: var(--text-main);
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 0.78rem;
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 22px;
+      display: inline-block;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.25s;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.25s;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--green);
+      box-shadow: 0 0 10px rgba(56, 242, 141, 0.5);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .quote-box {
+      font-size: 0.81rem;
+      line-height: 1.5;
+      color: #c8e1fa;
+      border-left: 3px solid var(--gold);
+      padding-left: 12px;
+      font-style: italic;
+    }
+
+    /* RIGHT SIDEBAR */
+    .right-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .status-panel {
+      background: var(--bg-panel);
+      border: var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .status-panel h3 {
+      font-size: 0.74rem;
+      letter-spacing: 1.2px;
+      color: var(--cyan);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    #waveCanvas {
+      width: 100%;
+      height: 66px;
+      background: rgba(2, 8, 18, 0.85);
+      border-radius: 6px;
+      border: 1px solid rgba(39, 242, 255, 0.2);
+      margin-bottom: 8px;
+    }
+
+    /* 4. PULSEMESH RADAR ART SLOT */
+    .mesh-slot {
+      height: 130px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    .status-label {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--green);
+    }
+
+    .status-sub {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+
+    .node-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.72rem;
+    }
+
+    .node-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(3, 10, 22, 0.75);
+      border: 1px solid rgba(39, 242, 255, 0.12);
+    }
+
+    .node-item span:last-child {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    /* BOTTOM TELEMETRY BAR */
+    .telemetry-bar {
+      display: grid;
+      grid-template-columns: 78px repeat(5, 1fr);
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(3, 9, 20, 0.94);
+      border-top: var(--border);
+      align-items: center;
+    }
+
+    /* 5. BOTTOM AVATAR / CORE ORB */
+    .orb-slot {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      margin: auto;
+    }
+
+    .metric {
+      background: var(--bg-card);
+      border: 1px solid rgba(39, 242, 255, 0.2);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .metric-val {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .metric-bar {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .metric-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--blue), var(--cyan));
+      transition: width 0.5s ease;
+    }
+
+    .footer-banner {
+      background: linear-gradient(90deg, #e7b824, #ffd84d, #e7b824);
+      color: #091220;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      padding: 4px 8px;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace, .stage-grid { grid-template-columns: 1fr; }
+      .telemetry-bar { grid-template-columns: repeat(2, 1fr); }
+      .topbar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>PULSEENGINE</h1>
+        <span>Tier 3 • Device OS</span>
+      </div>
+
+      <div class="nav-center">
+        <div class="search-bar">
+          <span style="color: var(--cyan);">⌕</span>
+          <input type="text" placeholder="Run local AI model, mount realm, or command PulseEngine..." />
+        </div>
+        <nav class="top-links">
+          <a href="#">Come Home</a>
+          <a href="#" class="active">PulseEngine OS</a>
+          <a href="#">Pulse Inventory</a>
+          <a href="#">Pulse Banking</a>
+          <a href="#">Pulse Business</a>
+        </nav>
+      </div>
+
+      <div class="top-actions">
+        <button class="hud-btn">Pulse Scanner</button>
+        <button class="hud-btn">Ghost Protocol</button>
+        <button class="hud-btn">PulsePal</button>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT SIDEBAR (With image slots for every module) -->
+      <aside class="left-sidebar">
+        <div class="side-tile">
+          <img src="./_EXPRESSIONS/_PICTURES/DriftRealitiesTier3.webp" alt="Drift Realities" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-drift</span>
+          <div class="tile-title">Drift Realities</div>
+          <div class="tile-sub">10 Realm Sync</div>
+        </div>
+        <div class="side-tile active">
+          <img src="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" alt="PulseEngine OS" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-engine</span>
+          <div class="tile-title">PulseEngine OS</div>
+          <div class="tile-sub">Tier 3 Native Core</div>
+        </div>
+        <div class="side-tile">
+          <img src="./_EXPRESSIONS/_PICTURES/AIHubTier3.webp" alt="AI Model Hub" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-ai</span>
+          <div class="tile-title">AI Model Hub</div>
+          <div class="tile-sub">Local GPU / NPU</div>
+        </div>
+        <div class="side-tile">
+          <img src="./_EXPRESSIONS/_PICTURES/BackgroundEarnerTier3.webp" alt="Background Earn" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-earn</span>
+          <div class="tile-title">Background Earn</div>
+          <div class="tile-sub">24/7 Worker Pool</div>
+        </div>
+        <div class="side-tile">
+          <img src="./_EXPRESSIONS/_PICTURES/PulseVaultTier3.webp" alt="Pulse Vault" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-vault</span>
+          <div class="tile-title">Pulse Vault</div>
+          <div class="tile-sub">Encrypted Storage</div>
+        </div>
+        <div class="side-tile">
+          <img src="./_EXPRESSIONS/_PICTURES/PulseBankTier3.webp" alt="Pulse Bank" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-bank</span>
+          <div class="tile-title">Pulse Bank</div>
+          <div class="tile-sub">Rewards Ledger</div>
+        </div>
+        <div class="side-tile">
+          <img src="./_EXPRESSIONS/_PICTURES/PulseMessenger.webp" alt="PulseMessenger" onerror="this.style.display='none'" />
+          <span class="tile-file">nav-msg</span>
+          <div class="tile-title">PulseMessenger</div>
+          <div class="tile-sub">Mesh Comms</div>
+        </div>
+      </aside>
+
+      <!-- CENTER OS STAGE -->
+      <section class="os-stage">
+        <!-- Subtle full-stage watermark image -->
+        <img class="stage-bg-img" src="./assets/stage-bg-watermark.webp" alt="" onerror="this.style.display='none'" />
+
+        <div class="stage-header">
+          <div class="tier-badge">
+            <span class="tier-dot"></span>
+            Tier 3 • Device-Layer Compute &amp; AI Engine
+          </div>
+          <div style="color: var(--text-muted); font-size: 0.74rem;">
+            Bridged with <strong style="color: var(--gold);">PulseWorld (Tier 1)</strong> &amp; <strong style="color: var(--cyan);">PulseBrowser (Tier 2)</strong>
+          </div>
+        </div>
+
+        <div class="stage-grid">
+          <!-- LEFT COLUMN -->
+          <div>
+            <!-- HERO ARTWORK SLOT -->
+            <div class="img-slot hero-slot">
+              <img src="./assets/pulseengine-hero.webp" alt="PulseEngine OS Hero Artwork" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+              <div class="slot-tag">
+                <strong>HERO BANNER SLOT</strong>
+                ./assets/pulseengine-hero.webp • 16:9 Landscape
+              </div>
+            </div>
+
+            <h1 class="main-title">PulseEngine OS - Tier 3</h1>
+            <p class="main-copy">
+              Moving beyond the browser into the device itself. <strong>PulseEngine OS - Tier 3</strong> is the native desktop application unlocking direct hardware acceleration, heavier local AI models, system-level automation, and persistent background processing to earn more across all 10 <strong>PulseWorld (Tier 1)</strong> realms and <strong>PulseBrowser (Tier 2)</strong>.
+            </p>
+
+            <!-- 4 CAPABILITY CARDS WITH BANNER IMAGE SLOTS -->
+            <div class="capabilities">
+              <div class="cap-card">
+                <div class="img-slot cap-thumb">
+                  <img src="./assets/cap-hardware.webp" alt="Native Hardware" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <div class="slot-tag"><strong>cap-hardware.webp</strong></div>
+                </div>
+                <div class="cap-body">
+                  <h4>Native Hardware Power</h4>
+                  <p>Direct CPU, GPU &amp; NPU compute far beyond browser sandbox limits.</p>
+                </div>
+              </div>
+
+              <div class="cap-card">
+                <div class="img-slot cap-thumb">
+                  <img src="./assets/cap-local-ai.webp" alt="Higher Local AI" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <div class="slot-tag"><strong>cap-local-ai.webp</strong></div>
+                </div>
+                <div class="cap-body">
+                  <h4>Higher Local AI Models</h4>
+                  <p>Run larger, private AI agents on-device with persistent memory.</p>
+                </div>
+              </div>
+
+              <div class="cap-card">
+                <div class="img-slot cap-thumb">
+                  <img src="./assets/cap-background.webp" alt="Background Processing" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <div class="slot-tag"><strong>cap-background.webp</strong></div>
+                </div>
+                <div class="cap-body">
+                  <h4>Background Processing</h4>
+                  <p>Low-power daemons keep syncing and earning even when minimized.</p>
+                </div>
+              </div>
+
+              <div class="cap-card">
+                <div class="img-slot cap-thumb">
+                  <img src="./assets/cap-easy-os.webp" alt="Effortless OS Control" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <div class="slot-tag"><strong>cap-easy-os.webp</strong></div>
+                </div>
+                <div class="cap-body">
+                  <h4>Effortless OS Control</h4>
+                  <p>One-click realm mounting, auto-updates, and unified identity routing.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="cta-row">
+              <button class="btn-primary">Install Tier 3 Engine</button>
+              <button class="btn-secondary">Compare 4 Tiers</button>
+            </div>
+          </div>
+
+          <!-- RIGHT PREVIEW COLUMN -->
+          <div class="preview-col">
+            <div class="preview-card">
+              <div class="preview-head">
+                <span>Runtime Preview • PulseEngine OS</span>
+                <span class="pill">Tier 3 Engine</span>
+              </div>
+
+              <!-- FEATURED PORTRAIT POSTER SLOT -->
+              <div class="img-slot poster-slot">
+                <img src="./assets/pulseengine-poster.webp" alt="PulseEngine OS Poster Preview" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                <div class="slot-tag">
+                  <strong>FEATURED POSTER SLOT</strong>
+                  ./assets/pulseengine-poster.webp • 4:5 Portrait
+                </div>
+              </div>
+
+              <div class="spec-row">
+                <span>Execution Layer</span>
+                <strong>Native Device (OS)</strong>
+              </div>
+              <div class="spec-row">
+                <span>AI Capability</span>
+                <strong>Local GPU/NPU + Hybrid</strong>
+              </div>
+              <div class="spec-row">
+                <span>Background Earning</span>
+                <strong id="bgStatusText" style="color: var(--green);">Active (Auto-Yield)</strong>
+              </div>
+              <div class="spec-row">
+                <span>Realm Integration</span>
+                <strong>All 10 Tier 1 Realms</strong>
+              </div>
+
+              <div class="toggle-row">
+                <span>Background Earn Mode</span>
+                <label class="switch">
+                  <input type="checkbox" id="bgToggle" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="preview-card">
+              <p class="quote-box">
+                “PulseBrowser turned the web into a living OS — <strong>PulseEngine</strong> gives that OS a real engine inside your device, unlocking the compute, AI, and background power the browser could never reach.”
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT SIDEBAR -->
+      <aside class="right-sidebar">
+        <div class="status-panel">
+          <h3>♥ Pulse Status</h3>
+          <canvas id="waveCanvas"></canvas>
+          <div class="status-label" id="statusLabel">OPTIMAL</div>
+          <div class="status-sub">All Device Systems Go</div>
+        </div>
+
+        <div class="status-panel">
+          <h3>PulseMesh</h3>
+          <div class="img-slot mesh-slot">
+            <img src="./assets/pulsemesh-node.webp" alt="PulseMesh Network Visual" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+            <div class="slot-tag">
+              <strong>MESH MAP SLOT</strong>
+              pulsemesh-node.webp
+            </div>
+          </div>
+          <div class="node-list">
+            <div class="node-item"><span>Tier 1 Realms</span><span>10 / 10</span></div>
+            <div class="node-item"><span>Tier 2 Bridge</span><span>LINKED</span></div>
+            <div class="node-item"><span>Local AI Agent</span><span>READY</span></div>
+            <div class="node-item"><span>Earn Daemon</span><span id="daemonBadge">ON</span></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- BOTTOM TELEMETRY BAR -->
+    <footer class="telemetry-bar">
+      <!-- BOTTOM-LEFT CORE ORB / AVATAR -->
+      <div class="img-slot orb-slot">
+        <img src="./assets/core-orb.webp" alt="PulseEngine Core Orb" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+        <div class="slot-tag" style="padding: 2px 4px; font-size: 0.56rem;"><strong>ORB</strong></div>
+      </div>
+
+      <div class="metric">
+        <span class="metric-label">Compute Throughput</span>
+        <span class="metric-val" id="opsVal">4,820 ops/sec</span>
+        <div class="metric-bar"><div class="metric-fill" id="opsBar" style="width: 72%;"></div></div>
+      </div>
+      <div class="metric">
+        <span class="metric-label">AI Multiplier</span>
+        <span class="metric-val">32.4x Local</span>
+        <div class="metric-bar"><div class="metric-fill" style="width: 84%;"></div></div>
+      </div>
+      <div class="metric">
+        <span class="metric-label">GPU / NPU Load</span>
+        <span class="metric-val" id="gpuVal">42%</span>
+        <div class="metric-bar"><div class="metric-fill" id="gpuBar" style="width: 42%;"></div></div>
+      </div>
+      <div class="metric">
+        <span class="metric-label">System Cache</span>
+        <span class="metric-val">1.84 / 16 GB</span>
+        <div class="metric-bar"><div class="metric-fill" style="width: 18%;"></div></div>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Background Yield</span>
+        <span class="metric-val" id="earnVal" style="color: var(--green);">+2.4x Active</span>
+        <div class="metric-bar"><div class="metric-fill" id="earnBar" style="width: 78%; background: linear-gradient(90deg, #21b86b, #38f28d);"></div></div>
+      </div>
+    </footer>
+
+    <div class="footer-banner">
+      🚧 PulseEngine OS — Tier 3 • In Active Development 🚧
+    </div>
+  </div>
+
+  <script>
+    const bgToggle = document.getElementById('bgToggle');
+    bgToggle.addEventListener('change', () => {
+      const active = bgToggle.checked;
+      document.getElementById('bgStatusText').textContent = active ? 'Active (Auto-Yield)' : 'Paused (Manual)';
+      document.getElementById('bgStatusText').style.color = active ? '#38f28d' : '#ff9c2a';
+      document.getElementById('daemonBadge').textContent = active ? 'ON' : 'OFF';
+      document.getElementById('daemonBadge').style.color = active ? '#38f28d' : '#ff9c2a';
+      document.getElementById('earnVal').textContent = active ? '+2.4x Active' : '0.0x Paused';
+      document.getElementById('earnVal').style.color = active ? '#38f28d' : '#ff9c2a';
+      document.getElementById('earnBar').style.width = active ? '78%' : '5%';
+      document.getElementById('statusLabel').textContent = active ? 'OPTIMAL' : 'STANDBY';
+      document.getElementById('statusLabel').style.color = active ? '#38f28d' : '#f5d04c';
+    });
+
+    setInterval(() => {
+      const active = bgToggle.checked;
+      const ops = active
+        ? Math.floor(4600 + Math.random() * 900)
+        : Math.floor(1400 + Math.random() * 350);
+      const gpu = active
+        ? Math.floor(38 + Math.random() * 24)
+        : Math.floor(8 + Math.random() * 10);
+
+      document.getElementById('opsVal').textContent = ops.toLocaleString() + ' ops/sec';
+      document.getElementById('opsBar').style.width = Math.min(98, Math.round(ops / 60)) + '%';
+      document.getElementById('gpuVal').textContent = gpu + '%';
+      document.getElementById('gpuBar').style.width = gpu + '%';
+    }, 1800);
+
+    const waveCanvas = document.getElementById('waveCanvas');
+    const wCtx = waveCanvas.getContext('2d');
+    let phase = 0;
+
+    function drawWave() {
+      const w = waveCanvas.width = waveCanvas.clientWidth;
+      const h = waveCanvas.height = waveCanvas.clientHeight;
+      wCtx.clearRect(0, 0, w, h);
+
+      wCtx.beginPath();
+      wCtx.strokeStyle = bgToggle.checked ? '#27f2ff' : '#f5d04c';
+      wCtx.lineWidth = 2;
+
+      for (let x = 0; x < w; x++) {
+        const amp = bgToggle.checked ? (h * 0.28) : (h * 0.1);
+        const pulse = Math.sin(x * 0.06 + phase) * Math.sin(x * 0.015 - phase * 0.5);
+        const y = h / 2 + pulse * amp;
+        if (x === 0) wCtx.moveTo(x, y);
+        else wCtx.lineTo(x, y);
+      }
+      wCtx.stroke();
+      phase += bgToggle.checked ? 0.08 : 0.03;
+      requestAnimationFrame(drawWave);
+    }
+    drawWave();
+  </script>
+</body>
+</html>
