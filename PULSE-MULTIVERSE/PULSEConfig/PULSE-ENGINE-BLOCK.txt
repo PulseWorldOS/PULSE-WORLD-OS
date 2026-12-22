@@ -44,7 +44,7 @@
       --text: #eaf6ff;
       --muted: #93b4d8;
     }
-    
+
   .tier3-strip {
     display: flex;
     justify-content: space-between;
@@ -88,8 +88,13 @@
     cursor: pointer;
   }
 
+  .btn-primary:hover {
+    color: #FFFFFF;
+  }
+
   .cta-row {
     display: flex;
+    margin: 0 auto;
     gap: 10px;
     flex-wrap: wrap;
   }
