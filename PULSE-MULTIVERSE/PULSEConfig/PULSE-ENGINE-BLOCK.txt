@@ -33,12 +33,23 @@
 </head>
 
 <style>
+    :root {
+      --bg: #030a18;
+      --panel: rgba(8, 22, 46, 0.92);
+      --border: rgba(32, 217, 255, 0.32);
+      --cyan: #20d9ff;
+      --green: #00ff9c;
+      --gold: #fbbf24;
+      --red: #fb7185;
+      --text: #eaf6ff;
+      --muted: #93b4d8;
+    }
+    
   .tier3-strip {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    cursor: pointer;
     margin: 10px 12px 0;
     inset-inline: 0;
     margin-inline: auto;
