@@ -64,7 +64,7 @@
     font-weight: 700;
     opacity: 0.9;
   }
-  
+
   .btn-primary {
     background: linear-gradient(90deg, var(--gold), var(--orange));
     color: #08111f;
@@ -75,6 +75,12 @@
     font-size: 0.82rem;
     text-transform: uppercase;
     cursor: pointer;
+  }
+
+  .cta-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
   }
 </style>
 <body>
@@ -158,11 +164,13 @@
         <div class="engine-strip-line"></div>
       </div>
 
-      <button class="btn-primary">Install Tier 3 Engine</button>
-      <button class="tier3-strip" id="tier3-strip">
-        <span>⚡ Click Here for Tier 3 Engine Capabilities</span>
-        <span class="tier3-strip-sub">Native GPU/NPU • Local AI Models • 24/7 Background Earn →</span>
-      </button>
+      <div class="cta-row">
+        <button class="btn-primary">Install Tier 3 Engine</button>
+        <button class="tier3-strip" id="tier3-strip">
+          <span>⚡ Click Here for Tier 3 Engine Capabilities</span>
+          <span class="tier3-strip-sub">Native GPU/NPU • Local AI Models • 24/7 Background Earn →</span>
+        </button>
+      </div>
 
       <!-- FOOTER -->
       <div class="engine-footer">
