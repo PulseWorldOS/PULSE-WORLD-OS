@@ -8964,8 +8964,6 @@ async function CheckEarnState() {
   }
   if (CompanionMessages) CompanionMessages.scrollTop = CompanionMessages.scrollHeight;
 
-  earnerminipanel.onclick = async () => pbPulseEarn.click();
-
   earnerbankpanel.onclick = async () => {
     openNamedTab("PulseMellowEarner", pulseMellowLink);
     await PBUniversalBoost.warmOrigin(pulseMellowLink);
@@ -14597,6 +14595,8 @@ function CheckBackTab() {
   // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
   const frameContainer = PulseFrame.parentElement; 
   frameContainer.addEventListener("dblclick", togglePulseFrameFullscreen);
+  const frameContainerD = earnerminirate3panel; 
+    frameContainerD.addEventListener("click", togglePulseFrameFullscreen);
 
   // 3. Optional: Allow exiting fullscreen with the Escape key
   document.addEventListener("keydown", (e) => {
@@ -14640,8 +14640,8 @@ function CheckBackTab() {
     }
 
     // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-    const frameContainerA = PulseFrameA.parentElement; 
-    frameContainerA.addEventListener("dblclick", togglePulseFrameFullscreenA);
+    const frameContainerA = earnerminipanel; 
+    frameContainerA.addEventListener("click", togglePulseFrameFullscreenA);
 
     // 3. Optional: Allow exiting fullscreen with the Escape key
     document.addEventListener("keydown", (e) => {
@@ -14684,8 +14684,8 @@ function CheckBackTab() {
     }
 
     // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-    const frameContainerB = PulseFrameB.parentElement; 
-    frameContainerB.addEventListener("dblclick", togglePulseFrameFullscreenB);
+    const frameContainerB = earnerminirate2panel; 
+    frameContainerB.addEventListener("click", togglePulseFrameFullscreenB);
 
     // 3. Optional: Allow exiting fullscreen with the Escape key
     document.addEventListener("keydown", (e) => {
