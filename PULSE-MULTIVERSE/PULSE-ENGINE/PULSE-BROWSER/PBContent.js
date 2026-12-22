@@ -8,6 +8,7 @@ const SiteName = location.href;
 const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
 let MyPulseWorld = null;
+let StartedPulseWorld = false;
 // ============================================================================
 // 14. PBContentGPUWarm++ — Additional GPU warm triggers
 // ============================================================================
@@ -3623,7 +3624,8 @@ function isPulseWorld(origin) {
 
 (function() {
   const origin = location.origin;
-  if (!isPulseWorld(origin)) {
+  if (isPulseWorld(origin) && !StartedPulseWorld) StartedPulseWorld = true;
+  if (StartedPulseWorld && !isPulseWorld(origin)) {
     // 2. Remove everything from the dash onward and trim extra spaces
     let baseTitle = document.title.split("-")[0].trim();
     
