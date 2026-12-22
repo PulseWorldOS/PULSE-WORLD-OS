@@ -4236,32 +4236,54 @@ function pulseAddressContainerDown(e) {
   placeCursorAtEnd(routeSpan);
 };
 
-function checkMe() {
-  document.addEventListener("click", (e) => {
-    IframeOpen = true;
-    if (PulseRealm.CurrentHost.includes("pulseworld.biz") || PulseRealm.CurrentHost.includes("pulseworld.me")) {
-      const pulseStatus = document.getElementById("pulseStatus");
-      if (pulseStatus) {
-        pulseStatus.style.zIndex = "9999999999";
-        pulseStatus.style.width = "10.2dvw";
-        pulseStatus.style.height = "16.5dvh";
-        pulseStatus.style.top = "1dvh";
-        pulseStatus.style.right = "0";
-      }
+let checkMeInitialized = false;
+let activeEscapeHandler = null;
+
+function handleDocumentClick(e) {
+  IframeOpen = true;
+
+  if (
+    PulseRealm.CurrentHost.includes("pulseworld.biz") ||
+    PulseRealm.CurrentHost.includes("pulseworld.me")
+  ) {
+    const pulseStatus = document.getElementById("pulseStatus");
+    if (pulseStatus) {
+      Object.assign(pulseStatus.style, {
+        zIndex: "9999999999",
+        width: "10.2dvw",
+        height: "16.5dvh",
+        top: "1dvh",
+        right: "0"
+      });
     }
-    const hidePulsepal = document.getElementById("pulsepal-overlay");
-    if (hidePulsepal) hidePulsepal.style.display = "block";
-    // 3. Define the Escape handler and remove it once triggered
-    const handleEscape = (e) => {
-      if (e.key === "Escape") {
-        earnerhelperpanel.style.opacity = "0";
-        earnerhelperpanel.style.pointerEvents = "none";
-        document.removeEventListener("keydown", handleEscape);
-      }
-    };
-    document.addEventListener("keydown", handleEscape);
-  });
+  }
+
+  const hidePulsepal = document.getElementById("pulsepal-overlay");
+  if (hidePulsepal) hidePulsepal.style.display = "block";
+
+  // Remove any existing Escape listener before adding a new one
+  if (activeEscapeHandler) {
+    document.removeEventListener("keydown", activeEscapeHandler);
+  }
+
+  activeEscapeHandler = (keyEvent) => {
+    if (keyEvent.key === "Escape") {
+      earnerhelperpanel.style.opacity = "0";
+      earnerhelperpanel.style.pointerEvents = "none";
+      document.removeEventListener("keydown", activeEscapeHandler);
+      activeEscapeHandler = null;
+    }
+  };
+
+  document.addEventListener("keydown", activeEscapeHandler);
 }
+
+function checkMe() {
+  if (checkMeInitialized) return;
+  checkMeInitialized = true;
+  document.addEventListener("click", handleDocumentClick);
+}
+
 
 function pulseRouteKey(event) {
   console.log("[PulseBrowser] Route key pressed:", event.key);
