@@ -518,21 +518,33 @@
   </div>
 
   <script>
-    // Interactive EarnBand Savings Calculator
-    const billSlider = document.getElementById("billSlider");
-    const hoursSlider = document.getElementById("hoursSlider");
-    const billDisplay = document.getElementById("billDisplay");
-    const hoursDisplay = document.getElementById("hoursDisplay");
-    const tier4BaseEl = document.getElementById("tier4Base");
-    const earnRewardEl = document.getElementById("earnReward");
-    const netCostEl = document.getElementById("netCost");
-    const yearlySavedEl = document.getElementById("yearlySaved");
+  (() => {
+    const calcPanel = document.querySelector(".calc-panel");
+    if (!calcPanel) return;
+
+    const billSlider = calcPanel.querySelector("#billSlider");
+    const hoursSlider = calcPanel.querySelector("#hoursSlider");
+    const billDisplay = calcPanel.querySelector("#billDisplay");
+    const hoursDisplay = calcPanel.querySelector("#hoursDisplay");
+    const tier4BaseEl = calcPanel.querySelector("#tier4Base");
+    const earnRewardEl = calcPanel.querySelector("#earnReward");
+    const netCostEl = calcPanel.querySelector("#netCost");
+    const yearlySavedEl = calcPanel.querySelector("#yearlySaved");
+
+    if (
+      !billSlider || !hoursSlider || !billDisplay || !hoursDisplay ||
+      !tier4BaseEl || !earnRewardEl || !netCostEl || !yearlySavedEl
+    ) {
+      console.warn("EarnBand calculator: one or more required elements are missing.");
+      return;
+    }
 
     function updateCalculator() {
-      const currentBill = Number(billSlider.value);
-      const relayHours = Number(hoursSlider.value);
-      const tier4Base = 42; // Flat wholesale-aligned base rate
-      const monthlyEarnBand = Math.round(relayHours * 1.15); // Example credit formula
+      const currentBill = Number(billSlider.value) || 0;
+      const relayHours = Number(hoursSlider.value) || 0;
+
+      const tier4Base = 42;
+      const monthlyEarnBand = Math.round(relayHours * 1.15);
       const netMonthly = Math.max(0, tier4Base - monthlyEarnBand);
       const yearlySavings = Math.max(0, (currentBill - netMonthly) * 12);
 
@@ -542,12 +554,20 @@
       earnRewardEl.textContent = `-$${monthlyEarnBand}`;
       netCostEl.textContent = `$${netMonthly}`;
       yearlySavedEl.textContent = `$${yearlySavings}`;
+
+      // Keep CSS slider fill accurate if custom-styled later
+      calcPanel.dataset.relayHours = String(relayHours);
+      calcPanel.dataset.currentBill = String(currentBill);
     }
 
-    billSlider.addEventListener("input", updateCalculator);
-    hoursSlider.addEventListener("input", updateCalculator);
-    updateCalculator();
+    ["input", "change"].forEach((evt) => {
+      billSlider.addEventListener(evt, updateCalculator);
+      hoursSlider.addEventListener(evt, updateCalculator);
+    });
 
+    updateCalculator();
+  })();
+  
     // Button interaction
     document.getElementById("joinBtn").addEventListener("click", () => {
       alert("Welcome to Pulse Network OS — Tier 4! Wire this button to your PulseWorld onboarding or Stripe signup URL.");
