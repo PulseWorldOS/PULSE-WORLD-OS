@@ -9,6 +9,7 @@ const SiteOrigin = location.origin;
 const SiteHash = location.hash ?? SiteName;
 let MyPulseWorld = null;
 let StartedPulseWorld = false;
+let Theorigin = location.origin;
 // ============================================================================
 // 14. PBContentGPUWarm++ — Additional GPU warm triggers
 // ============================================================================
@@ -3610,9 +3611,9 @@ function saveCache() {
 }
 
 (function() {
-  const origin = location.origin;
-  if (isPulseWorld(origin) && !StartedPulseWorld) StartedPulseWorld = true;
-  if (StartedPulseWorld && !isPulseWorld(origin)) {
+  Theorigin = location.origin;
+  if (isPulseWorld(Theorigin) && !StartedPulseWorld) StartedPulseWorld = true;
+  if (StartedPulseWorld && !isPulseWorld(Theorigin)) {
     // 2. Remove everything from the dash onward and trim extra spaces
     let baseTitle = document.title.split("-")[0].trim();
     
