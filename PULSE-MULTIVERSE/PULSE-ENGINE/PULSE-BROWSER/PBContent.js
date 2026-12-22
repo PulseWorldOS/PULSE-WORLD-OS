@@ -1643,6 +1643,10 @@ function makePanelDraggable(panel, handle = panel, options = {}) {
   function onPointerDown(e) {
     // Only trigger on primary click (left mouse button or touch)
     if (e.button !== 0 && e.pointerType === "mouse") return;
+    // Never steal clicks from buttons, inputs, links, chat feeds, or the Desktop Bunker Bar!
+    if (e.target && typeof e.target.closest === "function" && e.target.closest("button, input, textarea, select, a, label, [contenteditable], #pwWebBunkerBar, .CompanionConsoleInputRow, .consoleOvermindCompanion, .consoleOvermindCognition")) {
+      return;
+    }
 
     const rect = panel.getBoundingClientRect();
     offsetX = e.clientX - rect.left;
@@ -1827,7 +1831,7 @@ function createPanelLiveController({
 }
 
 const aiController = createPanelLiveController({
-  elementId: "earner-inner-helper-panel",
+  elementId: "earner-helper-panel",
   storageKey: "panelAIPos",
   isHidden: () => EarnDetailsHidden,
   setPosVar: (val) => { panelAIPos = val; },
