@@ -568,71 +568,13 @@
     });
 
     updateCalculator();
-  })();
-
+    
     // Button interaction
     document.getElementById("joinBtn").addEventListener("click", () => {
       alert("Welcome to Pulse Network OS — Tier 4! Wire this button to your PulseWorld onboarding or Stripe signup URL.");
     });
+  })();
 
-    // Animated PulseMesh Network Background
-    const canvas = document.getElementById("meshCanvas");
-    const ctx = canvas.getContext("2d");
-    let width, height, nodes;
-
-    function initMesh() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-      const count = Math.min(55, Math.floor((width * height) / 22000));
-      nodes = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.45,
-        vy: (Math.random() - 0.5) * 0.45,
-        gold: Math.random() > 0.72
-      }));
-    }
-
-    function drawMesh() {
-      ctx.clearRect(0, 0, width, height);
-
-      for (let i = 0; i < nodes.length; i++) {
-        const a = nodes[i];
-        a.x += a.vx;
-        a.y += a.vy;
-
-        if (a.x < 0 || a.x > width) a.vx *= -1;
-        if (a.y < 0 || a.y > height) a.vy *= -1;
-
-        ctx.beginPath();
-        ctx.arc(a.x, a.y, a.gold ? 2.6 : 1.8, 0, Math.PI * 2);
-        ctx.fillStyle = a.gold ? "#f5b942" : "#2de2e6";
-        ctx.fill();
-
-        for (let j = i + 1; j < nodes.length; j++) {
-          const b = nodes[j];
-          const dx = a.x - b.x;
-          const dy = a.y - b.y;
-          const dist = Math.hypot(dx, dy);
-
-          if (dist < 140) {
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.strokeStyle = a.gold || b.gold
-              ? `rgba(245, 185, 66, ${(1 - dist / 140) * 0.25})`
-              : `rgba(45, 226, 230, ${(1 - dist / 140) * 0.22})`;
-            ctx.lineWidth = 1;
-            ctx.stroke();
-          }
-        }
-      }
-      requestAnimationFrame(drawMesh);
-    }
-
-    window.addEventListener("resize", initMesh);
-    initMesh();
-    drawMesh();
   </script>
 </body>
 </html>
