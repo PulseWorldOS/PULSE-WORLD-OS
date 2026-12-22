@@ -2251,6 +2251,7 @@ nav a:hover::after {
   padding: 8px 10px;
   border-radius: 16px;
   z-index: 999999;
+  pointer-events: none;
   /* ⭐ REMOVE ALL FADING / GLOW / TRANSPARENCY */
   box-shadow: none;
 
