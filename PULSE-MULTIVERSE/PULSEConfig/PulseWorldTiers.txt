@@ -563,6 +563,12 @@
             When you are exploring, creating, or working, PulseWorld steps forward — helping you earn
             smoother performance, deeper trust, and more authority over time.
           </p>
+          <p class="pw-path-text">
+            Now, <strong>Tier 4</strong> is
+            on the horizon: <strong>Pulse Network OS</strong> takes authority beyond the app and into the
+            airwaves, pairing faster, lower-cost cellular routing with <strong>EarnBand</strong> integration so
+            your connection can offset your bill and earn while it runs.
+          </p>
           <button class="btn-primary" id="btn-primary">Check Out the Oncoming Tier 4 Engine</button>
           <p class="pw-path-highlight">
             Trust first. Access Second. Authority Always Earned — Never Assumed!
