@@ -3328,36 +3328,57 @@ async function renderEmailSubjectTriage(targetContainer, { announceIfEmpty = tru
 }
 
 PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
-  let savedBackup = PulseRealm.PulseIdentityBackup || null;
-  if (!savedBackup && typeof chrome !== "undefined" && chrome.storage?.local) {
+  const strict = opts && opts.strict === true;
+  let savedBackup = strict ? null : (PulseRealm.PulseIdentityBackup || null);
+  if (!strict && !savedBackup && typeof chrome !== "undefined" && chrome.storage?.local) {
     try {
       const s = await chrome.storage.local.get(["PulseIdentityBackup", "MyPulseIdentity"]);
       savedBackup = s?.PulseIdentityBackup || s?.MyPulseIdentity || null;
     } catch (_) {}
   }
-  const sid =
-    stripeID ||
-    PulseRealm.PulseBankID ||
-    MyPulseIdentity?.tokenID ||
-    MyPulseIdentity?.stripeID ||
-    PulseIdentityRealm?.PulseIdentity?.PulseBankID ||
-    savedBackup?.stripeID ||
-    "";
-  const lid =
-    opts.localId ||
-    MyPulseIdentity?.id ||
-    PulseRealm.PulseIdentity?.id ||
-    savedBackup?.localId ||
-    savedBackup?.id ||
-    "";
-  const nameHint =
-    opts.name ||
-    MyPulseIdentity?.name ||
-    PulseRealm.PulseIdentity?.name ||
-    PulseRealm.PulseName ||
-    savedBackup?.name ||
-    "";
-  if (!sid && !lid && !nameHint) return null;
+  const sid = strict
+    ? String(stripeID || opts.stripeID || "").trim()
+    : (
+        stripeID ||
+        opts.stripeID ||
+        PulseRealm.PulseBankID ||
+        MyPulseIdentity?.tokenID ||
+        MyPulseIdentity?.stripeID ||
+        PulseIdentityRealm?.PulseIdentity?.PulseBankID ||
+        savedBackup?.stripeID ||
+        ""
+      );
+  const uid = strict
+    ? String(opts.userID || "").trim()
+    : (
+        opts.userID ||
+        MyPulseIdentity?.userID ||
+        PulseRealm.PulseIdentity?.userID ||
+        savedBackup?.userID ||
+        ""
+      );
+  const lid = strict
+    ? String(opts.localId || "").trim()
+    : (
+        opts.localId ||
+        MyPulseIdentity?.id ||
+        MyPulseIdentity?.localId ||
+        PulseRealm.PulseIdentity?.id ||
+        savedBackup?.localId ||
+        savedBackup?.id ||
+        ""
+      );
+  const nameHint = strict
+    ? String(opts.name || "").trim()
+    : (
+        opts.name ||
+        MyPulseIdentity?.name ||
+        PulseRealm.PulseIdentity?.name ||
+        PulseRealm.PulseName ||
+        savedBackup?.name ||
+        ""
+      );
+  if (!sid && !uid && !lid && !nameHint) return null;
   const isSubmitting = Boolean(opts.submitResponse || opts.completedCommandId);
   try {
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
@@ -3366,6 +3387,7 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
       body: JSON.stringify({
         action: "getHigherMessage",
         stripeID: sid || undefined,
+        userID: uid || undefined,
         localId: lid || undefined,
         name: nameHint || undefined,
         ...(isSubmitting
@@ -9840,24 +9862,90 @@ setInterval(async () => {
   loadOrders();
   await pbRenderCacheList2();
   runonceNow = false;
-  // Persistent Website <-> New Tab Remote Command Bridge (with Command History Dedupe!)
-  if (!window.__pwInFlightHigherCmds) window.__pwInFlightHigherCmds = new Set();
-  const higherData = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID, { returnMeta: true });
-  HostMessages = higherData?.HigherMessage || null;
-  const incomingCmdId = higherData?.commandId || (HostMessages ? `msg_${String(HostMessages).trim().slice(0, 60)}` : null);
+  // Trigger dedicated fast multi-identity Desktop Bunker poller (guarded against overlap)
+  if (typeof pollDesktopBunkerCommands === "function") {
+    pollDesktopBunkerCommands().catch(() => {});
+  }
+}, intervalA);
 
-  if (HostMessages && incomingCmdId && !window.__pwInFlightHigherCmds.has(incomingCmdId)) {
-    // Check persistent completed command history so refreshing New Tab NEVER repeats finished commands!
+let __pwBunkerPollBusy = false;
+let __pwBunkerLastPollTs = 0;
+
+async function collectDesktopBunkerTargets() {
+  const targets = [];
+  const seenKeys = new Set();
+  const addTarget = (t) => {
+    if (!t || typeof t !== "object") return;
+    const userID = String(t.userID || "").trim();
+    const stripeID = String(t.stripeID || "").trim();
+    const localId = String(t.localId || "").trim();
+    const name = String(t.name || "").replace(/-\d+$/, "").trim();
+    const cleanStripe = /^acct_[A-Za-z0-9]+$/.test(stripeID) ? stripeID : "";
+    const cleanUid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userID) ? userID : "";
+    if (!cleanUid && !cleanStripe && !localId && !name) return;
+    const key = (cleanUid || cleanStripe || localId || name).toLowerCase();
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    targets.push({ userID: cleanUid, stripeID: cleanStripe, localId, name });
+  };
+  if (MyPulseIdentity && typeof MyPulseIdentity === "object") {
+    addTarget({ userID: MyPulseIdentity.userID, stripeID: MyPulseIdentity.stripeID || MyPulseIdentity.tokenID, localId: MyPulseIdentity.id || MyPulseIdentity.localId, name: MyPulseIdentity.name });
+  }
+  if (PulseRealm?.PulseIdentity && typeof PulseRealm.PulseIdentity === "object") {
+    addTarget({ userID: PulseRealm.PulseIdentity.userID, stripeID: PulseRealm.PulseIdentity.stripeID || PulseRealm.PulseIdentity.tokenID, localId: PulseRealm.PulseIdentity.id || PulseRealm.PulseIdentity.localId, name: PulseRealm.PulseIdentity.name });
+  }
+  try {
+    if (typeof chrome !== "undefined" && chrome.storage?.local) {
+      const store = await chrome.storage.local.get(["MyPulseIdentity", "PulseIdentityBackup", "MyPulseBusiness"]);
+      for (const rec of [store?.MyPulseIdentity, store?.PulseIdentityBackup, store?.MyPulseBusiness]) {
+        if (rec && typeof rec === "object") {
+          addTarget({ userID: rec.userID, stripeID: rec.stripeID || rec.tokenID, localId: rec.id || rec.localId, name: rec.name });
+        }
+      }
+    }
+  } catch (_) {}
+  if (PulseRealm?.PulseBankID) addTarget({ stripeID: PulseRealm.PulseBankID });
+  if (MyPulseBusiness && typeof MyPulseBusiness === "object") {
+    addTarget({ userID: MyPulseBusiness.userID, localId: MyPulseBusiness.id || MyPulseBusiness.localId, name: MyPulseBusiness.name });
+  }
+  return targets;
+}
+
+async function pollDesktopBunkerCommands(force = false) {
+  if (__pwBunkerPollBusy) return;
+  if (!force && Date.now() - __pwBunkerLastPollTs < 2500) return;
+  __pwBunkerPollBusy = true;
+  __pwBunkerLastPollTs = Date.now();
+  try {
+    if (!window.__pwInFlightHigherCmds) window.__pwInFlightHigherCmds = new Set();
+    const targets = await collectDesktopBunkerTargets();
+    if (!targets.length) return;
+
     let completedIds = [];
     try {
       const savedHist = await chrome.storage.local.get(["pbCompletedHigherCommands"]);
       if (Array.isArray(savedHist?.pbCompletedHigherCommands)) completedIds = savedHist.pbCompletedHigherCommands;
     } catch (_) {}
 
-    if (!completedIds.includes(incomingCmdId) && HostMessages !== lastHigherMessage) {
+    for (const target of targets) {
+      const higherData = await PulseRealm.CheckForHigherUpMessages(target.stripeID || "", {
+        userID: target.userID || undefined,
+        localId: target.localId || undefined,
+        name: target.name || undefined,
+        strict: true,
+        returnMeta: true,
+      });
+      const msgText = higherData?.HigherMessage || null;
+      const incomingCmdId = higherData?.commandId || (msgText ? `msg_${String(msgText).trim().slice(0, 60)}` : null);
+      if (!msgText || !incomingCmdId) continue;
+      if (window.__pwInFlightHigherCmds.has(incomingCmdId) || completedIds.includes(incomingCmdId)) continue;
+
       window.__pwInFlightHigherCmds.add(incomingCmdId);
-      lastHigherMessage = HostMessages;
-      const originalText = String(HostMessages).trim();
+      HostMessages = msgText;
+      lastHigherMessage = msgText;
+      const originalText = String(msgText).trim();
+      const matchedUserID = String(higherData?.userID || higherData?.identity?.userID || target.userID || "").trim();
+      const matchedName = String(higherData?.identity?.name || target.name || "Desktop Bunker").replace(/-\d+$/, "").trim();
       const activeContainer =
         HigherAuthorityShown && document.getElementById("consoleOvermindCognition")
           ? document.getElementById("consoleOvermindCognition")
@@ -9866,9 +9954,9 @@ setInterval(async () => {
       try {
         if (activeContainer) {
           if (activeContainer.id === "consoleOvermindCognition" && typeof appendHigherMessage === "function") {
-            appendHigherMessage(activeContainer, "user", `📡 [Remote Web Command] ${originalText}`);
+            appendHigherMessage(activeContainer, "user", `📡 [Remote Web Command → ${matchedName}] ${originalText}`);
           } else {
-            appendCompanionMessage(activeContainer, "user", `📡 [Remote Web Command] ${originalText}`);
+            appendCompanionMessage(activeContainer, "user", `📡 [Remote Web Command → ${matchedName}] ${originalText}`);
           }
         }
 
@@ -9876,6 +9964,8 @@ setInterval(async () => {
         const emailMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
         const smsMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
         const inboxCheck = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?)\b/i.test(originalText);
+        const isBunkerScanRemote = /\bbunker\s+scan\b/i.test(originalText);
+        const isBelizeRemote = /\b(?:belize|san\s*pedro|ambergris|sargassum|hol\s*chan|secret\s*beach|power\s+zone|power\s+outage)\b/i.test(originalText);
 
         if (emailMatch) {
           const toAddr = emailMatch[1].trim();
@@ -9885,33 +9975,33 @@ setInterval(async () => {
           const body = subjMatch && subjMatch[2]
             ? subjMatch[2].trim()
             : (rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!");
-          const emailRes = await PulseRealm.SendEmail({
-            to: toAddr,
-            subject,
-            text: body,
-            requireConfirmation: false,
-            confirmed: true,
-          });
+          const emailRes = await PulseRealm.SendEmail({ to: toAddr, subject, text: body, requireConfirmation: false, confirmed: true });
           finalReply = emailRes?.ok
             ? `✅ Email sent via PulseRealm.SendEmail from ${emailRes.from || "PulseWorld"} to ${toAddr} (Subject: "${subject}", MessageId: ${emailRes.messageId || "ok"}).`
             : `❌ Email failed to ${toAddr}: ${emailRes?.error || "Unknown error"}`;
-          if (typeof pushSharedAIContext === "function") {
-            pushSharedAIContext({ source: "remote-command", modelLabel: "PulseRealm.SendEmail", userText: originalText, assistantText: finalReply });
-          }
         } else if (smsMatch) {
           const toPhone = smsMatch[1].replace(/[^\d+]/g, "");
           const smsBody = (smsMatch[2] || "").replace(/^(?:saying|message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!";
           const smsRes = await PulseRealm.SendSMS({ to: toPhone, message: smsBody });
-          finalReply = smsRes?.ok
-            ? `✅ SMS sent to ${toPhone}: "${smsBody}"`
-            : `❌ SMS failed (${toPhone}): ${smsRes?.error || "Check Twilio settings."}`;
+          finalReply = smsRes?.ok ? `✅ SMS sent to ${toPhone}: "${smsBody}"` : `❌ SMS failed (${toPhone}): ${smsRes?.error || "Check Twilio settings."}`;
         } else if (inboxCheck) {
           const triage = await renderEmailSubjectTriage(null, { announceIfEmpty: true });
           finalReply = triage?.formatted || triage?.summary || "No new email subjects found.";
+        } else if (isBunkerScanRemote) {
+          const liveSnapshot = typeof getCleanPageText === "function" ? getCleanPageText(3000) : "";
+          finalReply = `🛡️ **Live Desktop Bunker Scan (${matchedName}):**\nTimestamp: ${new Date().toLocaleString()}${liveSnapshot ? `\n\n${liveSnapshot.slice(0, 1200)}` : ""}`;
+        } else if (isBelizeRemote) {
+          const [powerRes, findingsRes] = await Promise.all([
+            typeof PulseRealm.GetBelizePower === "function" ? PulseRealm.GetBelizePower({ historyLimit: 12 }).catch(() => null) : null,
+            typeof PulseRealm.GetBelizeFindings === "function" ? PulseRealm.GetBelizeFindings().catch(() => null) : null,
+          ]);
+          const zones = Array.isArray(powerRes?.zones) ? powerRes.zones : [];
+          const zoneLines = zones.map((z) => `- **${z.scope_name || z.scope_id}**: status \`${z.status}\`, jitter \`${z.jitter_ms ?? 0} ms\``);
+          const envItems = Array.isArray(findingsRes?.findings) ? findingsRes.findings : [];
+          const envLines = envItems.slice(0, 5).map((f) => `- **${f.doc_key || f.category}**: ${String(f.summary || "").slice(0, 180)}`).filter(Boolean);
+          finalReply = ["🇧🇿 **Live San Pedro Belize SQL Telemetry (from Desktop Bunker):**", zoneLines.join("\n"), envLines.join("\n")].filter(Boolean).join("\n\n");
         } else {
-          if (typeof ensureNanoSessionHealthy === "function") {
-            await ensureNanoSessionHealthy().catch(() => {});
-          }
+          if (typeof ensureNanoSessionHealthy === "function") await ensureNanoSessionHealthy().catch(() => {});
           if (aiSession && typeof aiSession.prompt === "function") {
             finalReply = typeof promptNanoWithNetworkContext === "function"
               ? await promptNanoWithNetworkContext(aiSession, originalText)
@@ -9920,7 +10010,7 @@ setInterval(async () => {
             const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
             finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";
           } else {
-            finalReply = `Received remote command on Desktop New Tab: "${originalText}" (Enable Gemini Nano or Higher AI for full answers).`;
+            finalReply = `✅ Desktop Bunker (${matchedName}) received your command: "${originalText}" at ${new Date().toLocaleTimeString()}.`;
           }
         }
 
@@ -9933,19 +10023,34 @@ setInterval(async () => {
           }
         }
 
-        // Persist completed command ID BEFORE posting back so a refresh right after never replays it!
-        const nextCompleted = [incomingCmdId, ...completedIds.filter((id) => id !== incomingCmdId)].slice(0, 50);
-        try {
-          await chrome.storage.local.set({ pbCompletedHigherCommands: nextCompleted });
-        } catch (_) {}
+        completedIds = [incomingCmdId, ...completedIds.filter((id) => id !== incomingCmdId)].slice(0, 80);
+        try { await chrome.storage.local.set({ pbCompletedHigherCommands: completedIds }); } catch (_) {}
 
-        // Send HigherResponse + completedCommandId back to Supabase so website receives reply and clears queue!
-        await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID, {
+        await PulseRealm.CheckForHigherUpMessages(matchedUserID ? "" : (target.stripeID || ""), {
+          userID: matchedUserID || undefined,
+          localId: matchedUserID ? undefined : (target.localId || undefined),
+          name: matchedUserID ? undefined : (target.name || undefined),
+          strict: true,
           submitResponse: true,
           HostResponse,
           completedCommandId: incomingCmdId,
           returnMeta: true,
         });
+
+        const bunkerUid = matchedUserID || String(target.localId || target.name || "").trim();
+        if (bunkerUid && HostResponse) {
+          fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "bunker_reply",
+              userID: bunkerUid,
+              commandId: incomingCmdId,
+              modelLabel: "Desktop Bunker AI",
+              reply: HostResponse,
+            }),
+          }).catch(() => {});
+        }
         HostResponse = null;
       } catch (remoteErr) {
         console.warn("⚠️ Remote HigherMessage execution error:", remoteErr);
@@ -9953,9 +10058,16 @@ setInterval(async () => {
         window.__pwInFlightHigherCmds.delete(incomingCmdId);
       }
     }
+    HostMessages = null;
+  } catch (pollErr) {
+    console.warn("⚠️ Desktop Bunker poll error:", pollErr?.message || pollErr);
+  } finally {
+    __pwBunkerPollBusy = false;
   }
-  HostMessages = null;
-}, intervalA);
+}
+window.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
+setTimeout(() => { pollDesktopBunkerCommands(true).catch(() => {}); }, 2500);
+setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4500);
 
 async function ensureNotificationAccess() {
   if (!("Notification" in window)) {

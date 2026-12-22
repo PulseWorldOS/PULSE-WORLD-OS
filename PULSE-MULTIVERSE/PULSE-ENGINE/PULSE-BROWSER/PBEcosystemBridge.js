@@ -66,22 +66,28 @@
     globalScope.PulseRealm.HeroGPU = PulseHeroGPU;
   }
 
+  let lastKnownDesktopUserId = "";
+
   async function resolveCurrentIdentity() {
     let idObj = globalScope.MyPulseIdentity || globalScope.PulseRealm?.PulseIdentity || null;
     if (!idObj || (!idObj.id && !idObj.localId && !idObj.userID && !idObj.name)) {
       try {
         if (typeof chrome !== "undefined" && chrome.storage?.local) {
-          const store = await chrome.storage.local.get(["MyPulseIdentity"]);
+          const store = await chrome.storage.local.get(["MyPulseIdentity", "PulseIdentityBackup"]);
           if (store?.MyPulseIdentity) idObj = store.MyPulseIdentity;
+          else if (store?.PulseIdentityBackup) idObj = store.PulseIdentityBackup;
         }
       } catch (_) {}
     }
-    const pulseId = String(idObj?.id || idObj?.localId || idObj?.userID || "").trim();
+    const uid = String(idObj?.userID || lastKnownDesktopUserId || "").trim();
+    const localOrId = String(idObj?.id || idObj?.localId || "").trim();
+    const pulseId = String(uid || localOrId || "").trim();
     const rawName = String(idObj?.name || "").replace(/-\d+$/, "").trim();
     const aliasEmail = String(idObj?.aliasEmail || idObj?.attrs?.aliasEmail || (rawName ? `${rawName}@pulseworld.net` : "")).trim();
     return {
       pulseId: pulseId || rawName || "",
-      userID: String(idObj?.userID || "").trim(),
+      userID: uid,
+      localId: localOrId,
       name: rawName || "PulseWorld User",
       aliasEmail,
       raw: idObj || {},
@@ -97,41 +103,73 @@
   // 2. Integrated Half-Screen PulseWorld Frame Overlay (Admin & Check Emails)
   //    Matches Aldwyn's PulseEarnerFrame / PulseBrowserOSFrame glass style!
   // --------------------------------------------------------------------------
+  function applyHalfFrameLayout(wrap, isFull) {
+    if (!wrap) return;
+    wrap.dataset.pwFull = isFull ? "1" : "0";
+    if (isFull) {
+      wrap.style.top = "6px";
+      wrap.style.left = "6px";
+      wrap.style.right = "6px";
+      wrap.style.bottom = "6px";
+      wrap.style.width = "calc(100vw - 12px)";
+      wrap.style.height = "calc(100dvh - 12px)";
+      wrap.style.maxWidth = "calc(100vw - 12px)";
+      wrap.style.maxHeight = "calc(100dvh - 12px)";
+      wrap.style.transform = "none";
+      wrap.style.borderRadius = "12px";
+    } else {
+      wrap.style.top = "auto";
+      wrap.style.right = "auto";
+      wrap.style.left = "50%";
+      wrap.style.bottom = "16px";
+      wrap.style.transform = "translateX(-50%)";
+      wrap.style.width = "min(1180px, calc(100vw - 24px))";
+      wrap.style.height = "min(56vh, calc(100dvh - 88px))";
+      wrap.style.maxWidth = "calc(100vw - 16px)";
+      wrap.style.maxHeight = "calc(100dvh - 24px)";
+      wrap.style.borderRadius = "18px";
+    }
+    const sizeBtn = document.getElementById("pwHalfFrameSizeBtn");
+    if (sizeBtn) sizeBtn.textContent = isFull ? "◧ Half" : "⛶ Full";
+  }
+
   function ensureHalfFrameOverlay() {
     let wrap = document.getElementById("pwHalfFrameOverlay");
     if (wrap) return wrap;
     wrap = document.createElement("div");
     wrap.id = "pwHalfFrameOverlay";
     wrap.style.cssText =
-      "display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(1180px,93vw);height:54vh;min-height:360px;z-index:99990;" +
-      "border-radius:22px;overflow:hidden;background:rgba(2,11,26,0.96);border:2px solid rgba(0,234,255,0.65);" +
-      "box-shadow:0 0 34px rgba(0,170,255,0.45),0 18px 50px rgba(0,0,0,0.85);backdrop-filter:blur(14px);" +
+      "display:none;position:fixed;z-index:2147483647;min-height:320px;box-sizing:border-box;" +
+      "overflow:hidden;background:rgba(2,11,26,0.98);border:2px solid rgba(0,234,255,0.72);" +
+      "box-shadow:0 0 36px rgba(0,170,255,0.48),0 18px 50px rgba(0,0,0,0.9);backdrop-filter:blur(14px);" +
       "flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
     wrap.innerHTML = `
-      <div id="pwHalfFrameHeader" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 14px;background:linear-gradient(90deg,rgba(4,24,54,0.98),rgba(2,14,34,0.96));border-bottom:1px solid rgba(0,234,255,0.35);flex-shrink:0;">
+      <div id="pwHalfFrameHeader" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;min-height:42px;position:relative;z-index:5;background:linear-gradient(90deg,rgba(4,24,54,0.99),rgba(2,14,34,0.98));border-bottom:1px solid rgba(0,234,255,0.45);flex-shrink:0;">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span style="width:9px;height:9px;border-radius:50%;background:#00ffc8;box-shadow:0 0 8px #00ffc8;display:inline-block;flex-shrink:0;"></span>
           <strong id="pwHalfFrameTitle" style="color:#0FF;font-size:13px;letter-spacing:0.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">PulseWorld Panel</strong>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-          <button id="pwHalfFrameSizeBtn" type="button" title="Toggle Half / Full Screen" style="cursor:pointer;background:rgba(0,200,255,0.14);border:1px solid rgba(0,234,255,0.45);color:#bdf6ff;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;">⛶ Full</button>
-          <button id="pwHalfFrameReloadBtn" type="button" title="Reload Frame" style="cursor:pointer;background:rgba(0,200,255,0.12);border:1px solid rgba(0,234,255,0.35);color:#bdf6ff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;">🔄</button>
-          <button id="pwHalfFramePopBtn" type="button" title="Open in New Tab (Optional Backup)" style="cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.22);color:#cde8ff;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:600;">↗ Tab</button>
-          <button id="pwHalfFrameCloseBtn" type="button" title="Close Frame (Esc)" style="cursor:pointer;background:rgba(255,70,95,0.22);border:1px solid rgba(255,107,129,0.65);color:#ff9aa8;border-radius:8px;padding:3px 10px;font-size:11px;font-weight:800;">✕ Close</button>
+          <button id="pwHalfFrameSizeBtn" type="button" title="Toggle Half / Full Screen" style="cursor:pointer;background:rgba(0,200,255,0.16);border:1px solid rgba(0,234,255,0.55);color:#bdf6ff;border-radius:8px;padding:4px 10px;font-size:11.5px;font-weight:700;">⛶ Full</button>
+          <button id="pwHalfFrameReloadBtn" type="button" title="Reload Frame" style="cursor:pointer;background:rgba(0,200,255,0.12);border:1px solid rgba(0,234,255,0.4);color:#bdf6ff;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;">🔄</button>
+          <button id="pwHalfFramePopBtn" type="button" title="Open in New Tab (Optional Backup)" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);color:#cde8ff;border-radius:8px;padding:4px 8px;font-size:11.5px;font-weight:700;">↗ Tab</button>
+          <button id="pwHalfFrameCloseBtn" type="button" title="Close Frame (Esc)" style="cursor:pointer;background:rgba(255,60,88,0.28);border:1.5px solid rgba(255,107,129,0.85);color:#ffd0d7;border-radius:8px;padding:4px 12px;font-size:12px;font-weight:800;">✕ Close</button>
         </div>
       </div>
-      <iframe id="pwHalfFrameEl" src="about:blank" style="flex:1;width:100%;height:100%;border:0;background:#030c1c;" allow="clipboard-read *; clipboard-write *; webnn *" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <iframe id="pwHalfFrameEl" src="about:blank" style="flex:1;min-height:0;width:100%;height:100%;border:0;background:#030c1c;" allow="clipboard-read *; clipboard-write *; webnn *" referrerpolicy="no-referrer-when-downgrade"></iframe>
     `;
     document.body.appendChild(wrap);
+    applyHalfFrameLayout(wrap, false);
 
     const frameEl = document.getElementById("pwHalfFrameEl");
     const sizeBtn = document.getElementById("pwHalfFrameSizeBtn");
-    let isFull = false;
+    const closeOverlay = () => {
+      wrap.style.display = "none";
+      applyHalfFrameLayout(wrap, false);
+      if (frameEl) frameEl.src = "about:blank";
+    };
     sizeBtn.onclick = () => {
-      isFull = !isFull;
-      wrap.style.height = isFull ? "88vh" : "54vh";
-      wrap.style.width = isFull ? "96vw" : "min(1180px,93vw)";
-      sizeBtn.textContent = isFull ? "◧ Half" : "⛶ Full";
+      applyHalfFrameLayout(wrap, wrap.dataset.pwFull !== "1");
     };
     document.getElementById("pwHalfFrameReloadBtn").onclick = () => {
       if (frameEl && frameEl.dataset.url) frameEl.src = frameEl.dataset.url;
@@ -139,21 +177,20 @@
     document.getElementById("pwHalfFramePopBtn").onclick = () => {
       if (frameEl && frameEl.dataset.url) window.open(frameEl.dataset.url, "_blank");
     };
-    document.getElementById("pwHalfFrameCloseBtn").onclick = () => {
-      wrap.style.display = "none";
-      if (frameEl) frameEl.src = "about:blank";
-    };
+    document.getElementById("pwHalfFrameCloseBtn").onclick = closeOverlay;
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && wrap.style.display !== "none") {
-        wrap.style.display = "none";
-        if (frameEl) frameEl.src = "about:blank";
-      }
+      if (ev.key === "Escape" && wrap.style.display !== "none") closeOverlay();
     });
     return wrap;
   }
 
   function openIntegratedHalfFrame(title, url) {
     const wrap = ensureHalfFrameOverlay();
+    // Move overlay to end of document.body so it paints above EVERY z-index: 99999999999 element!
+    if (document.body && wrap.parentElement === document.body) {
+      document.body.appendChild(wrap);
+    }
+    applyHalfFrameLayout(wrap, false);
     const titleEl = document.getElementById("pwHalfFrameTitle");
     const frameEl = document.getElementById("pwHalfFrameEl");
     if (titleEl) titleEl.textContent = title;
@@ -1204,10 +1241,11 @@
   // --------------------------------------------------------------------------
   async function sendDesktopBunkerHeartbeat() {
     if (document.hidden) return;
-    const pulseId = await resolveCurrentPulseId();
+    const idInfo = await resolveCurrentIdentity();
+    const pulseId = idInfo.pulseId;
     if (!pulseId) return;
     try {
-      await fetch(MSG_API, {
+      const hb = await fetch(MSG_API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1215,7 +1253,8 @@
           pulseId,
           source: "desktop",
         }),
-      });
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (hb?.userID) lastKnownDesktopUserId = String(hb.userID);
     } catch (_) {}
   }
 
@@ -1227,7 +1266,7 @@
     const wrap = document.createElement("div");
     wrap.id = "pwEcosystemHubDock";
     wrap.style.cssText =
-      "position:fixed;right:14px;bottom:14px;z-index:9998;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
+      "position:fixed;right:14px;bottom:14px;z-index:2147483644;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
     wrap.innerHTML = `
       <div id="pwEcosystemMenu" style="display:none;position:absolute;right:0;bottom:44px;width:248px;background:rgba(5,16,36,0.96);border:1px solid rgba(32,217,255,0.5);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,0.75);backdrop-filter:blur(10px);">
         <div style="font-size:11px;font-weight:800;color:#20d9ff;letter-spacing:0.05em;padding:4px 6px 6px;border-bottom:1px solid rgba(32,217,255,0.2);margin-bottom:6px;">⚡ PULSEWORLD FRONT-PAGE HUB</div>

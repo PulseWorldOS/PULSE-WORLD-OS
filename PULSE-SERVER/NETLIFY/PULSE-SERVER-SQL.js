@@ -634,6 +634,9 @@ export async function handler(event) {
       return jsonResponse(200, {
         ok: true,
         queued: true,
+        userID: row.userID,
+        localId: row.localId || attrs.localId || null,
+        name: stripTimestamp(row.name || attrs.name || "") || null,
         commandId,
         command: commandText,
         commandHistory: history
@@ -768,6 +771,7 @@ export async function handler(event) {
       return jsonResponse(200, {
         ok: true,
         found: true,
+        userID: row.userID,
         stripeID: row.stripeID || stripeID || null,
         localId: row.localId || attrs.localId || localId || null,
         commandId: pendingCommandId,
@@ -829,6 +833,7 @@ export async function handler(event) {
       return jsonResponse(200, {
         ok: true,
         found: true,
+        userID: row.userID,
         stripeID: row.stripeID || stripeID || null,
         localId: row.localId || row.attrs?.localId || localId || null,
         HigherMessage: responseText,

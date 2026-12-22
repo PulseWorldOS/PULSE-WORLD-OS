@@ -402,5 +402,18 @@
     });
   }
 
-  detectIdentity().then(loadDirectory);
+  detectIdentity().then(async () => {
+    await loadDirectory();
+    if (currentUserId && !activeContact) {
+      openChatThread({
+        id: "ai-bunker",
+        userID: "ai-bunker",
+        name: "My Desktop Bunker AI",
+        handle: "AI Overmind Prime",
+        isAI: true,
+        online: true,
+        avatar: "🧠",
+      });
+    }
+  });
 })();
