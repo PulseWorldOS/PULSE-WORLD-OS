@@ -2283,6 +2283,57 @@ nav a:hover::after {
   transform: scale(1);
 }
 
+.pulsepal-talk2 {
+  position: absolute;
+  bottom: 190px;
+  left: 10px;
+  max-width: 280px;
+  width: 280px;
+  /* ⭐ FULLY OPAQUE SOLID GRADIENT */
+  background: linear-gradient(135deg, #00e6c3 0%, #cfa300 100%);
+
+  color: #000000;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+
+  padding: 8px 10px;
+  border-radius: 16px;
+  z-index: 999999;
+  pointer-events: none;
+  /* ⭐ REMOVE ALL FADING / GLOW / TRANSPARENCY */
+  box-shadow: none;
+
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* ⭐ SOLID TAIL — NO TRANSPARENCY */
+.pulsepal-talk2::after {
+  content: "";
+  position: absolute;
+  bottom: -14px;
+  left: 35px;
+  width: 0;
+  height: 0;
+
+  border-left: 14px solid transparent;
+  border-right: 14px solid transparent;
+
+  /* FULLY OPAQUE */
+  border-top: 14px solid #00e6c3;
+}
+
+
+/* Show Bubble When Active */
+.pulsepal-button.talking + .pulsepal-talk2 {
+  opacity: 1;
+  transform: scale(1);
+}
+
+
 
 /* Focus Accessibility */
 .pulsepal-button:focus {
