@@ -1,8 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no">
+
   <title>Pulse Network OS — Tier 4 | Four Tiers of Authority</title>
   <style>
     :root {
@@ -567,7 +569,7 @@
 
     updateCalculator();
   })();
-  
+
     // Button interaction
     document.getElementById("joinBtn").addEventListener("click", () => {
       alert("Welcome to Pulse Network OS — Tier 4! Wire this button to your PulseWorld onboarding or Stripe signup URL.");
