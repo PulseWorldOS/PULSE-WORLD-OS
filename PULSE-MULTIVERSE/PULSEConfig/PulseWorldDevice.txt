@@ -10,6 +10,11 @@
   <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/AIHubTier3.webp" type="image/webp"/>
   <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/BackgroundEarnerTier3.webp" type="image/webp"/>
   <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/PulseEngineTier3.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-hardware.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-easy-os.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-local-ai.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-background.webp" type="image/webp"/>
+  <link rel="preload" fetchpriority="high" as="image" href="./_EXPRESSIONS/_PICTURES/homeworkdirartifactsstage-bg-watermark.webp" type="image/webp"/>
 
   <style>
     :root {
@@ -771,7 +776,7 @@
       <!-- CENTER OS STAGE -->
       <section class="os-stage">
         <!-- Subtle full-stage watermark image -->
-        <img class="stage-bg-img" src="./assets/stage-bg-watermark.webp" alt="" onerror="this.style.display='none'" />
+        <img class="stage-bg-img" src="./_EXPRESSIONS/_PICTURES/homeworkdirartifactsstage-bg-watermark.webp" alt="" onerror="this.style.display='none'" />
 
         <div class="stage-header">
           <div class="tier-badge">
@@ -804,7 +809,7 @@
             <div class="capabilities">
               <div class="cap-card">
                 <div class="img-slot cap-thumb">
-                  <img src="./assets/cap-hardware.webp" alt="Native Hardware" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <img src="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-hardware.webp" alt="Native Hardware" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
                   <div class="slot-tag"><strong>cap-hardware.webp</strong></div>
                 </div>
                 <div class="cap-body">
@@ -815,7 +820,7 @@
 
               <div class="cap-card">
                 <div class="img-slot cap-thumb">
-                  <img src="./assets/cap-local-ai.webp" alt="Higher Local AI" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <img src="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-local-ai.webp" alt="Higher Local AI" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
                   <div class="slot-tag"><strong>cap-local-ai.webp</strong></div>
                 </div>
                 <div class="cap-body">
@@ -826,7 +831,7 @@
 
               <div class="cap-card">
                 <div class="img-slot cap-thumb">
-                  <img src="./assets/cap-background.webp" alt="Background Processing" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <img src="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-background.webp" alt="Background Processing" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
                   <div class="slot-tag"><strong>cap-background.webp</strong></div>
                 </div>
                 <div class="cap-body">
@@ -837,7 +842,7 @@
 
               <div class="cap-card">
                 <div class="img-slot cap-thumb">
-                  <img src="./assets/cap-easy-os.webp" alt="Effortless OS Control" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
+                  <img src="./_EXPRESSIONS/_PICTURES/homeworkdirartifacscap-easy-os.webp" alt="Effortless OS Control" onload="this.parentElement.classList.add('loaded')" onerror="this.style.display='none'" />
                   <div class="slot-tag"><strong>cap-easy-os.webp</strong></div>
                 </div>
                 <div class="cap-body">
