@@ -566,6 +566,7 @@
   <!-- TOP PULSEWORLD OS BAR -->
   <header class="os-bar">
     <div class="os-brand">
+      <br><br>
       <div class="status-dot"></div>
       <span>PULSEWORLD OS // TRUST CHAMBER v1.0</span>
     </div>
