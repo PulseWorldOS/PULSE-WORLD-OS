@@ -167,7 +167,7 @@
       <div class="cta-row">
         <button class="btn-primary">Check Out Tier 3 Engine</button>
         <div class="tier3-strip" id="tier3-strip">
-          <span>⚡ Click Here for Tier 3 Engine Capabilities</span>
+          <span>⚡ Tier 3 Engine Capabilities</span>
           <span class="tier3-strip-sub">Native GPU/NPU • Local AI Models • 24/7 Background Earn →</span>
         </div>
       </div>
