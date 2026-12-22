@@ -405,12 +405,14 @@
     padding: 10px 18px;
     font-weight: 800;
     font-size: 0.82rem;
+    color: #FFFFFF;
     text-transform: uppercase;
     cursor: pointer;
   }
 
   .btn-primary:hover {
-    color: #FFFFFF;
+    color: #00FFFF;
+    font-weight: 900;
   }
 
   .cta-row {
