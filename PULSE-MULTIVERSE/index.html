@@ -10933,6 +10933,7 @@ async function CheckEarnDetailsState() {
 (async function PulseLife() {
   console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
   savePulseIdentityToHistory();
+  checkMe();
   // await start24HourSoakTest();
   setTimeout(() => {
     requestAnimationFrame(() => {
@@ -11157,7 +11158,7 @@ if (navigator.gpu) {
     loadPulseIdentityContinual();
     HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
     console.log("Host Message: ", HostMessages);
-    
+    checkMe();
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     
     // // Supabase is a background backup only. One backend failure suspends sync
