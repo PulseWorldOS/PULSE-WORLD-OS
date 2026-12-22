@@ -328,7 +328,7 @@
       display: inline-block;
       padding: 0.9rem 2.2rem;
       background: linear-gradient(90deg, var(--gold), #ff9f1c);
-      color: #040814;
+      color: #FFFFFF;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
