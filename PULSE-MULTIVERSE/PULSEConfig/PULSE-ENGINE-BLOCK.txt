@@ -82,7 +82,7 @@
 
       <div class="engine-header">
         <div class="engine-title-block">
-          <div class="engine-title">PULSE-ENGINE-BLOCK · Tier 3</div>
+          <div class="engine-title">PulseEngine OS · Tier 3 · [PULSE-ENGINE-BLOCK]</div>
           <div class="engine-subtitle">
             Multiversal continuity core.  
             This block keeps your sessions, identity, and presence stitched across timelines—without overreaching.
