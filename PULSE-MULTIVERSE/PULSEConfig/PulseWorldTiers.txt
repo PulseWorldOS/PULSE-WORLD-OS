@@ -395,6 +395,30 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+  
+  .btn-primary {
+    background: linear-gradient(90deg, var(--gold), var(--orange));
+    color: #08111f;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-weight: 800;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .btn-primary:hover {
+    color: #FFFFFF;
+  }
+
+  .cta-row {
+    display: flex;
+    margin: 0 auto;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
 </style>
 
 </head>
@@ -539,6 +563,7 @@
             When you are exploring, creating, or working, PulseWorld steps forward — helping you earn
             smoother performance, deeper trust, and more authority over time.
           </p>
+          <button class="btn-primary" id="btn-primary">Check Out the Oncoming Tier 4 Engine</button>
           <p class="pw-path-highlight">
             Trust first. Access Second. Authority Always Earned — Never Assumed!
           </p>
@@ -570,6 +595,7 @@
         </div>
       </div>
     </section>
+    
     <!-- FOOTER -->
     <footer class="pw-footer">
       <p>
@@ -621,6 +647,11 @@ engine2Video = document.getElementById("engine2Video");
     `✨ PULSE MULTIVERSAL RENDERER v32.0 — %c[PULSEWORLD::EXPRESSION] Pulse World Route DUAL DOM/Network Synchronization Complete → ${(PulseRealm.__LOAD_END - PulseRealm.__DOM_START).toFixed(1)}ms`,
     "color:#H02FHA; font-weight:bold; font-family:monospace;"
   );
+
+  const tier4Strip = document.getElementById("btn-primary");
+  tier4Strip.onclick = async () => {
+    loadInternalPage("PulseWorldNetwork");
+  };
 })();
 </script>
 </body>

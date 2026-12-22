@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pulse Network OS — Tier 4 | Four Tiers of Authority</title>
+  <style>
+    :root {
+      --bg-deep: #040814;
+      --bg-panel: rgba(8, 18, 38, 0.85);
+      --gold: #f5b942;
+      --gold-glow: rgba(245, 185, 66, 0.35);
+      --cyan: #2de2e6;
+      --cyan-glow: rgba(45, 226, 230, 0.35);
+      --text-main: #e6f0ff;
+      --text-muted: #93a7c8;
+      --border-dim: rgba(45, 226, 230, 0.22);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #0d1f44 0%, var(--bg-deep) 65%);
+      color: var(--text-main);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* Animated Canvas Background */
+    #meshCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    /* Top Status Bar */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.65rem 1rem;
+      background: rgba(6, 14, 30, 0.9);
+      border: 1px solid var(--border-dim);
+      border-radius: 999px;
+      margin-bottom: 2.5rem;
+      font-size: 0.85rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      margin-right: 0.5rem;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    /* Hero Section */
+    .hero {
+      text-align: center;
+      padding: 2rem 1rem 3rem;
+    }
+
+    .hero-eyebrow {
+      color: var(--cyan);
+      font-size: 0.85rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      color: var(--gold);
+      text-shadow: 0 0 24px var(--gold-glow);
+      letter-spacing: 0.06em;
+      margin-bottom: 1rem;
+      text-transform: uppercase;
+    }
+
+    .hero-sub {
+      max-width: 720px;
+      margin: 0 auto 1.5rem;
+      color: var(--text-muted);
+      font-size: 1.08rem;
+    }
+
+    .quote-banner {
+      display: inline-block;
+      padding: 0.9rem 1.4rem;
+      border-left: 3px solid var(--gold);
+      background: rgba(245, 185, 66, 0.07);
+      border-radius: 0 10px 10px 0;
+      color: var(--text-main);
+      font-size: 0.98rem;
+      margin-top: 0.5rem;
+    }
+
+    /* Tier Grid */
+    .section-title {
+      text-align: center;
+      color: var(--gold);
+      font-size: 1.5rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin: 3rem 0 0.5rem;
+    }
+
+    .section-desc {
+      text-align: center;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      font-size: 0.98rem;
+    }
+
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .tier-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius);
+      padding: 1.4rem;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .tier-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--cyan);
+      box-shadow: 0 8px 28px rgba(45, 226, 230, 0.15);
+    }
+
+    .tier-card.tier-4 {
+      border-color: var(--gold);
+      box-shadow: 0 0 28px rgba(245, 185, 66, 0.2);
+      background: linear-gradient(160deg, rgba(24, 34, 62, 0.92), rgba(8, 16, 34, 0.95));
+    }
+
+    .tier-badge {
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 0.35rem;
+    }
+
+    .tier-4 .tier-badge {
+      color: var(--gold);
+    }
+
+    .tier-card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .tier-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 0.9rem;
+    }
+
+    .tier-card ul {
+      list-style: none;
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+
+    .tier-card li {
+      padding: 0.22rem 0;
+    }
+
+    .tier-card li::before {
+      content: "▸ ";
+      color: var(--cyan);
+    }
+
+    .tier-4 li::before {
+      color: var(--gold);
+    }
+
+    /* Comparison Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--radius);
+      margin-top: 1.5rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+    }
+
+    th, td {
+      padding: 0.95rem 1.1rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(147, 167, 200, 0.12);
+    }
+
+    th {
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-size: 0.8rem;
+      background: rgba(4, 10, 24, 0.65);
+    }
+
+    td.highlight {
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* EarnBand Calculator */
+    .calc-panel {
+      margin-top: 2rem;
+      background: var(--bg-panel);
+      border: 1px solid var(--gold);
+      border-radius: var(--radius);
+      padding: 1.8rem;
+      box-shadow: 0 0 30px rgba(245, 185, 66, 0.12);
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.8rem;
+      align-items: center;
+    }
+
+    .slider-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.92rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .slider-label span:last-child {
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+    }
+
+    .calc-results {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      text-align: center;
+    }
+
+    .stat-box {
+      padding: 1rem;
+      background: rgba(4, 10, 24, 0.75);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+    }
+
+    .stat-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .stat-box.gold-box .stat-value {
+      color: var(--gold);
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 0.25rem;
+    }
+
+    .cta-row {
+      text-align: center;
+      margin-top: 3rem;
+    }
+
+    .btn-primary {
+      display: inline-block;
+      padding: 0.9rem 2.2rem;
+      background: linear-gradient(90deg, var(--gold), #ff9f1c);
+      color: #040814;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 0 22px var(--gold-glow);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 32px rgba(245, 185, 66, 0.55);
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 3rem;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      letter-spacing: 0.06em;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="meshCanvas"></canvas>
+
+  <div class="container">
+    <div class="status-bar">
+      <div><span class="status-dot"></span>Pulse Network OS — Tier 4 Online</div>
+      <div style="color: var(--gold);">EarnBand Active</div>
+    </div>
+
+    <header class="hero">
+      <div class="hero-eyebrow">Pulse-World Engine Expansion</div>
+      <h1>Four Tiers of Authority</h1>
+      <p class="hero-sub">
+        Most platforms stop at the app store. Even the best <strong>Tier 3 Device OS</strong>
+        still relies on legacy cell carriers that throttle your speed and charge rent forever.
+        <strong>Pulse Network OS (Tier 4)</strong> turns your phone into an active, earning node on a faster, cheaper, EarnBand-integrated cellular mesh.
+      </p>
+      <div class="quote-banner">
+        “At Tier 3, we stabilized the device. At Tier 4, we <strong>own the airwaves.</strong>”
+      </div>
+    </header>
+
+    <h2 class="section-title">The Four Tiers of Our Engine</h2>
+    <p class="section-desc">Each tier is a layer of authority — from the web to your browser, your device, and now the cellular signal itself.</p>
+
+    <section class="tier-grid">
+      <article class="tier-card">
+        <div class="tier-badge">Tier 1 • Web</div>
+        <h3>Internet Tier</h3>
+        <p>Access through trust: DNS, SSL, routing, CDN, and delivery stabilization.</p>
+        <ul>
+          <li>DNS &amp; Routing</li>
+          <li>Certificate Trust</li>
+          <li>Network Latency Guard</li>
+        </ul>
+      </article>
+
+      <article class="tier-card">
+        <div class="tier-badge">Tier 2 • Browser</div>
+        <h3>Browser Tier</h3>
+        <p>Execution with clarity: event loops, GPU acceleration, memory, and sandbox rules.</p>
+        <ul>
+          <li>Event Loop Smoothing</li>
+          <li>Rendering Pipeline</li>
+          <li>Low-Jitter Sandbox</li>
+        </ul>
+      </article>
+
+      <article class="tier-card">
+        <div class="tier-badge">Tier 3 • Hardware</div>
+        <h3>Device Tier</h3>
+        <p>Hardware as a trusted partner: CPU, GPU, RAM, battery, and thermal limits.</p>
+        <ul>
+          <li>CPU Governor</li>
+          <li>Thermal Balancing</li>
+          <li>Battery Longevity</li>
+        </ul>
+      </article>
+
+      <article class="tier-card tier-4">
+        <div class="tier-badge">Tier 4 • Cellular Mesh</div>
+        <h3>Pulse Network OS</h3>
+        <p>Connectivity that pays you back: direct PulseMesh routing and EarnBand rewards.</p>
+        <ul>
+          <li>EarnBand Micro-Relay</li>
+          <li>Unthrottled Priority Data</li>
+          <li>Lower Monthly Bill</li>
+        </ul>
+      </article>
+    </section>
+
+    <h2 class="section-title">Tier 3 vs. Tier 4</h2>
+    <p class="section-desc">The difference between running an app on a legacy carrier and powering a sovereign cellular network.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Capability</th>
+            <th>Tier 3 (App on Device)</th>
+            <th>Tier 4 (Pulse Network OS)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Core Role</strong></td>
+            <td>Hardware as a Trusted Partner</td>
+            <td class="highlight">Cellular Network as an Earning Asset</td>
+          </tr>
+          <tr>
+            <td><strong>Connection</strong></td>
+            <td>Legacy carriers (AT&amp;T, Verizon, T-Mobile)</td>
+            <td class="highlight">Direct PulseMesh &amp; EarnBand Routing</td>
+          </tr>
+          <tr>
+            <td><strong>Cost Model</strong></td>
+            <td>Full monthly bill + hidden fees</td>
+            <td class="highlight">Lower base cost, offset by EarnBand credits</td>
+          </tr>
+          <tr>
+            <td><strong>Speed &amp; Latency</strong></td>
+            <td>Throttled during peak hours</td>
+            <td class="highlight">Unthrottled priority low-latency transport</td>
+          </tr>
+          <tr>
+            <td><strong>Economic Value</strong></td>
+            <td>Passive consumer of bandwidth</td>
+            <td class="highlight">Active earner credited to PulseWorld Bank</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="section-title">EarnBand Savings Estimator</h2>
+    <p class="section-desc">Slide your current monthly carrier bill and daily relay uptime to preview your Tier 4 impact.</p>
+
+    <section class="calc-panel">
+      <div class="calc-grid">
+        <div>
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Current Monthly Cell Bill</span>
+              <span id="billDisplay">$85</span>
+            </div>
+            <input type="range" id="billSlider" min="30" max="160" value="85" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Daily EarnBand Relay Hours</span>
+              <span id="hoursDisplay">12 hrs/day</span>
+            </div>
+            <input type="range" id="hoursSlider" min="1" max="24" value="12" />
+          </div>
+        </div>
+
+        <div class="calc-results">
+          <div class="stat-box">
+            <div class="stat-value" id="tier4Base">$42</div>
+            <div class="stat-label">Tier 4 Base Plan</div>
+          </div>
+          <div class="stat-box gold-box">
+            <div class="stat-value" id="earnReward">-$14</div>
+            <div class="stat-label">Est. EarnBand Credit</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-value" id="netCost">$28</div>
+            <div class="stat-label">Net Monthly Cost</div>
+          </div>
+          <div class="stat-box gold-box">
+            <div class="stat-value" id="yearlySaved">$684</div>
+            <div class="stat-label">Est. Yearly Savings</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="cta-row">
+      <button class="btn-primary" id="joinBtn">Join Pulse Network OS — Tier 4</button>
+    </div>
+
+    <footer>
+      PULSEWORLD.NET • PULSE NETWORK OS TIER 4 • EARNBAND &amp; PULSEMESH ARCHITECTURE
+    </footer>
+  </div>
+
+  <script>
+    // Interactive EarnBand Savings Calculator
+    const billSlider = document.getElementById("billSlider");
+    const hoursSlider = document.getElementById("hoursSlider");
+    const billDisplay = document.getElementById("billDisplay");
+    const hoursDisplay = document.getElementById("hoursDisplay");
+    const tier4BaseEl = document.getElementById("tier4Base");
+    const earnRewardEl = document.getElementById("earnReward");
+    const netCostEl = document.getElementById("netCost");
+    const yearlySavedEl = document.getElementById("yearlySaved");
+
+    function updateCalculator() {
+      const currentBill = Number(billSlider.value);
+      const relayHours = Number(hoursSlider.value);
+      const tier4Base = 42; // Flat wholesale-aligned base rate
+      const monthlyEarnBand = Math.round(relayHours * 1.15); // Example credit formula
+      const netMonthly = Math.max(0, tier4Base - monthlyEarnBand);
+      const yearlySavings = Math.max(0, (currentBill - netMonthly) * 12);
+
+      billDisplay.textContent = `$${currentBill}`;
+      hoursDisplay.textContent = `${relayHours} hrs/day`;
+      tier4BaseEl.textContent = `$${tier4Base}`;
+      earnRewardEl.textContent = `-$${monthlyEarnBand}`;
+      netCostEl.textContent = `$${netMonthly}`;
+      yearlySavedEl.textContent = `$${yearlySavings}`;
+    }
+
+    billSlider.addEventListener("input", updateCalculator);
+    hoursSlider.addEventListener("input", updateCalculator);
+    updateCalculator();
+
+    // Button interaction
+    document.getElementById("joinBtn").addEventListener("click", () => {
+      alert("Welcome to Pulse Network OS — Tier 4! Wire this button to your PulseWorld onboarding or Stripe signup URL.");
+    });
+
+    // Animated PulseMesh Network Background
+    const canvas = document.getElementById("meshCanvas");
+    const ctx = canvas.getContext("2d");
+    let width, height, nodes;
+
+    function initMesh() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+      const count = Math.min(55, Math.floor((width * height) / 22000));
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.45,
+        vy: (Math.random() - 0.5) * 0.45,
+        gold: Math.random() > 0.72
+      }));
+    }
+
+    function drawMesh() {
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        a.x += a.vx;
+        a.y += a.vy;
+
+        if (a.x < 0 || a.x > width) a.vx *= -1;
+        if (a.y < 0 || a.y > height) a.vy *= -1;
+
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.gold ? 2.6 : 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = a.gold ? "#f5b942" : "#2de2e6";
+        ctx.fill();
+
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist < 140) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = a.gold || b.gold
+              ? `rgba(245, 185, 66, ${(1 - dist / 140) * 0.25})`
+              : `rgba(45, 226, 230, ${(1 - dist / 140) * 0.22})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(drawMesh);
+    }
+
+    window.addEventListener("resize", initMesh);
+    initMesh();
+    drawMesh();
+  </script>
+</body>
+</html>
