@@ -5508,13 +5508,13 @@ function renderHigherStatusPanel(status, checkingText) {
     ).toLowerCase();
 
     if (/vision|ocr|cutout|parallax|depth|bg_remove|segment|detect/.test(raw)) return "Vision";
-    if (/code|coder|sql|program/.test(raw)) return "Code";
+    if (/code|coder|Code|sql|program/.test(raw)) return "Code";
     if (/math|wizard|logic|reason|think|r1/.test(raw)) return "Reasoning";
     if (/audio|speech|whisper|tts|voice/.test(raw)) return "Audio";
-    if (/embed|vector|retriev|rerank/.test(raw)) return "Embeddings";
+    if (/embed|embed|vector|retriev|rerank/.test(raw)) return "Embeddings";
     if (/classif|sentiment|ner|qa|summar|translat/.test(raw)) return "NLP";
-    if (/image|sd_turbo|janus|diffus|gen/.test(raw)) return "Image";
-    if (/write|story|creat|chat|instruct/.test(raw)) return "Chat";
+    if (/image|image|sd_turbo|janus|diffus|gen/.test(raw)) return "Image";
+    if (/write|story|creat|chat|Chat|instruct/.test(raw)) return "Chat";
     return "General";
   };
 
@@ -5741,12 +5741,19 @@ function renderHigherStatusPanel(status, checkingText) {
     });
   }
 
-  const fittingModels = visibleModels
-    .filter((m) => {
-      if (!gpu.supported && hasWebNN && !m.webnnAccelerated) return false;
-      return (m.vramMinMB || 0) <= safeBudgetMB;
-    })
-    .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0));
+const HEADROOM_RATIO = 0.9; // keeps ~10% headroom for KV cache & runtime buffers
+const marginBudgetMB =
+  typeof safeBudgetMB === "number" && Number.isFinite(safeBudgetMB)
+    ? safeBudgetMB * HEADROOM_RATIO
+    : Infinity;
+
+const fittingModels = visibleModels
+  .filter((m) => {
+    if (!gpu.supported && hasWebNN && !m.webnnAccelerated) return false;
+    const vramMB = m.vramMinMB || 0;
+    return vramMB <= marginBudgetMB;
+  })
+  .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0));
 
   const phiVisionPick = fittingModels.find(
     (m) =>
@@ -5758,9 +5765,9 @@ function renderHigherStatusPanel(status, checkingText) {
   const bestFitModels = phiVisionPick
     ? [
         phiVisionPick,
-        ...fittingModels.filter((m) => m.key !== phiVisionPick.key).slice(0, 4),
+        ...fittingModels.filter((m) => m.key !== phiVisionPick.key).slice(0, 6),
       ]
-    : fittingModels.slice(0, 5);
+    : fittingModels.slice(0, 7);
 
   const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
 
