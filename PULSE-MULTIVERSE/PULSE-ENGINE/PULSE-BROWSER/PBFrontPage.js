@@ -5495,6 +5495,29 @@ function renderHigherStatusPanel(status, checkingText) {
         typeof generateImageLocal === "function" ? generateImageLocal : null,
     };
 
+  const getOneWordCategory = (entryOrCfg) => {
+    if (!entryOrCfg) return "General";
+    const raw = String(
+      entryOrCfg.category ||
+        entryOrCfg.role ||
+        entryOrCfg.task ||
+        entryOrCfg.key ||
+        entryOrCfg.id ||
+        entryOrCfg.label ||
+        ""
+    ).toLowerCase();
+
+    if (/vision|ocr|cutout|parallax|depth|bg_remove|segment|detect/.test(raw)) return "Vision";
+    if (/code|coder|sql|program/.test(raw)) return "Code";
+    if (/math|wizard|logic|reason|think|r1/.test(raw)) return "Reasoning";
+    if (/audio|speech|whisper|tts|voice/.test(raw)) return "Audio";
+    if (/embed|vector|retriev|rerank/.test(raw)) return "Embeddings";
+    if (/classif|sentiment|ner|qa|summar|translat/.test(raw)) return "NLP";
+    if (/image|sd_turbo|janus|diffus|gen/.test(raw)) return "Image";
+    if (/write|story|creat|chat|instruct/.test(raw)) return "Chat";
+    return "General";
+  };
+
   // Prefer live gpuContext capacity if status.gpuInfo came from an older snapshot
   const liveCapacity =
     typeof gpuContext !== "undefined" && gpuContext && gpuContext.capacity
@@ -5610,6 +5633,7 @@ function renderHigherStatusPanel(status, checkingText) {
   const renderOpt = (m) => {
     const selected = m.key === status.modelKey ? "selected" : "";
     const vram = m.vramMinMB || 0;
+    const cat = getOneWordCategory(m);
     const isExtreme = Boolean(m.extremeRam) || vram >= 20000;
     const isHighRam = Boolean(m.highRam) || vram >= 4000;
     const fitsGpu = vram <= safeBudgetMB;
@@ -5622,7 +5646,9 @@ function renderHigherStatusPanel(status, checkingText) {
       !isHighRam && fitsGpu && m.key !== status.recommendedKey ? " ✓" : "";
     const warnIcon = isExtreme ? " 🔥" : isHighRam ? " ⚠️" : "";
 
-    return `<option value="${escapeHTML(m.key)}" ${selected}>${escapeHTML(
+    return `<option value="${escapeHTML(m.key)}" ${selected}>[${escapeHTML(
+      cat
+    )}] ${escapeHTML(
       m.label
     )} (${vram}MB)${cachedTag}${npuTag}${warnIcon}${starTag}${fitTag}</option>`;
   };
@@ -5655,6 +5681,7 @@ function renderHigherStatusPanel(status, checkingText) {
       group: "featured",
     });
   }
+
   // Top 5 highest-capability models that safely fit this GPU/NPU, with Phi-3.5 Vision pinned at #1!
   const fittingModels = visibleModels
     .filter((m) => {
@@ -5739,35 +5766,47 @@ function renderHigherStatusPanel(status, checkingText) {
     optionsHtml = visibleModels.map(renderOpt).join("");
   }
 
-  // Derive Transformers.js image models & companion vision tools directly from PB_TRANSFORMERS_CATALOG
+  // Derive ALL Transformers.js catalog entries with one-word categories
   const tfCatalog = pbApi.PB_TRANSFORMERS_CATALOG || {};
   const tfStatus =
     typeof pbApi.getTransformersStatus === "function"
       ? pbApi.getTransformersStatus() || {}
       : status.transformersStatus || {};
 
-  const imageCatalogEntries = Object.entries(tfCatalog)
-    .filter(
-      ([, cfg]) =>
-        cfg &&
-        (cfg.task === "text-to-image" ||
-          cfg.task === "multimodal-generation" ||
-          cfg.role === "fast_image_gen" ||
-          cfg.role === "unified_vision_and_gen")
-    )
-    .map(([key, cfg]) => ({
-      key,
-      modelId: cfg.modelId,
-      dtype: cfg.dtype || "onnx",
-      vramMB: cfg.vramMB || 0,
-      steps: cfg.steps || null,
-      role: cfg.role,
-      task: cfg.task,
-    }));
+  const allCatalogEntries = Object.entries(tfCatalog).map(([key, cfg]) => ({
+    key,
+    modelId: cfg?.modelId || key,
+    dtype: cfg?.dtype || "onnx",
+    vramMB: cfg?.vramMB || 0,
+    steps: cfg?.steps || null,
+    role: cfg?.role || "",
+    task: cfg?.task || "",
+    category: getOneWordCategory({ key, ...(cfg || {}) }),
+  }));
 
-  const companionVisionKeys = Object.entries(tfCatalog)
-    .filter(([, cfg]) => cfg && String(cfg.task || "").startsWith("vision") || cfg.role === "avatar_cutout" || cfg.role === "3d_parallax_ui")
-    .map(([key]) => key);
+  const imageCatalogEntries = allCatalogEntries.filter(
+    (cfg) =>
+      cfg.task === "text-to-image" ||
+      cfg.task === "multimodal-generation" ||
+      cfg.role === "fast_image_gen" ||
+      cfg.role === "unified_vision_and_gen"
+  );
+
+  const companionVisionKeys = allCatalogEntries
+    .filter(
+      (cfg) =>
+        String(cfg.task || "").startsWith("vision") ||
+        cfg.role === "avatar_cutout" ||
+        cfg.role === "3d_parallax_ui"
+    )
+    .map((cfg) => cfg.key);
+
+  const fullCatalogListText =
+    allCatalogEntries.length > 0
+      ? allCatalogEntries
+          .map((e) => `${e.key} (${e.category})`)
+          .join(" • ")
+      : "PBTransformers ready";
 
   const activeImgKey =
     status.imageModelKey ||
@@ -5781,9 +5820,9 @@ function renderHigherStatusPanel(status, checkingText) {
           .map((m) => {
             const sel = m.key === activeImgKey ? "selected" : "";
             const cached = higherCachedModelKeys.has(m.key) ? " 💾" : "";
-            return `<option value="${escapeHTML(m.key)}" ${sel}>${escapeHTML(
-              m.key
-            )} (${m.dtype}, ${m.vramMB}MB)${cached}</option>`;
+            return `<option value="${escapeHTML(m.key)}" ${sel}>[${escapeHTML(
+              m.category
+            )}] ${escapeHTML(m.key)} (${m.dtype}, ${m.vramMB}MB)${cached}</option>`;
           })
           .join("")
       : `<option value="">No Transformers image models</option>`;
@@ -5847,8 +5886,6 @@ function renderHigherStatusPanel(status, checkingText) {
       )} GB): Requires 48GB–64GB+ workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
     }
 
-    // If this model is routed to the NPU/WebNN and fits within maxTensorMB,
-    // skip GPU VRAM warnings and confirm NPU routing instead
     if (entry.npuAccelerated || (!gpu.supported && entry.webnnAccelerated)) {
       const maxNpuMB = gpu.webnn?.maxTensorMB || 2048;
       if (vram > maxNpuMB) {
@@ -5863,7 +5900,6 @@ function renderHigherStatusPanel(status, checkingText) {
   const initialTip = getRoleTipText(activeEntry);
   const initialWarn = getEnhancedWarningText(activeEntry);
 
-  // Only suggest a bigger model if the user has NOT explicitly locked their own model choice (e.g. OLMo 7B)
   const hasLockedChoice = Boolean(
     status.userChosen ||
       (status.modelKey && status.modelKey !== status.recommendedKey)
@@ -5889,7 +5925,6 @@ function renderHigherStatusPanel(status, checkingText) {
     ? `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`
     : `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`;
 
-  // Full hover tooltip so narrow sidepanels still expose full GPU + NPU telemetry
   const gpuTooltip = [
     gpu.supported
       ? `GPU: ${gpuDescription || gpu.description || gpu.vendor || "WebGPU"} (~${gpuCapabilitySize || "?"} MB)`
@@ -5922,7 +5957,7 @@ function renderHigherStatusPanel(status, checkingText) {
     ${getDeepAgentToolbarHTML()}
     <div id="higherTransformersSection" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,200,255,0.2);">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px;font-size:${BubbleSize};">
-        <span style="color:#d6f4ff;">🖼️ Transformers Img (${imageCatalogEntries.length})</span>
+        <span style="color:#d6f4ff;">🖼️ Transformers Img (${imageCatalogEntries.length} / ${allCatalogEntries.length} total)</span>
         <span id="higherImgBadge" style="color:${imgBadgeColor};white-space:nowrap;">${imgBadgeText}</span>
       </div>
       <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
@@ -5935,9 +5970,11 @@ function renderHigherStatusPanel(status, checkingText) {
       <div id="higherImageMeta" style="margin-top:2px;font-size:${BubbleSize};color:#9be7ff;word-break:break-word;">${escapeHTML(
         tfError
           ? `❌ ${tfError}`
-          : companionVisionKeys.length
-          ? `Companions: ${companionVisionKeys.join(", ")}`
-          : "PBTransformers ready"
+          : `Catalog: ${fullCatalogListText}${
+              companionVisionKeys.length
+                ? ` • Companions: ${companionVisionKeys.join(", ")}`
+                : ""
+            }`
       )}</div>
     </div>
     <div id="higherModelRoleTip" style="display:${
@@ -5996,7 +6033,6 @@ function renderHigherStatusPanel(status, checkingText) {
         warnEl.style.color = isExtreme ? "#ff6b81" : "#ffbe76";
         warnEl.style.display = warnMsg ? "block" : "none";
       }
-      // Always remember user's hand-picked dropdown choice immediately (even if AI is On or Off!)
       if (picked) {
         if (higherLastStatus) {
           higherLastStatus.userChosen = true;
@@ -6035,7 +6071,6 @@ function renderHigherStatusPanel(status, checkingText) {
 
       loadBtn.disabled = true;
       try {
-        // Always check live enabled status first so Load NEVER leaves a previous model (like Vision) masquerading as the new pick!
         const liveStatus = await checkHigherAIStatus(false);
         const isActuallyEnabled = Boolean(
           liveStatus?.enabled && !liveStatus?.userDisabled
