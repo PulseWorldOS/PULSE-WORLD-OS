@@ -730,7 +730,7 @@ export function checkModelHardwareFit(catalogKey, maxVramMB = 2512) {
   };
 }
 
-export async function loadPipeline(catalogKey, { onProgress = null, maxVramMB = 2512 } = {}) {
+export async function loadPipeline(catalogKey, onProgress = null, maxVramMB = gpuCapabilitySize) {
   if (!state.initialized) await initTransformersWebNN();
   const tf = getTransformersRuntime();
   if (!tf || typeof tf.pipeline !== "function") {

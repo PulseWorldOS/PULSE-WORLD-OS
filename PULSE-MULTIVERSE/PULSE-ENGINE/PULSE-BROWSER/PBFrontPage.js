@@ -5857,7 +5857,7 @@ function renderHigherStatusPanel(status, checkingText) {
       )} GB): Requires 48GB–64GB+ workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
     }
     if (entry.npuAccelerated || (!gpu.supported && entry.webnnAccelerated)) {
-      const maxNpuMB = gpu.webnn?.maxTensorMB || 2048;
+      const maxNpuMB = gpu.webnn?.maxTensorMB || gpuCapabilitySize || 2048;
       if (vram > maxNpuMB) {
         return `⚠️ NPU TENSOR LIMIT (${maxNpuMB}MB Max): Will Share w/ RAM or CPU.`;
       }
