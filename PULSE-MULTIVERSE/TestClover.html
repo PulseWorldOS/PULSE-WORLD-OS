@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peace Smoke Shop — Clover Inventory</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f3f5f4;
+      color: #1f2933;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+      padding: 28px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e4e7eb;
+    }
+
+    header h1 {
+      font-size: 24px;
+      color: #1b5e20;
+    }
+
+    .item-count {
+      font-size: 14px;
+      color: #52606d;
+      background: #e8f5e9;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+
+    .config-bar {
+      display: grid;
+      grid-template-columns: 1fr 2fr auto;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      padding: 10px 14px;
+      border: 1px solid #cbd2d9;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      border-color: #2e7d32;
+    }
+
+    button {
+      background-color: #1b5e20;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:hover {
+      background-color: #144618;
+    }
+
+    button:disabled {
+      background-color: #9aa5b1;
+      cursor: not-allowed;
+    }
+
+    .search-box {
+      width: 100%;
+      margin-bottom: 16px;
+    }
+
+    .status {
+      padding: 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 14px;
+      display: none;
+    }
+
+    .status.info {
+      display: block;
+      background: #e3f2fd;
+      color: #0d47a1;
+    }
+
+    .status.error {
+      display: block;
+      background: #ffebee;
+      color: #b71c1c;
+    }
+
+    .table-wrapper {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    thead {
+      background-color: #f9fafb;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e4e7eb;
+    }
+
+    th {
+      font-weight: 600;
+      color: #52606d;
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+    }
+
+    tbody tr:hover {
+      background-color: #f5f9f6;
+    }
+
+    .price {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .badge.visible {
+      background: #e8f5e9;
+      color: #1b5e20;
+    }
+
+    .badge.hidden {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+
+    @media (max-width: 640px) {
+      .config-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Clover Inventory</h1>
+      <span class="item-count" id="itemCount">0 items</span>
+    </header>
+
+    <div class="config-bar">
+      <input type="text" id="merchantId" value="34BE24VH4VR61" placeholder="Merchant ID" />
+      <input type="password" id="apiToken" placeholder="Paste your Clover API Token here" />
+      <button id="loadBtn">Load Inventory</button>
+    </div>
+
+    <input
+      type="text"
+      id="searchInput"
+      class="search-box"
+      placeholder="Filter items by name, SKU, or code..."
+      disabled
+    />
+
+    <div id="status" class="status"></div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Item Name</th>
+            <th>SKU</th>
+            <th>Code</th>
+            <th>Status</th>
+            <th class="price">Price</th>
+          </tr>
+        </thead>
+        <tbody id="inventoryBody">
+          <tr>
+            <td colspan="5" style="text-align: center; color: #7b8794; padding: 32px;">
+              Enter your API token and click <strong>Load Inventory</strong> to view your items.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let allItems = [];
+
+    const merchantIdInput = document.getElementById('merchantId');
+    const apiTokenInput = document.getElementById('apiToken');
+    const loadBtn = document.getElementById('loadBtn');
+    const searchInput = document.getElementById('searchInput');
+    const statusBox = document.getElementById('status');
+    const inventoryBody = document.getElementById('inventoryBody');
+    const itemCount = document.getElementById('itemCount');
+
+    function showStatus(message, type = 'info') {
+      statusBox.textContent = message;
+      statusBox.className = `status ${type}`;
+    }
+
+    function hideStatus() {
+      statusBox.className = 'status';
+    }
+
+    function formatPrice(cents) {
+      if (cents === undefined || cents === null) return '$0.00';
+      return `$${(cents / 100).toFixed(2)}`;
+    }
+
+    function renderItems(items) {
+      itemCount.textContent = `${items.length} ${items.length === 1 ? 'item' : 'items'}`;
+
+      if (items.length === 0) {
+        inventoryBody.innerHTML = `
+          <tr>
+            <td colspan="5" style="text-align: center; color: #7b8794; padding: 24px;">
+              No matching items found.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      inventoryBody.innerHTML = items.map(item => `
+        <tr>
+          <td><strong>${escapeHtml(item.name || 'Unnamed Item')}</strong></td>
+          <td>${escapeHtml(item.sku || '—')}</td>
+          <td>${escapeHtml(item.code || '—')}</td>
+          <td>
+            <span class="badge ${item.hidden ? 'hidden' : 'visible'}">
+              ${item.hidden ? 'Hidden' : 'Active'}
+            </span>
+          </td>
+          <td class="price">${formatPrice(item.price)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    async function fetchInventory() {
+      const merchantId = merchantIdInput.value.trim();
+      const token = apiTokenInput.value.trim();
+
+      if (!merchantId || !token) {
+        showStatus('Please enter both your Merchant ID and API Token.', 'error');
+        return;
+      }
+
+      loadBtn.disabled = true;
+      showStatus('Fetching inventory from Clover...', 'info');
+
+      try {
+        const url = `https://api.clover.com/v3/merchants/${merchantId}/items?limit=100`;
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Accept': 'application/json'
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(`Clover API returned status ${response.status}`);
+        }
+
+        const data = await response.json();
+        allItems = data.elements || [];
+
+        hideStatus();
+        searchInput.disabled = false;
+        searchInput.value = '';
+        renderItems(allItems);
+      } catch (err) {
+        showStatus(
+          `Could not load inventory: ${err.message}. If you see a "Failed to fetch" error, Clover's API is blocking the direct browser request (CORS)—use the Node.js server from the previous step.`,
+          'error'
+        );
+      } finally {
+        loadBtn.disabled = false;
+      }
+    }
+
+    loadBtn.addEventListener('click', fetchInventory);
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase();
+      const filtered = allItems.filter(item =>
+        (item.name && item.name.toLowerCase().includes(query)) ||
+        (item.sku && item.sku.toLowerCase().includes(query)) ||
+        (item.code && item.code.toLowerCase().includes(query))
+      );
+      renderItems(filtered);
+    });
+  </script>
+</body>
+</html>
