@@ -12751,15 +12751,32 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
   }
 
-  // Quick pre-check: if the currently linked identity has NO Desktop Extension online, tell the user immediately
-  // and offer 1-tap switch if their Home PC is online under another identity!
+  // Quick pre-check: reuse recent status instantly (0ms!) if fetched within 30s for this exact pairedPid,
+  // otherwise fetch with high priority + 3s abort timeout so preloaded page videos NEVER stall mobile chat!
   let preStatus = null;
-  try {
-    preStatus = await fetch(
-      `https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(pairedPid)}`
-    ).then((r) => (r.ok ? r.json() : null));
-    if (preStatus) window.__pwLastBunkerStatus = preStatus;
-  } catch (_) {}
+  const cachedSt = window.__pwLastBunkerStatus;
+  const cachedAgeMs = cachedSt && cachedSt.__fetchedAt ? (Date.now() - cachedSt.__fetchedAt) : Infinity;
+  const cachedMatches = Boolean(
+    cachedSt && cachedAgeMs < 30000 &&
+    (cachedSt.__queriedPid === pairedPid || cachedSt.userID === pairedPid || cachedSt.localId === pairedPid || cachedSt.pulseId === pairedPid)
+  );
+  if (cachedMatches) {
+    preStatus = cachedSt;
+  } else {
+    try {
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const tmo = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+      preStatus = await fetch(
+        `https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(pairedPid)}`,
+        { cache: "no-store", priority: "high", ...(ctrl ? { signal: ctrl.signal } : {}) }
+      ).then((r) => (r.ok ? r.json() : null)).finally(() => { if (tmo) clearTimeout(tmo); });
+      if (preStatus) {
+        preStatus.__fetchedAt = Date.now();
+        preStatus.__queriedPid = pairedPid;
+        window.__pwLastBunkerStatus = preStatus;
+      }
+    } catch (_) {}
+  }
 
   if (preStatus && preStatus.desktopOnline === false && !opts.forceOfflineQueue) {
     const onlineList = Array.isArray(preStatus.onlineDesktops) ? preStatus.onlineDesktops : [];
@@ -12854,6 +12871,8 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     await new Promise((r) => setTimeout(r, 1500));
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
+      cache: "no-store",
+      priority: "high",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "getHigherResponse",
@@ -12927,6 +12946,52 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 
   const pickerDrawer = document.getElementById("pwWebPcPickerDrawer");
   const switchPcBtn = document.getElementById("pwWebSwitchPcBtn");
+  const renderPcPickerList = (list, isRefreshing = false) => {
+    if (!pickerDrawer) return;
+    pickerDrawer.innerHTML = "";
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;color:#0FF;font-size:11px;font-weight:800;";
+    head.innerHTML = `<span>🖥️ Online Home Desktop AIs (${list.length})${isRefreshing ? " · refreshing…" : ""}</span>`;
+    const manualBtn = document.createElement("button");
+    manualBtn.type = "button";
+    manualBtn.textContent = "✏️ Enter ID";
+    manualBtn.style.cssText = "cursor:pointer;background:rgba(255,255,255,0.1);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;";
+    manualBtn.onclick = (e2) => {
+      e2.stopPropagation();
+      const typed = window.prompt("Enter your Home Desktop PulseWorld handle or userID (e.g. Aldwyns-AlterEgo):", getActiveWebsitePairedPulseId());
+      if (typed && typed.trim()) {
+        pickerDrawer.style.display = "none";
+        setPairedDesktopPulseId(typed.trim(), typed.trim());
+      }
+    };
+    head.appendChild(manualBtn);
+    pickerDrawer.appendChild(head);
+
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "color:#ffd166;font-size:11px;line-height:1.4;";
+      empty.textContent = isRefreshing
+        ? "Scanning for online Home Desktop Extensions…"
+        : "No Desktop PulseBrowser Extensions detected online in the last 3 minutes. Open PulseBrowser New Tab on your Home PC or tap ✏️ Enter ID.";
+      pickerDrawer.appendChild(empty);
+    } else {
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
+      for (const d of list) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.style.cssText = "cursor:pointer;background:rgba(0,255,156,0.18);border:1px solid #00ff9c;color:#c9ffe9;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;";
+        b.textContent = `🟢 ${d.handle} (${d.lastSeenSecondsAgo ?? 0}s ago)`;
+        b.onclick = (e2) => {
+          e2.stopPropagation();
+          pickerDrawer.style.display = "none";
+          setPairedDesktopPulseId(d.userID || d.pulseId, d.handle);
+        };
+        wrap.appendChild(b);
+      }
+      pickerDrawer.appendChild(wrap);
+    }
+  };
   if (switchPcBtn && pickerDrawer) {
     switchPcBtn.onclick = async (ev) => {
       ev.stopPropagation();
@@ -12935,52 +13000,13 @@ function mountMobileBunkerStripInAIChat(pulseId) {
         return;
       }
       pickerDrawer.style.display = "block";
-      pickerDrawer.innerHTML = '<div style="color:#9beeff;font-size:11px;">🔍 Scanning for online Home Desktop Extensions…</div>';
-      const data = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=online_desktops")
+      const cachedList = Array.isArray(window.__pwLastBunkerStatus?.onlineDesktops) ? window.__pwLastBunkerStatus.onlineDesktops : [];
+      renderPcPickerList(cachedList, true);
+      const data = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=online_desktops", { cache: "no-store", priority: "high" })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
-      const list = Array.isArray(data?.desktops) ? data.desktops : [];
-      pickerDrawer.innerHTML = "";
-      const head = document.createElement("div");
-      head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;color:#0FF;font-size:11px;font-weight:800;";
-      head.innerHTML = `<span>🖥️ Online Home Desktop AIs (${list.length})</span>`;
-      const manualBtn = document.createElement("button");
-      manualBtn.type = "button";
-      manualBtn.textContent = "✏️ Enter ID";
-      manualBtn.style.cssText = "cursor:pointer;background:rgba(255,255,255,0.1);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;";
-      manualBtn.onclick = (e2) => {
-        e2.stopPropagation();
-        const typed = window.prompt("Enter your Home Desktop PulseWorld handle or userID (e.g. Aldwyns-AlterEgo):", getActiveWebsitePairedPulseId());
-        if (typed && typed.trim()) {
-          pickerDrawer.style.display = "none";
-          setPairedDesktopPulseId(typed.trim(), typed.trim());
-        }
-      };
-      head.appendChild(manualBtn);
-      pickerDrawer.appendChild(head);
-
-      if (!list.length) {
-        const empty = document.createElement("div");
-        empty.style.cssText = "color:#ffd166;font-size:11px;line-height:1.4;";
-        empty.textContent = "No Desktop PulseBrowser Extensions detected online in the last 3 minutes. Open PulseBrowser New Tab on your Home PC or tap ✏️ Enter ID.";
-        pickerDrawer.appendChild(empty);
-      } else {
-        const wrap = document.createElement("div");
-        wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
-        for (const d of list) {
-          const b = document.createElement("button");
-          b.type = "button";
-          b.style.cssText = "cursor:pointer;background:rgba(0,255,156,0.18);border:1px solid #00ff9c;color:#c9ffe9;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;";
-          b.textContent = `🟢 ${d.handle} (${d.lastSeenSecondsAgo}s ago)`;
-          b.onclick = (e2) => {
-            e2.stopPropagation();
-            pickerDrawer.style.display = "none";
-            setPairedDesktopPulseId(d.userID || d.pulseId, d.handle);
-          };
-          wrap.appendChild(b);
-        }
-        pickerDrawer.appendChild(wrap);
-      }
+      const list = Array.isArray(data?.desktops) ? data.desktops : cachedList;
+      renderPcPickerList(list, false);
     };
   }
 
@@ -13037,9 +13063,13 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 
   const refreshBunkerStatus = () => {
     const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
-    fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(activePid)}`)
+    fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(activePid)}`, { cache: "no-store", priority: "high" })
       .then((r) => r.json())
       .then((st) => {
+        if (st && typeof st === "object") {
+          st.__fetchedAt = Date.now();
+          st.__queriedPid = activePid;
+        }
         window.__pwLastBunkerStatus = st;
         const dot = document.getElementById("pwWebBunkerDot");
         const lbl = document.getElementById("pwWebBunkerLabel");
