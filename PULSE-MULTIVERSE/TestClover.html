@@ -289,8 +289,8 @@
     async function fetchInventory() {
       const merchantId = "519701810196691";
       merchantIdInput.value = merchantId;
-      const token = apiTokenInput.value.trim();
-      apiTokenInput.value = "b202d35e-61b5-b6a0-00e3-fade4916442a";
+      const token = "b202d35e-61b5-b6a0-00e3-fade4916442a";
+      apiTokenInput.value = token;
 
       if (!merchantId || !token) {
         showStatus('Please enter both your Merchant ID and API Token.', 'error');
