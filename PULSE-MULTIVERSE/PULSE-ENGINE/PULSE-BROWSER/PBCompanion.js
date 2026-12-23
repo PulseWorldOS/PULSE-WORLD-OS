@@ -2362,6 +2362,17 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "higher-ai-keepalive") {
     // Pass false for a lightweight "ping" instead of a heavy "status" autoResume
     keepHigherOffscreenWarm(false);
+    // Wake any backgrounded Front Page / New Tab so Desktop Bunker polling & heartbeat never sleep!
+    try {
+      chrome.tabs?.query?.({}, (tabs) => {
+        if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
+        for (const t of tabs) {
+          if (t?.id && typeof t.url === "string" && (t.url.includes("PBFrontPage.html") || t.url.includes("PBNewTab.html"))) {
+            chrome.tabs.sendMessage(t.id, { type: "PB_BUNKER_WAKE_POLL" }, () => { void chrome.runtime.lastError; });
+          }
+        }
+      });
+    } catch (_) {}
   }
 });
 

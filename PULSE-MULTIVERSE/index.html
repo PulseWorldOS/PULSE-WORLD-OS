@@ -12687,6 +12687,35 @@ function focusWebsiteAIConsole(opts = {}) {
 }
 
 window.__pwBunkerRelayEnabled = true;
+window.__pwLastBunkerStatus = null;
+
+function setPairedDesktopPulseId(newPid, newLabel) {
+  const cleanId = String(newPid || "").trim();
+  if (!cleanId) return;
+  window.__pwActivePairedPulseId = cleanId;
+  try {
+    localStorage.setItem("pwPairedDesktopPulseId", cleanId);
+    localStorage.setItem("pwSignalRouterPulseId", cleanId);
+  } catch (_) {}
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set("pulseId", cleanId);
+    window.history.replaceState({ pulseId: cleanId }, "", u.toString());
+  } catch (_) {}
+  if (typeof window.__pwRefreshBunkerStatus === "function") {
+    window.__pwRefreshBunkerStatus();
+  }
+  const comp = document.getElementById("consoleOvermindCompanion");
+  if (comp && typeof appendCompanionMessage === "function") {
+    appendCompanionMessage(
+      comp,
+      "🧠 Home Desktop AI",
+      `✅ Connected directly to **${newLabel || cleanId}**! Your messages now execute automatically on your Home PC's New Tab AI.`,
+      { persist: false }
+    );
+  }
+}
+window.setPairedDesktopPulseId = setPairedDesktopPulseId;
 
 async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   const cmdText = String(rawCmd || "").trim();
@@ -12699,8 +12728,8 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     if (CompanionDetailsMessage) {
       appendCompanionMessage(
         CompanionDetailsMessage,
-        "📡 Desktop Bunker AI",
-        "⚠️ No Desktop Pulse ID linked yet. Click **🔗 Pair** above or open your Desktop Copy Mobile AI Link (`?pulseId=...`).",
+        "🧠 Home Desktop AI",
+        "⚠️ No Home Desktop PC linked yet. Tap **🔗 Switch PC** above or open your Desktop Copy Mobile AI Link (`?pulseId=...`).",
         { persist: false }
       );
     }
@@ -12711,15 +12740,67 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     appendCompanionMessage(CompanionDetailsMessage, "user", cmdText);
   }
 
-  // Create an in-place live progress indicator bubble so user sees real relay progress!
+  // Create an in-place live progress indicator bubble (automated Home AI — NEVER waiting on a human!)
   const statusEl = document.createElement("div");
   statusEl.className = "pw-chat-msg pw-chat-ai";
   statusEl.style.cssText =
-    "margin:4px 0;padding:7px 10px;border-radius:10px;background:rgba(4,24,48,0.92);border:1px solid rgba(0,255,156,0.45);color:#aefee8;font-size:12px;line-height:1.4;";
-  statusEl.textContent = `📡 Relaying "${cmdText.slice(0, 70)}" to Desktop Bunker (${pairedPid.slice(0, 24)})…`;
+    "margin:4px 0;padding:8px 10px;border-radius:10px;background:rgba(4,24,48,0.94);border:1px solid rgba(0,255,156,0.45);color:#aefee8;font-size:12px;line-height:1.45;";
+  statusEl.textContent = `🤖 Checking Home Desktop AI (${pairedPid.slice(0, 24)})…`;
   if (CompanionDetailsMessage) {
     CompanionDetailsMessage.appendChild(statusEl);
     CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+  }
+
+  // Quick pre-check: if the currently linked identity has NO Desktop Extension online, tell the user immediately
+  // and offer 1-tap switch if their Home PC is online under another identity!
+  let preStatus = null;
+  try {
+    preStatus = await fetch(
+      `https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(pairedPid)}`
+    ).then((r) => (r.ok ? r.json() : null));
+    if (preStatus) window.__pwLastBunkerStatus = preStatus;
+  } catch (_) {}
+
+  if (preStatus && preStatus.desktopOnline === false && !opts.forceOfflineQueue) {
+    const onlineList = Array.isArray(preStatus.onlineDesktops) ? preStatus.onlineDesktops : [];
+    const offlineHandle = preStatus.handle || pairedPid;
+    statusEl.style.borderColor = "rgba(255,107,129,0.75)";
+    statusEl.style.color = "#ffd0d7";
+    statusEl.innerHTML = "";
+    const msgSpan = document.createElement("div");
+    msgSpan.textContent = onlineList.length > 0
+      ? `⚠️ Your Home Desktop Extension is OFFLINE on "${offlineHandle}", so that identity has no AI listening. Tap your online Home PC below to run "${cmdText.slice(0, 50)}" automatically right now:`
+      : `⚠️ Desktop Extension is OFFLINE on "${offlineHandle}". Open PulseBrowser New Tab on your Home PC (logged into "${offlineHandle}") or tap 🔗 Switch PC above to pick your active PC.`;
+    statusEl.appendChild(msgSpan);
+
+    const btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;";
+    for (const d of onlineList.slice(0, 3)) {
+      const swBtn = document.createElement("button");
+      swBtn.type = "button";
+      swBtn.style.cssText =
+        "cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid #00ff9c;color:#c9ffe9;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:800;";
+      swBtn.textContent = `⚡ Switch & Run on ${d.handle}`;
+      swBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        setPairedDesktopPulseId(d.userID || d.pulseId, d.handle);
+        relayCommandToDesktopBunker(cmdText, { pulseId: d.userID || d.pulseId });
+      };
+      btnRow.appendChild(swBtn);
+    }
+    const forceBtn = document.createElement("button");
+    forceBtn.type = "button";
+    forceBtn.style.cssText =
+      "cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.5);color:#e2e8f0;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;";
+    forceBtn.textContent = `Queue for ${offlineHandle} anyway`;
+    forceBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      relayCommandToDesktopBunker(cmdText, { pulseId: pairedPid, forceOfflineQueue: true });
+    };
+    btnRow.appendChild(forceBtn);
+    statusEl.appendChild(btnRow);
+    if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+    return { ok: false, offline: true, onlineDesktops: onlineList };
   }
 
   const sent = await PulseRealm.SendHigherCommand(cmdText, {
@@ -12731,13 +12812,13 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   if (!sent?.ok) {
     statusEl.style.borderColor = "rgba(255,107,129,0.75)";
     statusEl.style.color = "#ff9aa8";
-    statusEl.textContent = `⚠️ Could not link to Desktop Bunker (${sent?.error || "Check your Pulse ID / click 🔗 Pair"}).`;
+    statusEl.textContent = `⚠️ Could not reach Home Desktop AI (${sent?.error || "Tap 🔗 Switch PC above"}).`;
     return { ok: false, error: sent?.error || "Send failed" };
   }
 
   const cmdId = sent.commandId;
   const resolvedUid = sent.userID || "";
-  const targetLabel = sent.name || pairedPid;
+  const targetLabel = sent.name || preStatus?.handle || pairedPid;
 
   // Also mirror command into Pulse Messenger "My Desktop Bunker AI" thread (skipQueueCommand avoids double queueing)
   fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
@@ -12763,12 +12844,14 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     ? (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : "")
     : (PulseRealm.PulseIdentity?.name || (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : ""));
 
+  // Strict 45-second wall-clock deadline (NEVER climbs to 291s even if mobile Chrome backgrounds the tab!)
+  const MAX_WAIT_MS = 45000;
   const startedAt = Date.now();
   let gotReply = false;
-  for (let attempt = 0; attempt < 40; attempt++) {
+  while (Date.now() - startedAt < MAX_WAIT_MS) {
     const elapsed = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
-    statusEl.textContent = `📡 Queued on Desktop Bunker (${targetLabel}) · waiting for live PC reply (${elapsed}s)…`;
-    await new Promise((r) => setTimeout(r, 1800));
+    statusEl.textContent = `🤖 Running automatically on Home Desktop AI (${targetLabel})… (${elapsed}s)`;
+    await new Promise((r) => setTimeout(r, 1500));
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -12786,9 +12869,10 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
       : null;
     const replyText = histItem?.response || (res?.commandId === cmdId && res?.HigherResponse ? res.HigherResponse : null);
     if (replyText) {
-      statusEl.textContent = `✅ Live reply received from Desktop Bunker (${targetLabel}) in ${elapsed}s!`;
+      const doneSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+      statusEl.textContent = `⚡ Answered automatically by Home Desktop AI (${targetLabel}) in ${doneSec}s`;
       statusEl.style.color = "#00ff9c";
-      appendCompanionMessage(CompanionDetailsMessage, "🧠 Desktop Bunker AI", replyText, { persist: true });
+      appendCompanionMessage(CompanionDetailsMessage, "🧠 Home Desktop AI", replyText, { persist: true });
       if (typeof window.__pwRenderWebGravityAd === "function") {
         window.__pwRenderWebGravityAd(CompanionDetailsMessage, cmdText, replyText);
       }
@@ -12798,11 +12882,11 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   }
 
   if (!gotReply) {
-    statusEl.style.borderColor = "rgba(255,209,102,0.7)";
+    statusEl.style.borderColor = "rgba(255,209,102,0.75)";
     statusEl.style.color = "#ffd166";
-    statusEl.textContent = `⏳ Queued (${cmdId.slice(-6)}) for ${targetLabel}. Keep your Desktop PulseBrowser Front Page open and the reply will sync straight into Pulse Messenger!`;
+    statusEl.textContent = `⚠️ Home Desktop AI (${targetLabel}) did not answer within 45s. Make sure PulseBrowser New Tab is open on "${targetLabel}" or tap 🔗 Switch PC above to connect to your active PC.`;
   }
-  return { ok: true, queued: true, commandId: cmdId };
+  return { ok: true, timedOut: true, commandId: cmdId };
 }
 window.relayCommandToDesktopBunker = relayCommandToDesktopBunker;
 
@@ -12820,9 +12904,10 @@ function mountMobileBunkerStripInAIChat(pulseId) {
     "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;padding:6px 8px;margin-bottom:5px;" +
     "border-radius:10px;background:rgba(3,20,44,0.94);border:1px solid rgba(0,255,156,0.45);font-size:11px;color:#d8f8ff;flex-shrink:0;position:relative;z-index:10;";
   bar.innerHTML =
-    '<div style="display:flex;align-items:center;gap:6px;min-width:0;">' +
+    '<div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">' +
     '<span id="pwWebBunkerDot" style="width:8px;height:8px;border-radius:50%;background:#ffd166;display:inline-block;flex-shrink:0;"></span>' +
-    '<strong id="pwWebBunkerLabel" style="color:#7ef9d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;">📡 Linking Desktop Bunker…</strong>' +
+    '<strong id="pwWebBunkerLabel" style="color:#7ef9d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;">📡 Checking Home Desktop AI…</strong>' +
+    '<button type="button" id="pwWebQuickSwitchBtn" style="display:none;cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid #00ff9c;color:#c9ffe9;border-radius:7px;padding:2px 7px;font-size:10px;font-weight:800;white-space:nowrap;">⚡ Link Online PC</button>' +
     '</div>' +
     '<div style="display:flex;flex-wrap:wrap;gap:4px;">' +
     '<button type="button" data-qcmd="bunker scan" style="cursor:pointer;background:rgba(0,234,255,0.16);border:1px solid rgba(0,234,255,0.5);color:#bdf6ff;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">🔍 Bunker Scan</button>' +
@@ -12830,13 +12915,74 @@ function mountMobileBunkerStripInAIChat(pulseId) {
     '<button type="button" data-qpanel="messenger" style="cursor:pointer;background:rgba(32,217,255,0.14);border:1px solid rgba(32,217,255,0.5);color:#9beeff;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">💬 Messenger</button>' +
     '<button type="button" data-qpanel="emails" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">📬 Emails</button>' +
     '<button type="button" data-qpanel="admin" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">🛡️ Admin</button>' +
-    '<button type="button" id="pwWebRelayToggleBtn" title="Toggle sending chat messages to your Desktop Bunker vs Local browser AI" style="cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid rgba(0,255,156,0.7);color:#00ff9c;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:800;">📡 Relay: ON</button>' +
+    '<button type="button" id="pwWebSwitchPcBtn" title="Switch which Home Desktop PC AI this phone/browser talks to" style="cursor:pointer;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.65);color:#e9d5ff;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">🔗 Switch PC</button>' +
+    '<button type="button" id="pwWebRelayToggleBtn" title="Toggle sending chat messages to your Home Desktop AI vs Local browser AI" style="cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid rgba(0,255,156,0.7);color:#00ff9c;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:800;">📡 Relay: ON</button>' +
     '<button type="button" id="pwWebConsoleHideBtn" title="Minimize AI Console" style="cursor:pointer;background:rgba(255,60,88,0.22);border:1px solid rgba(255,107,129,0.7);color:#ffb3be;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:800;">✕</button>' +
-    '</div>';
+    '</div>' +
+    '<div id="pwWebPcPickerDrawer" style="display:none;width:100%;margin-top:4px;padding:6px 8px;border-radius:8px;background:rgba(2,12,28,0.97);border:1px solid rgba(0,234,255,0.45);"></div>';
   compArea.parentElement.insertBefore(bar, compArea);
   // Stop pointerdown/mousedown bubbling so outer drag-and-drop handlers NEVER steal button clicks!
   bar.addEventListener("pointerdown", (ev) => ev.stopPropagation());
   bar.addEventListener("mousedown", (ev) => ev.stopPropagation());
+
+  const pickerDrawer = document.getElementById("pwWebPcPickerDrawer");
+  const switchPcBtn = document.getElementById("pwWebSwitchPcBtn");
+  if (switchPcBtn && pickerDrawer) {
+    switchPcBtn.onclick = async (ev) => {
+      ev.stopPropagation();
+      if (pickerDrawer.style.display === "block") {
+        pickerDrawer.style.display = "none";
+        return;
+      }
+      pickerDrawer.style.display = "block";
+      pickerDrawer.innerHTML = '<div style="color:#9beeff;font-size:11px;">🔍 Scanning for online Home Desktop Extensions…</div>';
+      const data = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=online_desktops")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      const list = Array.isArray(data?.desktops) ? data.desktops : [];
+      pickerDrawer.innerHTML = "";
+      const head = document.createElement("div");
+      head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;color:#0FF;font-size:11px;font-weight:800;";
+      head.innerHTML = `<span>🖥️ Online Home Desktop AIs (${list.length})</span>`;
+      const manualBtn = document.createElement("button");
+      manualBtn.type = "button";
+      manualBtn.textContent = "✏️ Enter ID";
+      manualBtn.style.cssText = "cursor:pointer;background:rgba(255,255,255,0.1);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;";
+      manualBtn.onclick = (e2) => {
+        e2.stopPropagation();
+        const typed = window.prompt("Enter your Home Desktop PulseWorld handle or userID (e.g. Aldwyns-AlterEgo):", getActiveWebsitePairedPulseId());
+        if (typed && typed.trim()) {
+          pickerDrawer.style.display = "none";
+          setPairedDesktopPulseId(typed.trim(), typed.trim());
+        }
+      };
+      head.appendChild(manualBtn);
+      pickerDrawer.appendChild(head);
+
+      if (!list.length) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "color:#ffd166;font-size:11px;line-height:1.4;";
+        empty.textContent = "No Desktop PulseBrowser Extensions detected online in the last 3 minutes. Open PulseBrowser New Tab on your Home PC or tap ✏️ Enter ID.";
+        pickerDrawer.appendChild(empty);
+      } else {
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
+        for (const d of list) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.style.cssText = "cursor:pointer;background:rgba(0,255,156,0.18);border:1px solid #00ff9c;color:#c9ffe9;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;";
+          b.textContent = `🟢 ${d.handle} (${d.lastSeenSecondsAgo}s ago)`;
+          b.onclick = (e2) => {
+            e2.stopPropagation();
+            pickerDrawer.style.display = "none";
+            setPairedDesktopPulseId(d.userID || d.pulseId, d.handle);
+          };
+          wrap.appendChild(b);
+        }
+        pickerDrawer.appendChild(wrap);
+      }
+    };
+  }
 
   const hideBtn = document.getElementById("pwWebConsoleHideBtn");
   if (hideBtn) {
@@ -12894,24 +13040,43 @@ function mountMobileBunkerStripInAIChat(pulseId) {
     fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(activePid)}`)
       .then((r) => r.json())
       .then((st) => {
+        window.__pwLastBunkerStatus = st;
         const dot = document.getElementById("pwWebBunkerDot");
         const lbl = document.getElementById("pwWebBunkerLabel");
+        const quickBtn = document.getElementById("pwWebQuickSwitchBtn");
         if (!dot || !lbl) return;
         if (st?.desktopOnline) {
           dot.style.background = "#00ff9c";
           dot.style.boxShadow = "0 0 8px #00ff9c";
-          lbl.textContent = `🟢 Desktop Bunker Online (${st.handle || "Linked"})`;
+          lbl.style.color = "#7ef9d4";
+          lbl.textContent = `🟢 Home AI Online (${st.handle || "Linked"})`;
+          if (quickBtn) quickBtn.style.display = "none";
         } else {
-          dot.style.background = "#ffd166";
-          dot.style.boxShadow = "none";
-          lbl.textContent = `🟡 Bunker Linked (${st?.handle || activePid.slice(0, 18)}) · Ready`;
+          dot.style.background = "#ff6b81";
+          dot.style.boxShadow = "0 0 6px rgba(255,107,129,0.75)";
+          lbl.style.color = "#ffb3be";
+          lbl.textContent = `🔴 Desktop Offline (${st?.handle || activePid.slice(0, 18)})`;
+          const alt = Array.isArray(st?.onlineDesktops) && st.onlineDesktops.length ? st.onlineDesktops[0] : null;
+          if (quickBtn) {
+            if (alt) {
+              quickBtn.style.display = "inline-flex";
+              quickBtn.textContent = `⚡ Link ${alt.handle}`;
+              quickBtn.onclick = (ev) => {
+                ev.stopPropagation();
+                setPairedDesktopPulseId(alt.userID || alt.pulseId, alt.handle);
+              };
+            } else {
+              quickBtn.style.display = "none";
+            }
+          }
         }
       })
       .catch(() => {});
   };
+  window.__pwRefreshBunkerStatus = refreshBunkerStatus;
   refreshBunkerStatus();
   if (!window.__pwWebBunkerStatusTimer) {
-    window.__pwWebBunkerStatusTimer = setInterval(refreshBunkerStatus, 25000);
+    window.__pwWebBunkerStatusTimer = setInterval(refreshBunkerStatus, 20000);
   }
   // Register mobile presence heartbeat once
   fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {

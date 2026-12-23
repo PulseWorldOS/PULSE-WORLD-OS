@@ -10676,7 +10676,23 @@ async function executeDesktopBunkerCommand(originalText, incomingCmdId) {
     if (typeof ensureNanoSessionHealthy === "function") {
       await ensureNanoSessionHealthy().catch(() => {});
     }
-    if (aiSession && typeof aiSession.prompt === "function") {
+    const tryHigherAIBunkerPrompt = async (promptStr) => {
+      if (!higherAIEnabled || typeof chrome === "undefined" || !chrome.runtime?.sendMessage) return "";
+      return await new Promise((resolve) => {
+        chrome.runtime.sendMessage(
+          { type: "PB_HIGHER_PROMPT", prompt: promptStr, systemPrompt: "You are PulseBrowser OS Home Desktop AI responding directly to the user's linked Mobile Browser. Be clear, direct, and helpful." },
+          (res) => {
+            if (chrome.runtime.lastError || !res?.ok) resolve("");
+            else resolve(String(res.reply || res.text || "").trim());
+          }
+        );
+      });
+    };
+
+    if (HigherAuthorityShown && higherAIEnabled) {
+      finalReply = await tryHigherAIBunkerPrompt(liveWebContext ? `${originalText}\n\nLive web context:\n${liveWebContext}` : originalText);
+    }
+    if (!finalReply && aiSession && typeof aiSession.prompt === "function") {
       if (liveWebContext) {
         const sysWeb = `[PULSEWORLD NETWORK WEB FEED — supplied automatically by the network, NOT written by the user. Answer accurately using these live facts without contradicting them.]\n\n${liveWebContext}`;
         try {
@@ -10692,14 +10708,18 @@ async function executeDesktopBunkerCommand(originalText, incomingCmdId) {
       } else {
         finalReply = await aiSession.prompt(originalText);
       }
-    } else if (liveWebContext) {
+    }
+    if (!finalReply && higherAIEnabled) {
+      finalReply = await tryHigherAIBunkerPrompt(liveWebContext ? `${originalText}\n\nLive web context:\n${liveWebContext}` : originalText);
+    }
+    if (!finalReply && liveWebContext) {
       finalReply = `🌐 **Live Desktop Bunker Web Lookup ($0 Free-First):**\n${liveWebContext}`;
-    } else if (typeof window.runPulseDeepAgent === "function") {
+    } else if (!finalReply && typeof window.runPulseDeepAgent === "function") {
       const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
       finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";
-    } else {
+    } else if (!finalReply) {
       const identityLabel = String(MyPulseIdentity?.name || "Desktop Bunker").replace(/-\d+$/, "");
-      finalReply = `✅ Desktop Bunker (${identityLabel}) received your command: "${originalText}" at ${new Date().toLocaleTimeString()}. (Enable Gemini Nano or Higher AI for full conversational answers.)`;
+      finalReply = `✅ Home Desktop AI (${identityLabel}) received your command: "${originalText}" at ${new Date().toLocaleTimeString()}. (Enable Gemini Nano or Higher AI on your PC for full conversational answers.)`;
     }
   }
   return String(finalReply || "").slice(0, 4000);
@@ -10813,7 +10833,20 @@ async function pollDesktopBunkerCommands(force = false) {
 }
 window.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
 setTimeout(() => { pollDesktopBunkerCommands(true).catch(() => {}); }, 2500);
-setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4500);
+setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) pollDesktopBunkerCommands(true).catch(() => {});
+});
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "PB_BUNKER_WAKE_POLL") {
+      pollDesktopBunkerCommands(true).catch(() => {});
+      if (typeof window.sendDesktopBunkerHeartbeat === "function") {
+        window.sendDesktopBunkerHeartbeat().catch(() => {});
+      }
+    }
+  });
+}
 
 async function ensureNotificationAccess() {
   if (!("Notification" in window)) {

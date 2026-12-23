@@ -1237,10 +1237,10 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Lightweight Desktop Bunker online heartbeat (every 45s while visible)
+  // 6. Lightweight Desktop Bunker online heartbeat (keeps Home PC marked online
+  //    even when Front Page tab is in background so Mobile always connects!)
   // --------------------------------------------------------------------------
   async function sendDesktopBunkerHeartbeat() {
-    if (document.hidden) return;
     const idInfo = await resolveCurrentIdentity();
     const pulseId = idInfo.pulseId;
     if (!pulseId) return;
@@ -1257,6 +1257,7 @@
       if (hb?.userID) lastKnownDesktopUserId = String(hb.userID);
     } catch (_) {}
   }
+  globalScope.sendDesktopBunkerHeartbeat = sendDesktopBunkerHeartbeat;
 
   // --------------------------------------------------------------------------
   // 7. Compact Front-Page Hub Dock — ALL items stay integrated inside Front Page!

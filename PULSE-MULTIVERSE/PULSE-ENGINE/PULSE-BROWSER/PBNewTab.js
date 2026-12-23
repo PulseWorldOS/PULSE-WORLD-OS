@@ -10075,7 +10075,14 @@ async function pollDesktopBunkerCommands(force = false) {
 }
 window.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
 setTimeout(() => { pollDesktopBunkerCommands(true).catch(() => {}); }, 2500);
-setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4500);
+setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4000);
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "PB_BUNKER_WAKE_POLL") {
+      pollDesktopBunkerCommands(true).catch(() => {});
+    }
+  });
+}
 
 async function ensureNotificationAccess() {
   if (!("Notification" in window)) {

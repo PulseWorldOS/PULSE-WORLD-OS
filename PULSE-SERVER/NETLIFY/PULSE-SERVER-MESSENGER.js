@@ -144,6 +144,73 @@ export async function handler(event) {
       return jsonResponse(200, { ok: true, count: contacts.length, contacts });
     }
 
+    async function findOnlineDesktops(maxAgeSec = 180) {
+      const nowMs = Date.now();
+      const cutoffIso = new Date(nowMs - maxAgeSec * 1000).toISOString();
+      const foundMap = new Map();
+      try {
+        const { data: linkRows } = await supabase
+          .from("pulse_bunker_links")
+          .select("pulse_id, handle, desktop_online_at, meta")
+          .gte("desktop_online_at", cutoffIso)
+          .order("desktop_online_at", { ascending: false })
+          .limit(20);
+        if (Array.isArray(linkRows)) {
+          for (const r of linkRows) {
+            if (!r?.pulse_id || !r.desktop_online_at) continue;
+            const age = Math.max(0, Math.round((nowMs - Date.parse(r.desktop_online_at)) / 1000));
+            if (age > maxAgeSec) continue;
+            foundMap.set(String(r.pulse_id), {
+              userID: String(r.pulse_id),
+              localId: r.meta?.localId || null,
+              pulseId: String(r.pulse_id),
+              handle: stripTimestamp(r.handle || "") || String(r.pulse_id),
+              desktopOnlineAt: r.desktop_online_at,
+              lastSeenSecondsAgo: age,
+            });
+          }
+        }
+      } catch (_) {}
+      try {
+        const { data: idRows } = await supabase
+          .from("PulseIdentity")
+          .select("userID, localId, name, attrs")
+          .not("attrs->bunkerLink->>desktopOnlineAt", "is", null)
+          .order("lastUpdated", { ascending: false })
+          .limit(30);
+        if (Array.isArray(idRows)) {
+          for (const r of idRows) {
+            const ts = r?.attrs?.bunkerLink?.desktopOnlineAt;
+            if (!r?.userID || !ts) continue;
+            const age = Math.max(0, Math.round((nowMs - Date.parse(ts)) / 1000));
+            if (!Number.isFinite(age) || age > maxAgeSec) continue;
+            const key = String(r.userID);
+            const prev = foundMap.get(key);
+            if (!prev || age < prev.lastSeenSecondsAgo) {
+              foundMap.set(key, {
+                userID: key,
+                localId: r.localId || r.attrs?.localId || null,
+                pulseId: key,
+                handle: stripTimestamp(r.name || r.attrs?.bunkerLink?.handle || "") || key,
+                desktopOnlineAt: ts,
+                lastSeenSecondsAgo: age,
+              });
+            }
+          }
+        }
+      } catch (_) {}
+      return Array.from(foundMap.values()).sort((a, b) => a.lastSeenSecondsAgo - b.lastSeenSecondsAgo);
+    }
+
+    // ------------------------------------------------------------------------
+    // 1B. LIST ONLINE DESKTOP EXTENSIONS (for 1-tap Mobile -> Home PC pairing)
+    // ------------------------------------------------------------------------
+    if (action === "online_desktops") {
+      const maxAgeSec = Math.min(600, Math.max(60, Number(qs.maxAgeSec || body.maxAgeSec || 180) || 180));
+      const desktops = await findOnlineDesktops(maxAgeSec);
+      return jsonResponse(200, { ok: true, count: desktops.length, desktops });
+    }
+
     // ------------------------------------------------------------------------
     // 2. RESOLVE / PAIR BUNKER LINK (History-based `pulseId` or handle)
     // ------------------------------------------------------------------------
@@ -195,6 +262,8 @@ export async function handler(event) {
       }
 
       // action === "bunker_status"
+      // Strictly checks genuine Desktop Chrome Extension heartbeats (desktop_online_at / attrs.bunkerLink.desktopOnlineAt),
+      // NEVER website lastUpdated so random web visits never falsely show an online Home PC!
       const { data: linkRow } = await supabase
         .from("pulse_bunker_links")
         .select("*")
@@ -202,9 +271,10 @@ export async function handler(event) {
         .maybeSingle();
 
       const attrsLink = userRow?.attrs?.bunkerLink || {};
-      const desktopTs = linkRow?.desktop_online_at || attrsLink.desktopOnlineAt || userRow?.lastUpdated || null;
+      const desktopTs = linkRow?.desktop_online_at || attrsLink.desktopOnlineAt || null;
       const ageSec = desktopTs ? Math.max(0, Math.round((Date.now() - Date.parse(desktopTs)) / 1000)) : null;
-      const desktopOnline = ageSec !== null && ageSec <= 120;
+      const desktopOnline = ageSec !== null && ageSec <= 150;
+      const onlineDesktops = desktopOnline ? [] : await findOnlineDesktops(180);
 
       return jsonResponse(200, {
         ok: true,
@@ -217,6 +287,7 @@ export async function handler(event) {
         desktopOnline,
         desktopOnlineAt: desktopTs,
         lastSeenSecondsAgo: ageSec,
+        onlineDesktops,
       });
     }
 
