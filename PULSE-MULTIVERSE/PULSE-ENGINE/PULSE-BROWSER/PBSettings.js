@@ -1186,13 +1186,13 @@ if (location.href.includes("PBSettings.html")) {
         console.info("Settings Nano unavailable on this hardware.");
         return null;
       }
-      if (!aiSession) {
+      if (!PulseRealm.PulseAIOvermindSession) {
         aiSettingsSession = await LanguageModel.create({
           systemPrompt: "You are Settings Nano (Multiverse Config Assistant), a local cybernetic cognitive assistant inside PulseBrowser OS connected to Prime Nano, Security Nano, Popup Nano, Higher AI, and DeepAgents.",
           expectedOutputs: [{ type: "text", languages: ["en"] }]
         });
       } else {
-        aiSettingsSession = aiSession;
+        aiSettingsSession = PulseRealm.PulseAIOvermindSession;
       }
       return aiSettingsSession;
     }
