@@ -285,9 +285,12 @@
       return div.innerHTML;
     }
 
+    
     async function fetchInventory() {
       const merchantId = "519701810196691";
-      const token = "b202d35e-61b5-b6a0-00e3-fade4916442a";
+      merchantIdInput.value = merchantId;
+      const token = apiTokenInput.value.trim();
+      apiTokenInput.value = "b202d35e-61b5-b6a0-00e3-fade4916442a";
 
       if (!merchantId || !token) {
         showStatus('Please enter both your Merchant ID and API Token.', 'error');
