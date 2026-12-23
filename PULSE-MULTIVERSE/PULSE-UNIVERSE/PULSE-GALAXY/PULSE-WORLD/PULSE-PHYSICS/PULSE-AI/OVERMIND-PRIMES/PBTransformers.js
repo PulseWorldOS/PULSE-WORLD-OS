@@ -461,9 +461,10 @@ export async function detectCachedWebLLMModels() {
 
   return cachedModels;
 }
+let PulseBrowserRealm = (globalThis.PulseBrowserRealm && globalThis.PulseBrowserRealm !== globalThis) ? globalThis.PulseBrowserRealm : (globalThis.PulseBrowserRealm = {});
 
-if (typeof globalThis !== "undefined") {
-  globalThis.PBTransformers = {
+if (typeof PulseBrowserRealm !== "undefined") {
+  PulseBrowserRealm.PBTransformers = {
     initTransformersWebNN,
     getTransformersStatus,
     scoreTextSimilarityWebNN,
