@@ -714,7 +714,7 @@ export function getTransformersStatus() {
 // ----------------------------------------------------------------------------
 // 4. Hardware Guardrail & Lazy Pipeline Loader
 // ----------------------------------------------------------------------------
-export function checkModelHardwareFit(catalogKey, maxVramMB = 2512) {
+export function checkModelHardwareFit(catalogKey, maxVramMB = gpuCapabilitySize) {
   const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
   if (!entry) return { ok: false, reason: "Model not found in catalog." };
 
