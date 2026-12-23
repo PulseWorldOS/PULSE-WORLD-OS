@@ -4951,6 +4951,519 @@ function updateHigherCachedSummaryDOM(status) {
   }
 }
 
+// function renderHigherStatusPanel(status, checkingText) {
+//   const { statusPanel } = ensureHigherConsoleContainers();
+//   if (!statusPanel) return;
+
+//   if (checkingText && !status) {
+//     statusPanel.innerHTML = `<div id="higherGpuLine">🔍 ${escapeHTML(checkingText)}</div>${getDeepAgentToolbarHTML()}`;
+//     wireDeepAgentToolbarButtons();
+//     return;
+//   }
+//   if (!status) return;
+//   higherLastStatus = status;
+
+//   // Prefer live gpuContext capacity if status.gpuInfo came from an older snapshot
+//   const liveCapacity =
+//     typeof gpuContext !== "undefined" && gpuContext && gpuContext.capacity
+//       ? gpuContext.capacity
+//       : null;
+
+//   const hasLiveHardware = Boolean(
+//     liveCapacity && (liveCapacity.supported || liveCapacity.webnn?.supported)
+//   );
+
+//   const gpu = hasLiveHardware
+//     ? {
+//         ...liveCapacity,
+//         ...(status.gpuInfo || {}),
+//         vramMB: Math.max(
+//           liveCapacity.vramMB || 0,
+//           status.gpuInfo?.vramMB || 0
+//         ),
+//         hasNPU: Boolean(liveCapacity.hasNPU || status.gpuInfo?.hasNPU),
+//         webnn: status.gpuInfo?.webnn?.supported
+//           ? status.gpuInfo.webnn
+//           : liveCapacity.webnn || null,
+//       }
+//     : status.gpuInfo || {};
+
+//   const higherAIRAM = (higherAIBytes / (1024 * 1024)).toFixed(2);
+//   const detectedMB = Math.round(
+//     gpu.vramMB || gpuCapabilitySize || Number(higherAIRAM) || 0
+//   );
+//   if (detectedMB > 0) {
+//     if (!SmarterChecks) gpuCapabilitySize = detectedMB;
+//   }
+
+//   const tierBadge =
+//     gpu.tier === "powerhouse" || detectedMB >= 7000
+//       ? " • Tier 3 🚀 Gpu Booster [8GB+]"
+//       : gpu.tier === "standard" || detectedMB >= 3200
+//       ? " • Tier 2 ⚡ Gpu Booster [4GB+]"
+//       : detectedMB > 0
+//       ? " • Tier 1 🛡️ Gpu Booster [<=2GB]"
+//       : "";
+
+//   // Surface NPU / WebNN status badge right next to the GPU tier
+//   const webnn = gpu.webnn || {};
+//   const npuBadge =
+//     gpu.hasNPU || webnn.hasNPU
+//       ? ` • 🧠 NPU ${webnn.hasF16 ? " [FP16]" : ""}`
+//       : webnn.supported
+//       ? ` • ⚡ WebNN [${String(webnn.backend || "on").toUpperCase()}]`
+//       : "";
+
+//   const verifiedTag =
+//     gpu.verifiedMB && gpu.verifiedMB > (gpu.probedMB || 0)
+//       ? " (Verified Load)"
+//       : "";
+
+//   const hasWebNN = Boolean(gpu.webnn?.supported);
+//   const hasNPU = Boolean(gpu.hasNPU || gpu.webnn?.hasNPU);
+//   if (hasNPU || hasWebNN) gpuEnabled = "WebGPU/NPU";
+
+//   gpuText = gpu.supported
+//     ? `🎮 GPU: ${escapeHTML(
+//         gpuDescription || gpu.description || gpu.vendor || "WebGPU Active"
+//       )} (~${gpuCapabilitySize || "?"} MB+${tierBadge}${verifiedTag}${npuBadge})`
+//     : hasWebNN
+//     ? `🧠 WebNN Active [${escapeHTML(
+//         String(gpu.webnn?.backend || "NPU").toUpperCase()
+//       )}]${npuBadge} — No WebGPU`
+//     : `⚠️ ${escapeHTML(gpu.reason || "No WebGPU detected")} — Light Mode`;
+
+//   let stateText = "";
+//   let stateColor = "#7fdfff";
+//   if (status.ready) {
+//     stateText = `✅ Active: <b>${escapeHTML(status.modelLabel)}</b> (Ready)`;
+//     stateColor = "#5dff9e";
+//   } else if (status.loading) {
+//     stateText = `⏳ Loading: <b>${escapeHTML(status.modelLabel)}</b>…`;
+//     stateColor = "#ffd166";
+//   } else if (status.error) {
+//     stateText = `❌ ${escapeHTML(status.error)}`;
+//     stateColor = "#ff7b7b";
+//   } else if (status.enabled) {
+//     stateText = `⚡ Enabling: <b>${escapeHTML(status.modelLabel)}</b>…`;
+//     stateColor = "#7fdfff";
+//   } else if (!gpu.supported && !hasWebNN) {
+//     stateText = `⏸️ AI Off (low-end/no WebGPU — optional <b>${escapeHTML(
+//       status.recommendedLabel
+//     )}</b> available)`;
+//     stateColor = "#ffbe76";
+//   } else {
+//     const pickedLabel = status.modelLabel || status.recommendedLabel;
+//     const isLockedChoice = Boolean(
+//       status.userChosen ||
+//         (status.modelKey && status.modelKey !== status.recommendedKey)
+//     );
+//     const labelKind = isLockedChoice ? "🔒 Your Choice" : "Recommended";
+//     stateText = `⏸️ AI Off • ${labelKind}: <b>${escapeHTML(
+//       pickedLabel
+//     )}</b>`;
+//     stateColor = "#bfefff";
+//   }
+//   syncHigherTitle(status);
+
+//   const models = Array.isArray(status.models) ? status.models : [];
+//   // Match the NPU reserve reduction (400MB vs 600MB) when NPU offloads companion tasks
+//   const safeReserveMB = hasNPU ? 400 : 600;
+//   const safeBudgetMB = gpu.supported
+//     ? Math.max(512, (gpuCapabilitySize || 2048) - safeReserveMB)
+//     : hasWebNN
+//     ? Math.min(2048, gpu.webnn?.maxTensorMB || 1500)
+//     : 1500;
+
+//   const renderOpt = (m) => {
+//     const selected = m.key === status.modelKey ? "selected" : "";
+//     const vram = m.vramMinMB || 0;
+//     const isExtreme = Boolean(m.extremeRam) || vram >= 20000;
+//     const isHighRam = Boolean(m.highRam) || vram >= 4000;
+//     const fitsGpu = vram <= safeBudgetMB;
+//     const isNpuModel = Boolean(m.npuAccelerated);
+
+//     const npuTag = isNpuModel ? " 🧠" : "";
+//     const cachedTag = higherCachedModelKeys.has(m.key) ? " 💾 Ready" : "";
+//     const starTag = m.key === status.recommendedKey ? " ★" : "";
+//     const fitTag =
+//       !isHighRam && fitsGpu && m.key !== status.recommendedKey ? " ✓" : "";
+//     const warnIcon = isExtreme ? " 🔥" : isHighRam ? " ⚠️" : "";
+
+//     return `<option value="${escapeHTML(m.key)}" ${selected}>${escapeHTML(
+//       m.label
+//     )} (${vram}MB)${cachedTag}${npuTag}${warnIcon}${starTag}${fitTag}</option>`;
+//   };
+
+//   const supportsF16 = gpu.hasF16 !== false || Boolean(gpu.webnn?.hasF16);
+
+//   // Hide bloated f32 duplicates on f16-capable GPUs/NPUs, EXCEPT always keep the currently selected/active model visible
+//   // so <select> never silently falls back to option #1 (Phi 3.5 Vision) while a different model is loaded!
+//   const visibleModels = models
+//     .filter((m) => {
+//       if (m.key === status.modelKey) return true;
+//       const isF32 = /f32/i.test(m.id || m.key);
+//       if (supportsF16 && isF32) return false;
+//       return true;
+//     })
+//     .sort((a, b) => {
+//       const nameA = a.name || a.label || a.id || a.key || "";
+//       const nameB = b.name || b.label || b.id || b.key || "";
+//       return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
+//     });
+
+//   const hasActiveOpt = visibleModels.some((m) => m.key === status.modelKey);
+//   if (!hasActiveOpt && status.modelKey) {
+//     visibleModels.unshift({
+//       key: status.modelKey,
+//       id: status.modelKey,
+//       label: status.modelLabel || status.modelKey,
+//       vramMinMB: 0,
+//       role: "General",
+//       group: "featured",
+//     });
+//   }
+//   // Top 5 highest-capability models that safely fit this GPU/NPU, with Phi-3.5 Vision pinned at #1!
+//   const fittingModels = visibleModels
+//     .filter((m) => {
+//       if (!gpu.supported && hasWebNN && !m.webnnAccelerated) return false;
+//       return (m.vramMinMB || 0) <= safeBudgetMB;
+//     })
+//     .sort((a, b) => (b.vramMinMB || 0) - (a.vramMinMB || 0));
+
+//   const phiVisionPick = fittingModels.find(
+//     (m) =>
+//       m.key === "phi-3.5-vision" ||
+//       m.role === "Vision" ||
+//       /phi-3\.5-vision/i.test(m.id || "")
+//   );
+
+//   const bestFitModels = phiVisionPick
+//     ? [
+//         phiVisionPick,
+//         ...fittingModels.filter((m) => m.key !== phiVisionPick.key).slice(0, 4),
+//       ]
+//     : fittingModels.slice(0, 5);
+
+//   const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
+
+//   // Separate NPU-accelerated models when an NPU is present so they are easy to spot
+//   const npuModels = hasNPU
+//     ? visibleModels.filter((m) => m.npuAccelerated && !bestFitKeys.has(m.key))
+//     : [];
+//   const npuKeys = new Set(npuModels.map((m) => m.key));
+
+//   const featuredModels = visibleModels.filter(
+//     (m) => m.group !== "all" && !bestFitKeys.has(m.key) && !npuKeys.has(m.key)
+//   );
+//   const allOtherModels = visibleModels.filter(
+//     (m) => m.group === "all" && !bestFitKeys.has(m.key) && !npuKeys.has(m.key)
+//   );
+
+//   const hardwareSummaryLabel =
+//     gpu.supported && hasNPU
+//       ? `GPU (~${gpuCapabilitySize || "?"}MB) + NPU`
+//       : gpu.supported
+//       ? `GPU (~${gpuCapabilitySize || "?"}MB)`
+//       : `WebNN ${String(gpu.webnn?.backend || "NPU").toUpperCase()}`;
+
+//   const cachedReadyModels = visibleModels.filter((m) => higherCachedModelKeys.has(m.key));
+//   const cachedReadyKeys = new Set(cachedReadyModels.map((m) => m.key));
+
+//   let optionsHtml = "";
+//   if (cachedReadyModels.length > 0) {
+//     optionsHtml += `<optgroup label="💾 Cache-Ready AIs (${cachedReadyModels.length} — Instant Load)">${cachedReadyModels
+//       .map(renderOpt)
+//       .join("")}</optgroup>`;
+//   }
+//   if (bestFitModels.length > 0) {
+//     const remainingBest = bestFitModels.filter((m) => !cachedReadyKeys.has(m.key));
+//     if (remainingBest.length > 0) {
+//       optionsHtml += `<optgroup label="✅ Best Fit For Your ${hardwareSummaryLabel}">${remainingBest
+//         .map(renderOpt)
+//         .join("")}</optgroup>`;
+//     }
+//   }
+//   if (npuModels.length > 0) {
+//     optionsHtml += `<optgroup label="🧠 NPU Accelerated (${npuModels.length})">${npuModels
+//       .map(renderOpt)
+//       .join("")}</optgroup>`;
+//   }
+//   if (featuredModels.length > 0) {
+//     optionsHtml += `<optgroup label="⭐ Curated Tiers">${featuredModels
+//       .map(renderOpt)
+//       .join("")}</optgroup>`;
+//   }
+//   if (allOtherModels.length > 0) {
+//     optionsHtml += `<optgroup label="📦 All WebLLM Models (${
+//       visibleModels.length
+//     })">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
+//   }
+//   if (!optionsHtml) {
+//     optionsHtml = visibleModels.map(renderOpt).join("");
+//   }
+
+//   const activeEntry =
+//     visibleModels.find((m) => m.key === status.modelKey) ||
+//     models.find((m) => m.key === status.modelKey);
+
+//   // Build "Why This Model?" tip from entry.why, HIGHER_MODELS, or ROLE_DESCRIPTIONS
+//   const getRoleTipText = (entry) => {
+//     if (!entry) return "";
+//     const registryEntry =
+//       typeof HIGHER_MODELS !== "undefined" && HIGHER_MODELS[entry.key]
+//         ? HIGHER_MODELS[entry.key]
+//         : null;
+//     const role = entry.role || registryEntry?.role || "General";
+//     const why =
+//       entry.why ||
+//       registryEntry?.why ||
+//       (typeof ROLE_DESCRIPTIONS !== "undefined"
+//         ? ROLE_DESCRIPTIONS[role]
+//         : "") ||
+//       "";
+//     const npuNote = entry.npuAccelerated
+//       ? " [🧠 NPU Offload Ready]"
+//       : entry.webnnAccelerated
+//       ? " [⚡ WebNN Ready]"
+//       : "";
+//     return why ? `💡 ${role}${npuNote}: ${why}` : "";
+//   };
+
+//   const getEnhancedWarningText = (entry) => {
+//     if (!entry) return "";
+//     const vram = entry.vramMinMB || 0;
+//     if (entry.extremeRam || vram >= 20000) {
+//       return `🔥 EXTREME RAM (${(vram / 1024).toFixed(
+//         1
+//       )} GB): Requires 48GB–64GB+ workstation VRAM or Unified Memory. Will crash standard browser tabs.`;
+//     }
+
+//     // If this model is routed to the NPU/WebNN and fits within maxTensorMB,
+//     // skip GPU VRAM warnings and confirm NPU routing instead
+//     if (entry.npuAccelerated || (!gpu.supported && entry.webnnAccelerated)) {
+//       const maxNpuMB = gpu.webnn?.maxTensorMB || 2048;
+//       if (vram > maxNpuMB) {
+//         return `⚠️ NPU TENSOR LIMIT (${maxNpuMB}MB Max): Will Share w/ RAM or CPU.`;
+//       }
+//       return "";
+//     }
+
+//     return getHighRamWarningText(entry, gpu);
+//   };
+
+//   const initialTip = getRoleTipText(activeEntry);
+//   const initialWarn = getEnhancedWarningText(activeEntry);
+
+//   // Only suggest a bigger model if the user has NOT explicitly locked their own model choice (e.g. OLMo 7B)
+//   const hasLockedChoice = Boolean(
+//     status.userChosen ||
+//       (status.modelKey && status.modelKey !== status.recommendedKey)
+//   );
+//   const nextBiggerKey = hasLockedChoice
+//     ? null
+//     : getNextBiggerModelKey(status.modelKey);
+//   const nextBiggerEntry = nextBiggerKey
+//     ? models.find((m) => m.key === nextBiggerKey)
+//     : null;
+//   const biggerBtnHtml = nextBiggerEntry
+//     ? `<button id="higherBiggerBtn" type="button" title="Switch to ${escapeHTML(
+//         nextBiggerEntry.label
+//       )} (${
+//         nextBiggerEntry.vramMinMB
+//       }MB)" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#122b45;border:1px solid #00c8ff;color:#0FF;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">⬆️ ${escapeHTML(
+//         nextBiggerEntry.label.split(" (")[0]
+//       )}</button>`
+//     : "";
+
+//   const toggleBtnLabel = status.enabled ? "Off" : "Enable";
+//   const toggleBtnStyle = status.enabled
+//     ? `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`
+//     : `cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};`;
+
+//   // Full hover tooltip so narrow sidepanels still expose full GPU + NPU telemetry
+//   const gpuTooltip = [
+//     gpu.supported
+//       ? `GPU: ${gpuDescription || gpu.description || gpu.vendor || "WebGPU"} (~${gpuCapabilitySize || "?"} MB)`
+//       : "WebGPU: Unavailable",
+//     hasWebNN
+//       ? `WebNN: ${String(gpu.webnn?.backend || "active").toUpperCase()}${
+//           gpu.webnn?.hasF16 ? " (FP16)" : ""
+//         }${gpu.webnn?.hasInt8 ? " (INT8)" : ""} • Max Tensor ${
+//           gpu.webnn?.maxTensorMB || "?"
+//         }MB`
+//       : "WebNN: Inactive",
+//   ].join(" | ");
+
+//   const existingBar = document.getElementById("higherProgressBar");
+
+//   statusPanel.innerHTML = `
+//     <div id="higherGpuLine" title="${escapeHTML(
+//       gpuTooltip
+//     )}" style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gpuText}</div>
+//     <div id="higherStateLine" style="margin-bottom:4px;color:${stateColor};word-break:normal;overflow-wrap:break-word;">${stateText}</div>
+//     <div id="higherCachedLine" style="display:none;margin-bottom:4px;font-size:${BubbleSize};color:#9be7ff;word-break:normal;overflow-wrap:break-word;"></div>
+//     <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
+//       <select id="higherModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:${BubbleSize};overflow:hidden;text-overflow:ellipsis;">
+//         ${optionsHtml}
+//       </select>
+//       <button id="higherLoadModelBtn" type="button" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">Load</button>
+//       ${biggerBtnHtml}
+//       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
+//     </div>
+//     ${getDeepAgentToolbarHTML()}
+//     <div id="higherModelRoleTip" style="display:${
+//       initialTip ? "block" : "none"
+//     };margin-top:3px;font-size:${BubbleSize};line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
+//     initialTip
+//   )}</div>
+//     <div id="higherRamWarning" style="display:${
+//       initialWarn ? "block" : "none"
+//     };margin-top:3px;font-size:${BubbleSize};line-height:1.3;word-break:normal;overflow-wrap:break-word;color:${
+//       activeEntry &&
+//       (activeEntry.extremeRam || (activeEntry.vramMinMB || 0) >= 20000)
+//         ? "#ff6b81"
+//         : "#ffbe76"
+//     };">${escapeHTML(initialWarn)}</div>
+//     <div id="higherProgressSlot"></div>
+//   `;
+//   if (existingBar) {
+//     const slot = document.getElementById("higherProgressSlot");
+//     if (slot) slot.appendChild(existingBar);
+//   }
+
+//   const selectEl = document.getElementById("higherModelSelect");
+//   const loadBtn = document.getElementById("higherLoadModelBtn");
+//   const biggerBtn = document.getElementById("higherBiggerBtn");
+//   const toggleBtn = document.getElementById("higherToggleEnableBtn");
+//   updateHigherCachedSummaryDOM(status);
+//   scanCachedHigherModels(models).catch(() => {});
+//   const tipEl = document.getElementById("higherModelRoleTip");
+//   const warnEl = document.getElementById("higherRamWarning");
+
+//   if (selectEl) {
+//     if (status.modelKey && selectEl.value !== status.modelKey) {
+//       selectEl.value = status.modelKey;
+//     }
+//     selectEl.onchange = () => {
+//       const picked =
+//         visibleModels.find((m) => m.key === selectEl.value) ||
+//         models.find((m) => m.key === selectEl.value);
+
+//       if (tipEl) {
+//         const tipMsg = getRoleTipText(picked);
+//         tipEl.textContent = tipMsg;
+//         tipEl.style.display = tipMsg ? "block" : "none";
+//       }
+//       if (warnEl) {
+//         const warnMsg = getEnhancedWarningText(picked);
+//         const isExtreme =
+//           picked && (picked.extremeRam || (picked.vramMinMB || 0) >= 20000);
+//         warnEl.textContent = warnMsg;
+//         warnEl.style.color = isExtreme ? "#ff6b81" : "#ffbe76";
+//         warnEl.style.display = warnMsg ? "block" : "none";
+//       }
+//       // Always remember user's hand-picked dropdown choice immediately (even if AI is On or Off!)
+//       if (picked) {
+//         if (higherLastStatus) {
+//           higherLastStatus.userChosen = true;
+//           if (!higherAIEnabled) {
+//             higherLastStatus.modelKey = picked.key;
+//             higherLastStatus.modelLabel = picked.label;
+//           }
+//         }
+//         chrome.runtime.sendMessage(
+//           {
+//             type: "PB_HIGHER_SELECT_MODEL",
+//             modelKey: picked.key,
+//             executionBackend: picked.executionBackend || "webgpu",
+//             npuAccelerated: Boolean(picked.npuAccelerated),
+//           },
+//           () => {
+//             void chrome.runtime.lastError;
+//           }
+//         );
+//       }
+//     };
+//   }
+
+//   if (loadBtn && selectEl) {
+//     loadBtn.onclick = async () => {
+//       const chosen = selectEl.value;
+//       const picked =
+//         visibleModels.find((m) => m.key === chosen) ||
+//         models.find((m) => m.key === chosen);
+//       const routeOpts = picked
+//         ? {
+//             executionBackend: picked.executionBackend || "webgpu",
+//             npuAccelerated: Boolean(picked.npuAccelerated),
+//           }
+//         : undefined;
+
+//       loadBtn.disabled = true;
+//       try {
+//         // Always check live enabled status first so Load NEVER leaves a previous model (like Vision) masquerading as the new pick!
+//         const liveStatus = await checkHigherAIStatus(false);
+//         const isActuallyEnabled = Boolean(liveStatus?.enabled && !liveStatus?.userDisabled);
+//         higherAIEnabled = isActuallyEnabled;
+//         if (higherLastStatus) {
+//           higherLastStatus.modelKey = chosen;
+//           higherLastStatus.modelLabel = picked?.label || chosen;
+//           higherLastStatus.userChosen = true;
+//           higherLastStatus.ready = false;
+//           higherLastStatus.loading = true;
+//         }
+//         if (!isActuallyEnabled) {
+//           await enableHigherAI(chosen, routeOpts);
+//         } else {
+//           await switchHigherModel(chosen, routeOpts);
+//         }
+//       } finally {
+//         loadBtn.disabled = false;
+//       }
+//     };
+//   }
+
+//   if (biggerBtn && nextBiggerKey) {
+//     biggerBtn.onclick = async () => {
+//       biggerBtn.disabled = true;
+//       try {
+//         await switchHigherModel(nextBiggerKey);
+//       } finally {
+//         biggerBtn.disabled = false;
+//       }
+//     };
+//   }
+//   if (toggleBtn) {
+//     toggleBtn.onclick = async () => {
+//       toggleBtn.disabled = true;
+//       try {
+//         if (status.enabled) {
+//           await disableHigherAI();
+//           const refreshed = await checkHigherAIStatus(false);
+//           if (refreshed) renderHigherStatusPanel(refreshed);
+//         } else {
+//           const chosen = selectEl ? selectEl.value : status.modelKey || null;
+//           const picked =
+//             visibleModels.find((m) => m.key === chosen) ||
+//             models.find((m) => m.key === chosen);
+//           const routeOpts = picked
+//             ? {
+//                 executionBackend: picked.executionBackend || "webgpu",
+//                 npuAccelerated: Boolean(picked.npuAccelerated),
+//               }
+//             : undefined;
+//           await enableHigherAI(chosen, routeOpts);
+//         }
+//       } finally {
+//         toggleBtn.disabled = false;
+//       }
+//     };
+//   }
+
+//   // Wire 1-click DeepAgents Swarm toolbar buttons
+//   wireDeepAgentToolbarButtons();
+// }
 function renderHigherStatusPanel(status, checkingText) {
   const { statusPanel } = ensureHigherConsoleContainers();
   if (!statusPanel) return;
@@ -4962,6 +5475,25 @@ function renderHigherStatusPanel(status, checkingText) {
   }
   if (!status) return;
   higherLastStatus = status;
+
+  const pbApi =
+    (typeof globalThis !== "undefined" && globalThis.PBTransformers) || {
+      PB_TRANSFORMERS_CATALOG:
+        typeof PB_TRANSFORMERS_CATALOG !== "undefined"
+          ? PB_TRANSFORMERS_CATALOG
+          : {},
+      getTransformersStatus:
+        typeof getTransformersStatus === "function"
+          ? getTransformersStatus
+          : null,
+      checkModelHardwareFit:
+        typeof checkModelHardwareFit === "function"
+          ? checkModelHardwareFit
+          : null,
+      loadPipeline: typeof loadPipeline === "function" ? loadPipeline : null,
+      generateImageLocal:
+        typeof generateImageLocal === "function" ? generateImageLocal : null,
+    };
 
   // Prefer live gpuContext capacity if status.gpuInfo came from an older snapshot
   const liveCapacity =
@@ -5167,7 +5699,9 @@ function renderHigherStatusPanel(status, checkingText) {
       ? `GPU (~${gpuCapabilitySize || "?"}MB)`
       : `WebNN ${String(gpu.webnn?.backend || "NPU").toUpperCase()}`;
 
-  const cachedReadyModels = visibleModels.filter((m) => higherCachedModelKeys.has(m.key));
+  const cachedReadyModels = visibleModels.filter((m) =>
+    higherCachedModelKeys.has(m.key)
+  );
   const cachedReadyKeys = new Set(cachedReadyModels.map((m) => m.key));
 
   let optionsHtml = "";
@@ -5177,7 +5711,9 @@ function renderHigherStatusPanel(status, checkingText) {
       .join("")}</optgroup>`;
   }
   if (bestFitModels.length > 0) {
-    const remainingBest = bestFitModels.filter((m) => !cachedReadyKeys.has(m.key));
+    const remainingBest = bestFitModels.filter(
+      (m) => !cachedReadyKeys.has(m.key)
+    );
     if (remainingBest.length > 0) {
       optionsHtml += `<optgroup label="✅ Best Fit For Your ${hardwareSummaryLabel}">${remainingBest
         .map(renderOpt)
@@ -5202,6 +5738,78 @@ function renderHigherStatusPanel(status, checkingText) {
   if (!optionsHtml) {
     optionsHtml = visibleModels.map(renderOpt).join("");
   }
+
+  // Derive Transformers.js image models & companion vision tools directly from PB_TRANSFORMERS_CATALOG
+  const tfCatalog = pbApi.PB_TRANSFORMERS_CATALOG || {};
+  const tfStatus =
+    typeof pbApi.getTransformersStatus === "function"
+      ? pbApi.getTransformersStatus() || {}
+      : status.transformersStatus || {};
+
+  const imageCatalogEntries = Object.entries(tfCatalog)
+    .filter(
+      ([, cfg]) =>
+        cfg &&
+        (cfg.task === "text-to-image" ||
+          cfg.task === "multimodal-generation" ||
+          cfg.role === "fast_image_gen" ||
+          cfg.role === "unified_vision_and_gen")
+    )
+    .map(([key, cfg]) => ({
+      key,
+      modelId: cfg.modelId,
+      dtype: cfg.dtype || "onnx",
+      vramMB: cfg.vramMB || 0,
+      steps: cfg.steps || null,
+      role: cfg.role,
+      task: cfg.task,
+    }));
+
+  const companionVisionKeys = Object.entries(tfCatalog)
+    .filter(([, cfg]) => cfg && String(cfg.task || "").startsWith("vision") || cfg.role === "avatar_cutout" || cfg.role === "3d_parallax_ui")
+    .map(([key]) => key);
+
+  const activeImgKey =
+    status.imageModelKey ||
+    tfStatus.activeImageKey ||
+    imageCatalogEntries[0]?.key ||
+    "";
+
+  const imgOptionsHtml =
+    imageCatalogEntries.length > 0
+      ? imageCatalogEntries
+          .map((m) => {
+            const sel = m.key === activeImgKey ? "selected" : "";
+            const cached = higherCachedModelKeys.has(m.key) ? " 💾" : "";
+            return `<option value="${escapeHTML(m.key)}" ${sel}>${escapeHTML(
+              m.key
+            )} (${m.dtype}, ${m.vramMB}MB)${cached}</option>`;
+          })
+          .join("")
+      : `<option value="">No Transformers image models</option>`;
+
+  const tfError = tfStatus.error || status.imageError || "";
+  const tfLoading = Boolean(tfStatus.loading || status.imageLoading);
+  const tfReady = Boolean(
+    tfStatus.imageReady ||
+      (Array.isArray(tfStatus.activePipelines) &&
+        tfStatus.activePipelines.includes(activeImgKey))
+  );
+
+  const imgBadgeText = tfError
+    ? "❌ Err"
+    : tfLoading
+    ? "⏳ Load"
+    : tfReady
+    ? "✅ Ready"
+    : "💤 Idle";
+  const imgBadgeColor = tfError
+    ? "#ff7b7b"
+    : tfLoading
+    ? "#ffd166"
+    : tfReady
+    ? "#5dff9e"
+    : "#9be7ff";
 
   const activeEntry =
     visibleModels.find((m) => m.key === status.modelKey) ||
@@ -5312,6 +5920,26 @@ function renderHigherStatusPanel(status, checkingText) {
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
     ${getDeepAgentToolbarHTML()}
+    <div id="higherTransformersSection" style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(0,200,255,0.2);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px;font-size:${BubbleSize};">
+        <span style="color:#d6f4ff;">🖼️ Transformers Img (${imageCatalogEntries.length})</span>
+        <span id="higherImgBadge" style="color:${imgBadgeColor};white-space:nowrap;">${imgBadgeText}</span>
+      </div>
+      <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
+        <select id="higherImageModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:${BubbleSize};overflow:hidden;text-overflow:ellipsis;">
+          ${imgOptionsHtml}
+        </select>
+        <button id="higherLoadImageBtn" type="button" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #5dff9e;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">Load Img</button>
+        <button id="higherGenImageBtn" type="button" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#1d253d;border:1px solid #ffd166;color:#ffd166;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">Gen</button>
+      </div>
+      <div id="higherImageMeta" style="margin-top:2px;font-size:${BubbleSize};color:#9be7ff;word-break:break-word;">${escapeHTML(
+        tfError
+          ? `❌ ${tfError}`
+          : companionVisionKeys.length
+          ? `Companions: ${companionVisionKeys.join(", ")}`
+          : "PBTransformers ready"
+      )}</div>
+    </div>
     <div id="higherModelRoleTip" style="display:${
       initialTip ? "block" : "none"
     };margin-top:3px;font-size:${BubbleSize};line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
@@ -5340,6 +5968,11 @@ function renderHigherStatusPanel(status, checkingText) {
   scanCachedHigherModels(models).catch(() => {});
   const tipEl = document.getElementById("higherModelRoleTip");
   const warnEl = document.getElementById("higherRamWarning");
+
+  const imgSelectEl = document.getElementById("higherImageModelSelect");
+  const loadImgBtn = document.getElementById("higherLoadImageBtn");
+  const genImgBtn = document.getElementById("higherGenImageBtn");
+  const imgMetaEl = document.getElementById("higherImageMeta");
 
   if (selectEl) {
     if (status.modelKey && selectEl.value !== status.modelKey) {
@@ -5404,7 +6037,9 @@ function renderHigherStatusPanel(status, checkingText) {
       try {
         // Always check live enabled status first so Load NEVER leaves a previous model (like Vision) masquerading as the new pick!
         const liveStatus = await checkHigherAIStatus(false);
-        const isActuallyEnabled = Boolean(liveStatus?.enabled && !liveStatus?.userDisabled);
+        const isActuallyEnabled = Boolean(
+          liveStatus?.enabled && !liveStatus?.userDisabled
+        );
         higherAIEnabled = isActuallyEnabled;
         if (higherLastStatus) {
           higherLastStatus.modelKey = chosen;
@@ -5434,6 +6069,7 @@ function renderHigherStatusPanel(status, checkingText) {
       }
     };
   }
+
   if (toggleBtn) {
     toggleBtn.onclick = async () => {
       toggleBtn.disabled = true;
@@ -5461,10 +6097,86 @@ function renderHigherStatusPanel(status, checkingText) {
     };
   }
 
+  if (imgSelectEl && loadImgBtn) {
+    loadImgBtn.disabled = imageCatalogEntries.length === 0;
+    loadImgBtn.onclick = async () => {
+      const key = imgSelectEl.value;
+      if (!key || typeof pbApi.loadPipeline !== "function") return;
+      loadImgBtn.disabled = true;
+      const badgeEl = document.getElementById("higherImgBadge");
+      if (badgeEl) {
+        badgeEl.textContent = "⏳ Load";
+        badgeEl.style.color = "#ffd166";
+      }
+      try {
+        if (typeof pbApi.checkModelHardwareFit === "function") {
+          const fit = await pbApi.checkModelHardwareFit(key);
+          if (fit && fit.ok === false) {
+            throw new Error(fit.reason || `VRAM guard blocked ${key}`);
+          }
+        }
+        await pbApi.loadPipeline(key);
+        if (badgeEl) {
+          badgeEl.textContent = "✅ Ready";
+          badgeEl.style.color = "#5dff9e";
+        }
+      } catch (err) {
+        if (badgeEl) {
+          badgeEl.textContent = "❌ Err";
+          badgeEl.style.color = "#ff7b7b";
+        }
+        if (imgMetaEl) {
+          imgMetaEl.textContent = `❌ ${err?.message || String(err)}`;
+        }
+      } finally {
+        loadImgBtn.disabled = false;
+      }
+    };
+  }
+
+  if (genImgBtn && imgSelectEl) {
+    genImgBtn.disabled =
+      imageCatalogEntries.length === 0 ||
+      typeof pbApi.generateImageLocal !== "function";
+    genImgBtn.onclick = async () => {
+      const key = imgSelectEl.value;
+      const inputEl =
+        document.getElementById("higherPromptInput") ||
+        document.getElementById("higherChatInput");
+      const prompt = inputEl ? inputEl.value.trim() : "";
+      genImgBtn.disabled = true;
+      try {
+        const res = await pbApi.generateImageLocal({ key, prompt });
+        const imgSrc = res?.imageUrl || res?.dataUrl || res?.url || null;
+        if (imgSrc && statusPanel) {
+          let wrap = document.getElementById("higherImgPreview");
+          if (!wrap) {
+            wrap = document.createElement("div");
+            wrap.id = "higherImgPreview";
+            wrap.style.cssText = "margin-top:4px;";
+            document
+              .getElementById("higherTransformersSection")
+              ?.appendChild(wrap);
+          }
+          wrap.innerHTML = `<img src="${escapeHTML(
+            imgSrc
+          )}" alt="${escapeHTML(
+            prompt || key
+          )}" style="display:block;width:100%;max-height:160px;object-fit:contain;border-radius:4px;" />`;
+        }
+      } catch (err) {
+        if (imgMetaEl) {
+          imgMetaEl.textContent = `❌ ${err?.message || String(err)}`;
+        }
+      } finally {
+        genImgBtn.disabled = false;
+      }
+    };
+  }
+
   // Wire 1-click DeepAgents Swarm toolbar buttons
   wireDeepAgentToolbarButtons();
 }
-
 
 // Show download / loading progress in the Higher console status panel
 function showHigherProgress(info) {
