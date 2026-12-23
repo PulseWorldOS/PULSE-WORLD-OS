@@ -5,6 +5,18 @@
 // SendEmail, SendSMS, CheckInboxSubjects, Belize AI, and every BinaryOS organ
 // live directly on window.PulseRealm, window.BinaryOS, and window.PulseWorldOS!
 // ============================================================================
+import {
+  PB_TRANSFORMERS_CATALOG,
+  initTransformersWebNN,
+  getTransformersStatus,
+  checkModelHardwareFit,
+  loadPipeline,
+  rerankSnippetsWebNN,
+  generateImageLocal,
+  transcribeAudioLocal,
+  analyzeImageLocalVision,
+  detectCachedWebLLMModels,
+} from "./PBTransformers.js";
 
 const PULSE_API_BASE = "https://www.pulseworld.net/.netlify/functions";
 
