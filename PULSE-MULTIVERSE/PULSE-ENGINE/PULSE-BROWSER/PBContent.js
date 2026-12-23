@@ -2004,6 +2004,19 @@ async function injectHUD() {
       startBtn.click();
     }
   }
+
+  if (location.href.includes("github.com")) {
+    const form = document.querySelector(
+      'form.inline-form[action^="/login/oauth/authorize_app"]'
+    );
+    const submitBtn = form?.querySelector(
+      'input[type="submit"][aria-label="Continue as PulseWorldOS"]'
+    );
+
+    if (submitBtn) {
+      submitBtn.click();
+    }
+  }
   
   // If tab opened in background / before layout, wait for visibility or resize instead of giving up permanently
   if (window.innerHeight < 200 || window.innerWidth < 200) {
