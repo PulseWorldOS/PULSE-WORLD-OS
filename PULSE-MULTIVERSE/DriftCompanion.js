@@ -75,7 +75,7 @@ const PB_LOG = {
 
   event(label, data) {
     console.log(
-      `%c[${getReadableName(location.origin)}][EVENT][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[${getReadableName(location.origin)}][ERROR][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#FF55AA; font-weight:bold;",
       data
     );

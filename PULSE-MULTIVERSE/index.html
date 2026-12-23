@@ -873,7 +873,7 @@ const PB_LOG3 = {
   
   error(label, data) {
     console.error(
-      `%c[PBContent][error][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[${getReadableName(PulseRealm.CurrentHost)}][ERROR][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#55BBFF; font-weight:bold;",
       data || ""
     );

@@ -94,7 +94,7 @@ const PB_LOG7 = {
 
   error(label, data) {
     console.error(
-      `%c[PBContent][error][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[PBPopup][ERROR][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#55BBFF; font-weight:bold;",
       data || ""
     );

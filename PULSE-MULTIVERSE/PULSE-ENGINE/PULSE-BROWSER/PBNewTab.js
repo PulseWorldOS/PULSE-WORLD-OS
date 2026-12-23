@@ -1781,6 +1781,14 @@ const PB_LOG3 = {
       "color:#FF55AA; font-weight:bold;",
       data
     );
+  },
+
+  error(label, data) {
+    console.error(
+      `%c[PBFrontPage][ERROR][${new Date().toLocaleTimeString()}] ${label}`,
+      "color:#55BBFF; font-weight:bold;",
+      data || ""
+    );
   }
 };
 

@@ -364,7 +364,7 @@ const PB_LOG2 = {
 
   error(label, data) {
     console.error(
-      `%c[PBContent][error][${new Date().toLocaleTimeString()}] ${label}`,
+      `%c[PBCompanion][ERROR][${new Date().toLocaleTimeString()}] ${label}`,
       "color:#55BBFF; font-weight:bold;",
       data || ""
     );
