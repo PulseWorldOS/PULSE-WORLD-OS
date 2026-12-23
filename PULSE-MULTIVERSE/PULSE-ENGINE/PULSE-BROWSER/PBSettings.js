@@ -1,4 +1,4 @@
-let PulseRealm = (globalThis.PulseBrowserRealm && globalThis.PulseBrowserRealm !== globalThis) ? globalThis.PulseBrowserRealm : (globalThis.PulseBrowserRealm = {});
+let PulseSettingsRealm = (globalThis.PulseBrowserRealm && globalThis.PulseBrowserRealm !== globalThis) ? globalThis.PulseBrowserRealm : (globalThis.PulseBrowserRealm = {});
 // ============================================================================
 //  PBSettings.js — PulseBrowser OS Settings Registry (Ultra Edition v7.0)
 //  Unified OS Registry + Extension Settings Page + MV3-Compliant Storage
@@ -1185,13 +1185,13 @@ if (location.href.includes("PBSettings.html")) {
         console.info("Settings Nano unavailable on this hardware.");
         return null;
       }
-      if (!PulseRealm.PulseAIOvermindSession) {
+      if (!PulseSettingsRealm.PulseAIOvermindSession) {
         aiSettingsSession = await LanguageModel.create({
           systemPrompt: "You are Settings Nano (Multiverse Config Assistant), a local cybernetic cognitive assistant inside PulseBrowser OS connected to Prime Nano, Security Nano, Popup Nano, Higher AI, and DeepAgents.",
           expectedOutputs: [{ type: "text", languages: ["en"] }]
         });
       } else {
-        aiSettingsSession = PulseRealm.PulseAIOvermindSession;
+        aiSettingsSession = PulseSettingsRealm.PulseAIOvermindSession;
       }
       return aiSettingsSession;
     }
