@@ -304,7 +304,6 @@
         const url = `https://api.clover.com/v3/merchants/${merchantId}/items?limit=3000`;
         const response = await fetch(url, {
           method: 'GET',
-          credentials: "cross-origin",
           headers: {
             'Authorization': `Bearer ${token}`,
             'Accept': 'application/json'
