@@ -6011,12 +6011,39 @@ function renderHigherStatusPanel(status, checkingText) {
         throw new Error("Transformers pipeline loader (pbApi.loadPipeline) is unavailable.");
       }
 
-      // Soft advisory check only: log/warn instead of hard-blocking Transformers loads
+      const resolvedMaxVramMB =
+        typeof gpuContext?.capacity?.vramMB === "number" &&
+        Number.isFinite(gpuContext.capacity.vramMB) &&
+        gpuContext.capacity.vramMB > 0
+          ? gpuContext.capacity.vramMB
+          : detectedMB > 0
+          ? detectedMB
+          : undefined;
+
+      // Soft advisory check only: pass a numeric cap/budget (never routeOpts) and avoid HeroGPU gating
       if (typeof pbApi.checkModelHardwareFit === "function") {
         try {
-          const fit = await pbApi.checkModelHardwareFit(chosen, routeOpts);
+          const fitOpts = {
+            ...routeOpts,
+            ignoreHeroGpuGuardrail: true,
+            ...(resolvedMaxVramMB ? { maxVramMB: resolvedMaxVramMB } : {}),
+          };
+          const fit = await pbApi.checkModelHardwareFit(chosen, fitOpts);
           if (fit && fit.ok === false) {
-            console.warn("[HigherAI] Hardware fit advisory for TF model:", chosen, fit);
+            const capSummary =
+              typeof fit.availableCapMB === "number"
+                ? `${fit.availableCapMB}MB`
+                : fit.availableCapMB?.vramMB ??
+                  fit.availableCapMB?.capMB ??
+                  resolvedMaxVramMB
+                ? `${resolvedMaxVramMB}MB`
+                : "unbounded";
+            const reqSummary =
+              typeof fit.requiredMB === "number" ? `${fit.requiredMB}MB` : "unknown";
+            console.warn(
+              `[HigherAI] Hardware fit advisory for TF model: ${chosen} (req=${reqSummary}, cap=${capSummary})`,
+              fit
+            );
           }
         } catch (fitErr) {
           console.warn("[HigherAI] checkModelHardwareFit skipped:", fitErr);
@@ -6029,7 +6056,11 @@ function renderHigherStatusPanel(status, checkingText) {
         stateEl.style.color = "#ffd166";
       }
 
-      await pbApi.loadPipeline(chosen, routeOpts);
+      await pbApi.loadPipeline(chosen, {
+        ...routeOpts,
+        ignoreHeroGpuGuardrail: true,
+        ...(resolvedMaxVramMB ? { maxVramMB: resolvedMaxVramMB } : {}),
+      });
       higherAIEnabled = true;
 
       const refreshed = await checkHigherAIStatus?.(false);
