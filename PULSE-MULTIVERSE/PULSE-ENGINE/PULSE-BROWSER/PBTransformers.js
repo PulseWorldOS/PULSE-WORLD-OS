@@ -714,7 +714,7 @@ export function getTransformersStatus() {
 // ----------------------------------------------------------------------------
 // 4. Hardware Guardrail & Lazy Pipeline Loader
 // ----------------------------------------------------------------------------
-export function checkModelHardwareFit(catalogKey, maxVramMB = gpuCapabilitySize) {
+export function checkModelHardwareFit(catalogKey, maxVramMB = 2512) {
   const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
   if (!entry) return { ok: false, reason: "Model not found in catalog." };
 
@@ -730,7 +730,7 @@ export function checkModelHardwareFit(catalogKey, maxVramMB = gpuCapabilitySize)
   };
 }
 
-export async function loadPipeline(catalogKey, onProgress = null, maxVramMB = gpuCapabilitySize) {
+export async function loadPipeline(catalogKey, { onProgress = null, maxVramMB = 2512 } = {}) {
   if (!state.initialized) await initTransformersWebNN();
   const tf = getTransformersRuntime();
   if (!tf || typeof tf.pipeline !== "function") {

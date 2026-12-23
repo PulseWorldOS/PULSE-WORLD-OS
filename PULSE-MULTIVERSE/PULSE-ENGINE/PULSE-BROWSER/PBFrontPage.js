@@ -6013,12 +6013,14 @@ function renderHigherStatusPanel(status, checkingText) {
       }
 
       const resolvedMaxVramMB =
-        typeof gpuContext?.capacity?.vramMB === "number" &&
+      typeof gpuCapabilitySize === "number" &&
+        Number.isFinite(gpuCapabilitySize) &&
+        gpuCapabilitySize > 0
+          ? gpuCapabilitySize
+        : typeof gpuContext?.capacity?.vramMB === "number" &&
         Number.isFinite(gpuContext.capacity.vramMB) &&
         gpuContext.capacity.vramMB > 0
           ? gpuContext.capacity.vramMB
-          : detectedMB > 0
-          ? detectedMB
           : undefined;
 
       // Soft advisory check only: pass a numeric cap/budget (never routeOpts) and avoid HeroGPU gating
