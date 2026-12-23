@@ -18,6 +18,27 @@ import {
   detectCachedWebLLMModels,
 } from "./PBTransformers.js";
 
+const pbApi =
+    (typeof globalThis !== "undefined" && globalThis.PBTransformers) || {
+      PB_TRANSFORMERS_CATALOG:
+        typeof PB_TRANSFORMERS_CATALOG !== "undefined"
+          ? PB_TRANSFORMERS_CATALOG
+          : {},
+      getTransformersStatus:
+        typeof getTransformersStatus === "function"
+          ? getTransformersStatus
+          : null,
+      checkModelHardwareFit:
+        typeof checkModelHardwareFit === "function"
+          ? checkModelHardwareFit
+          : null,
+      loadPipeline: typeof loadPipeline === "function" ? loadPipeline : null,
+      generateImageLocal:
+        typeof generateImageLocal === "function" ? generateImageLocal : null,
+    };
+
+globalThis.pbApi = pbApi;
+
 const PULSE_API_BASE = "https://www.pulseworld.net/.netlify/functions";
 
 async function bootFullBinaryOSOnFrontPage() {

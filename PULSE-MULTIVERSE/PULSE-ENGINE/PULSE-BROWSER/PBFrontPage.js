@@ -5476,24 +5476,7 @@ function renderHigherStatusPanel(status, checkingText) {
   if (!status) return;
   higherLastStatus = status;
 
-  const pbApi =
-    (typeof globalThis !== "undefined" && globalThis.PBTransformers) || {
-      PB_TRANSFORMERS_CATALOG:
-        typeof PB_TRANSFORMERS_CATALOG !== "undefined"
-          ? PB_TRANSFORMERS_CATALOG
-          : {},
-      getTransformersStatus:
-        typeof getTransformersStatus === "function"
-          ? getTransformersStatus
-          : null,
-      checkModelHardwareFit:
-        typeof checkModelHardwareFit === "function"
-          ? checkModelHardwareFit
-          : null,
-      loadPipeline: typeof loadPipeline === "function" ? loadPipeline : null,
-      generateImageLocal:
-        typeof generateImageLocal === "function" ? generateImageLocal : null,
-    };
+  const pbApi = globalThis.pbApi;
 
   const getOneWordCategory = (entryOrCfg) => {
     if (!entryOrCfg) return "General";
