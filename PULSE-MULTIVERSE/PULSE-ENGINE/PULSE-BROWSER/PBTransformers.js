@@ -1,15 +1,16 @@
 // ============================================================================
-// PBTransformers.js — PulseBrowser Transformers.js v3 + WebNN NPU + Local Vision
+// PBTransformers.js — PulseBrowser Transformers.js v3/v4 + WebNN NPU + 20B+ Hub
 // Runs 100% inside Chrome MV3 CSP (zero remote script loads, zero crash on non-WebNN).
 // Provides:
 //   1. Hardware negotiation: WebNN NPU -> WebNN GPU -> WebGPU -> WebNN CPU -> WASM/JS
-//   2. Optional local Transformers.js v3 pipeline bridge (auto-binds when local
-//      transformers runtime is bundled or present on globalThis.transformers)
-//   3. Real local WebNN MLGraph semantic embedding & snippet re-ranking (for
-//      realmIntelligence & Supabase Long-Term Memory relevance scoring)
-//   4. Fast local Vision pre-analyzer (OffscreenCanvas/Canvas pixel, palette,
-//      aspect, text-density, receipt vs avatar classification for Phi-3.5 Vision)
-//   5. WebLLM CacheStorage + IndexedDB scanner so Swarm & UI know ALL cached models
+//   2. Full Transformers.js v3/v4 pipeline bridge (auto-binds when local runtime
+//      is bundled or present on globalThis.transformers)
+//   3. Model Catalog: Neural Embeddings, 20B+ LLMs, Local Image Gen, STT/TTS, Vision
+//   4. HeroGPU VRAM guardrail check before loading heavy models
+//   5. Real local WebNN MLGraph + MiniLM/BGE smart semantic embedding & re-ranking
+//   6. Fast local Vision pre-analyzer (OffscreenCanvas pixel, palette, aspect,
+//      text-density, receipt vs avatar classification for Phi-3.5 Vision)
+//   7. WebLLM CacheStorage + IndexedDB scanner so Swarm & UI know ALL cached models
 // ============================================================================
 
 import { HIGHER_MODELS } from "./PBHigherModels.js";
@@ -32,6 +33,108 @@ const state = {
 let cachedWebNNContext = null;
 let cachedWebNNGraph = null;
 let cachedWebNNTensors = null;
+const activePipelines = new Map();
+
+// ----------------------------------------------------------------------------
+// 1. Model & Pipeline Catalog
+// ----------------------------------------------------------------------------
+export const PB_TRANSFORMERS_CATALOG = {
+  // --- Neural Embeddings & Re-ranking (Replaces Hash Vectors when loaded) ---
+  embed_fast: {
+    task: "feature-extraction",
+    modelId: "Xenova/all-MiniLM-L6-v2",
+    dtype: "q8",
+    vramMB: 90,
+    role: "semantic_memory",
+  },
+  embed_bge: {
+    task: "feature-extraction",
+    modelId: "onnx-community/bge-small-en-v1.5",
+    dtype: "fp16",
+    vramMB: 130,
+    role: "rag_rerank",
+  },
+
+  // --- 20B+ Heavyweight LLMs (Requires 16GB–32GB GPU + q4f16) ---
+  llm_qwen_32b: {
+    task: "text-generation",
+    modelId: "onnx-community/Qwen2.5-32B-Instruct-ONNX",
+    dtype: "q4f16",
+    vramMB: 18500,
+    params: "32B",
+    role: "deep_reasoning",
+  },
+  llm_mistral_24b: {
+    task: "text-generation",
+    modelId: "onnx-community/Mistral-Small-24B-Instruct-2501-ONNX",
+    dtype: "q4f16",
+    vramMB: 14200,
+    params: "24B",
+    role: "coding_and_agents",
+  },
+  llm_gemma_27b: {
+    task: "text-generation",
+    modelId: "onnx-community/gemma-2-27b-it-ONNX",
+    dtype: "q4f16",
+    vramMB: 16000,
+    params: "27B",
+    role: "general_flagship",
+  },
+
+  // --- Local Image Generation (WebGPU / ONNX) ---
+  img_sd_turbo: {
+    task: "text-to-image",
+    modelId: "onnx-community/sd-turbo-ONNX",
+    dtype: "fp16",
+    vramMB: 2400,
+    steps: 2,
+    role: "fast_image_gen",
+  },
+  img_janus_pro_1b: {
+    task: "multimodal-generation",
+    modelId: "onnx-community/Janus-Pro-1B-ONNX",
+    dtype: "q4f16",
+    vramMB: 1400,
+    role: "unified_vision_and_gen",
+  },
+
+  // --- Audio, Speech & Vision Power-Ups ---
+  stt_whisper: {
+    task: "automatic-speech-recognition",
+    modelId: "onnx-community/whisper-large-v3-turbo",
+    dtype: "q4",
+    vramMB: 1100,
+    role: "voice_input",
+  },
+  tts_kokoro: {
+    task: "text-to-speech",
+    modelId: "onnx-community/Kokoro-82M-ONNX",
+    dtype: "fp32",
+    vramMB: 320,
+    role: "neural_voice_output",
+  },
+  vision_bg_remove: {
+    task: "background-segmentation",
+    modelId: "onnx-community/MODNet",
+    dtype: "fp16",
+    vramMB: 180,
+    role: "avatar_cutout",
+  },
+  vision_depth: {
+    task: "depth-estimation",
+    modelId: "onnx-community/depth-anything-v2-small",
+    dtype: "fp16",
+    vramMB: 120,
+    role: "3d_parallax_ui",
+  },
+};
+
+// ----------------------------------------------------------------------------
+// 2. Internal Utilities & Embedding Math
+// ----------------------------------------------------------------------------
+function getTransformersRuntime() {
+  return globalThis.transformers || globalThis.HuggingFaceTransformers || null;
+}
 
 function tokenizeForEmbedding(text = "") {
   return String(text || "")
@@ -83,10 +186,15 @@ function cosineSimilarity(a, b) {
   return denom > 0 ? dot / denom : 0;
 }
 
+// ----------------------------------------------------------------------------
+// 3. WebNN / WebGPU Negotiation & Status
+// ----------------------------------------------------------------------------
 export function isWebNNAvailable() {
   try {
     const nav = typeof navigator !== "undefined" ? navigator : self?.navigator;
-    return Boolean(globalThis.isSecureContext && nav && "ml" in nav && typeof nav.ml?.createContext === "function");
+    return Boolean(
+      globalThis.isSecureContext && nav && "ml" in nav && typeof nav.ml?.createContext === "function"
+    );
   } catch (_) {
     return false;
   }
@@ -105,9 +213,9 @@ export async function initTransformersWebNN() {
     state.webgpuSupported = false;
   }
 
-  // Probe optional Transformers.js v3 global or locally bundled module (strictly MV3 CSP safe)
+  // Probe optional Transformers.js v3/v4 global or locally bundled module (MV3 CSP safe)
   try {
-    const tfGlobal = globalThis.transformers || globalThis.HuggingFaceTransformers || null;
+    const tfGlobal = getTransformersRuntime();
     if (tfGlobal && typeof tfGlobal.pipeline === "function") {
       state.transformersRuntimeDetected = true;
       state.transformersVersion = tfGlobal.env?.version || "v3/v4";
@@ -147,7 +255,7 @@ export async function initTransformersWebNN() {
       } catch (_) {}
     }
 
-    // Build reusable WebNN dot-product / cosine scoring graph on NPU/GPU if MLGraphBuilder exists
+    // Build reusable WebNN dot-product / cosine scoring graph on NPU/GPU
     if (cachedWebNNContext && typeof globalThis.MLGraphBuilder === "function") {
       try {
         const builder = new globalThis.MLGraphBuilder(cachedWebNNContext);
@@ -201,21 +309,78 @@ export function getTransformersStatus() {
     webnnDiagnostics: state.webnnDiagnostics,
     transformersRuntimeDetected: state.transformersRuntimeDetected,
     transformersVersion: state.transformersVersion || "@huggingface/transformers (WebNN-bridge)",
+    activePipelines: Array.from(activePipelines.keys()),
+    catalogCount: Object.keys(PB_TRANSFORMERS_CATALOG).length,
     lastBenchmarkMs: state.lastBenchmarkMs,
     capabilities: [
       "webnn_npu_negotiation",
       "semantic_rerank_webnn",
       "local_vision_preanalysis",
       "cached_webllm_discovery",
-      ...(state.transformersRuntimeDetected ? ["huggingface_pipeline"] : []),
+      "vram_guardrail_check",
+      ...(state.transformersRuntimeDetected
+        ? ["huggingface_pipeline", "neural_embeddings", "local_image_gen", "whisper_stt", "kokoro_tts"]
+        : []),
     ],
   };
 }
 
-/**
- * Score query vs candidate text using WebNN NPU/GPU compiled MLGraph when active,
- * falling back seamlessly to fast local Float32 cosine similarity.
- */
+// ----------------------------------------------------------------------------
+// 4. Hardware Guardrail & Lazy Pipeline Loader
+// ----------------------------------------------------------------------------
+export function checkModelHardwareFit(catalogKey, maxVramMB = 2512) {
+  const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
+  if (!entry) return { ok: false, reason: "Model not found in catalog." };
+
+  const fitsGuardrail = entry.vramMB <= maxVramMB;
+  return {
+    ok: fitsGuardrail,
+    modelId: entry.modelId,
+    requiredMB: entry.vramMB,
+    availableCapMB: maxVramMB,
+    recommendation: fitsGuardrail
+      ? `Safe to load on ${state.preferredDevice}.`
+      : `Exceeds ${maxVramMB}MB HeroGPU cap (needs ~${entry.vramMB}MB). Raise GPU guardrail or route to higher-tier Swarm node.`,
+  };
+}
+
+export async function loadPipeline(catalogKey, { onProgress = null, maxVramMB = 2512 } = {}) {
+  if (!state.initialized) await initTransformersWebNN();
+  const tf = getTransformersRuntime();
+  if (!tf || typeof tf.pipeline !== "function") {
+    return { ok: false, error: "Transformers.js runtime not bundled or detected on globalThis." };
+  }
+
+  const fit = checkModelHardwareFit(catalogKey, maxVramMB);
+  if (!fit.ok) return { ok: false, error: fit.recommendation, fit };
+
+  if (activePipelines.has(catalogKey)) {
+    return { ok: true, pipe: activePipelines.get(catalogKey), cached: true };
+  }
+
+  const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
+  const device = state.webgpuSupported
+    ? "webgpu"
+    : state.webnnBackend === "npu"
+    ? "webnn-npu"
+    : "wasm";
+
+  try {
+    const pipe = await tf.pipeline(entry.task, entry.modelId, {
+      device,
+      dtype: entry.dtype,
+      progress_callback: onProgress || undefined,
+    });
+    activePipelines.set(catalogKey, pipe);
+    return { ok: true, pipe, device, modelId: entry.modelId };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 5. Semantic Similarity & Re-Ranking (WebNN + MiniLM/BGE Upgrade)
+// ----------------------------------------------------------------------------
 export async function scoreTextSimilarityWebNN(queryText, candidateText) {
   if (!state.initialized) await initTransformersWebNN();
   const qVec = hashTextToVector(queryText, WEBNN_DIM);
@@ -239,27 +404,103 @@ export async function scoreTextSimilarityWebNN(queryText, candidateText) {
   return { score: cosineSimilarity(qVec, dVec), device: state.preferredDevice || "cpu-f32" };
 }
 
-/**
- * Re-rank search snippets or realmIntelligence links locally via WebNN/F32 embeddings.
- */
+export async function scoreTextSimilaritySmart(queryText, candidateText) {
+  const tf = getTransformersRuntime();
+  if (tf && activePipelines.has("embed_fast")) {
+    try {
+      const pipe = activePipelines.get("embed_fast");
+      const [qOut, dOut] = await Promise.all([
+        pipe(queryText, { pooling: "mean", normalize: true }),
+        pipe(candidateText, { pooling: "mean", normalize: true }),
+      ]);
+      const score = cosineSimilarity(qOut.data, dOut.data);
+      return { score: Number(score.toFixed(4)), device: `${state.preferredDevice}+minilm` };
+    } catch (_) {}
+  }
+  return scoreTextSimilarityWebNN(queryText, candidateText);
+}
+
 export async function rerankSnippetsWebNN(query, items = []) {
   if (!Array.isArray(items) || !items.length) return [];
   if (!state.initialized) await initTransformersWebNN();
+
+  const tf = getTransformersRuntime();
+  const embedPipe = tf && activePipelines.has("embed_fast") ? activePipelines.get("embed_fast") : null;
+
+  let qVec = null;
+  if (embedPipe) {
+    try {
+      const out = await embedPipe(query, { pooling: "mean", normalize: true });
+      qVec = out?.data || null;
+    } catch (_) {
+      qVec = null;
+    }
+  }
+  if (!qVec) qVec = hashTextToVector(query, WEBNN_DIM);
+
   const scored = [];
   for (const item of items) {
     const text = `${item.title || item.text || ""} ${item.snippet || item.href || ""}`;
-    const { score, device } = await scoreTextSimilarityWebNN(query, text);
+    let dVec = null;
+    let device = state.preferredDevice || "cpu-f32";
+
+    if (embedPipe) {
+      try {
+        const out = await embedPipe(text, { pooling: "mean", normalize: true });
+        dVec = out?.data || null;
+        if (dVec) device = `${state.preferredDevice}+minilm`;
+      } catch (_) {
+        dVec = null;
+      }
+    }
+    if (!dVec) dVec = hashTextToVector(text, WEBNN_DIM);
+
+    const score = cosineSimilarity(qVec, dVec);
     scored.push({ ...item, semanticScore: Number(score.toFixed(4)), semanticDevice: device });
   }
+
   return scored.sort((a, b) => b.semanticScore - a.semanticScore);
 }
 
-/**
- * Local Vision Image Pre-Analyzer (Zero external upload, runs in extension/offscreen).
- * Extracts dimensions, aspect ratio, dominant colors, brightness, contrast,
- * edge/text density, and image classification hints (receipt/document vs avatar/photo/UI)
- * to supercharge Phi-3.5 Vision prompts and instant offline previews!
- */
+// ----------------------------------------------------------------------------
+// 6. Local Image Generation (SD-Turbo / Janus-Pro-1B) & Audio (Whisper STT)
+// ----------------------------------------------------------------------------
+export async function generateImageLocal(
+  prompt,
+  { modelKey = "img_sd_turbo", maxVramMB = 3072, onProgress = null } = {}
+) {
+  const loaded = await loadPipeline(modelKey, { maxVramMB, onProgress });
+  if (!loaded.ok) return loaded;
+
+  const t0 = performance.now();
+  try {
+    const entry = PB_TRANSFORMERS_CATALOG[modelKey];
+    const result = await loaded.pipe(prompt, {
+      num_inference_steps: entry.steps || 2,
+      guidance_scale: 0.0,
+    });
+    return {
+      ok: true,
+      modelId: entry.modelId,
+      device: loaded.device,
+      durationMs: Number((performance.now() - t0).toFixed(1)),
+      image: result?.image || result,
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+export async function transcribeAudioLocal(audioInput, opts = {}) {
+  const loaded = await loadPipeline("stt_whisper", opts);
+  if (!loaded.ok) return loaded;
+  const out = await loaded.pipe(audioInput, { chunk_length_s: 30, stride_length_s: 5 });
+  return { ok: true, text: out?.text || "", device: loaded.device };
+}
+
+// ----------------------------------------------------------------------------
+// 7. Local Vision Image Pre-Analyzer (Zero external upload)
+// ----------------------------------------------------------------------------
 export async function analyzeImageLocalVision(imageDataUrl = "") {
   if (!state.initialized) await initTransformersWebNN();
   const t0 = performance.now();
@@ -303,7 +544,6 @@ export async function analyzeImageLocalVision(imageDataUrl = "") {
         if (i > 0 && Math.abs(lum - prevLum) > 48) edgeHits++;
         prevLum = lum;
 
-        // Quantize to 32-step palette bucket
         const qr = (r >> 5) << 5;
         const qg = (g >> 5) << 5;
         const qb = (b >> 5) << 5;
@@ -371,10 +611,9 @@ export async function analyzeImageLocalVision(imageDataUrl = "") {
   }
 }
 
-/**
- * Scan browser CacheStorage + IndexedDB for ALL downloaded WebLLM models
- * so DeepAgents Swarm and the UI know every instant-click cache-ready AI!
- */
+// ----------------------------------------------------------------------------
+// 8. WebLLM CacheStorage + IndexedDB Scanner
+// ----------------------------------------------------------------------------
 export async function detectCachedWebLLMModels() {
   const haystackParts = [];
 
@@ -462,12 +701,21 @@ export async function detectCachedWebLLMModels() {
   return cachedModels;
 }
 
+// ----------------------------------------------------------------------------
+// 9. Global Export
+// ----------------------------------------------------------------------------
 if (typeof globalThis !== "undefined") {
   globalThis.PBTransformers = {
+    PB_TRANSFORMERS_CATALOG,
     initTransformersWebNN,
     getTransformersStatus,
+    checkModelHardwareFit,
+    loadPipeline,
     scoreTextSimilarityWebNN,
+    scoreTextSimilaritySmart,
     rerankSnippetsWebNN,
+    generateImageLocal,
+    transcribeAudioLocal,
     analyzeImageLocalVision,
     detectCachedWebLLMModels,
     isWebNNAvailable,
