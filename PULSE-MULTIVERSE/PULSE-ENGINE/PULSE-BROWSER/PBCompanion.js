@@ -246,7 +246,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         // 3. Extract just the token (removes "Bearer ")
         const bearerToken = authHeader.value.replace(/^Bearer\s+/i, '');
         
-        console.log('Intercepted Mellow/Auth Bearer Token:', bearerToken);
+        console.log('Intercepted GITHUB Bearer Token:', bearerToken);
 
         // 4. Save it to chrome.storage.local so other parts of your extension can access it
         chrome.storage.local.set({ capturedBearer3: bearerToken });
