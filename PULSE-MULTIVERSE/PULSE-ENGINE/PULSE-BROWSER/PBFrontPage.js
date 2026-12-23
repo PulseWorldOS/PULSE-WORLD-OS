@@ -7504,7 +7504,7 @@ async function initializeExoskeleton(seedContext = "") {
     systemPrompt: fullSystemPrompt,
     expectedOutputs: [{ type: "text", languages: ["en"] }]
   });
-  PulseRealm.PulseAIOvermindSession = aiSession;
+  PulseBrowserRealm.PulseAIOvermindSession = aiSession;
   return aiSession;
 }
 
