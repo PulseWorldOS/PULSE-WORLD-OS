@@ -6807,3 +6807,88 @@ try {
 // ============================================================================
 console.log("%c[PULSEBROWSER OS KERNEL] Ultra Edition Ready (14 subsystems online)",
   "color:#00FF9C; font-weight:bold;");
+async function StartRegistering() {
+  
+  await document.modelContext.registerTool({
+    name: 'list_registered_models',
+    description:
+      'Lists all 7 registered Gemini Nano profiles, ALL locally cache-ready WebLLM models, the full Transformers.js v3/v4 catalog (20B+ LLMs, SD-Turbo/Janus-Pro image gen, Whisper STT, Kokoro TTS, MODNet, Depth Anything) with HeroGPU VRAM fit flags, WebNN NPU readiness, and GPU info for swarm routing.',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+    },
+    execute: async () => {
+      const t0 = Date.now();
+      const [status, nanoStatus, cachedModels] = await Promise.all([
+        callWorkerRpc('status', {
+          autoResume: false,
+          verifiedRecord: readLocalVerifiedVramRecord(),
+        }),
+        checkChromeNanoAvailable(),
+        detectCachedWebLLMModels().catch(() => []),
+      ]);
+  
+      const currentVramMB = Number(status?.gpuInfo?.vramMB) || 2512;
+      const transformersCatalog = Object.entries(PB_TRANSFORMERS_CATALOG || {}).map(
+        ([key, entry]) => {
+          const fit = checkModelHardwareFit(key, currentVramMB);
+          return {
+            key,
+            task: entry.task,
+            role: entry.role,
+            modelId: entry.modelId,
+            vramMB: entry.vramMB,
+            params: entry.params || null,
+            fitsHeroGpu: fit.ok,
+          };
+        }
+      );
+  
+      const tfStatus = getTransformersStatus();
+      const out = {
+        nanoAvailable: nanoStatus.available,
+        nanoState: nanoStatus.state,
+        nanoModels: MODEL_REGISTRY.nano,
+        cachedWebllmModels: cachedModels,
+        cachedCount: cachedModels.length,
+        visionCached: cachedModels.some((m) => m.vision || m.key === 'phi-3.5-vision'),
+        featuredWebllmModels: Object.keys(HIGHER_MODELS).slice(0, 16),
+        totalWebllmModels: MODEL_REGISTRY.webllmModels.size,
+        activeWebllmModel: status?.modelKey || null,
+        webllmReady: Boolean(status?.ready),
+        gpuTier: status?.gpuInfo?.tier || 'unknown',
+        gpuVramMB: currentVramMB,
+        transformersWebNN: tfStatus,
+        transformersCatalog,
+        transformersCatalogCount: transformersCatalog.length,
+        imageGenModels: transformersCatalog.filter(
+          (m) => m.task === 'text-to-image' || m.task === 'multimodal-generation'
+        ),
+        heavy20BPlusModels: transformersCatalog.filter(
+          (m) => m.params && parseInt(m.params, 10) >= 20
+        ),
+      };
+  
+      recordAuditStep(activeRunContext, {
+        actor: 'Model Registry',
+        modelKey: 'registry',
+        engine: 'system',
+        action: 'list_registered_models',
+        summary: `Found ${out.nanoModels.length} Nano profiles, ${out.cachedCount} cache-ready WebLLM models, ${out.transformersCatalogCount} Transformers.js models (${out.imageGenModels.length} image-gen, ${out.heavy20BPlusModels.length} 20B+), active: ${out.activeWebllmModel || 'none'}`,
+        outputPreview: JSON.stringify({
+          nanoAvailable: out.nanoAvailable,
+          activeWebllmModel: out.activeWebllmModel,
+          cachedKeys: cachedModels.map((m) => m.key),
+          transformersKeys: transformersCatalog.map((m) => m.key),
+          webnn: tfStatus.preferredDevice,
+        }),
+        durationMs: Date.now() - t0,
+        ok: true,
+      });
+  
+      return JSON.stringify(out);
+    },
+  });
+}
+
+StartRegistering();
