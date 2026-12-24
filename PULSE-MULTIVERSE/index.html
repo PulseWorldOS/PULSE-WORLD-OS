@@ -10787,6 +10787,74 @@ async function CheckEarnDetailsState() {
   } else {
     HigherPanelSwitch.style.display = "none";
   }
+  const pbPulseDetails = document.getElementById("pbPulseDetails");
+
+  pbPulseDetails.onclick = async () => {
+      if (!isPanelFullscreen) {
+        // 1. Save current inline styles before expanding
+        savedPanelRect = {
+          position: earnerhelperpanel.style.position,
+          top: earnerhelperpanel.style.top,
+          margin: earnerhelperpanel.style.margin,
+          left: earnerhelperpanel.style.left,
+          right: earnerhelperpanel.style.right,
+          bottom: earnerhelperpanel.style.bottom,
+          width: earnerhelperpanel.style.width,
+          height: earnerhelperpanel.style.height,
+          maxWidth: earnerhelperpanel.style.maxWidth,
+          maxHeight: earnerhelperpanel.style.maxHeight,
+          boxSizing: earnerhelperpanel.style.boxSizing,
+          transform: earnerhelperpanel.style.transform,
+          zIndex: earnerhelperpanel.style.zIndex
+        };
+
+        // 2. Force centered inset fullscreen & highest z-index
+        Object.assign(earnerhelperpanel.style, {
+          position: "fixed",
+          top: "14px",
+          left: "14px",
+          right: "14px",
+          bottom: "14px",
+          margin: "0px",
+          width: "calc(100dvw - 28px)",
+          height: "calc(100dvh - 28px)",
+          maxWidth: "calc(100dvw - 28px)",
+          maxHeight: "calc(100dvh - 28px)",
+          boxSizing: "border-box",
+          transform: "none",
+          zIndex: "2147483647"
+        });
+
+        isPanelFullscreen = true;
+        earnerhelperpanel.classList.add("pw-console-fullscreen");
+        const innerPanel = document.getElementById("earner-inner-helper-panel");
+        if (innerPanel) innerPanel.classList.add("pw-console-fullscreen");
+        escapeMe(earnerhelperpanel);
+      } else {
+        // 3. Restore original state
+        Object.assign(earnerhelperpanel.style, savedPanelRect);
+        isPanelFullscreen = false;
+        earnerhelperpanel.classList.remove("pw-console-fullscreen");
+        const innerPanel = document.getElementById("earner-inner-helper-panel");
+        if (innerPanel) innerPanel.classList.remove("pw-console-fullscreen");
+      }
+      const targetSize = isPanelFullscreen ? "0.94rem" : "0.72rem";
+      BubbleSize = targetSize;
+      consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+      higherChatHistory = document.getElementById("higherChatHistory");
+      // Uniformly scale every chat message bubble across BOTH consoles so text is never half-small / half-big!
+      [consoleOvermindCognition, higherChatHistory, CompanionDetailsMessage].forEach((container) => {
+        if (!container) return;
+        container.style.fontSize = targetSize;
+        container.querySelectorAll(".higherBubble, .pw-chat-msg").forEach((existingBubble) => {
+          existingBubble.style.fontSize = targetSize;
+        });
+      });
+      if (HigherStatusPanel) HigherStatusPanel.style.fontSize = isPanelFullscreen ? "0.84rem" : "0.76rem";
+      if (aiHigherStartup) aiHigherStartup.style.fontSize = isPanelFullscreen ? "0.88rem" : "0.78rem";
+      if (aiStartup) aiStartup.style.fontSize = isPanelFullscreen ? "0.88rem" : "0.78rem";
+    };
   
   if (EarnDetailsHidden) {
     // ——— Turn ON (transparent / earning mode) ———
