@@ -1,3 +1,4 @@
+let PulseBrowserRealm = (globalThis.PulseBrowserRealm && globalThis.PulseBrowserRealm !== globalThis) ? globalThis.PulseBrowserRealm : (globalThis.PulseBrowserRealm = {});
 // ============================================================================
 //  PBContent.js — PulseBrowser OS DOM Runtime (Ultra Edition v10.0)
 //  Full DOM physics engine: warm-path, GPU, decode, mutation, performance,
