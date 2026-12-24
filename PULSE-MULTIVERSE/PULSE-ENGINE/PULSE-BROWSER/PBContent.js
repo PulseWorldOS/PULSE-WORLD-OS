@@ -1391,8 +1391,8 @@ async function gpuWarmExtra() {
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response) {
-      if (response.MoveableAIConsole) {
-        MoveableAIConsole = response.MoveableAIConsole;
+      if (PulseBrowserRealm.MoveableAIConsole) {
+        MoveableAIConsole = PulseBrowserRealm.MoveableAIConsole;
         AIDragANDDrop(false);
       }
     }

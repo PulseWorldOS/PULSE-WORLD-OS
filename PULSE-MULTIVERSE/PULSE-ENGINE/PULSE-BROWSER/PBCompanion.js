@@ -1,3 +1,4 @@
+let PulseBrowserRealm = (globalThis.PulseBrowserRealm && globalThis.PulseBrowserRealm !== globalThis) ? globalThis.PulseBrowserRealm : (globalThis.PulseBrowserRealm = {});
 // ============================================================================
 //  PBCompanion.js — PulseBrowser OS Kernel (Ultra Edition v12.0)
 //  Manifest V3 Service Worker — full OS kernel
@@ -3208,6 +3209,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     MinimizeStream = true;
   } else if (info.menuItemId === 'movingAI') {
     MoveableAIConsole = true;
+    PulseBrowserRealm.MoveableAIConsole = true;
   } else if (info.menuItemId === 'flipAdblocker') {
     console.log("AdBlocker: ", PulseRealmSettings.adBlocker);
     if (PulseRealmSettings.adBlocker === "internal") {
