@@ -76,6 +76,8 @@ const PulseGlobal3a=(typeof globalThis!=="undefined"?globalThis:PulseGlobal2a);
 PulseRealm.PulseGlobalNow=Object.assign({},PulseGlobal1a,PulseGlobal2a,PulseGlobal3a,PulseGlobalPastA);
 PulseRealm.__DOM_START=performance.now();
 let IframeOpen = false;
+let isPanelFullscreen = false;
+let savedPanelRect = {};
 console.log(
   "🌐 PULSE MULTIVERSAL BOOT v40.0 — %c[PULSEWORLD] SYSTEM SPIN READY, COOKIE ONLINE, Attempting to Register Pulse EVO Console.. [NORMAL BROWSER: EXTENSIONS WARN YOU, BUT ONLY CAUSE THEIR NOT READY FOR MY STYLE!]",
   "color:#00FF9C; font-weight:bold; font-family:monospace;"
@@ -353,7 +355,6 @@ async function readPulseTouchInternal(defaults = {}) {
     };
   }
 }
-
 PulseRealm.ReadPulseTouchInternal = readPulseTouchInternal;
 detectPWA();
 checkPersistentStorage();
@@ -10842,9 +10843,8 @@ async function CheckEarnDetailsState() {
       BubbleSize = targetSize;
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
       CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
-      higherChatHistory = document.getElementById("higherChatHistory");
       // Uniformly scale every chat message bubble across BOTH consoles so text is never half-small / half-big!
-      [consoleOvermindCognition, higherChatHistory, CompanionDetailsMessage].forEach((container) => {
+      [consoleOvermindCognition, CompanionDetailsMessage].forEach((container) => {
         if (!container) return;
         container.style.fontSize = targetSize;
         container.querySelectorAll(".higherBubble, .pw-chat-msg").forEach((existingBubble) => {
@@ -10852,8 +10852,6 @@ async function CheckEarnDetailsState() {
         });
       });
       if (HigherStatusPanel) HigherStatusPanel.style.fontSize = isPanelFullscreen ? "0.84rem" : "0.76rem";
-      if (aiHigherStartup) aiHigherStartup.style.fontSize = isPanelFullscreen ? "0.88rem" : "0.78rem";
-      if (aiStartup) aiStartup.style.fontSize = isPanelFullscreen ? "0.88rem" : "0.78rem";
     };
   
   if (EarnDetailsHidden) {

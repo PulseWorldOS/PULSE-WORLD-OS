@@ -1157,6 +1157,57 @@ img {
   transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
 }
 
+/* Fullscreen Copilot Workspace Mode */
+    .earner-inner-helper-panel.pw-console-fullscreen {
+      padding: 46px 28px 18px !important;
+      border-radius: 16px !important;
+      gap: 12px !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .consoleOvermindCompanion,
+    .earner-inner-helper-panel.pw-console-fullscreen .consoleOvermindCognition {
+      padding: 18px 24px !important;
+      font-size: 0.94rem !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-msg {
+      max-width: 960px;
+      width: 100%;
+      padding: 12px 16px;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-user {
+      border-left: 3px solid #f59e0b;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-chat-ai {
+      border-left: 3px solid #2dd4bf;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .CompanionConsoleInputRow {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .CompanionConsoleInput {
+      font-size: 14px;
+      padding: 11px 16px;
+    }
+
+    .earner-inner-helper-panel.pw-console-fullscreen .pw-gravity-ad-card {
+      width: 100%;
+      margin: 6px auto 10px !important;
+      box-sizing: border-box;
+    }
+
+    .pw-console-fullscreen #pbPulseDetailsEarn,
+    .pw-console-fullscreen #pbPulseDetailsEarning {
+      opacity: 0.12 !important;
+      pointer-events: none !important;
+    }
+
 #pulseStatus {
   position: fixed;
   width: 10.2dvw;

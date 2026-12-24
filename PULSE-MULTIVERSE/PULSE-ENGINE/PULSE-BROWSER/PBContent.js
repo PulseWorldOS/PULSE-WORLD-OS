@@ -1394,11 +1394,9 @@ async function gpuWarmExtra() {
   }, 10000);
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
-    if (response) {
-      if (response.MoveableAIConsole) {
-        MoveableAIConsole = response.MoveableAIConsole;
-        AIDragANDDrop(false);
-      }
+    if (response.MoveableAIConsole) {
+      MoveableAIConsole = response.MoveableAIConsole;
+      AIDragANDDrop(false);
     }
   });
 }
