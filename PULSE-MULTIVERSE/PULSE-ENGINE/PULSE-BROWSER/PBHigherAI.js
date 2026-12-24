@@ -1804,6 +1804,87 @@ const listRegisteredModelsTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'list_registered_models',
+  description:
+    'Lists all 7 registered Gemini Nano profiles, ALL locally cache-ready WebLLM models, the full Transformers.js v3/v4 catalog (20B+ LLMs, SD-Turbo/Janus-Pro image gen, Whisper STT, Kokoro TTS, MODNet, Depth Anything) with HeroGPU VRAM fit flags, WebNN NPU readiness, and GPU info for swarm routing.',
+  inputSchema: {
+    type: 'object',
+    properties: {},
+  },
+  execute: async () => {
+    const t0 = Date.now();
+    const [status, nanoStatus, cachedModels] = await Promise.all([
+      callWorkerRpc('status', {
+        autoResume: false,
+        verifiedRecord: readLocalVerifiedVramRecord(),
+      }),
+      checkChromeNanoAvailable(),
+      detectCachedWebLLMModels().catch(() => []),
+    ]);
+
+    const currentVramMB = Number(status?.gpuInfo?.vramMB) || 2512;
+    const transformersCatalog = Object.entries(PB_TRANSFORMERS_CATALOG || {}).map(
+      ([key, entry]) => {
+        const fit = checkModelHardwareFit(key, currentVramMB);
+        return {
+          key,
+          task: entry.task,
+          role: entry.role,
+          modelId: entry.modelId,
+          vramMB: entry.vramMB,
+          params: entry.params || null,
+          fitsHeroGpu: fit.ok,
+        };
+      }
+    );
+
+    const tfStatus = getTransformersStatus();
+    const out = {
+      nanoAvailable: nanoStatus.available,
+      nanoState: nanoStatus.state,
+      nanoModels: MODEL_REGISTRY.nano,
+      cachedWebllmModels: cachedModels,
+      cachedCount: cachedModels.length,
+      visionCached: cachedModels.some((m) => m.vision || m.key === 'phi-3.5-vision'),
+      featuredWebllmModels: Object.keys(HIGHER_MODELS).slice(0, 16),
+      totalWebllmModels: MODEL_REGISTRY.webllmModels.size,
+      activeWebllmModel: status?.modelKey || null,
+      webllmReady: Boolean(status?.ready),
+      gpuTier: status?.gpuInfo?.tier || 'unknown',
+      gpuVramMB: currentVramMB,
+      transformersWebNN: tfStatus,
+      transformersCatalog,
+      transformersCatalogCount: transformersCatalog.length,
+      imageGenModels: transformersCatalog.filter(
+        (m) => m.task === 'text-to-image' || m.task === 'multimodal-generation'
+      ),
+      heavy20BPlusModels: transformersCatalog.filter(
+        (m) => m.params && parseInt(m.params, 10) >= 20
+      ),
+    };
+
+    recordAuditStep(activeRunContext, {
+      actor: 'Model Registry',
+      modelKey: 'registry',
+      engine: 'system',
+      action: 'list_registered_models',
+      summary: `Found ${out.nanoModels.length} Nano profiles, ${out.cachedCount} cache-ready WebLLM models, ${out.transformersCatalogCount} Transformers.js models (${out.imageGenModels.length} image-gen, ${out.heavy20BPlusModels.length} 20B+), active: ${out.activeWebllmModel || 'none'}`,
+      outputPreview: JSON.stringify({
+        nanoAvailable: out.nanoAvailable,
+        activeWebllmModel: out.activeWebllmModel,
+        cachedKeys: cachedModels.map((m) => m.key),
+        transformersKeys: transformersCatalog.map((m) => m.key),
+        webnn: tfStatus.preferredDevice,
+      }),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify(out);
+  },
+});
+
 const dispatchModelTaskTool = tool(
   async ({ targetModelKey, instruction, maxVramMB }) => {
     const t0 = Date.now();
@@ -2006,6 +2087,240 @@ const dispatchModelTaskTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'dispatch_model_task',
+  description:
+    'Assigns a single sub-task to a Gemini Nano profile (e.g. nano-coder, nano-critic, nano-planner), a WebLLM model key, or a Transformers.js catalog key (e.g. img_sd_turbo, img_janus_pro_1b, llm_qwen_32b, llm_mistral_24b, llm_gemma_27b) and returns its output.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      targetModelKey: {
+        type: 'string',
+        description:
+          'Registered Nano profile, WebLLM modelKey, or PB_TRANSFORMERS_CATALOG key',
+      },
+      instruction: {
+        type: 'string',
+        description:
+          'Specific task instruction or image prompt for the target model',
+      },
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+    },
+    required: ['targetModelKey', 'instruction'],
+  },
+  execute: async ({ targetModelKey, instruction, maxVramMB }) => {
+    const t0 = Date.now();
+    const effectiveVramMB = Number(maxVramMB) || 2512;
+
+    // ------------------------------------------------------------------------
+    // Route directly to PB_TRANSFORMERS_CATALOG if matched (20B+, Image Gen, etc.)
+    // ------------------------------------------------------------------------
+    if (PB_TRANSFORMERS_CATALOG && PB_TRANSFORMERS_CATALOG[targetModelKey]) {
+      const entry = PB_TRANSFORMERS_CATALOG[targetModelKey];
+      const fit = checkModelHardwareFit(targetModelKey, effectiveVramMB);
+
+      if (!fit.ok) {
+        const dur = Date.now() - t0;
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: 'transformers-guardrail',
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: fit.recommendation,
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({ ok: false, error: fit.recommendation, fit });
+      }
+
+      // Image generation models (SD-Turbo / Janus-Pro-1B)
+      if (
+        entry.task === 'text-to-image' ||
+        entry.task === 'multimodal-generation'
+      ) {
+        const imgRes = await generateImageLocal(instruction, {
+          modelKey: targetModelKey,
+          maxVramMB: effectiveVramMB,
+        });
+        const dur = Date.now() - t0;
+        if (!imgRes.ok) {
+          recordAuditStep(activeRunContext, {
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: 'transformers-webgpu',
+            action: `dispatch_model_task (${targetModelKey})`,
+            summary: instruction,
+            outputPreview: imgRes.error || 'Local image generation failed',
+            durationMs: dur,
+            ok: false,
+          });
+          return JSON.stringify({
+            ok: false,
+            error: imgRes.error || 'Local image generation failed',
+          });
+        }
+
+        const outSummary = `Generated image with ${entry.modelId} (${imgRes.durationMs} ms on ${imgRes.device}).`;
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: `transformers-${imgRes.device}`,
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: outSummary,
+          durationMs: dur,
+          ok: true,
+        });
+        if (activeRunContext) {
+          activeRunContext.subAiOutputs.push({
+            role: targetModelKey,
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: `transformers-${imgRes.device}`,
+            instruction,
+            output: outSummary,
+            image: imgRes.image || null,
+          });
+        }
+        return JSON.stringify({
+          ok: true,
+          modelKey: targetModelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${imgRes.device}`,
+          output: outSummary,
+          image: imgRes.image || null,
+        });
+      }
+
+      // 20B+ Text Generation / Other Transformers.js pipelines
+      const loaded = await loadPipeline(targetModelKey, {
+        maxVramMB: effectiveVramMB,
+      });
+      const dur = Date.now() - t0;
+      if (!loaded.ok) {
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: 'transformers-webgpu',
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: loaded.error || 'Failed to load Transformers.js pipeline',
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({
+          ok: false,
+          error: loaded.error || 'Failed to load pipeline',
+        });
+      }
+
+      try {
+        const out = await loaded.pipe(instruction, {
+          max_new_tokens: 512,
+          temperature: 0.2,
+        });
+        const rawText = Array.isArray(out)
+          ? (out[0]?.generated_text ?? '')
+          : (out?.generated_text ?? String(out ?? ''));
+        const cleanOut = String(rawText).trim();
+        const totalDur = Date.now() - t0;
+
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: `transformers-${loaded.device}`,
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: cleanOut,
+          durationMs: totalDur,
+          ok: true,
+        });
+        if (activeRunContext) {
+          activeRunContext.subAiOutputs.push({
+            role: targetModelKey,
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: `transformers-${loaded.device}`,
+            instruction,
+            output: cleanOut,
+          });
+        }
+        return JSON.stringify({
+          ok: true,
+          modelKey: targetModelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${loaded.device}`,
+          output: cleanOut,
+        });
+      } catch (err) {
+        return JSON.stringify({ ok: false, error: err?.message || String(err) });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Default path: Gemini Nano / WebLLM worker
+    // ------------------------------------------------------------------------
+    const rpcRes = await invokeModelUnified({
+      modelKey: targetModelKey,
+      messages: [{ role: 'user', content: instruction }],
+      temperature: 0.2,
+    });
+    const dur = Date.now() - t0;
+    if (!rpcRes || rpcRes.ok === false) {
+      recordAuditStep(activeRunContext, {
+        actor: targetModelKey,
+        modelKey: targetModelKey,
+        engine: 'fallback',
+        action: 'dispatch_model_task',
+        summary: instruction,
+        outputPreview: rpcRes?.error || 'Sub-model task failed',
+        durationMs: dur,
+        ok: false,
+      });
+      return JSON.stringify({
+        ok: false,
+        error: rpcRes?.error || 'Sub-model task failed',
+      });
+    }
+    const actualKey = rpcRes.modelKey || targetModelKey;
+    const actualLabel =
+      rpcRes.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+    const rawOut = String(rpcRes.message?.content ?? rpcRes.text ?? '');
+    const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+    recordAuditStep(activeRunContext, {
+      actor: actualLabel,
+      modelKey: actualKey,
+      engine: rpcRes.engine || 'webllm',
+      action: `dispatch_model_task (${targetModelKey})`,
+      summary: instruction,
+      outputPreview: cleanOut,
+      durationMs: dur,
+      ok: true,
+    });
+    if (activeRunContext) {
+      activeRunContext.subAiOutputs.push({
+        role: targetModelKey,
+        actor: actualLabel,
+        modelKey: actualKey,
+        engine: rpcRes.engine || 'webllm',
+        instruction,
+        output: cleanOut,
+      });
+    }
+    return JSON.stringify({
+      ok: true,
+      modelKey: actualKey,
+      modelLabel: actualLabel,
+      engine: rpcRes.engine || 'webllm',
+      output: cleanOut,
+    });
+  },
+});
 
 const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
 
@@ -2352,6 +2667,139 @@ const webSearchTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'web_search',
+  description:
+    "Search the live web using zero-cost-first routing (realmSummary + Google-ranked realmIntelligence non-Google links + direct fetch + DuckDuckGo first at $0). Only set mode='research' when the user explicitly requests deep research or says yes to deeper Tavily details.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Concise keyword search query.',
+      },
+      maxResults: {
+        type: 'number',
+        description: 'Number of results to return (default 5, max 8).',
+      },
+      mode: {
+        type: 'string',
+        enum: ['free', 'auto', 'research'],
+        description:
+          "Default 'free' ($0 cost). Use 'research' ONLY when user asks for deep research or confirms Tavily.",
+      },
+      saveToMemory: {
+        type: 'boolean',
+        description:
+          'Set true to save verified findings to PulseWorld Long-Term Memory.',
+      },
+      namespace: {
+        type: 'string',
+        description: "Memory namespace if saving (e.g. 'belize' or 'pulseworld').",
+      },
+    },
+    required: ['query'],
+  },
+  execute: async ({
+    query,
+    maxResults = 5,
+    mode = 'free',
+    saveToMemory = false,
+    namespace = 'pulseworld',
+  }) => {
+    const t0 = Date.now();
+    const cleanQuery = String(query || '').trim();
+    const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
+
+    if (!cleanQuery) {
+      return JSON.stringify({ ok: false, error: 'Empty search query.' });
+    }
+
+    try {
+      const searchRes = await pulseFreeFirstWebSearch({
+        query: cleanQuery,
+        mode,
+        maxResults: limit,
+        realmLinks:
+          activeRunContext?.realmIntelligence || hostState.realmIntelligence || [],
+        realmSummary:
+          activeRunContext?.realmSummary || hostState.realmSummary || '',
+        saveToMemory: Boolean(saveToMemory),
+        namespace,
+      });
+
+      const results = searchRes.results || [];
+      const provider = searchRes.provider || 'free-first';
+      const dur = Date.now() - t0;
+      const summaryPreview = results
+        .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}`)
+        .join('\n')
+        .slice(0, 1200);
+
+      // Offer the zero-cost-first "Would you like deeper details via Tavily? Reply yes" card when Tavily was NOT burned
+      if (!searchRes.tavilyUsed && searchRes.canDeepenWithTavily) {
+        broadcastRuntime({
+          type: 'PB_TAVILY_DEEPEN_OFFER',
+          query: cleanQuery,
+          provider,
+          namespace,
+        });
+      }
+
+      recordAuditStep(activeRunContext, {
+        actor: 'WebSearch',
+        modelKey: provider,
+        engine: 'network',
+        action: `web_search (${provider})`,
+        summary: cleanQuery,
+        outputPreview: summaryPreview || 'No results found.',
+        durationMs: dur,
+        ok: results.length > 0,
+      });
+
+      if (activeRunContext) {
+        activeRunContext.subAiOutputs.push({
+          role: 'web_search',
+          actor: `WebSearch (${provider})`,
+          modelKey: provider,
+          engine: 'network',
+          instruction: cleanQuery,
+          output: summaryPreview,
+        });
+      }
+
+      return JSON.stringify({
+        ok: true,
+        provider,
+        tavilyUsed: Boolean(searchRes.tavilyUsed),
+        canDeepenWithTavily: Boolean(searchRes.canDeepenWithTavily),
+        query: cleanQuery,
+        count: results.length,
+        results,
+        note: !searchRes.tavilyUsed
+          ? "Answered using $0 free sources (realmSummary + realmIntelligence + free web). End your response by asking: 'Would you like more detail via deep web research?'"
+          : undefined,
+        ...(searchRes.memorySaved ? { memorySaved: searchRes.memorySaved } : {}),
+      });
+    } catch (err) {
+      const dur = Date.now() - t0;
+      const errMsg = err?.message || String(err);
+
+      recordAuditStep(activeRunContext, {
+        actor: 'WebSearch',
+        modelKey: 'search-error',
+        engine: 'network',
+        action: 'web_search',
+        summary: cleanQuery,
+        outputPreview: errMsg,
+        durationMs: dur,
+        ok: false,
+      });
+
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+});
 
 // ============================================================================
 //  SHARED HUB DISPATCHER (Transformers.js Catalog + HeroGPU VRAM Guardrail)
@@ -2507,6 +2955,92 @@ const runParallelModelCrewTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'run_parallel_model_crew',
+  description:
+    'Dispatches specialized sub-tasks to multiple Nano, WebLLM, and/or Transformers.js catalog models (20B+ LLMs, SD-Turbo/Janus-Pro image gen) in parallel with HeroGPU VRAM guardrails.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+      jobs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            role: {
+              type: 'string',
+              description: 'Role name, e.g. Architect, Critic, Coder, Illustrator',
+            },
+            modelKey: {
+              type: 'string',
+              description: 'Exact Nano, WebLLM, or PB_TRANSFORMERS_CATALOG modelKey',
+            },
+            prompt: {
+              type: 'string',
+              description: 'Specific task prompt or image prompt for this model',
+            },
+          },
+          required: ['role', 'modelKey', 'prompt'],
+        },
+      },
+    },
+    required: ['jobs'],
+  },
+  execute: async ({ jobs, maxVramMB = 2512 }) => {
+    const results = await Promise.all(
+      (jobs || []).map(async (job) => {
+        const t0 = Date.now();
+        const res = await runJobWithHub({
+          modelKey: job.modelKey,
+          prompt: job.prompt,
+          temperature: 0.2,
+          maxVramMB,
+        });
+        const dur = Date.now() - t0;
+
+        recordAuditStep(activeRunContext, {
+          actor: `${job.role} (${res.actualLabel})`,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          action: 'run_parallel_model_crew',
+          summary: job.prompt,
+          outputPreview: res.output,
+          durationMs: dur,
+          ok: res.ok,
+        });
+
+        if (activeRunContext && res.ok) {
+          activeRunContext.subAiOutputs.push({
+            role: job.role,
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
+            instruction: job.prompt,
+            output: res.output,
+            image: res.image || null,
+          });
+        }
+
+        return {
+          role: job.role,
+          modelKey: res.actualKey,
+          modelLabel: res.actualLabel,
+          engine: res.engine,
+          ok: res.ok,
+          output: res.output,
+          image: res.image || null,
+        };
+      })
+    );
+
+    return JSON.stringify(results);
+  },
+});
 
 const researchAndSynthesizeTool = tool(
   async ({ topic, queries, workerModelKey, criticModelKey, maxVramMB = 2512 }) => {
@@ -2669,6 +3203,202 @@ const researchAndSynthesizeTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'research_and_synthesize',
+  description:
+    'Runs multiple web searches in parallel, re-ranks evidence with WebNN/MiniLM semantic scoring, assigns each batch to a parallel worker, and optionally runs a critic model to synthesize a verified report.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      topic: {
+        type: 'string',
+        description: 'Overall research question or goal',
+      },
+      queries: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          '2 to 4 distinct search queries covering different angles of the topic',
+      },
+      workerModelKey: {
+        type: 'string',
+        description:
+          'Fast Nano, WebLLM, or Transformers.js modelKey to summarize each search batch',
+      },
+      criticModelKey: {
+        type: 'string',
+        description:
+          'Optional stronger modelKey (including 20B+ catalog keys) to cross-check and merge briefs',
+      },
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+    },
+    required: ['topic', 'queries', 'workerModelKey'],
+  },
+  execute: async ({
+    topic,
+    queries,
+    workerModelKey,
+    criticModelKey,
+    maxVramMB = 2512,
+  }) => {
+    const t0 = Date.now();
+    const cleanQueries = (queries || [])
+      .map((q) => String(q || '').trim())
+      .filter(Boolean)
+      .slice(0, 4);
+
+    if (!cleanQueries.length) {
+      return JSON.stringify({
+        ok: false,
+        error: 'Provide at least one search query.',
+      });
+    }
+
+    const fetchAndRerankSnippets = async (q) => {
+      try {
+        const res = await pulseFreeFirstWebSearch({
+          query: q,
+          mode: 'research',
+          maxResults: 5,
+          realmLinks:
+            activeRunContext?.realmIntelligence ||
+            hostState.realmIntelligence ||
+            [],
+        });
+        const mapped = (res.results || []).map((r) => ({
+          title: r.title || 'Untitled',
+          url: r.url || '',
+          snippet: String(r.snippet || '').slice(0, 420),
+        }));
+        const reranked = await rerankSnippetsWebNN(
+          `${topic} ${q}`,
+          mapped
+        ).catch(() => mapped);
+        return reranked.slice(0, 3);
+      } catch (err) {
+        return [
+          {
+            title: 'Search Error',
+            url: '',
+            snippet: err?.message || String(err),
+          },
+        ];
+      }
+    };
+
+    // Step 1: Run all web searches in parallel + semantic re-ranking
+    const searchBatches = await Promise.all(
+      cleanQueries.map(async (q) => ({
+        query: q,
+        hits: await fetchAndRerankSnippets(q),
+      }))
+    );
+
+    // Step 2: Dispatch a parallel worker for each query angle (Map phase)
+    const workerBriefs = await Promise.all(
+      searchBatches.map(async (batch, idx) => {
+        const jobT0 = Date.now();
+        const role = `Researcher_${idx + 1}`;
+        const evidenceText = batch.hits
+          .map((h, i) => `[${i + 1}] ${h.title} (${h.url}): ${h.snippet}`)
+          .join('\n');
+
+        const workerPrompt = [
+          `Main Topic: ${topic}`,
+          `Search Angle: ${batch.query}`,
+          `Web Evidence:\n${evidenceText || 'No results found.'}`,
+          'Extract only verified facts, numbers, and source URLs relevant to the topic. Keep it under 120 words.',
+        ].join('\n\n');
+
+        const res = await runJobWithHub({
+          modelKey: workerModelKey,
+          prompt: workerPrompt,
+          temperature: 0.1,
+          maxVramMB,
+        });
+        const dur = Date.now() - jobT0;
+
+        recordAuditStep(activeRunContext, {
+          actor: `${role} (${res.actualLabel})`,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          action: 'research_and_synthesize:worker',
+          summary: batch.query,
+          outputPreview: res.output,
+          durationMs: dur,
+          ok: res.ok,
+        });
+
+        if (activeRunContext && res.ok) {
+          activeRunContext.subAiOutputs.push({
+            role,
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
+            instruction: batch.query,
+            output: res.output,
+          });
+        }
+
+        return {
+          role,
+          query: batch.query,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          ok: res.ok,
+          brief: res.output,
+          sources: batch.hits.map((h) => h.url).filter(Boolean),
+        };
+      })
+    );
+
+    // Step 3: Optional Fact-Checker / Critic pass across all worker briefs (Reduce phase)
+    let consensusReport = null;
+    if (criticModelKey) {
+      const criticT0 = Date.now();
+      const combinedBriefs = workerBriefs
+        .map((w) => `### ${w.role} (${w.query})\n${w.brief}`)
+        .join('\n\n');
+
+      const criticPrompt = [
+        `Topic: ${topic}`,
+        `Review these parallel research briefs from the swarm:\n\n${combinedBriefs}`,
+        'Resolve any contradictions, flag weak claims, and produce a clean final synthesis with source URLs.',
+      ].join('\n\n');
+
+      const criticRes = await runJobWithHub({
+        modelKey: criticModelKey,
+        prompt: criticPrompt,
+        temperature: 0.2,
+        maxVramMB,
+      });
+      consensusReport = criticRes.output;
+
+      recordAuditStep(activeRunContext, {
+        actor: `FactChecker (${criticRes.actualLabel})`,
+        modelKey: criticRes.actualKey,
+        engine: criticRes.engine,
+        action: 'research_and_synthesize:critic',
+        summary: `Synthesize ${workerBriefs.length} web briefs`,
+        outputPreview: consensusReport,
+        durationMs: Date.now() - criticT0,
+        ok: criticRes.ok,
+      });
+    }
+
+    return JSON.stringify({
+      ok: true,
+      topic,
+      totalDurationMs: Date.now() - t0,
+      workerBriefs,
+      consensusReport,
+    });
+  },
+});
+
 const manageSwarmTasksTool = tool(
   async ({ action, taskId, title, assignedModel, status, resultNote, maxVramMB = 2512 }) => {
     const tasks = await loadSwarmTasks();
@@ -2775,6 +3505,170 @@ const manageSwarmTasksTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'manage_swarm_tasks',
+  description:
+    'Creates, updates, completes, lists, or clears persistent swarm tasks shared across the PulseBrowser AI session, with HeroGPU VRAM fit metadata.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      action: {
+        type: 'string',
+        enum: ['list', 'create', 'update', 'complete', 'clear'],
+        description: 'Task board operation',
+      },
+      taskId: {
+        type: 'string',
+        description: 'Existing task ID for update/complete',
+      },
+      title: {
+        type: 'string',
+        description: 'Short task description',
+      },
+      assignedModel: {
+        type: 'string',
+        description: 'Assigned Nano profile, WebLLM, or Transformers.js modelKey',
+      },
+      status: {
+        type: 'string',
+        enum: ['pending', 'in_progress', 'completed', 'blocked'],
+        description: 'Task status',
+      },
+      resultNote: {
+        type: 'string',
+        description: 'Summary or output note for the task',
+      },
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+    },
+    required: ['action'],
+  },
+  execute: async ({
+    action,
+    taskId,
+    title,
+    assignedModel,
+    status,
+    resultNote,
+    maxVramMB = 2512,
+  }) => {
+    const tasks = await loadSwarmTasks();
+    if (action === 'list') {
+      return JSON.stringify({ ok: true, count: tasks.length, tasks });
+    }
+    if (action === 'clear') {
+      await saveSwarmTasks([]);
+      return JSON.stringify({ ok: true, count: 0, tasks: [] });
+    }
+    if (action === 'create') {
+      const cleanTitle = title || 'Untitled swarm task';
+      const currentThread = activeRunContext?.threadId || null;
+      const existingInRun = currentThread
+        ? tasks.find(
+            (t) =>
+              t.threadId === currentThread &&
+              String(t.title || '').toLowerCase() === cleanTitle.toLowerCase()
+          )
+        : null;
+      if (existingInRun) {
+        return JSON.stringify({
+          ok: true,
+          task: existingInRun,
+          deduplicated: true,
+          count: tasks.length,
+        });
+      }
+
+      const modelKey = assignedModel || 'auto';
+      const catalogEntry = PB_TRANSFORMERS_CATALOG?.[modelKey];
+      const fit = catalogEntry
+        ? checkModelHardwareFit(modelKey, maxVramMB)
+        : null;
+
+      const id =
+        taskId ||
+        `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const entry = {
+        id,
+        threadId: currentThread,
+        title: cleanTitle,
+        assignedModel: modelKey,
+        requiredVramMB: catalogEntry?.vramMB ?? null,
+        fitsHeroGpu: fit ? fit.ok : true,
+        status: status || 'in_progress',
+        resultNote: resultNote || '',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      tasks.push(entry);
+      await saveSwarmTasks(tasks);
+      if (activeRunContext) activeRunContext.runTaskIds.push(id);
+      recordAuditStep(activeRunContext, {
+        actor: entry.assignedModel,
+        modelKey: entry.assignedModel,
+        engine: 'task-board',
+        action: 'manage_swarm_tasks:create',
+        summary: `Created task "${entry.title}"`,
+        outputPreview: `id=${id}, status=${entry.status}, fitsHeroGpu=${entry.fitsHeroGpu}`,
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, task: entry, count: tasks.length });
+    }
+    if (action === 'update' || action === 'complete') {
+      const target =
+        tasks.find((t) => t.id === taskId) ||
+        (activeRunContext?.runTaskIds?.length
+          ? tasks.find(
+              (t) =>
+                t.id ===
+                activeRunContext.runTaskIds[
+                  activeRunContext.runTaskIds.length - 1
+                ]
+            )
+          : null) ||
+        tasks[tasks.length - 1];
+      if (!target) {
+        return JSON.stringify({
+          ok: false,
+          error: `Task not found: ${taskId || '(empty)'}`,
+        });
+      }
+      if (title) target.title = title;
+      if (assignedModel) {
+        target.assignedModel = assignedModel;
+        const catalogEntry = PB_TRANSFORMERS_CATALOG?.[assignedModel];
+        target.requiredVramMB = catalogEntry?.vramMB ?? null;
+        target.fitsHeroGpu = catalogEntry
+          ? checkModelHardwareFit(assignedModel, maxVramMB).ok
+          : true;
+      }
+      target.status =
+        action === 'complete' ? 'completed' : status || target.status;
+      if (resultNote) target.resultNote = resultNote;
+      target.updatedAt = Date.now();
+      await saveSwarmTasks(tasks);
+      recordAuditStep(activeRunContext, {
+        actor: target.assignedModel || 'Coordinator',
+        modelKey: target.assignedModel || 'auto',
+        engine: 'task-board',
+        action: `manage_swarm_tasks:${target.status}`,
+        summary: `Marked "${target.title}" as ${target.status}`,
+        outputPreview: target.resultNote || '',
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, task: target });
+    }
+    return JSON.stringify({
+      ok: false,
+      error: `Unknown task action: ${action}`,
+    });
+  },
+});
 
 const executeSwarmPlanTool = tool(
   async ({ tasksToRun, runExistingPending = false, maxVramMB = 2512 }) => {
@@ -2931,6 +3825,181 @@ const executeSwarmPlanTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'execute_swarm_plan',
+  description:
+    'Creates tasks on the persistent PulseBrowser swarm board, dispatches each task across Nano, WebLLM, or Transformers.js catalog models in parallel, and saves outputs/status to the board.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+      tasksToRun: {
+        type: 'array',
+        description: 'Batch of tasks to create and run immediately',
+        items: {
+          type: 'object',
+          properties: {
+            title: {
+              type: 'string',
+              description: 'Short task title shown on the swarm task board',
+            },
+            assignedModel: {
+              type: 'string',
+              description: 'Exact Nano profile, WebLLM, or Transformers.js modelKey',
+            },
+            prompt: {
+              type: 'string',
+              description: 'Detailed execution prompt or image prompt for the assigned model',
+            },
+          },
+          required: ['title', 'assignedModel', 'prompt'],
+        },
+      },
+      runExistingPending: {
+        type: 'boolean',
+        description: "Set true to also execute any existing 'pending' tasks on the board",
+      },
+    },
+  },
+  execute: async ({
+    tasksToRun,
+    runExistingPending = false,
+    maxVramMB = 2512,
+  }) => {
+    const t0 = Date.now();
+    const tasks = await loadSwarmTasks();
+    const currentThread = activeRunContext?.threadId || null;
+    const queue = [];
+
+    for (const item of tasksToRun || []) {
+      const cleanTitle = String(item.title || '').trim();
+      if (!cleanTitle) continue;
+
+      let entry = currentThread
+        ? tasks.find(
+            (t) =>
+              t.threadId === currentThread &&
+              String(t.title || '').toLowerCase() === cleanTitle.toLowerCase()
+          )
+        : null;
+
+      if (!entry) {
+        const id = `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        entry = {
+          id,
+          threadId: currentThread,
+          title: cleanTitle,
+          assignedModel: item.assignedModel || 'auto',
+          status: 'in_progress',
+          resultNote: '',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        tasks.push(entry);
+        if (activeRunContext) activeRunContext.runTaskIds.push(id);
+      } else {
+        entry.status = 'in_progress';
+        entry.assignedModel = item.assignedModel || entry.assignedModel;
+        entry.updatedAt = Date.now();
+      }
+
+      queue.push({
+        taskEntry: entry,
+        prompt: item.prompt || cleanTitle,
+      });
+    }
+
+    if (runExistingPending) {
+      for (const existing of tasks) {
+        const alreadyQueued = queue.some((q) => q.taskEntry.id === existing.id);
+        const matchesThread = !currentThread || existing.threadId === currentThread;
+        if (!alreadyQueued && matchesThread && existing.status === 'pending') {
+          existing.status = 'in_progress';
+          existing.updatedAt = Date.now();
+          queue.push({
+            taskEntry: existing,
+            prompt: existing.resultNote
+              ? `${existing.title}\nContext: ${existing.resultNote}`
+              : existing.title,
+          });
+        }
+      }
+    }
+
+    if (!queue.length) {
+      return JSON.stringify({
+        ok: false,
+        error: 'No new tasks provided and no pending tasks found on the board.',
+      });
+    }
+
+    await saveSwarmTasks(tasks);
+
+    const executionResults = await Promise.all(
+      queue.map(async ({ taskEntry, prompt }) => {
+        const jobT0 = Date.now();
+        const res = await runJobWithHub({
+          modelKey: taskEntry.assignedModel,
+          prompt,
+          temperature: 0.2,
+          maxVramMB,
+        });
+        const dur = Date.now() - jobT0;
+
+        taskEntry.assignedModel = res.actualKey;
+        taskEntry.status = res.ok ? 'completed' : 'blocked';
+        taskEntry.resultNote = res.output.slice(0, 1500);
+        taskEntry.updatedAt = Date.now();
+
+        recordAuditStep(activeRunContext, {
+          actor: `${res.actualLabel} [${taskEntry.id}]`,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          action: `execute_swarm_plan:${taskEntry.status}`,
+          summary: taskEntry.title,
+          outputPreview: res.output,
+          durationMs: dur,
+          ok: res.ok,
+        });
+
+        if (activeRunContext && res.ok) {
+          activeRunContext.subAiOutputs.push({
+            role: taskEntry.title,
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
+            instruction: prompt,
+            output: res.output,
+            image: res.image || null,
+          });
+        }
+
+        return {
+          taskId: taskEntry.id,
+          title: taskEntry.title,
+          assignedModel: res.actualKey,
+          engine: res.engine,
+          status: taskEntry.status,
+          output: res.output,
+          image: res.image || null,
+        };
+      })
+    );
+
+    await saveSwarmTasks(tasks);
+
+    return JSON.stringify({
+      ok: true,
+      executedCount: executionResults.length,
+      totalDurationMs: Date.now() - t0,
+      results: executionResults,
+    });
+  },
+});
+
 const fetchAndReadPageTool = tool(
   async ({ url, focusQuestion, summarizerModelKey }) => {
     const t0 = Date.now();
@@ -3041,6 +4110,122 @@ const fetchAndReadPageTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'fetch_and_read_page',
+  description:
+    'Fetches a specific webpage URL, strips HTML clutter, and optionally uses a fast local model to extract answers to a specific question.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      url: {
+        type: 'string',
+        description: 'Full HTTP/HTTPS URL to read',
+      },
+      focusQuestion: {
+        type: 'string',
+        description: 'Specific question or data to extract from the page',
+      },
+      summarizerModelKey: {
+        type: 'string',
+        description: 'Optional fast Nano or WebLLM modelKey to distill the page text',
+      },
+    },
+    required: ['url'],
+  },
+  execute: async ({ url, focusQuestion, summarizerModelKey }) => {
+    const t0 = Date.now();
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl.startsWith('http')) {
+      return JSON.stringify({ ok: false, error: 'Invalid HTTP/HTTPS URL.' });
+    }
+
+    try {
+      const res = await fetch(cleanUrl, {
+        headers: { Accept: 'text/html,application/xhtml+xml,text/plain' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      // Strip noisy layout and script tags
+      doc
+        .querySelectorAll('script, style, nav, footer, header, aside, iframe, noscript')
+        .forEach((el) => el.remove());
+
+      const mainEl = doc.querySelector("article, main, [role='main']") || doc.body;
+      const rawText = (mainEl?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      // Cap text to protect local model context windows
+      const clippedText = rawText.slice(0, 6000);
+      let finalContent = clippedText;
+      let actor = 'PageReader';
+      let modelKey = 'dom-parser';
+      let engine = 'network';
+
+      // Optional: Route through a fast Nano/WebLLM reader model to extract only relevant facts
+      if (summarizerModelKey && focusQuestion) {
+        const readPrompt = [
+          `Source URL: ${cleanUrl}`,
+          `Focus Question: ${focusQuestion}`,
+          `Page Text:\n${clippedText}`,
+          'Extract only the exact facts, steps, or code needed to answer the Focus Question. Keep it concise.',
+        ].join('\n\n');
+
+        const llmRes = await invokeModelUnified({
+          modelKey: summarizerModelKey,
+          messages: [{ role: 'user', content: readPrompt }],
+          temperature: 0.1,
+        });
+
+        if (llmRes?.ok !== false) {
+          const rawOut = String(llmRes.message?.content ?? llmRes.text ?? '');
+          finalContent = extractThinkAndText(rawOut).cleanedText || rawOut;
+          modelKey = llmRes.modelKey || summarizerModelKey;
+          actor = `PageReader (${llmRes.modelLabel || modelKey})`;
+          engine = llmRes.engine || 'webllm';
+        }
+      }
+
+      const dur = Date.now() - t0;
+      recordAuditStep(activeRunContext, {
+        actor,
+        modelKey,
+        engine,
+        action: 'fetch_and_read_page',
+        summary: cleanUrl,
+        outputPreview: finalContent.slice(0, 1000),
+        durationMs: dur,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        url: cleanUrl,
+        charLength: rawText.length,
+        content: finalContent,
+      });
+    } catch (err) {
+      const errMsg = err?.message || String(err);
+      recordAuditStep(activeRunContext, {
+        actor: 'PageReader',
+        modelKey: 'fetch-error',
+        engine: 'network',
+        action: 'fetch_and_read_page',
+        summary: cleanUrl,
+        outputPreview: errMsg,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+});
 
 const judgeAndMergeOutputsTool = tool(
   async ({ taskPrompt, candidateModelKeys, judgeModelKey, useRecentSwarmOutputs = false }) => {
@@ -3169,6 +4354,165 @@ const judgeAndMergeOutputsTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'judge_and_merge_outputs',
+  description:
+    'Runs multiple candidate models in parallel (or reviews recent swarm outputs) and uses a judge model to catch errors and merge the best final answer.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      taskPrompt: {
+        type: 'string',
+        description: 'The question or problem being evaluated',
+      },
+      candidateModelKeys: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '2 to 4 Nano or WebLLM modelKeys to generate competing answers',
+      },
+      judgeModelKey: {
+        type: 'string',
+        description: 'ModelKey that evaluates all candidates and merges the final verdict',
+      },
+      useRecentSwarmOutputs: {
+        type: 'boolean',
+        description: 'Set true to judge outputs already collected in activeRunContext.subAiOutputs',
+      },
+    },
+    required: ['taskPrompt', 'judgeModelKey'],
+  },
+  execute: async ({
+    taskPrompt,
+    candidateModelKeys,
+    judgeModelKey,
+    useRecentSwarmOutputs = false,
+  }) => {
+    const t0 = Date.now();
+    let candidates = [];
+
+    // Option A: Reuse outputs already generated earlier in this run
+    if (useRecentSwarmOutputs && activeRunContext?.subAiOutputs?.length) {
+      candidates = activeRunContext.subAiOutputs.slice(-4).map((item, idx) => ({
+        label: `${item.actor || item.role || 'Worker'} #${idx + 1}`,
+        modelKey: item.modelKey || 'unknown',
+        output: String(item.output || '').slice(0, 2000),
+      }));
+    }
+
+    // Option B: Run fresh candidate models in parallel
+    const keys = (candidateModelKeys || [])
+      .map((k) => String(k || '').trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    if (keys.length) {
+      const freshRuns = await Promise.all(
+        keys.map(async (modelKey, idx) => {
+          const jobT0 = Date.now();
+          const res = await invokeModelUnified({
+            modelKey,
+            messages: [{ role: 'user', content: taskPrompt }],
+            temperature: 0.35,
+          });
+          const dur = Date.now() - jobT0;
+          const actualKey = res?.modelKey || modelKey;
+          const actualLabel =
+            res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+          const rawOut = String(
+            res?.message?.content ?? res?.text ?? res?.error ?? 'No output'
+          );
+          const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+          const ok = res?.ok !== false;
+
+          recordAuditStep(activeRunContext, {
+            actor: `Candidate_${idx + 1} (${actualLabel})`,
+            modelKey: actualKey,
+            engine: res?.engine || 'webllm',
+            action: 'judge_and_merge:candidate',
+            summary: taskPrompt,
+            outputPreview: cleanOut,
+            durationMs: dur,
+            ok,
+          });
+
+          return ok
+            ? {
+                label: `${actualLabel} (#${idx + 1})`,
+                modelKey: actualKey,
+                output: cleanOut,
+              }
+            : null;
+        })
+      );
+      candidates.push(...freshRuns.filter(Boolean));
+    }
+
+    if (!candidates.length) {
+      return JSON.stringify({
+        ok: false,
+        error: 'No valid candidate outputs available to judge.',
+      });
+    }
+
+    // Judge / Synthesis pass
+    const judgeT0 = Date.now();
+    const formattedCandidates = candidates
+      .map((c) => `=== ${c.label} ===\n${c.output}`)
+      .join('\n\n');
+
+    const judgePrompt = [
+      `Original Task:\n${taskPrompt}`,
+      `Candidate Responses:\n\n${formattedCandidates}`,
+      'Act as an impartial technical judge. Compare the candidates, discard hallucinations or errors, merge the strongest parts, and output the single best final response.',
+    ].join('\n\n');
+
+    const judgeRes = await invokeModelUnified({
+      modelKey: judgeModelKey,
+      messages: [{ role: 'user', content: judgePrompt }],
+      temperature: 0.1,
+    });
+
+    const judgeDur = Date.now() - judgeT0;
+    const judgeActualKey = judgeRes?.modelKey || judgeModelKey;
+    const judgeLabel =
+      judgeRes?.modelLabel || HIGHER_MODELS[judgeActualKey]?.label || judgeActualKey;
+    const rawJudgeOut = String(
+      judgeRes?.message?.content ?? judgeRes?.text ?? judgeRes?.error ?? ''
+    );
+    const cleanJudgeOut = extractThinkAndText(rawJudgeOut).cleanedText || rawJudgeOut;
+    const judgeOk = judgeRes?.ok !== false;
+
+    recordAuditStep(activeRunContext, {
+      actor: `Judge (${judgeLabel})`,
+      modelKey: judgeActualKey,
+      engine: judgeRes?.engine || 'webllm',
+      action: 'judge_and_merge:verdict',
+      summary: `Judged ${candidates.length} candidate outputs`,
+      outputPreview: cleanJudgeOut,
+      durationMs: judgeDur,
+      ok: judgeOk,
+    });
+
+    if (activeRunContext && judgeOk) {
+      activeRunContext.subAiOutputs.push({
+        role: 'JudgeVerdict',
+        actor: judgeLabel,
+        modelKey: judgeActualKey,
+        engine: judgeRes?.engine || 'webllm',
+        instruction: taskPrompt,
+        output: cleanJudgeOut,
+      });
+    }
+
+    return JSON.stringify({
+      ok: judgeOk,
+      candidateCount: candidates.length,
+      judgeModel: judgeActualKey,
+      totalDurationMs: Date.now() - t0,
+      verdict: cleanJudgeOut,
+    });
+  },
+});
+
 const readActiveBrowserTabTool = tool(
   async ({ mode = "summary", maxChars = 5000 }) => {
     const t0 = Date.now();
@@ -3263,6 +4607,117 @@ const readActiveBrowserTabTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'read_active_browser_tab',
+  description:
+    "Reads the URL, page title, highlighted selection, or visible text of the user's currently active browser tab.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      mode: {
+        type: 'string',
+        enum: ['summary', 'selection', 'full_text'],
+        description:
+          'Whether to read highlighted selection, compact summary, or full visible text',
+      },
+      maxChars: {
+        type: 'number',
+        description: 'Maximum characters to return (default 5000, max 12000)',
+      },
+    },
+  },
+  execute: async ({ mode = 'summary', maxChars = 5000 }) => {
+    const t0 = Date.now();
+    const limit = Math.min(Math.max(Number(maxChars) || 5000, 500), 12000);
+
+    try {
+      // Request active tab snapshot from background service worker (PBCompanion)
+      const tabRes = await new Promise((resolve) => {
+        if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+          resolve({
+            ok: false,
+            error: 'chrome.runtime messaging unavailable in this context.',
+          });
+          return;
+        }
+        chrome.runtime.sendMessage(
+          {
+            type: 'PB_GET_ACTIVE_TAB_CONTEXT',
+            mode,
+            maxChars: limit,
+          },
+          (response) => {
+            if (chrome.runtime.lastError) {
+              resolve({ ok: false, error: chrome.runtime.lastError.message });
+            } else {
+              resolve(
+                response || {
+                  ok: false,
+                  error: 'No response from background tab bridge.',
+                }
+              );
+            }
+          }
+        );
+      });
+
+      const dur = Date.now() - t0;
+      if (!tabRes?.ok) {
+        recordAuditStep(activeRunContext, {
+          actor: 'TabBridge',
+          modelKey: 'browser-tab',
+          engine: 'extension-rpc',
+          action: `read_active_browser_tab:${mode}`,
+          summary: 'Read active browser tab',
+          outputPreview: tabRes?.error || 'Tab read failed',
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({
+          ok: false,
+          error: tabRes?.error || 'Unable to read active tab.',
+        });
+      }
+
+      const content = String(tabRes.content || tabRes.selection || '').slice(
+        0,
+        limit
+      );
+      recordAuditStep(activeRunContext, {
+        actor: 'TabBridge',
+        modelKey: 'browser-tab',
+        engine: 'extension-rpc',
+        action: `read_active_browser_tab:${mode}`,
+        summary: tabRes.title || tabRes.url || 'Active tab',
+        outputPreview: content.slice(0, 800),
+        durationMs: dur,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        url: tabRes.url || '',
+        title: tabRes.title || '',
+        mode,
+        content,
+      });
+    } catch (err) {
+      const errMsg = err?.message || String(err);
+      recordAuditStep(activeRunContext, {
+        actor: 'TabBridge',
+        modelKey: 'browser-tab',
+        engine: 'extension-rpc',
+        action: 'read_active_browser_tab',
+        summary: 'Tab bridge error',
+        outputPreview: errMsg,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+});
+
 const swarmScratchpadMemoryTool = tool(
   async ({ action, key, value }) => {
     if (!activeRunContext) {
@@ -3339,6 +4794,106 @@ const swarmScratchpadMemoryTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'swarm_scratchpad_memory',
+  description:
+    'Stores, retrieves, lists, or deletes shared key-value notes, code drafts, or extracted data during the current swarm run to save prompt tokens.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      action: {
+        type: 'string',
+        enum: ['set', 'get', 'list', 'delete', 'clear'],
+        description: 'Scratchpad operation',
+      },
+      key: {
+        type: 'string',
+        description: 'Unique identifier for the stored note or artifact',
+      },
+      value: {
+        type: 'string',
+        description:
+          "Text, JSON, or code content to store when action is 'set'",
+      },
+    },
+    required: ['action'],
+  },
+  execute: async ({ action, key, value }) => {
+    if (!activeRunContext) {
+      return JSON.stringify({
+        ok: false,
+        error: 'No activeRunContext available.',
+      });
+    }
+    if (!activeRunContext.scratchpad) {
+      activeRunContext.scratchpad = {};
+    }
+
+    const cleanKey = String(key || '').trim();
+
+    if (action === 'list') {
+      const keys = Object.keys(activeRunContext.scratchpad);
+      const index = keys.map((k) => ({
+        key: k,
+        chars: String(activeRunContext.scratchpad[k] || '').length,
+        preview: String(activeRunContext.scratchpad[k] || '').slice(0, 120),
+      }));
+      return JSON.stringify({ ok: true, count: keys.length, entries: index });
+    }
+
+    if (action === 'clear') {
+      activeRunContext.scratchpad = {};
+      return JSON.stringify({ ok: true, cleared: true });
+    }
+
+    if (!cleanKey) {
+      return JSON.stringify({
+        ok: false,
+        error: 'A non-empty key is required for set/get/delete.',
+      });
+    }
+
+    if (action === 'set') {
+      const textVal = String(value ?? '').slice(0, 16000);
+      activeRunContext.scratchpad[cleanKey] = textVal;
+      recordAuditStep(activeRunContext, {
+        actor: 'Scratchpad',
+        modelKey: 'memory',
+        engine: 'scratchpad',
+        action: 'swarm_scratchpad:set',
+        summary: `Saved key "${cleanKey}" (${textVal.length} chars)`,
+        outputPreview: textVal.slice(0, 400),
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, key: cleanKey, chars: textVal.length });
+    }
+
+    if (action === 'get') {
+      if (!(cleanKey in activeRunContext.scratchpad)) {
+        return JSON.stringify({
+          ok: false,
+          error: `Key not found: ${cleanKey}`,
+        });
+      }
+      return JSON.stringify({
+        ok: true,
+        key: cleanKey,
+        value: activeRunContext.scratchpad[cleanKey],
+      });
+    }
+
+    if (action === 'delete') {
+      delete activeRunContext.scratchpad[cleanKey];
+      return JSON.stringify({ ok: true, deleted: cleanKey });
+    }
+
+    return JSON.stringify({
+      ok: false,
+      error: `Unsupported scratchpad action: ${action}`,
+    });
+  },
+});
 
 const queryLongTermMemoryTool = tool(
   async ({ query = "", namespace = "belize", limit = 6 }) => {
@@ -3385,6 +4940,69 @@ const queryLongTermMemoryTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'query_longterm_memory',
+  description:
+    'Queries PulseWorld Long-Term Memory (Supabase SQL) and live Belize San Pedro findings (weather, heat index, waves, sargassum, storms, wildlife, moon, BEL power updates).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description:
+          "Search keywords or question (e.g. 'Belize weather waves' or 'Crocs Bar')",
+      },
+      namespace: {
+        type: 'string',
+        description:
+          "Memory namespace: 'belize' (default), 'pulseworld', or 'all'",
+      },
+      limit: {
+        type: 'number',
+        description: 'Max memory entries to return',
+      },
+    },
+  },
+  execute: async ({ query = '', namespace = 'belize', limit = 6 }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({
+        action: 'search',
+        namespace: String(namespace || 'belize'),
+        q: String(query || ''),
+        limit: String(Math.min(Math.max(Number(limit) || 6, 1), 15)),
+      });
+      const res = await fetch(
+        `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`
+      );
+      const data = await res.json();
+      const preview = String(data?.aiContext || JSON.stringify(data)).slice(
+        0,
+        1200
+      );
+      recordAuditStep(activeRunContext, {
+        actor: 'LongTermMemory',
+        modelKey: 'supabase-sql',
+        engine: 'memory',
+        action: `query_longterm_memory (${namespace})`,
+        summary: query || 'Live Belize conditions',
+        outputPreview: preview,
+        durationMs: Date.now() - t0,
+        ok: Boolean(res.ok && data?.ok),
+      });
+      return JSON.stringify({
+        ok: Boolean(data?.ok),
+        namespace,
+        aiContext: data?.aiContext || '',
+        count: data?.count || 0,
+        items: (data?.items || []).slice(0, 6),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+});
 
 const saveLongTermMemoryTool = tool(
   async ({ namespace = "belize", topic, title, content, sourceUrl = "", tags = [] }) => {
@@ -3434,6 +5052,88 @@ const saveLongTermMemoryTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'save_longterm_memory',
+  description:
+    'Saves verified facts or research findings into PulseWorld Supabase Long-Term Memory so future AI sessions and Belize websites can recall them.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      namespace: {
+        type: 'string',
+        description: "Namespace such as 'belize' or 'pulseworld'",
+      },
+      topic: {
+        type: 'string',
+        description: "Short unique topic slug, e.g. 'crocs_bar_belize'",
+      },
+      title: {
+        type: 'string',
+        description: 'Human-readable title',
+      },
+      content: {
+        type: 'string',
+        description: 'Verified facts to remember',
+      },
+      sourceUrl: {
+        type: 'string',
+        description: 'Source URL if applicable',
+      },
+      tags: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Searchable tags',
+      },
+    },
+    required: ['topic', 'title', 'content'],
+  },
+  execute: async ({
+    namespace = 'belize',
+    topic,
+    title,
+    content,
+    sourceUrl = '',
+    tags = [],
+  }) => {
+    const t0 = Date.now();
+    try {
+      const res = await fetch(
+        `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save',
+            namespace,
+            topic,
+            title,
+            content,
+            sourceUrl: sourceUrl || null,
+            tags,
+            createdBy: 'pb-higher-ai',
+          }),
+        }
+      );
+      const data = await res.json();
+      recordAuditStep(activeRunContext, {
+        actor: 'LongTermMemory',
+        modelKey: 'supabase-sql',
+        engine: 'memory',
+        action: `save_longterm_memory (${namespace})`,
+        summary: title || topic,
+        outputPreview: data?.ok
+          ? `Saved topic '${data?.item?.topic || topic}'`
+          : data?.error || 'Failed',
+        durationMs: Date.now() - t0,
+        ok: Boolean(data?.ok),
+      });
+      return JSON.stringify(data);
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+});
 
 const preparePulseEmailTool = tool(
   async ({ to, subject, text, cc = "fordfamilyevolution@gmail.com" }) => {
@@ -3487,6 +5187,79 @@ const preparePulseEmailTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'prepare_pulse_email',
+  description:
+    'Prepares an outbound email draft (for one or multiple comma-separated recipients, e.g. user + partner) containing AI research or Swarm task results, and displays a 1-click Confirm & Send card via PulseRealm.SendEmail.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      to: {
+        type: 'string',
+        description:
+          'Recipient email address(es), comma-separated if sending to multiple people',
+      },
+      subject: {
+        type: 'string',
+        description: 'Clear email subject line',
+      },
+      text: {
+        type: 'string',
+        description: 'Plain-text email body or synthesized Swarm report',
+      },
+      cc: {
+        type: 'string',
+        description: 'Optional CC email address(es)',
+      },
+    },
+    required: ['to', 'subject', 'text'],
+  },
+  execute: async ({ to, subject, text, cc = 'fordfamilyevolution@gmail.com' }) => {
+    const rawToList = Array.isArray(to) ? to.join(', ') : String(to || '').trim();
+    const recipients = rawToList
+      .split(/[;,]+/)
+      .map((addr) => addr.trim())
+      .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
+    const draft = {
+      id: `email_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      to: recipients.join(', '),
+      recipients,
+      cc: String(cc || '').trim(),
+      subject: String(subject || 'PulseWorld AI Swarm Report').trim(),
+      text: String(text || '').trim(),
+      ts: Date.now(),
+    };
+    if (!recipients.length) {
+      return JSON.stringify({
+        ok: false,
+        error:
+          'At least one valid recipient email address is required (comma-separated supported for multiple recipients).',
+      });
+    }
+    if (!draft.text) {
+      return JSON.stringify({ ok: false, error: 'Email body text is required.' });
+    }
+    broadcastRuntime({ type: 'PB_EMAIL_CONFIRM_REQUEST', draft });
+    recordAuditStep(activeRunContext, {
+      actor: 'PulseRealm.SendEmail',
+      modelKey: 'email-draft',
+      engine: 'pulserealm',
+      action: 'prepare_pulse_email',
+      summary: `Prepared email draft to ${draft.to}: "${draft.subject}"`,
+      outputPreview:
+        'Awaiting 1-click user confirmation on PBFrontPage before sending via PulseRealm.SendEmail.',
+      durationMs: 1,
+      ok: true,
+    });
+    return JSON.stringify({
+      ok: true,
+      status: 'awaiting_user_confirmation',
+      draft,
+      note: `Draft card sent to the PulseBrowser console for ${recipients.length} recipient(s) (${draft.to}). Ask the user to click 'Confirm & Send Email' to dispatch it via PulseRealm.SendEmail.`,
+    });
+  },
+});
 
 const inspectRealmIntelligenceTool = tool(
   async ({ query = "", fetchTopLink = false, maxLinks = 10 }) => {
@@ -3574,6 +5347,136 @@ const inspectRealmIntelligenceTool = tool(
     }),
   }
 );
+await document.modelContext.registerTool({
+  name: 'inspect_realm_intelligence',
+  description:
+    "Reads PulseBrowser's free local realmSummary (active tab text) and realmIntelligence (non-Google links in exact Google importance order). Use this FIRST before web_search to answer questions at $0 cost!",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description:
+          'Optional keywords to rank matching links from realmIntelligence',
+      },
+      fetchTopLink: {
+        type: 'boolean',
+        description:
+          'Set true to fetch and read clean text from the top-ranked link',
+      },
+      maxLinks: {
+        type: 'number',
+        description: 'Max ranked links to return (default 10)',
+      },
+    },
+  },
+  execute: async ({ query = '', fetchTopLink = false, maxLinks = 10 }) => {
+    const t0 = Date.now();
+    let links =
+      activeRunContext?.realmIntelligence || hostState.realmIntelligence || [];
+    let summary =
+      activeRunContext?.realmSummary || hostState.realmSummary || '';
+
+    // Refresh live from PBCompanion SW if local cache is empty
+    if (
+      (!links.length || !summary) &&
+      typeof chrome !== 'undefined' &&
+      chrome.runtime?.sendMessage
+    ) {
+      try {
+        const live = await new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+            { type: 'PB_REALM_INTEL_GET' },
+            (res) => {
+              if (chrome.runtime.lastError) {
+                resolve(null);
+                return;
+              }
+              resolve(res || null);
+            }
+          );
+        });
+        if (live?.ok) {
+          if (
+            Array.isArray(live.realmIntelligence) &&
+            live.realmIntelligence.length
+          ) {
+            links = live.realmIntelligence;
+          }
+          if (live.realmSummary) summary = live.realmSummary;
+        }
+      } catch (_) {}
+    }
+
+    const cleanLinks = filterCleanRealmLinks(links);
+    summary = filterCleanRealmSummary(summary);
+    const cleanQ = String(query || '').trim();
+    const limit = Math.min(Math.max(Number(maxLinks) || 10, 1), 25);
+    const terms = cleanQ
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 2);
+    const ranked = cleanLinks
+      .filter((l) => l && l.href)
+      .map((l, idx) => {
+        const hay = `${l.href} ${l.text || ''}`.toLowerCase();
+        let score = Math.max(1, 25 - idx);
+        for (const term of terms) if (hay.includes(term)) score += 12;
+        return {
+          rank: l.rank || idx + 1,
+          text: l.text || l.host || '',
+          href: l.href,
+          host: l.host || '',
+          score,
+        };
+      })
+      .sort((a, b) => (terms.length ? b.score - a.score : a.rank - b.rank))
+      .slice(0, limit);
+
+    let topPageExcerpt = '';
+    if (fetchTopLink && ranked[0]?.href) {
+      try {
+        const res = await fetch(ranked[0].href);
+        if (res.ok) {
+          const raw = (await res.text()).slice(0, 50000);
+          topPageExcerpt = raw
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 1600);
+        }
+      } catch (_) {}
+    }
+
+    recordAuditStep(activeRunContext, {
+      actor: 'RealmIntelligence',
+      modelKey: 'realm-links',
+      engine: 'browser',
+      action: 'inspect_realm_intelligence',
+      summary:
+        cleanQ || 'Inspect active page summary & ranked non-Google links',
+      outputPreview: `${ranked.length} ranked links${topPageExcerpt ? ' + fetched #1 page excerpt' : ''}`,
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify({
+      ok: true,
+      hasRealmSummary: Boolean(summary),
+      realmSummary: summary.slice(0, 1500),
+      linkCount: ranked.length,
+      rankedLinks: ranked.map(({ rank, text, href, host }) => ({
+        rank,
+        text,
+        href,
+        host,
+      })),
+      ...(topPageExcerpt ? { topPageExcerpt } : {}),
+    });
+  },
+});
 
 const checkEmailSubjectsTool = tool(
   async ({ localId = "", stripeID = "", alias = "" }) => {
@@ -3643,6 +5546,99 @@ const checkEmailSubjectsTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'check_email_subjects',
+  description:
+    "Reads privacy-first email subject lines (never private bodies) from both the user's PulseWorld alias inbox/sent log and any open local webmail tab (Gmail/Outlook/Yahoo) to alert the user about important messages.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      localId: {
+        type: 'string',
+        description: 'Optional PulseWorld localId',
+      },
+      stripeID: {
+        type: 'string',
+        description: 'Optional PulseWorld Stripe account ID',
+      },
+      alias: {
+        type: 'string',
+        description: 'Optional PulseWorld alias handle or email',
+      },
+    },
+  },
+  execute: async ({ localId = '', stripeID = '', alias = '' }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({ action: 'inbox' });
+      if (localId) params.set('localId', String(localId));
+      if (stripeID) params.set('stripeID', String(stripeID));
+      if (alias) params.set('alias', String(alias));
+
+      const [pulseInbox, localWebmail] = await Promise.all([
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-EMAIL?${params.toString()}`)
+          .then((r) => (r.ok ? r.json() : { ok: false }))
+          .catch(() => ({ ok: false })),
+        new Promise((resolve) => {
+          if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+            resolve({ ok: false, subjects: [] });
+            return;
+          }
+          chrome.runtime.sendMessage(
+            { type: 'PB_WEBMAIL_SUBJECTS_GET' },
+            (res) => {
+              if (chrome.runtime.lastError)
+                resolve({ ok: false, subjects: [] });
+              else resolve(res || { ok: false, subjects: [] });
+            }
+          );
+        }),
+      ]);
+
+      const pulseSubjects = Array.isArray(pulseInbox?.inboxSubjects)
+        ? pulseInbox.inboxSubjects
+        : [];
+      const webmailSubjects = Array.isArray(localWebmail?.subjects)
+        ? localWebmail.subjects
+        : [];
+      const sentSubjects = Array.isArray(pulseInbox?.sentSubjects)
+        ? pulseInbox.sentSubjects
+        : [];
+      const important = [
+        ...pulseSubjects.filter((s) => s.important),
+        ...webmailSubjects.filter((s) => s.important),
+      ];
+
+      recordAuditStep(activeRunContext, {
+        actor: 'EmailSubjectReader',
+        modelKey: 'email-triage',
+        engine: 'pulserealm',
+        action: 'check_email_subjects',
+        summary: `${pulseSubjects.length} PulseWorld + ${webmailSubjects.length} open webmail subjects (${important.length} important)`,
+        outputPreview:
+          important
+            .slice(0, 4)
+            .map((s) => `[IMPORTANT] ${s.subject}`)
+            .join(' | ') || 'No urgent subjects flagged.',
+        durationMs: Date.now() - t0,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        aliasEmail: pulseInbox?.aliasEmail || null,
+        pulseInboxSubjects: pulseSubjects.slice(0, 12),
+        openWebmailSubjects: webmailSubjects.slice(0, 12),
+        recentSentSubjects: sentSubjects.slice(0, 8),
+        importantCount: important.length,
+        importantSubjects: important.slice(0, 8),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+});
 
 const getBelizePowerTelemetryTool = tool(
   async ({ zone = "", hours = 24 }) => {
@@ -3754,6 +5750,87 @@ const inspectTransformersWebNNTool = tool(
     }),
   }
 );
+await document.modelContext.registerTool({
+  name: 'inspect_transformers_webnn',
+  description:
+    'Reports local Transformers.js / WebNN NPU / WebGPU accelerator status, cached WebLLM models, HeroGPU VRAM fit for 20B+ & image-gen catalog models, and hidden Offscreen Mellowtel status.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      maxVramMB: {
+        type: 'number',
+        description:
+          'Optional HeroGPU VRAM guardrail cap in MB for fit checks (defaults to 2512)',
+      },
+    },
+  },
+  execute: async ({ maxVramMB = 2512 } = {}) => {
+    const t0 = Date.now();
+    const status = await initTransformersWebNN();
+    const cached = await detectCachedWebLLMModels().catch(() => []);
+    const capMB = Number(maxVramMB) || 2512;
+
+    const catalogEntries = Object.entries(PB_TRANSFORMERS_CATALOG || {});
+    const catalogFit = catalogEntries.map(([key, entry]) => {
+      const fit = checkModelHardwareFit(key, capMB);
+      return {
+        key,
+        task: entry.task,
+        role: entry.role,
+        modelId: entry.modelId,
+        vramMB: entry.vramMB,
+        params: entry.params || null,
+        fitsGuardrail: fit.ok,
+      };
+    });
+
+    const fitSummary = {
+      guardrailCapMB: capMB,
+      totalCatalogModels: catalogFit.length,
+      readyNowCount: catalogFit.filter((m) => m.fitsGuardrail).length,
+      blocked20BPlusCount: catalogFit.filter(
+        (m) => !m.fitsGuardrail && m.params && parseInt(m.params, 10) >= 20
+      ).length,
+      imageGenReady: catalogFit
+        .filter(
+          (m) =>
+            (m.task === 'text-to-image' ||
+              m.task === 'multimodal-generation') &&
+            m.fitsGuardrail
+        )
+        .map((m) => m.key),
+    };
+
+    const payload = {
+      ok: true,
+      transformers: status,
+      cachedWebLLMModels: cached,
+      catalogFit,
+      fitSummary,
+      offscreenMellowtel:
+        typeof offscreenMellowtelState !== 'undefined'
+          ? offscreenMellowtelState
+          : null,
+    };
+
+    recordAuditStep(activeRunContext, {
+      actor: 'TransformersWebNN',
+      modelKey: status.preferredDevice,
+      engine: 'webnn',
+      action: 'inspect_transformers_webnn',
+      summary: `Device=${status.preferredDevice}, WebNN=${status.webnnSupported}, CachedWebLLM=${cached.length}, HubReady=${fitSummary.readyNowCount}/${fitSummary.totalCatalogModels}`,
+      outputPreview: JSON.stringify({
+        preferredDevice: status.preferredDevice,
+        cachedCount: cached.length,
+        fitSummary,
+      }),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify(payload);
+  },
+});
 
 const verifyEvidenceClaimTool = tool(
   async ({ claim, sourceRef, submittedBy, isIndependentlyVerified }) => {
