@@ -10687,6 +10687,32 @@ function interceptNavigation(url) {
   routeToInternal(resolvedHref);
 }
 
+function escapeMe(escapePanel) {
+  if (!escapePanel) escapePanel = earnerhelperpanel;
+  
+  // 3. Define the Escape handler and remove it once triggered
+  const handleEscape3 = (e) => {
+    if (e.key === "Escape") {
+      // 3. Restore original state
+      Object.assign(escapePanel.style, savedPanelRect);
+      isPanelFullscreen = false;
+      const targetSize = isPanelFullscreen ? "1rem" : "0.72rem";
+      consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+      // 1. Update all existing bubbles inside the area container
+      consoleOvermindCognition.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
+      CompanionDetailsMessage.querySelectorAll(".higherBubble").forEach((existingBubble) => {
+        existingBubble.style.fontSize = targetSize;
+      });
+      HigherStatusPanel.style.fontSize = targetSize;
+      document.removeEventListener("keydown", handleEscape3);
+    }
+  };
+
+  document.addEventListener("keydown", handleEscape3);
+}
 
 async function CheckEarnDetailsState() {  
   setTimeout(runLocalAI, 200);
