@@ -1389,6 +1389,9 @@ async function gpuWarmExtra() {
   }
   chrome.runtime.sendMessage({ type: "PBCONTENT_GPUWARM_EXTRA", gpuEnabled });
   AIDragANDDrop(false);
+  setTimeout(() => {
+    ResetAllPanelsLive(false);
+  }, 10000);
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response) {
@@ -1598,23 +1601,6 @@ async function runProtectedCompute(computeTaskFunction) {
     // }
   }
 }
-
-async function ResetAllPanelsLive(clearSavedStorage = true) {
-  await Promise.all([
-    ResetAILive(clearSavedStorage)
-  ]);
-}
-
-async function AIDragANDDrop(skip) {
-  const savedPositions = await chrome.storage.local.get([
-    "earner-helper-panel",
-  ]);
-
-  await Promise.all([
-    MoveAILive(savedPositions, skip),
-  ]);
-}
-
 
 /**
  * Makes a floating panel draggable on the document.
@@ -1841,9 +1827,24 @@ const aiController = createPanelLiveController({
 });
 
 // --- Move & Reset Functions ---
-
 const MoveAILive = (POS, skip) => aiController.move(POS, skip);
 const ResetAILive = (clearSaved = true) => aiController.reset(clearSaved);
+
+async function ResetAllPanelsLive(clearSavedStorage = true) {
+  await Promise.all([
+    ResetAILive(clearSavedStorage)
+  ]);
+}
+
+async function AIDragANDDrop(skip) {
+  const savedPositions = await chrome.storage.local.get([
+    "earner-helper-panel",
+  ]);
+
+  await Promise.all([
+    MoveAILive(savedPositions, skip),
+  ]);
+}
 
 
 
