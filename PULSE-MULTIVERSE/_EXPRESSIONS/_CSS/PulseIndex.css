@@ -397,9 +397,9 @@ img {
   position: fixed;
   margin: 14px 14px;
   z-index: 999999999;
-  top: 340px;
+  top: 180px;
   left: 210px;
-  height: 280px;
+  height: 380px;
   width: clamp(550px, 12vw, 600px);
   display: flex;
   justify-content: center;
