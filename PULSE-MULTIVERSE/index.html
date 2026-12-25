@@ -78,25 +78,7 @@ PulseRealm.__DOM_START=performance.now();
 let IframeOpen = false;
 let isPanelFullscreen = false;
 let savedPanelRect = {};
-const Mellowtel = globalThis.Mellowtel;
 
-const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
-  integrationId: "intgr-0GCFkQEjN5",
-  disableLogs: false
-});
-
-(async () => {
-  try {
-    // 1. User clicks "Agree" or toggles opt-in ON
-    await PulseMellowEarner.optIn();
-    
-    await PulseMellowEarner.initContentScript({
-        pascoliFilePath: "pascoli.html", // or "tabs/pascoli.html" if using Plasmo framework
-        meucciFilePath: "meucci.js"
-    });
-  } catch {}
-  
-})();
 console.log(
   "🌐 PULSE MULTIVERSAL BOOT v40.0 — %c[PULSEWORLD] SYSTEM SPIN READY, COOKIE ONLINE, Attempting to Register Pulse EVO Console.. [NORMAL BROWSER: EXTENSIONS WARN YOU, BUT ONLY CAUSE THEIR NOT READY FOR MY STYLE!]",
   "color:#00FF9C; font-weight:bold; font-family:monospace;"
