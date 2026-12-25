@@ -6013,36 +6013,33 @@ function renderHigherStatusPanel(status, checkingText) {
       }
 
       const resolvedMaxVramMB =
-      typeof gpuCapabilitySize === "number" &&
+        typeof gpuCapabilitySize === "number" &&
         Number.isFinite(gpuCapabilitySize) &&
         gpuCapabilitySize > 0
           ? gpuCapabilitySize
-        : typeof gpuContext?.capacity?.vramMB === "number" &&
-        Number.isFinite(gpuContext.capacity.vramMB) &&
-        gpuContext.capacity.vramMB > 0
-          ? gpuContext.capacity.vramMB
-          : undefined;
+          : typeof gpuContext?.capacity?.vramMB === "number" &&
+            Number.isFinite(gpuContext.capacity.vramMB) &&
+            gpuContext.capacity.vramMB > 0
+            ? gpuContext.capacity.vramMB
+            : undefined;
 
-      // Soft advisory check only: pass a numeric cap/budget (never routeOpts) and avoid HeroGPU gating
+      // Soft advisory check only: pass a numeric cap/budget (never an object)
       if (typeof pbApi.checkModelHardwareFit === "function") {
         try {
-          const fitOpts = {
-            ...routeOpts,
-            ignoreHeroGpuGuardrail: true,
-            ...(resolvedMaxVramMB ? { maxVramMB: resolvedMaxVramMB } : {}),
-          };
-          const fit = await pbApi.checkModelHardwareFit(chosen, fitOpts);
+          const fit = await pbApi.checkModelHardwareFit(chosen, resolvedMaxVramMB);
+
           if (fit && fit.ok === false) {
-            const capSummary =
+            const capMB =
               typeof fit.availableCapMB === "number"
-                ? `${fit.availableCapMB}MB`
+                ? fit.availableCapMB
                 : fit.availableCapMB?.vramMB ??
                   fit.availableCapMB?.capMB ??
-                  resolvedMaxVramMB
-                ? `${resolvedMaxVramMB}MB`
-                : "unbounded";
+                  resolvedMaxVramMB;
+
+            const capSummary = typeof capMB === "number" ? `${capMB}MB` : "unbounded";
             const reqSummary =
               typeof fit.requiredMB === "number" ? `${fit.requiredMB}MB` : "unknown";
+
             console.warn(
               `[HigherAI] Hardware fit advisory for TF model: ${chosen} (req=${reqSummary}, cap=${capSummary})`,
               fit
