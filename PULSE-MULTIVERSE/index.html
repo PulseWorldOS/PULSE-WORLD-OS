@@ -811,11 +811,14 @@ if (isInIframe() && !IframeOpen) {
       hidePulsepal.style.width = "100%";
       hidePulsepal.style.height = "100%";
       hidePulsepal.style.top = "1dvh";
-      hidePulsepal.style.right = "0";
+      hidePulsepal.style.right = "1dvh";
      }
   
-     const hidePulsemessenger = document.getElementById("pwPillMessengerBtn");
-     if (hidePulsemessenger) hidePulsemessenger.style.display = "none";
+     let hidePulsemessenger = document.getElementById("pwPillMessengerBtn");
+     setTimeout(() => {
+      hidePulsemessenger = document.getElementById("pwPillMessengerBtn");
+      if (hidePulsemessenger) hidePulsemessenger.style.display = "none";
+     }, 2500);
   }
 //   const evotogglebtn = document.getElementById("evotogglebtn");
 //   if (evotogglebtn) evotogglebtn.style.display = "none";
