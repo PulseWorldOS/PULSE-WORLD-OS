@@ -1389,7 +1389,7 @@ async function gpuWarmExtra() {
   }
   chrome.runtime.sendMessage({ type: "PBCONTENT_GPUWARM_EXTRA", gpuEnabled });
   AIDragANDDrop(false);
-  
+  ResetAllPanelsLive(false);
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response.MoveableAIConsole) {

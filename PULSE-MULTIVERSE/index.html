@@ -772,12 +772,25 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
 //   }
 // })();
 
+function isPulseWorld(origin) {
+  return origin.includes("pulseworld.net")
+      || origin.includes("orbitalmap.net")
+      || ((origin.includes("mcbbhkdjpaakjabngfjmaeihnoilognk") || origin.includes("opfhikeeenmhpcbcigjfnbfhedidmhgf") || origin.includes("kkidimiknkgfkjplagaohacidaagcbjg")) && (origin.includes("chromewebstore") || origin.includes("chrome")))
+      || origin.includes("booleanlogic.net")
+      || origin.includes("binaryos.net")
+      || origin.includes("serviceworker.net")
+      || origin.includes("gpuprocessing.net")
+      || origin.includes("pulseworld.me")
+      || origin.includes("pulseworld.money")
+      || origin.includes("pulseworld.biz");
+}
+
 if (isInIframe() && !IframeOpen) {
 //   console.log("Running inside an iframe");
   
 //   const pwTopBand = document.getElementById("pwTopBand");
 //   if (pwTopBand) pwTopBand.style.display = "none";
-    if (PulseRealm.CurrentHost.includes("pulseworld.biz") || PulseRealm.CurrentHost.includes("pulseworld.me")) {
+    if (isPulseWorld(location.href)) {
       const pulseStatus = document.getElementById("pulseStatus");
       if (pulseStatus) {
         pulseStatus.style.zIndex = "9999999999";
@@ -13944,21 +13957,6 @@ voiceRecog.addEventListener('click', async () => {
   await assistant2.init();
   assistant2.start();
 });
-</script>
-<script>  
-
-function isPulseWorld(origin) {
-  return origin.includes("pulseworld.net")
-      || origin.includes("orbitalmap.net")
-      || ((origin.includes("mcbbhkdjpaakjabngfjmaeihnoilognk") || origin.includes("opfhikeeenmhpcbcigjfnbfhedidmhgf") || origin.includes("kkidimiknkgfkjplagaohacidaagcbjg")) && (origin.includes("chromewebstore") || origin.includes("chrome")))
-      || origin.includes("booleanlogic.net")
-      || origin.includes("binaryos.net")
-      || origin.includes("serviceworker.net")
-      || origin.includes("gpuprocessing.net")
-      || origin.includes("pulseworld.me")
-      || origin.includes("pulseworld.money")
-      || origin.includes("pulseworld.biz");
-}
 
 (function() {
   const origin = location.origin;
