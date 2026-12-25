@@ -1155,24 +1155,7 @@ img {
   /* 3. Enable 3D space for child elements & smooth tilt */
   transform-style: preserve-3d;
   transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
-}
-.aiHigherStartup {
-      margin-bottom: 2px;
-      text-align: center;
-      font-size: 8px;
-      font-weight: bold;
-      letter-spacing: 0.12em;
-      color: white;
-    }
-
-    .aiStartup {
-      margin-bottom: 2px;
-      text-align: center;
-      font-size: 8px;
-      font-weight: bold;
-      letter-spacing: 0.12em;
-      color: white;
-    }
+} 
 
     .consoleOvermindCompanion {
       flex: 1;

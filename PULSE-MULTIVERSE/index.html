@@ -806,7 +806,13 @@ if (isInIframe() && !IframeOpen) {
 //   if (topBar) topBar.style.display = "none";
 
      const hidePulsepal = document.getElementById("pulsepal-overlay");
-     if (hidePulsepal) hidePulsepal.style.display = "none";
+     if (hidePulsepal) {
+      hidePulsepal.style.width = "100%";
+      hidePulsepal.style.height = "100%";
+     }
+  
+     const hidePulsemessenger = document.getElementById("pwPillMessengerBtn");
+     if (hidePulsemessenger) hidePulsemessenger.style.display = "none";
 
 //   const evotogglebtn = document.getElementById("evotogglebtn");
 //   if (evotogglebtn) evotogglebtn.style.display = "none";
@@ -10877,7 +10883,7 @@ async function CheckEarnDetailsState() {
         const innerPanel = document.getElementById("earner-inner-helper-panel");
         if (innerPanel) innerPanel.classList.remove("pw-console-fullscreen");
       }
-      const targetSize = isPanelFullscreen ? "1.8rem" : "0.72rem";
+      const targetSize = isPanelFullscreen ? "1.4rem" : "0.72rem";
       BubbleSize = targetSize;
       consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
       CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
