@@ -813,7 +813,7 @@ if (isInIframe() && !IframeOpen) {
       hidePulsepal.style.top = "1dvh";
       hidePulsepal.style.right = "4dvw";
       setTimeout(() => {
-        if (hidePulsepal) hidePulsepal.style.display = "none";
+        if (hidePulsepal) hidePulsepal.style.zIndex = "999999999";
       }, 7500);
      }
   
