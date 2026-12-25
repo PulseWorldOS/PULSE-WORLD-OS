@@ -1388,8 +1388,8 @@ async function gpuWarmExtra() {
     vid.src = chrome.runtime?.getURL ? chrome.runtime.getURL("PulseWorldOS-Older.mp4") : "PulseWorldOS-Older.mp4";
   }
   chrome.runtime.sendMessage({ type: "PBCONTENT_GPUWARM_EXTRA", gpuEnabled });
-  AIDragANDDrop(false);
-  ResetAllPanelsLive(false);
+  // AIDragANDDrop(false);
+  // ResetAllPanelsLive(false);
   chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", OurLocalMemoryLayer  }, (response) => {
     if (chrome.runtime.lastError) return;
     if (response.MoveableAIConsole) {
