@@ -790,7 +790,7 @@ if (isInIframe() && !IframeOpen) {
   
 //   const pwTopBand = document.getElementById("pwTopBand");
 //   if (pwTopBand) pwTopBand.style.display = "none";
-    if (isPulseWorld(location.href)) {
+    if (isPulseWorld(PulseRealm.CurrentHost)) {
       const pulseStatus = document.getElementById("pulseStatus");
       if (pulseStatus) {
         pulseStatus.style.zIndex = "9999999999";
