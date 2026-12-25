@@ -812,6 +812,9 @@ if (isInIframe() && !IframeOpen) {
       hidePulsepal.style.height = "100%";
       hidePulsepal.style.top = "1dvh";
       hidePulsepal.style.right = "1dvw";
+      setTimeout(() => {
+        if (hidePulsepal) hidePulsepal.style.display = "none";
+      }, 3500);
      }
   
      let hidePulsemessenger = document.getElementById("pwPillMessengerBtn");
