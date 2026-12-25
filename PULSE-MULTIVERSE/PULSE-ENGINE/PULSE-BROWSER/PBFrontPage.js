@@ -13987,7 +13987,7 @@ async function setTheStage() {
   
   setTimeout(async () => {
     chrome.runtime.getPlatformInfo();
-    // await start24HourSoakTest();
+    await start24HourSoakTest();
     updateModuleIcons(PulseRealmSettings, PulseBrowserSettings);
   }, 1000);
 

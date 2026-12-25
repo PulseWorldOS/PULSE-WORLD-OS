@@ -4265,20 +4265,15 @@ let activeEscapeHandler = null;
 function handleDocumentClick(e) {
   IframeOpen = true;
 
-  if (
-    PulseRealm.CurrentHost.includes("pulseworld.biz") ||
-    PulseRealm.CurrentHost.includes("pulseworld.me")
-  ) {
-    const pulseStatus = document.getElementById("pulseStatus");
-    if (pulseStatus) {
-      Object.assign(pulseStatus.style, {
-        zIndex: "9999999999",
-        width: "10.2dvw",
-        height: "16.5dvh",
-        top: "12dvh",
-        right: "0.5"
-      });
-    }
+  const pulseStatus = document.getElementById("pulseStatus");
+  if (pulseStatus) {
+    Object.assign(pulseStatus.style, {
+      zIndex: "9999999999",
+      width: "10.2dvw",
+      height: "16.5dvh",
+      top: "12dvh",
+      right: "0.5"
+    });
   }
 
   const hidePulsepal = document.getElementById("pulsepal-overlay");
