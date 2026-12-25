@@ -800,20 +800,21 @@ if (isInIframe() && !IframeOpen) {
         pulseStatus.style.top = "1dvh";
         pulseStatus.style.right = "0";
       }
-    }
+   
   
 //   const topBar = document.getElementById("topBar");
 //   if (topBar) topBar.style.display = "none";
 
      const hidePulsepal = document.getElementById("pulsepal-overlay");
      if (hidePulsepal) {
+      hidePulsepal.style.zIndex = "9999999998";
       hidePulsepal.style.width = "100%";
       hidePulsepal.style.height = "100%";
      }
   
      const hidePulsemessenger = document.getElementById("pwPillMessengerBtn");
      if (hidePulsemessenger) hidePulsemessenger.style.display = "none";
-
+  }
 //   const evotogglebtn = document.getElementById("evotogglebtn");
 //   if (evotogglebtn) evotogglebtn.style.display = "none";
 
