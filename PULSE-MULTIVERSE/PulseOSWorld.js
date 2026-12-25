@@ -80,7 +80,7 @@ if (
     })
     .catch(() => {});
 }
-
+import "./MellowEarner.js";
 import "./PULSE-MULTIVERSAL-TOUCH.js";
 import "./PULSE-UNIVERSAL-TOUCH/PULSE-UNIVERSAL-TOUCH-GATE.js";
 import "./PULSE-UNIVERSAL-TOUCH/PULSE-UNIVERSAL-TOUCH-STORAGE.js";
@@ -102,6 +102,30 @@ import "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/PULSE-
 // IMPORT DRIFT COMPANION
 // ---------------------------------------------------------------------------
 
+const Mellowtel = globalThis.Mellowtel;
+
+const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", {
+  integrationId: "intgr-0GCFkQEjN5",
+  disableLogs: false
+});
+
+(async () => {
+  try {
+    await PulseMellowEarner.initBackground();
+
+    // Check if the user has already opted in
+    const isOptedIn = await PulseMellowEarner.getOptInStatus();
+    if (!isOptedIn) {
+      // Either open the hosted consent link:
+      // await PulseMellowEarner.generateAndOpenOptInLink();
+      
+      // OR, after showing your own consent prompt, call:
+      await PulseMellowEarner.optIn();
+    }
+  } catch (err) {
+    console.error("Mellowtel init error:", err);
+  }
+})();
 // import "./DriftCompanion.js";
 // console.log("🔧 ServiceWorker.Net's DriftCompanion Imported!");
 
