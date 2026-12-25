@@ -2781,6 +2781,8 @@ let isTouchMobile = false;
   const identity = generatePulseUser();
 
   if (isTouchMobile) {
+    const pbPulseDetails = document.getElementById("pbPulseDetails");
+    pbPulseDetails.click();
     chromebg.style.display = "none";
     pulseStatus.style.display = "none";
     globalSpin.style.display = "none";

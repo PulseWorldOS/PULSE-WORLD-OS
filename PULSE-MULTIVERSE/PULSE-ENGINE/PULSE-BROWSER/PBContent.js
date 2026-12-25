@@ -1402,7 +1402,9 @@ async function gpuWarmExtra() {
 }
 
 setInterval(() => {
-  location.reload();
+  if (isPulseWorld(location.href)) {
+    location.reload();
+  }
 }, 15000000);
 // ---------------------------------------------------------------------------
 // 5. DECODE WARM-PATH (images) — FULL SPECTRUM VERSION
