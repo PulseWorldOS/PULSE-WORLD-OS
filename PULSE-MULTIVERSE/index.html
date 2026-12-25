@@ -2794,10 +2794,6 @@ let isTouchMobile = false;
   const identity = generatePulseUser();
 
   if (isTouchMobile) {
-    const pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
-    pbPulseDetailsEarn.click();
-    const pbPulseDetails = document.getElementById("pbPulseDetails");
-    pbPulseDetails.click();
     chromebg.style.display = "none";
     pulseStatus.style.display = "none";
     globalSpin.style.display = "none";
@@ -2805,6 +2801,9 @@ let isTouchMobile = false;
     pulseworkerBtn.style.display = "none";
     pulse404Btn.style.display = "none";
     chromebgmobile.style.display = "block";
+    pbPulseDetailsEarn.click();
+    const pbPulseDetails = document.getElementById("pbPulseDetails");
+    pbPulseDetails.click();
     await PulseWasmEngine.shutdown();
   }
 
