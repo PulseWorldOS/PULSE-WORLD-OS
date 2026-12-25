@@ -4292,8 +4292,10 @@ function handleDocumentClick(e) {
 
   const hidePulsepal = document.getElementById("pulsepal-overlay");
   if (hidePulsepal) hidePulsepal.style.display = "block";
+  if (hidePulsepal) hidePulsepal.style.zIndex = "999999999";
   setTimeout(() => {
     if (hidePulsepal) hidePulsepal.style.display = "block";
+    if (hidePulsepal) hidePulsepal.style.zIndex = "999999999";
   }, 8000);
   // Remove any existing Escape listener before adding a new one
   if (activeEscapeHandler) {
