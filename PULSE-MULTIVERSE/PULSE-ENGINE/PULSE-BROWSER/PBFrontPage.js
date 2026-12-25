@@ -15389,9 +15389,9 @@ function CheckBackTab() {
     }
   }
 
-  // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
-  const frameContainer = PulseFrame.parentElement; 
-  frameContainer.addEventListener("dblclick", togglePulseFrameFullscreen);
+  // // 2. Attach dblclick to the iframe's parent wrapper (or a header/tab bar)
+  // const frameContainer = PulseFrame.parentElement; 
+  // frameContainer.addEventListener("dblclick", togglePulseFrameFullscreen);
   const frameContainerD = earnerminirate3panel; 
     frameContainerD.addEventListener("click", togglePulseFrameFullscreen);
 

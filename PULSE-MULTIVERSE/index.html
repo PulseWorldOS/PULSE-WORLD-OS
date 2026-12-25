@@ -148,7 +148,7 @@ let assumedValue = 0;
 let totalassumedValue = 0;
 let lastEarnBatch = null;
 let HostHigherMessage = null;
-
+let pbPulseDetails = document.getElementById("pbPulseDetails");
 let identity = PulseRealm.PulseIdentity;
 let aiLogBox = document.getElementById("pw-console-ai");
 let meshVideo = document.getElementById("meshVideo");
@@ -2818,7 +2818,6 @@ let isTouchMobile = false;
     pulse404Btn.style.display = "none";
     chromebgmobile.style.display = "block";
     pbPulseDetailsEarn.click();
-    const pbPulseDetails = document.getElementById("pbPulseDetails");
     pbPulseDetails.click();
     await PulseWasmEngine.shutdown();
   }
@@ -4293,7 +4292,9 @@ function handleDocumentClick(e) {
 
   const hidePulsepal = document.getElementById("pulsepal-overlay");
   if (hidePulsepal) hidePulsepal.style.display = "block";
-
+  setTimeout(() => {
+    if (hidePulsepal) hidePulsepal.style.display = "block";
+  }, 8000);
   // Remove any existing Escape listener before adding a new one
   if (activeEscapeHandler) {
     document.removeEventListener("keydown", activeEscapeHandler);
@@ -4324,7 +4325,7 @@ function pulseRouteKey(event) {
   
   // OPEN CONSOLE ON TILDE
   if (event.key === "`") {
-    pulseConsoleOpen();
+    pbPulseDetails.click();
     return;
   }
 
