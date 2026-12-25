@@ -1,8 +1,5 @@
 // ============================================================================
 //  PBDeepAgentWorker.js — Chrome MV3 Browser-Ready LangChain + DeepAgents Module
-//  Re-exports all bundled LangChain / LangGraph / DeepAgents primitives from
-//  ./PBDeepAgentBundle.js (built via `npm run build:deepagent`) AND provides
-//  a standalone Web Worker bridge connected to ./PBHigherAIWorker.js.
 // ============================================================================
 export {
   BaseChatModel,
@@ -26,15 +23,27 @@ import {
   AIMessage,
   createDeepAgent,
   StateBackend,
+  CompositeBackend,
+  StoreBackend,
+  BASE_AGENT_PROMPT,
   MemorySaver,
   zodToJsonSchema,
 } from "./PBDeepAgentBundle.js";
 import { HIGHER_DEFAULT_KEY } from "./PBHigherModels.js";
 
-// ---- Lazy connection to the real PBHigherAIWorker.js ----
+// ---- Lazy connection to PBHigherAIWorker.js with timeout & error recovery ----
 let higherWorker = null;
 let rpcSeq = 0;
 const higherPending = new Map();
+const DEFAULT_RPC_TIMEOUT_MS = 120_000;
+
+function rejectAllPending(err) {
+  for (const [reqId, entry] of higherPending.entries()) {
+    clearTimeout(entry.timer);
+    entry.reject(err);
+    higherPending.delete(reqId);
+  }
+}
 
 function getHigherWorker() {
   if (!higherWorker) {
@@ -46,6 +55,7 @@ function getHigherWorker() {
       if (!msg || msg.kind !== "rpc" || msg.reqId == null) return;
       const entry = higherPending.get(msg.reqId);
       if (!entry) return;
+      clearTimeout(entry.timer);
       higherPending.delete(msg.reqId);
       if (msg.data?.ok === false) {
         entry.reject(new Error(msg.data.error || "PBHigherAIWorker RPC error"));
@@ -53,15 +63,31 @@ function getHigherWorker() {
         entry.resolve(msg.data ?? { ok: true });
       }
     });
+    higherWorker.addEventListener("error", (event) => {
+      const err = new Error(event?.message || "PBHigherAIWorker crashed");
+      rejectAllPending(err);
+      higherWorker = null;
+    });
   }
   return higherWorker;
 }
 
-export function callHigherWorker(op, payload = {}) {
+export function callHigherWorker(op, payload = {}, timeoutMs = DEFAULT_RPC_TIMEOUT_MS) {
   const reqId = ++rpcSeq;
   return new Promise((resolve, reject) => {
-    higherPending.set(reqId, { resolve, reject });
-    getHigherWorker().postMessage({ op, reqId, ...payload });
+    const timer = setTimeout(() => {
+      higherPending.delete(reqId);
+      reject(new Error(`HigherWorker RPC "${op}" timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    higherPending.set(reqId, { resolve, reject, timer });
+    try {
+      getHigherWorker().postMessage({ op, reqId, ...payload });
+    } catch (err) {
+      clearTimeout(timer);
+      higherPending.delete(reqId);
+      reject(err);
+    }
   });
 }
 
@@ -78,26 +104,91 @@ function safeParseArgs(args) {
 
 function extractThinkAndText(raw, existingThink = "") {
   const text = String(raw ?? "");
-  const think = text.match(/<think>([\s\S]*?)<\/think>/i)?.[1] ?? existingThink;
-  return { think, cleanedText: text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim() };
+  const thinks = [...text.matchAll(/<think>([\s\S]*?)<\/think>/gi)].map((m) => m[1].trim());
+  const think = thinks.length ? thinks.join("\n\n") : existingThink;
+  const cleanedText = text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  return { think, cleanedText };
 }
 
 function extractToolCallsFromText(text) {
-  const match = String(text ?? "").match(/\{[\s\S]*"tool_calls"\s*:\s*\[[\s\S]*?\][\s\S]*?\}/);
-  if (!match) return [];
-  try {
-    return (JSON.parse(match[0]).tool_calls || []).map((tc, idx) => ({
-      id: String(tc.id || `call_${Date.now()}_${idx}`),
-      name: String(tc.name || tc.function?.name || ""),
-      args: safeParseArgs(tc.args ?? tc.function?.arguments),
-      type: "tool_call",
-    })).filter((tc) => tc.name);
-  } catch {
-    return [];
+  const raw = String(text ?? "");
+  const candidates = [];
+
+  // 1) <tool_call>...</tool_call> blocks
+  for (const m of raw.matchAll(/<tool_call>([\s\S]*?)<\/tool_call>/gi)) {
+    candidates.push(m[1].trim());
   }
+  // 2) JSON {"tool_calls": [...]}
+  const jsonMatch = raw.match(/\{[\s\S]*"tool_calls"\s*:\s*\[[\s\S]*?\][\s\S]*?\}/);
+  if (jsonMatch) candidates.push(jsonMatch[0]);
+
+  const calls = [];
+  for (const chunk of candidates) {
+    try {
+      const parsed = JSON.parse(chunk);
+      const list = Array.isArray(parsed?.tool_calls) ? parsed.tool_calls : [parsed];
+      list.forEach((tc, idx) => {
+        const name = String(tc?.name || tc?.function?.name || "");
+        if (!name) return;
+        calls.push({
+          id: String(tc.id || `call_${Date.now()}_${calls.length}_${idx}`),
+          name,
+          args: safeParseArgs(tc.args ?? tc.function?.arguments),
+          type: "tool_call",
+        });
+      });
+    } catch {
+      // ignore malformed candidate
+    }
+  }
+  return calls;
 }
 
-// Standalone BaseChatModel wrapper for callers running inside a Dedicated Worker
+// ---- Persistent Store wrapper for /memories/* (IndexedDB-first, safe fallback) ----
+function createBrowserMemoryStore(namespace = "pb_deepagent_store") {
+  const memFallback = new Map();
+  const keyFor = (prefix, key) => `${namespace}:${prefix.join("/")}:${key}`;
+
+  return {
+    async get(prefix, key) {
+      const k = keyFor(prefix, key);
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        const res = await chrome.storage.local.get(k);
+        return res[k] ?? null;
+      }
+      return memFallback.get(k) ?? null;
+    },
+    async put(prefix, key, value) {
+      const k = keyFor(prefix, key);
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        await chrome.storage.local.set({ [k]: value });
+        return;
+      }
+      memFallback.set(k, value);
+    },
+    async delete(prefix, key) {
+      const k = keyFor(prefix, key);
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        await chrome.storage.local.remove(k);
+        return;
+      }
+      memFallback.delete(k);
+    },
+    async list(prefix) {
+      const p = `${namespace}:${prefix.join("/")}:`;
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        const all = await chrome.storage.local.get(null);
+        return Object.entries(all)
+          .filter(([k]) => k.startsWith(p))
+          .map(([k, value]) => ({ key: k.slice(p.length), value }));
+      }
+      return [...memFallback.entries()]
+        .filter(([k]) => k.startsWith(p))
+        .map(([k, value]) => ({ key: k.slice(p.length), value }));
+    },
+  };
+}
+
 export class PBWorkerChatModel extends BaseChatModel {
   constructor(fields = {}) {
     super(fields);
@@ -106,6 +197,7 @@ export class PBWorkerChatModel extends BaseChatModel {
     this.maxTokens = fields.maxTokens;
     this.boundTools = fields.boundTools ?? [];
     this.toolChoice = fields.toolChoice;
+    this.onTrace = fields.onTrace;
   }
 
   _llmType() {
@@ -135,6 +227,7 @@ export class PBWorkerChatModel extends BaseChatModel {
       maxTokens: this.maxTokens,
       boundTools: (tools || []).map((t) => this._formatToolSpec(t)),
       toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
+      onTrace: this.onTrace,
     });
   }
 
@@ -147,11 +240,14 @@ export class PBWorkerChatModel extends BaseChatModel {
     const serialized = (messages || []).map((m) => {
       const role = typeof m._getType === "function" ? m._getType() : (m.role || "user");
       const mapped = role === "human" ? "user" : role === "ai" ? "assistant" : role === "tool" ? "user" : role;
-      const content = role === "tool"
-        ? `[Tool ${m.name || "tool"} result]: ${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`
-        : m.content;
+      const content =
+        role === "tool"
+          ? `[Tool ${m.name || "tool"} result]: ${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`
+          : m.content;
       return { role: mapped, content };
     });
+
+    this.onTrace?.({ type: "llm_start", modelKey: this.modelKey, messageCount: serialized.length });
 
     const res = await callHigherWorker("chat", {
       modelKey: this.modelKey,
@@ -167,26 +263,39 @@ export class PBWorkerChatModel extends BaseChatModel {
     const { think, cleanedText } = extractThinkAndText(rawContent, res?.think || "");
     const meta = { think, modelKey: res?.modelKey || this.modelKey };
 
+    if (think) this.onTrace?.({ type: "think", content: think });
+
     if (Array.isArray(res?.message?.tool_calls) && res.message.tool_calls.length > 0) {
-      const calls = res.message.tool_calls.map((tc, idx) => ({
-        id: String(tc.id || `call_${Date.now()}_${idx}`),
-        name: String(tc.name || tc.function?.name || ""),
-        args: safeParseArgs(tc.args ?? tc.function?.arguments),
-        type: "tool_call",
-      })).filter((tc) => tc.name);
+      const calls = res.message.tool_calls
+        .map((tc, idx) => ({
+          id: String(tc.id || `call_${Date.now()}_${idx}`),
+          name: String(tc.name || tc.function?.name || ""),
+          args: safeParseArgs(tc.args ?? tc.function?.arguments),
+          type: "tool_call",
+        }))
+        .filter((tc) => tc.name);
       if (calls.length > 0) {
-        return { generations: [{ text: cleanedText, message: new AIMessage({ content: cleanedText, tool_calls: calls, additional_kwargs: meta }) }] };
+        this.onTrace?.({ type: "tool_calls", calls });
+        return {
+          generations: [
+            { text: cleanedText, message: new AIMessage({ content: cleanedText, tool_calls: calls, additional_kwargs: meta }) },
+          ],
+        };
       }
     }
 
     if (activeTools.length > 0) {
       const parsed = extractToolCallsFromText(cleanedText);
       if (parsed.length > 0) {
-        return { generations: [{ text: "", message: new AIMessage({ content: "", tool_calls: parsed, additional_kwargs: meta }) }] };
+        this.onTrace?.({ type: "tool_calls", calls: parsed });
+        return {
+          generations: [{ text: "", message: new AIMessage({ content: "", tool_calls: parsed, additional_kwargs: meta }) }],
+        };
       }
     }
 
     const msg = new AIMessage({ content: cleanedText, additional_kwargs: meta });
+    this.onTrace?.({ type: "llm_end", textLength: cleanedText.length });
     return { generations: [{ text: msg.content, message: msg }] };
   }
 }
@@ -194,40 +303,82 @@ export class PBWorkerChatModel extends BaseChatModel {
 export function createStandalonePulseDeepAgent({
   modelKey = HIGHER_DEFAULT_KEY,
   tools = [],
-  systemPrompt = "You are a helpful PulseWorld DeepAgent that plans tasks and writes virtual files.",
+  subagents = [],
+  systemPrompt = `${BASE_AGENT_PROMPT}\n\nUse /workspace for scratchpad files and /memories for durable cross-thread notes.`,
+  onTrace,
 } = {}) {
+  const memoryStore = createBrowserMemoryStore();
+
   return createDeepAgent({
-    model: new PBWorkerChatModel({ modelKey }),
-    backend: (config) => new StateBackend(config),
+    model: new PBWorkerChatModel({ modelKey, onTrace }),
+    backend: (config) =>
+      new CompositeBackend(new StateBackend(config), {
+        "/memories/": new StoreBackend(config, { store: memoryStore }),
+      }),
     checkpointer: new MemorySaver(),
     tools,
+    subagents,
     systemPrompt,
   });
 }
 
-// Only attach DedicatedWorkerGlobalScope listener when actually spawned as a Worker
+// ---- Dedicated Worker Host with streaming traces & thread management ----
 const isDedicatedWorker =
   typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
 
 if (isDedicatedWorker) {
-  let defaultAgent = null;
+  const agentsByKey = new Map();
+  const threads = new Map();
+
+  const getOrCreateAgent = (modelKey, systemPrompt, runId) => {
+    const key = `${modelKey || HIGHER_DEFAULT_KEY}::${systemPrompt || "default"}`;
+    const onTrace = (event) => self.postMessage({ type: "trace", runId, event });
+    let agent = agentsByKey.get(key);
+    if (!agent) {
+      agent = createStandalonePulseDeepAgent({
+        modelKey: modelKey || HIGHER_DEFAULT_KEY,
+        systemPrompt,
+        onTrace,
+      });
+      agentsByKey.set(key, agent);
+    }
+    return agent;
+  };
+
   self.addEventListener("message", async (event) => {
     const { id, type, payload = {} } = event.data || {};
     if (!type) return;
     try {
-      if (type === "run") {
-        if (!defaultAgent || payload.modelKey) {
-          defaultAgent = createStandalonePulseDeepAgent({
-            modelKey: payload.modelKey || HIGHER_DEFAULT_KEY,
-            systemPrompt: payload.systemPrompt,
-          });
-        }
+      if (type === "run" || type === "stream") {
         const threadId = payload.threadId || "worker-default-thread";
-        const result = await defaultAgent.invoke(
-          { messages: payload.messages || [{ role: "user", content: payload.prompt || "" }] },
-          { configurable: { thread_id: threadId } }
-        );
-        self.postMessage({ id, ok: true, result });
+        const agent = getOrCreateAgent(payload.modelKey, payload.systemPrompt, id);
+        const inputMessages = payload.messages || [{ role: "user", content: payload.prompt || "" }];
+        const config = { configurable: { thread_id: threadId } };
+
+        if (type === "stream" && typeof agent.stream === "function") {
+          let finalState = null;
+          for await (const chunk of await agent.stream({ messages: inputMessages }, { ...config, streamMode: "values" })) {
+            finalState = chunk;
+            self.postMessage({
+              id,
+              streaming: true,
+              state: {
+                todos: chunk?.todos ?? [],
+                files: chunk?.files ?? {},
+                messageCount: chunk?.messages?.length ?? 0,
+              },
+            });
+          }
+          threads.set(threadId, finalState);
+          self.postMessage({ id, ok: true, result: finalState });
+        } else {
+          const result = await agent.invoke({ messages: inputMessages }, config);
+          threads.set(threadId, result);
+          self.postMessage({ id, ok: true, result });
+        }
+      } else if (type === "resetThread") {
+        threads.delete(payload.threadId || "worker-default-thread");
+        self.postMessage({ id, ok: true });
       } else if (type === "higher") {
         const res = await callHigherWorker(payload.op || payload.type, payload.payload || {});
         self.postMessage({ id, ...res });
