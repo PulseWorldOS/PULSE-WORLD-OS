@@ -160,7 +160,7 @@ const PulseMellowEarner =
 
 console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
 console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
-if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
+if (PulseMellowEarner) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
