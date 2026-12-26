@@ -6273,7 +6273,7 @@ function showHigherProgress(info) {
       stateEl.style.color = "#ffd166";
       stateEl.innerHTML = `⏳ Loading: <b>${escapeHTML(info.modelLabel || higherLastStatus.modelLabel)}</b>…`;
     }
-    pbRenderCacheList2().catch(() => {});
+    
   }
 
   let bar = document.getElementById("higherProgressBar");
