@@ -6384,7 +6384,7 @@ function showHigherProgress(info) {
       stateEl.style.color = "#ffd166";
       stateEl.innerHTML = `⏳ Loading: <b>${escapeHTML(info.modelLabel || higherLastStatus.modelLabel)}</b>…`;
     }
-    
+    pbRenderCacheList2().catch(() => {});
   }
 
   let bar = document.getElementById("higherProgressBar");
@@ -10005,8 +10005,32 @@ function PulseBrowserPreview(text) {
   // Add it to the page
   document.body.appendChild(preview);
 }
+let pbLastRenderCacheTime = 0;
+let pbIsRenderingCache = false;
+const PB_RENDER_COOLDOWN_MS = 10000; // 10 seconds
 
 async function pbRenderCacheList2() {
+  const now = Date.now();
+
+  // Exit early if currently running or if 10 seconds haven't passed
+  if (pbIsRenderingCache || (now - pbLastRenderCacheTime < PB_RENDER_COOLDOWN_MS)) {
+    return;
+  }
+
+  pbIsRenderingCache = true;
+  pbLastRenderCacheTime = now;
+
+  try {
+    pbRenderCacheList3();
+    
+  } catch (err) {
+    console.error("[pbRenderCacheList2] Error:", err);
+  } finally {
+    pbIsRenderingCache = false;
+  }
+}
+
+async function pbRenderCacheList3() {
   const listEl = document.getElementById("cache-panel");
   if (!listEl) return;
   if (StorageRunning) return; // already running
