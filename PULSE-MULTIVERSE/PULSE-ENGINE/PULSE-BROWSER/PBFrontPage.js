@@ -9727,6 +9727,13 @@ async function CheckEarnState() {
   earnerbankpanel.onclick = async () => {
     openNamedTab("PulseMellowEarner", pulseMellowLink);
     await PBUniversalBoost.warmOrigin(pulseMellowLink);
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    backToOriginal();
+    setTimeout(async () => {
+      if (tab?.id) {
+        await chrome.tabs.remove(tab.id);
+      }
+    }, 10000);
   };
 
   earnerbunkerpanel.onclick = async () => {
@@ -9764,6 +9771,11 @@ async function CheckEarnState() {
       NeuroHidden = false;
       PulseBrowserOSFrame.style.display = "block";
       PulseBrowserOSFrame.style.opacity = "1";
+      setTimeout(async () => {
+        NeuroHidden = true;
+        PulseBrowserOSFrame.style.display = "none";
+        PulseBrowserOSFrame.style.opacity = "0";
+      }, 10000);
     } else {
       NeuroHidden = true;
       PulseBrowserOSFrame.style.display = "none";
@@ -13868,13 +13880,6 @@ if (heroGPUBtn) {
     chrome.tabs.create({
       url: 'https://edge.herogpu.com'
     });
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    backToOriginal();
-    setTimeout(async () => {
-      if (tab?.id) {
-        await chrome.tabs.remove(tab.id);
-      }
-    }, 10000);
   };
 }
 
