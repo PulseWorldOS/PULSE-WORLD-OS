@@ -807,13 +807,16 @@ if (isInIframe() && !IframeOpen) {
 
      const hidePulsepal = document.getElementById("pulsepal-overlay");
      if (hidePulsepal) {
-      hidePulsepal.style.zIndex = "9999999998";
+      
       hidePulsepal.style.width = "100%";
       hidePulsepal.style.height = "100%";
       hidePulsepal.style.top = "1dvh";
       hidePulsepal.style.right = "4dvw";
       setTimeout(() => {
-        if (hidePulsepal) hidePulsepal.style.zIndex = "999999999";
+        hidePulsepal.style.width = "";
+        hidePulsepal.style.height = "";
+        hidePulsepal.style.top = "";
+        hidePulsepal.style.right = "";
       }, 7500);
      }
   
