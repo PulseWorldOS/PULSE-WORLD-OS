@@ -9191,8 +9191,6 @@ let socketsRunOnce = false;
     }
     
     if (EarnDetailsHidden) {
-      const RandomAd1 = document.getElementById("RandomAd1");
-      RandomAd1.style.display = "none";
       // ——— Turn ON (transparent / earning mode) ———
       pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
       pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
@@ -9220,8 +9218,6 @@ let socketsRunOnce = false;
       }, 1000);
       
     } else {
-      const RandomAd1 = document.getElementById("RandomAd1");
-      RandomAd1.style.display = "block";
       // ——— Turn OFF (restore original) ———
       pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
       pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
@@ -9315,8 +9311,6 @@ let socketsRunOnce = false;
       if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
       if (!EarnDetailsHidden) {
         EarnDetailsHidden = true;
-        const RandomAd1 = document.getElementById("RandomAd1");
-        RandomAd1.style.display = "none";
         // ——— Turn ON (transparent / earning mode) ———
         pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
         pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
@@ -9344,8 +9338,6 @@ let socketsRunOnce = false;
         }, 1000);
       } else {
         EarnDetailsHidden = false;
-        const RandomAd1 = document.getElementById("RandomAd1");
-        RandomAd1.style.display = "block";
         if (HigherStatusPanel) {
           HigherPanelSwitch.style.opacity = "0.3";
         } else {
