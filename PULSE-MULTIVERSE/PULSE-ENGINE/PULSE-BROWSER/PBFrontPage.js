@@ -9884,11 +9884,6 @@ async function CheckEarnState() {
       NeuroHidden = false;
       PulseBrowserOSFrame.style.display = "block";
       PulseBrowserOSFrame.style.opacity = "1";
-      setTimeout(async () => {
-        NeuroHidden = true;
-        PulseBrowserOSFrame.style.display = "none";
-        PulseBrowserOSFrame.style.opacity = "0";
-      }, 10000);
     } else {
       NeuroHidden = true;
       PulseBrowserOSFrame.style.display = "none";
