@@ -50,7 +50,7 @@ function isInIframe() {
         const detectedTheme = "dark";
         console.log('Detected theme:', detectedTheme);
         
-        const assetUrl = "https://cdn.mellow.tel/assets/banner-dark.png";
+        const assetUrl = "https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/EarnBand-Banner.jpg";
         console.log('Asset URL:', assetUrl);
 
         const widget = document.createElement('div');
@@ -89,7 +89,7 @@ function isInIframe() {
         
         const img = document.createElement('img');
         img.src = assetUrl;
-        img.alt = 'Support with Mellowtel';
+        img.alt = 'Support YOURSELF PulseEarner@Mellowtel [EarnBand]';
         img.style.width = '100%';
         img.style.height = 'auto';
         img.style.cursor = 'pointer';
