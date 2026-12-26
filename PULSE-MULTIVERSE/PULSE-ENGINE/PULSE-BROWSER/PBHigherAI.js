@@ -160,7 +160,7 @@ const PulseMellowEarner =
 
 console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
 console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
-if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
+if (PulseMellowEarner) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
@@ -182,6 +182,13 @@ if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
   })();
 }
 
+(function () {
+    const script = document.createElement("script");
+    script.src = `./MellowWidget.js?type=button&position=bottom-right&invite_id=6iyeqjc693s`;
+    // script.src = `https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=${inviteId}`;
+    script.async = true;
+    document.head.appendChild(script);
+})();
 /**
  * High-performance WebNN Runner
  * Automatically negotiates NPU -> GPU -> CPU, pre-allocates MLTensors,

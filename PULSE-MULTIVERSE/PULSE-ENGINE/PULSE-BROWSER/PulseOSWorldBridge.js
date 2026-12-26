@@ -17,7 +17,7 @@ import {
   analyzeImageLocalVision,
   detectCachedWebLLMModels,
 } from "./PBTransformers.js";
-import "./MellowEarner.js";
+
 const pbApi =
     (typeof globalThis !== "undefined" && globalThis.PBTransformers) || {
       PB_TRANSFORMERS_CATALOG:
@@ -175,11 +175,3 @@ async function bootFullBinaryOSOnFrontPage() {
 }
 
 bootFullBinaryOSOnFrontPage();
-
-  (function () {
-      const script = document.createElement("script");
-      script.src = `./MellowWidget.js?type=button&position=bottom-right&invite_id=6iyeqjc693s`;
-      // script.src = `https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=${inviteId}`;
-      script.async = true;
-      document.head.appendChild(script);
-  })();
