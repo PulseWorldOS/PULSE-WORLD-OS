@@ -10007,7 +10007,7 @@ function PulseBrowserPreview(text) {
 }
 let pbLastRenderCacheTime = 0;
 let pbIsRenderingCache = false;
-const PB_RENDER_COOLDOWN_MS = 10000; // 10 seconds
+const PB_RENDER_COOLDOWN_MS = 3000; // 10 seconds
 
 async function pbRenderCacheList2() {
   const now = Date.now();
@@ -10021,7 +10021,7 @@ async function pbRenderCacheList2() {
   pbLastRenderCacheTime = now;
 
   try {
-    pbRenderCacheList3();
+    await pbRenderCacheList3();
     
   } catch (err) {
     console.error("[pbRenderCacheList2] Error:", err);
