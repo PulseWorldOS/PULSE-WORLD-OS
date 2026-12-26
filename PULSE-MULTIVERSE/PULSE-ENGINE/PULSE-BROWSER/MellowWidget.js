@@ -42,7 +42,7 @@
         const detectedTheme = "dark";
         console.log('Detected theme:', detectedTheme);
         
-        const assetUrl = "https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/EarnBand-Banner.jpg";
+        const assetUrl = "https://cdn.mellow.tel/assets/banner-dark.png";
         console.log('Asset URL:', assetUrl);
 
         const widget = document.createElement('div');
