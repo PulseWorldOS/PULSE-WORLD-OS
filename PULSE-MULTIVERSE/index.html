@@ -2825,9 +2825,11 @@ let isTouchMobile = false;
       // pbPulseDetailsEarn.click();
       const pwPillTalkAiBtn = document.getElementById("pwPillTalkAiBtn");
       pwPillTalkAiBtn.click();
-      pbPulseDetails = document.getElementById("pbPulseDetails");
-      pbPulseDetails.click();
-    }, 1000);
+      setTimeout(() => {
+        pbPulseDetails = document.getElementById("pbPulseDetails");
+        pbPulseDetails.click();
+      }, 500);
+    }, 500);
     
   }
 
