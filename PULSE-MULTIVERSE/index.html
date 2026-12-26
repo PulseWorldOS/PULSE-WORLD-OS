@@ -2821,12 +2821,14 @@ let isTouchMobile = false;
     pulse404Btn.style.display = "none";
     chromebgmobile.style.display = "block";
     setTimeout(() => {
+      pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
       pbPulseDetailsEarn.click();
       const pwPillTalkAiBtn = document.getElementById("pwPillTalkAiBtn");
       pwPillTalkAiBtn.click();
+      pbPulseDetails = document.getElementById("pbPulseDetails");
       pbPulseDetails.click();
     }, 1000);
-    await PulseWasmEngine.shutdown();
+    
   }
 
   PulseRealm.PulseTouchMobile = isTouchMobile;
