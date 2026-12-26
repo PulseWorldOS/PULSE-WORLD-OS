@@ -1105,7 +1105,6 @@ self.addEventListener('message', event => {
 
   if (msg && msg.type === 'STAY_AWAKE') {
     self.pulseDeviceActive = true;
-    sendPulseHeartbeat();
     if (typeof chrome !== 'undefined' && chrome.power) {
       chrome.power.releaseKeepAwake();
     }
