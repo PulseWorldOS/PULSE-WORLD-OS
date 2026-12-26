@@ -2834,17 +2834,29 @@ function pbHomeRealmWarm(origin) {
 }
 
 function pbRealmWarm(origin) {
-  // Normalize origin: remove trailing slash if present
-  const base = origin.endsWith("/") ? origin.slice(0, -1) : origin;
+  if (typeof origin !== "string" || origin.trim() === "") {
+    return;
+  }
+
+  let base;
+  try {
+    const parsed = new URL(origin.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return;
+    }
+    base = parsed.origin;
+  } catch {
+    return;
+  }
 
   const urls = [
-    base + "/index.html",
-    base + "/404.html",
-    base + "/"
+    `${base}/index.html`,
+    `${base}/404.html`,
+    `${base}/`,
   ];
 
   pbPrefetch(urls);
-  console.log("%c[PBAccelerator] Realm Warm:", "color:#00C8FF;", origin);
+  console.log("%c[PBAccelerator] Realm Warm:", "color:#00C8FF;", base);
 }
 
 /**
