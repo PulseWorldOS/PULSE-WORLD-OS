@@ -47,7 +47,7 @@ function isInIframe() {
     function createWidget() {
         console.log('Creating widget...', 'button', 'bottom-right');
         
-        const detectedTheme = detectTheme();
+        const detectedTheme = "dark";
         console.log('Detected theme:', detectedTheme);
         
         const assetUrl = getAssetUrl('button', detectedTheme);
@@ -153,11 +153,11 @@ function isInIframe() {
                 script.parentNode.insertBefore(widget, script);
             } else {
                 console.log('No script found, appending to body');
-                if (!isInIframe) document.body.appendChild(widget);
+                document.body.appendChild(widget);
             }
         } else if ('bottom-right'.includes('banner')) {
             console.log('Adding banner widget');
-            if (!isInIframe) document.body.appendChild(widget);
+            document.body.appendChild(widget);
             // Add body padding to prevent content overlap
             if ('bottom-right' === 'banner-top') {
                 document.body.style.paddingTop = '70px';
@@ -166,7 +166,7 @@ function isInIframe() {
             }
         } else {
             console.log('Adding fixed position widget');
-            if (!isInIframe) document.body.appendChild(widget);
+            document.body.appendChild(widget);
         }
         
         console.log('Widget added to DOM');

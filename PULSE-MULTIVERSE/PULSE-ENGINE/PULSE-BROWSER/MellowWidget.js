@@ -39,7 +39,7 @@
     function createWidget() {
         console.log('Creating widget...', 'button', 'bottom-right');
         
-        const detectedTheme = detectTheme();
+        const detectedTheme = "dark";
         console.log('Detected theme:', detectedTheme);
         
         const assetUrl = getAssetUrl('button', detectedTheme);
