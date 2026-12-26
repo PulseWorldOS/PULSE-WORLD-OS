@@ -2599,6 +2599,86 @@ async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = 
   }
 }
 
+
+async function pulseWebNNInspector(mlContext, options = {}) {
+  const {
+    contextOptions,
+    createIfMissing = true,
+    onContextLost,
+  } = options;
+
+  let context = mlContext ?? null;
+  let created = false;
+
+  // Reuse an existing MLContext if provided; never recreate it
+  if (!context) {
+    const ml = navigator.ml;
+    if (!ml || typeof ml.createContext !== "function") {
+      console.log("🧠 WebNN: navigator.ml not available");
+      return { supported: false, context: null, created: false };
+    }
+
+    if (!createIfMissing) {
+      console.log("🧠 WebNN: No existing MLContext passed (createIfMissing: false)");
+      return { supported: true, context: null, created: false };
+    }
+
+    const candidates = [
+      contextOptions,
+      { deviceType: "gpu", powerPreference: "high-performance" },
+      { deviceType: "npu", powerPreference: "high-performance" },
+      { deviceType: "cpu" },
+      undefined,
+    ].filter((v, i, arr) => v !== undefined || i === arr.length - 1);
+
+    for (const opts of candidates) {
+      try {
+        context = await ml.createContext(opts);
+        created = true;
+        break;
+      } catch {
+        // Try next fallback candidate
+      }
+    }
+
+    if (!context) {
+      console.log("❌ WebNN: navigator.ml present, but createContext() failed");
+      return { supported: true, context: null, created: false };
+    }
+  }
+
+  // Inspect whatever properties/methods this browser's MLContext exposes
+  const proto = Object.getPrototypeOf(context) ?? {};
+  const methods = Object.getOwnPropertyNames(proto).filter(
+    (k) => k !== "constructor" && typeof context[k] === "function"
+  );
+
+  console.log("🧠 WebNN Inspector");
+  console.log("  Context Source:", created ? "Created" : "Reused Existing");
+  console.log("  Device Type:", context.deviceType ?? contextOptions?.deviceType ?? "unknown");
+  console.log("  Power Preference:", context.powerPreference ?? contextOptions?.powerPreference ?? "unknown");
+  console.log("  Supported Methods:", methods);
+  console.log("  Context:", context);
+
+  // Attach lost-context listener only if the implementation exposes context.lost
+  if (context.lost && typeof context.lost.then === "function") {
+    context.lost.then((info) => {
+      console.warn("⚠️ WebNN Context Lost:", info);
+      onContextLost?.(info, context);
+    });
+  }
+
+  return {
+    supported: true,
+    context,
+    created,
+    deviceType: context.deviceType ?? contextOptions?.deviceType ?? "unknown",
+    powerPreference: context.powerPreference ?? contextOptions?.powerPreference ?? "unknown",
+    methods,
+  };
+}
+
+
 let gpuContext = null;
 
 async function initWebNNBridge() {
@@ -2656,6 +2736,7 @@ async function initWebGPUCompute() {
 
   // Optional WebNN sidecar for pre-dispatch gating/scoring (non-blocking)
   const nnContext = await initWebNNBridge();
+  pulseWebNNInspector(nnContext);
 
   if (GPUCapacity && GPUCapacity.supported) {
     if (!SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
