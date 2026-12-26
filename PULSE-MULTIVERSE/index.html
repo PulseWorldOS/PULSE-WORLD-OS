@@ -2826,8 +2826,8 @@ let isTouchMobile = false;
       const pwPillTalkAiBtn = document.getElementById("pwPillTalkAiBtn");
       pwPillTalkAiBtn.click();
       setTimeout(() => {
-        const pbPulseFullScreen = document.getElementById("pbPulseDetails");
-        pbPulseFullScreen.click();
+        pbPulseDetails = document.getElementById("pbPulseDetails");
+        pbPulseDetails.click();
       }, 500);
     }, 500);
     
@@ -10855,7 +10855,7 @@ async function CheckEarnDetailsState() {
   } else {
     HigherPanelSwitch.style.display = "none";
   }
-  const pbPulseDetails = document.getElementById("pbPulseDetails");
+  pbPulseDetails = document.getElementById("pbPulseDetails");
 
   pbPulseDetails.onclick = async () => {
       if (!isPanelFullscreen) {
