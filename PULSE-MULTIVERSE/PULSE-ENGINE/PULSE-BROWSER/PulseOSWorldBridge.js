@@ -38,7 +38,6 @@ const pbApi =
     };
 
 globalThis.pbApi = pbApi;
-const pbHigherApi = globalThis.__PBHigherAI;
 
 const PULSE_API_BASE = "https://www.pulseworld.net/.netlify/functions";
 

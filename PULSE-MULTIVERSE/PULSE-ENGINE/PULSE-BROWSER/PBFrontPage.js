@@ -16930,6 +16930,7 @@ function getVerifiedVRAM(hardwareSignature) {
 }
 
 async function StartRegistering() {
+  const pbHigherApi = globalThis.__PBHigherAI;
   await document.modelContext.registerTool({
     name: 'inspect_transformers_webnn',
     description:
