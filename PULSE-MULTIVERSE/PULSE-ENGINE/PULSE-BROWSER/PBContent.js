@@ -540,7 +540,7 @@ function handleOvermindResponse(payload, ts) {
   // Safe fallbacks in case globals are undefined in certain contexts
   const logger2 = typeof PB_LOG4 !== "undefined" ? PB_LOG4 : console;
   if (payload) logger2.info(`Sound Off: Command Prompt Received [${location.origin}]`, { payload, ts });
-  sendToSW("STAY_AWAKE");
+  
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {
@@ -1987,6 +1987,7 @@ function getAnotherInterval() {
 const interval2 = getAnotherInterval();
 
 setInterval(async () => {
+  sendToSW("STAY_AWAKE");
   earnBatch = document.getElementById("lastEarnBatch");
   if (earnBatch) lastEarnBatch = earnBatch.innerHTML;
   valueDiv = document.getElementById("assumedValue");
