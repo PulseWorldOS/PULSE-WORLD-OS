@@ -2599,30 +2599,37 @@ async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = 
   }
 }
 
-
 let gpuContext = null;
 
-// 1. Initialize once at startup (replaces your warm-up snippet)
+async function initWebNNBridge() {
+  const ml = navigator.ml;
+  if (!ml?.createContext) return null;
+  try {
+    // Prefer NPU/default when available; keep optional so GPU init never blocks
+    const nnCtx = await ml.createContext({ deviceType: "npu" }).catch(() =>
+      ml.createContext({ powerPreference: "high-performance" })
+    );
+    return nnCtx || null;
+  } catch {
+    return null;
+  }
+}
+
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
 
-  // 1. Detect Windows once at startup
   const isWindows =
     navigator.userAgentData?.platform === "Windows" ||
     /Windows/i.test(navigator.userAgent);
 
-  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
   const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
 
-  // Safe non-destructive GPU detection (never runs an 8 GB VRAM stress probe)
   const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: false });
-
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
 
-  // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
   const shaderCode = `
     struct Item256 {
       low: vec4<u32>,
@@ -2636,7 +2643,6 @@ async function initWebGPUCompute() {
       let i = id.x;
       if (i >= arrayLength(&data)) { return; }
 
-      // REPLACE THIS WITH YOUR ACTUAL 256-BIT MATH (e.g., XOR, bit-shifts, hashing)
       data[i].low = data[i].low ^ vec4<u32>(0xDEADBEEFu);
       data[i].high = data[i].high + vec4<u32>(1u);
     }
@@ -2648,7 +2654,9 @@ async function initWebGPUCompute() {
     compute: { module, entryPoint: "main" },
   });
 
-  // Sync global capability variables & update the UI line immediately
+  // Optional WebNN sidecar for pre-dispatch gating/scoring (non-blocking)
+  const nnContext = await initWebNNBridge();
+
   if (GPUCapacity && GPUCapacity.supported) {
     if (!SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
     if (GPUCapacity.description) {
@@ -2664,14 +2672,15 @@ async function initWebGPUCompute() {
 
     const higherGpuLine = document.getElementById("higherGpuLine");
     if (higherGpuLine) {
+      const nnTag = nnContext ? " + WebNN" : "";
       higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
         gpuDescription || "WebGPU Device"
-      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+      )} (~${gpuCapabilitySize} MB+ • ${tierLabel}${nnTag})`;
     }
   }
 
   PB_LOG3.info("Pulse GPU Capacity: ", GPUCapacity);
-  gpuContext = { device, pipeline, capacity: GPUCapacity };
+  gpuContext = { device, pipeline, capacity: GPUCapacity, nnContext };
   PB_LOG3.info("Pulse GPU Compute Context: ", gpuContext);
   return gpuContext;
 }

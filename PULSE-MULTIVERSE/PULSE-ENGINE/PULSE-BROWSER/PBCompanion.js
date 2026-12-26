@@ -3638,11 +3638,24 @@ function escapeHTML(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-
 let gpuContext = null;
+
+async function initOptionalWebNN() {
+  const ml = globalThis.navigator?.ml;
+  if (!ml?.createContext) return null;
+  try {
+    return await ml
+      .createContext({ deviceType: "npu" })
+      .catch(() => ml.createContext({ powerPreference: "high-performance" }));
+  } catch {
+    return null;
+  }
+}
+
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
+
   try {
     // 1. Detect Windows once at startup
     const isWindows =
@@ -3655,11 +3668,34 @@ async function initWebGPUCompute() {
     if (!adapter) return null;
 
     // Safe non-destructive GPU capacity check (never runs an 8 GB VRAM stress probe)
-    const GPUCapacity = await detectGPUCapacity(false);
+    const GPUCapacity =
+      typeof detectGPUCapacity === "function"
+        ? await detectGPUCapacity(adapter, { runProbe: false }).catch(() =>
+            detectGPUCapacity(false)
+          )
+        : null;
 
-    const device = await adapter.requestDevice();
+    // Request up to the adapter's max storage buffer binding size when available
+    const maxStorageBinding = adapter.limits?.maxStorageBufferBindingSize;
+    const requiredLimits = maxStorageBinding
+      ? { maxStorageBufferBindingSize: maxStorageBinding }
+      : undefined;
+
+    const device = await adapter.requestDevice(
+      requiredLimits ? { requiredLimits } : undefined
+    );
     if (!device) return null;
-    if (device) pulseGPUInspector(adapter, device);
+
+    if (typeof pulseGPUInspector === "function") {
+      pulseGPUInspector(adapter, device);
+    }
+
+    device.lost?.then((info) => {
+      if (gpuContext?.device === device) {
+        gpuContext = null;
+      }
+      console.warn("[PBCompanion] WebGPU device lost:", info?.message || info);
+    });
 
     // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
     const shaderCode = `
@@ -3686,20 +3722,81 @@ async function initWebGPUCompute() {
       layout: "auto",
       compute: { module, entryPoint: "main" },
     });
-    // Sync global capability variables & update the UI line immediately
+
+    // Optional WebNN sidecar for pre-dispatch gating/scoring (never blocks GPU)
+    const nnContext = await initOptionalWebNN();
+
+    // Sync global capability variables & update the UI line safely
+    let tierLabel = "";
     if (GPUCapacity && GPUCapacity.supported) {
-      gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+      const smarter = typeof SmarterChecks !== "undefined" && SmarterChecks;
+      const vramMB = Number.isFinite(GPUCapacity.vramMB)
+        ? Math.round(GPUCapacity.vramMB)
+        : 0;
+
+      if (!smarter && vramMB > 0) {
+        globalThis.gpuCapabilitySize = vramMB;
+      }
       if (GPUCapacity.description) {
-        gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
+        globalThis.gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
+      }
+
+      tierLabel =
+        GPUCapacity.tier === "powerhouse"
+          ? "Tier 3 🚀 Gpu Booster [8GB+]"
+          : GPUCapacity.tier === "standard"
+          ? "Tier 2 ⚡ Gpu Booster [4GB+]"
+          : "Tier 1 🛡️ Gpu Booster [<=2GB]";
+
+      const higherGpuLine = document.getElementById("higherGpuLine");
+      if (higherGpuLine) {
+        const desc = globalThis.gpuDescription || "WebGPU Device";
+        const sizePart = globalThis.gpuCapabilitySize
+          ? ` (~${globalThis.gpuCapabilitySize} MB+`
+          : " (";
+        const nnTag = nnContext ? " + WebNN" : "";
+        higherGpuLine.textContent = `🎮 GPU: ${desc}${sizePart} • ${tierLabel}${nnTag})`;
       }
     }
 
-    PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
-    gpuContext = { device, pipeline, capacity: GPUCapacity };
-    PB_LOG2.info("Pulse GPU Compute Context: ", gpuContext);
+    const runItem256Batch = (storageBuffer, itemCount) => {
+      if (!itemCount || itemCount <= 0) return;
+      const bindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: storageBuffer } }],
+      });
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, bindGroup);
+      pass.dispatchWorkgroups(Math.ceil(itemCount / 64));
+      pass.end();
+      device.queue.submit([encoder.finish()]);
+    };
+
+    if (typeof PB_LOG2 !== "undefined") {
+      PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
+    }
+
+    gpuContext = {
+      adapter,
+      device,
+      pipeline,
+      nnContext,
+      capacity: GPUCapacity,
+      runItem256Batch,
+    };
+
+    if (typeof PB_LOG2 !== "undefined") {
+      PB_LOG2.info("Pulse GPU Compute Context: ", gpuContext);
+    }
+
     return gpuContext;
   } catch (err) {
-    console.info("[PBCompanion] WebGPU compute unavailable on this device hardware:", err?.message || err);
+    console.info(
+      "[PBCompanion] WebGPU compute unavailable on this device hardware:",
+      err?.message || err
+    );
     return null;
   }
 }
