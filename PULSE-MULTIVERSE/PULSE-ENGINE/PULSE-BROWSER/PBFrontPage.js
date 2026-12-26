@@ -16684,6 +16684,58 @@ voiceRecog.addEventListener('click', async () => {
   assistant.start();
 });
 
+function recordAuditStep(ctx, entry) {
+  if (!ctx || !Array.isArray(ctx.auditLog)) return;
+  ctx.auditLog.push({
+    step: ctx.auditLog.length + 1,
+    ts: Date.now(),
+    durationMs: Number.isFinite(entry.durationMs) ? Math.max(0, Math.round(entry.durationMs)) : 0,
+    actor: String(entry.actor || "DeepAgent Coordinator"),
+    modelKey: String(entry.modelKey || "auto"),
+    engine: String(entry.engine || "system"),
+    action: String(entry.action || "step"),
+    summary: String(entry.summary || "").slice(0, 220),
+    outputPreview: String(entry.outputPreview || "").slice(0, 420),
+    ok: entry.ok !== false,
+  });
+}
+
+
+// ============================================================================
+//  WORKER LIFECYCLE & UNIFIED RPC
+// ============================================================================
+function broadcastRuntime(payload) {
+  try {
+    if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+      chrome.runtime.sendMessage(payload, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+  } catch (_) {}
+  try {
+    if (typeof globalThis !== "undefined" && typeof globalThis.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      globalThis.dispatchEvent(new CustomEvent("pb-higher-event", { detail: payload }));
+    }
+  } catch (_) {}
+}
+
+function filterCleanRealmLinks(links = []) {
+  if (!Array.isArray(links)) return [];
+  return links.filter((l) => {
+    if (!l || typeof l.href !== "string") return false;
+    return !EARNER_NOISE_HOST_RE.test(`${l.href} ${l.host || ""} ${l.text || ""}`);
+  });
+}
+
+function filterCleanRealmSummary(summary = "") {
+  const s = String(summary || "").trim();
+  if (!s) return "";
+  if (EARNER_NOISE_HOST_RE.test(s) && /physical\s*ai|neuronode|mellowtel|olostep/i.test(s)) {
+    return "";
+  }
+  return s;
+}
+
 async function StartRegistering() {
   await document.modelContext.registerTool({
     name: 'inspect_transformers_webnn',
@@ -16701,13 +16753,13 @@ async function StartRegistering() {
     },
     execute: async ({ maxVramMB = 2512 } = {}) => {
       const t0 = Date.now();
-      const status = await initTransformersWebNN();
-      const cached = await detectCachedWebLLMModels().catch(() => []);
+      const status = await pbApi.initTransformersWebNN();
+      const cached = await pbApi.detectCachedWebLLMModels().catch(() => []);
       const capMB = Number(maxVramMB) || 2512;
   
       const catalogEntries = Object.entries(PB_TRANSFORMERS_CATALOG || {});
       const catalogFit = catalogEntries.map(([key, entry]) => {
-        const fit = checkModelHardwareFit(key, capMB);
+        const fit = pbApi.checkModelHardwareFit(key, capMB);
         return {
           key,
           task: entry.task,
@@ -16779,16 +16831,16 @@ async function StartRegistering() {
       const [status, nanoStatus, cachedModels] = await Promise.all([
         callWorkerRpc('status', {
           autoResume: false,
-          verifiedRecord: readLocalVerifiedVramRecord(),
+          verifiedRecord: pbApi.readLocalVerifiedVramRecord(),
         }),
-        checkChromeNanoAvailable(),
-        detectCachedWebLLMModels().catch(() => []),
+        pbApi.checkChromeNanoAvailable(),
+        pbApi.detectCachedWebLLMModels().catch(() => []),
       ]);
   
       const currentVramMB = Number(status?.gpuInfo?.vramMB) || 2512;
       const transformersCatalog = Object.entries(PB_TRANSFORMERS_CATALOG || {}).map(
         ([key, entry]) => {
-          const fit = checkModelHardwareFit(key, currentVramMB);
+          const fit = pbApi.checkModelHardwareFit(key, currentVramMB);
           return {
             key,
             task: entry.task,
@@ -16801,7 +16853,7 @@ async function StartRegistering() {
         }
       );
   
-      const tfStatus = getTransformersStatus();
+      const tfStatus = pbApi.getTransformersStatus();
       const out = {
         nanoAvailable: nanoStatus.available,
         nanoState: nanoStatus.state,
@@ -16879,7 +16931,7 @@ async function StartRegistering() {
       // ------------------------------------------------------------------------
       if (PB_TRANSFORMERS_CATALOG && PB_TRANSFORMERS_CATALOG[targetModelKey]) {
         const entry = PB_TRANSFORMERS_CATALOG[targetModelKey];
-        const fit = checkModelHardwareFit(targetModelKey, effectiveVramMB);
+        const fit = pbApi.checkModelHardwareFit(targetModelKey, effectiveVramMB);
   
         if (!fit.ok) {
           const dur = Date.now() - t0;
@@ -16901,7 +16953,7 @@ async function StartRegistering() {
           entry.task === 'text-to-image' ||
           entry.task === 'multimodal-generation'
         ) {
-          const imgRes = await generateImageLocal(instruction, {
+          const imgRes = await pbApi.generateImageLocal(instruction, {
             modelKey: targetModelKey,
             maxVramMB: effectiveVramMB,
           });
@@ -16956,7 +17008,7 @@ async function StartRegistering() {
         }
   
         // 20B+ Text Generation / Other Transformers.js pipelines
-        const loaded = await loadPipeline(targetModelKey, {
+        const loaded = await pbApi.loadPipeline(targetModelKey, {
           maxVramMB: effectiveVramMB,
         });
         const dur = Date.now() - t0;
@@ -17023,7 +17075,7 @@ async function StartRegistering() {
       // ------------------------------------------------------------------------
       // Default path: Gemini Nano / WebLLM worker
       // ------------------------------------------------------------------------
-      const rpcRes = await invokeModelUnified({
+      const rpcRes = await pbApi.invokeModelUnified({
         modelKey: targetModelKey,
         messages: [{ role: 'user', content: instruction }],
         temperature: 0.2,
@@ -17049,7 +17101,7 @@ async function StartRegistering() {
       const actualLabel =
         rpcRes.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
       const rawOut = String(rpcRes.message?.content ?? rpcRes.text ?? '');
-      const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+      const cleanOut = pbApi.extractThinkAndText(rawOut).cleanedText || rawOut;
       recordAuditStep(activeRunContext, {
         actor: actualLabel,
         modelKey: actualKey,
@@ -17128,7 +17180,7 @@ async function StartRegistering() {
     }
 
     try {
-      const searchRes = await pulseFreeFirstWebSearch({
+      const searchRes = await pbApi.pulseFreeFirstWebSearch({
         query: cleanQuery,
         mode,
         maxResults: limit,
@@ -17251,7 +17303,7 @@ await document.modelContext.registerTool({
     const results = await Promise.all(
       (jobs || []).map(async (job) => {
         const t0 = Date.now();
-        const res = await runJobWithHub({
+        const res = await pbApi.runJobWithHub({
           modelKey: job.modelKey,
           prompt: job.prompt,
           temperature: 0.2,
@@ -17353,7 +17405,7 @@ await document.modelContext.registerTool({
 
     const fetchAndRerankSnippets = async (q) => {
       try {
-        const res = await pulseFreeFirstWebSearch({
+        const res = await pbApi.pulseFreeFirstWebSearch({
           query: q,
           mode: 'research',
           maxResults: 5,
@@ -17367,7 +17419,7 @@ await document.modelContext.registerTool({
           url: r.url || '',
           snippet: String(r.snippet || '').slice(0, 420),
         }));
-        const reranked = await rerankSnippetsWebNN(
+        const reranked = await pbApi.rerankSnippetsWebNN(
           `${topic} ${q}`,
           mapped
         ).catch(() => mapped);
@@ -17407,7 +17459,7 @@ await document.modelContext.registerTool({
           'Extract only verified facts, numbers, and source URLs relevant to the topic. Keep it under 120 words.',
         ].join('\n\n');
 
-        const res = await runJobWithHub({
+        const res = await pbApi.runJobWithHub({
           modelKey: workerModelKey,
           prompt: workerPrompt,
           temperature: 0.1,
@@ -17463,7 +17515,7 @@ await document.modelContext.registerTool({
         'Resolve any contradictions, flag weak claims, and produce a clean final synthesis with source URLs.',
       ].join('\n\n');
 
-      const criticRes = await runJobWithHub({
+      const criticRes = await pbApi.runJobWithHub({
         modelKey: criticModelKey,
         prompt: criticPrompt,
         temperature: 0.2,
@@ -17541,12 +17593,12 @@ await document.modelContext.registerTool({
     resultNote,
     maxVramMB = 2512,
   }) => {
-    const tasks = await loadSwarmTasks();
+    const tasks = await pbHigherApi.loadSwarmTasks();
     if (action === 'list') {
       return JSON.stringify({ ok: true, count: tasks.length, tasks });
     }
     if (action === 'clear') {
-      await saveSwarmTasks([]);
+      await pbHigherApi.saveSwarmTasks([]);
       return JSON.stringify({ ok: true, count: 0, tasks: [] });
     }
     if (action === 'create') {
@@ -17571,7 +17623,7 @@ await document.modelContext.registerTool({
       const modelKey = assignedModel || 'auto';
       const catalogEntry = PB_TRANSFORMERS_CATALOG?.[modelKey];
       const fit = catalogEntry
-        ? checkModelHardwareFit(modelKey, maxVramMB)
+        ? pbApi.checkModelHardwareFit(modelKey, maxVramMB)
         : null;
 
       const id =
@@ -17590,7 +17642,7 @@ await document.modelContext.registerTool({
         updatedAt: Date.now(),
       };
       tasks.push(entry);
-      await saveSwarmTasks(tasks);
+      await pbHigherApi.saveSwarmTasks(tasks);
       if (activeRunContext) activeRunContext.runTaskIds.push(id);
       recordAuditStep(activeRunContext, {
         actor: entry.assignedModel,
@@ -17629,14 +17681,14 @@ await document.modelContext.registerTool({
         const catalogEntry = PB_TRANSFORMERS_CATALOG?.[assignedModel];
         target.requiredVramMB = catalogEntry?.vramMB ?? null;
         target.fitsHeroGpu = catalogEntry
-          ? checkModelHardwareFit(assignedModel, maxVramMB).ok
+          ? pbApi.checkModelHardwareFit(assignedModel, maxVramMB).ok
           : true;
       }
       target.status =
         action === 'complete' ? 'completed' : status || target.status;
       if (resultNote) target.resultNote = resultNote;
       target.updatedAt = Date.now();
-      await saveSwarmTasks(tasks);
+      await pbHigherApi.saveSwarmTasks(tasks);
       recordAuditStep(activeRunContext, {
         actor: target.assignedModel || 'Coordinator',
         modelKey: target.assignedModel || 'auto',
@@ -17700,7 +17752,7 @@ await document.modelContext.registerTool({
     maxVramMB = 2512,
   }) => {
     const t0 = Date.now();
-    const tasks = await loadSwarmTasks();
+    const tasks = await pbHigherApi.loadSwarmTasks();
     const currentThread = activeRunContext?.threadId || null;
     const queue = [];
 
@@ -17766,12 +17818,12 @@ await document.modelContext.registerTool({
       });
     }
 
-    await saveSwarmTasks(tasks);
+    await pbHigherApi.saveSwarmTasks(tasks);
 
     const executionResults = await Promise.all(
       queue.map(async ({ taskEntry, prompt }) => {
         const jobT0 = Date.now();
-        const res = await runJobWithHub({
+        const res = await pbApi.runJobWithHub({
           modelKey: taskEntry.assignedModel,
           prompt,
           temperature: 0.2,
@@ -17819,7 +17871,7 @@ await document.modelContext.registerTool({
       })
     );
 
-    await saveSwarmTasks(tasks);
+    await pbHigherApi.saveSwarmTasks(tasks);
 
     return JSON.stringify({
       ok: true,
@@ -17895,7 +17947,7 @@ await document.modelContext.registerTool({
           'Extract only the exact facts, steps, or code needed to answer the Focus Question. Keep it concise.',
         ].join('\n\n');
 
-        const llmRes = await invokeModelUnified({
+        const llmRes = await pbApi.invokeModelUnified({
           modelKey: summarizerModelKey,
           messages: [{ role: 'user', content: readPrompt }],
           temperature: 0.1,
@@ -17903,7 +17955,7 @@ await document.modelContext.registerTool({
 
         if (llmRes?.ok !== false) {
           const rawOut = String(llmRes.message?.content ?? llmRes.text ?? '');
-          finalContent = extractThinkAndText(rawOut).cleanedText || rawOut;
+          finalContent = pbApi.extractThinkAndText(rawOut).cleanedText || rawOut;
           modelKey = llmRes.modelKey || summarizerModelKey;
           actor = `PageReader (${llmRes.modelLabel || modelKey})`;
           engine = llmRes.engine || 'webllm';
@@ -17998,7 +18050,7 @@ await document.modelContext.registerTool({
       const freshRuns = await Promise.all(
         keys.map(async (modelKey, idx) => {
           const jobT0 = Date.now();
-          const res = await invokeModelUnified({
+          const res = await pbApi.invokeModelUnified({
             modelKey,
             messages: [{ role: 'user', content: taskPrompt }],
             temperature: 0.35,
@@ -18010,7 +18062,7 @@ await document.modelContext.registerTool({
           const rawOut = String(
             res?.message?.content ?? res?.text ?? res?.error ?? 'No output'
           );
-          const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+          const cleanOut = pbApi.extractThinkAndText(rawOut).cleanedText || rawOut;
           const ok = res?.ok !== false;
 
           recordAuditStep(activeRunContext, {
@@ -18055,7 +18107,7 @@ await document.modelContext.registerTool({
       'Act as an impartial technical judge. Compare the candidates, discard hallucinations or errors, merge the strongest parts, and output the single best final response.',
     ].join('\n\n');
 
-    const judgeRes = await invokeModelUnified({
+    const judgeRes = await pbApi.invokeModelUnified({
       modelKey: judgeModelKey,
       messages: [{ role: 'user', content: judgePrompt }],
       temperature: 0.1,
@@ -18068,7 +18120,7 @@ await document.modelContext.registerTool({
     const rawJudgeOut = String(
       judgeRes?.message?.content ?? judgeRes?.text ?? judgeRes?.error ?? ''
     );
-    const cleanJudgeOut = extractThinkAndText(rawJudgeOut).cleanedText || rawJudgeOut;
+    const cleanJudgeOut = pbApi.extractThinkAndText(rawJudgeOut).cleanedText || rawJudgeOut;
     const judgeOk = judgeRes?.ok !== false;
 
     recordAuditStep(activeRunContext, {
