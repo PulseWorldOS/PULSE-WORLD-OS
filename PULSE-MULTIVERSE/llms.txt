@@ -1,0 +1,12 @@
+# PulseBrowser OS / PulseWorld
+
+> Browser-native workspace combining local WebGPU/WebNN/WASM runtimes, nano routing, and WebMCP client tools.
+
+## Architecture & Discovery
+- [Model Catalog (JSON)](https://www.pulseworld.net/catalog/models.json): Paginated manifest of 300+ models, quantization, and VRAM/RAM hints.
+- [Nano Router Spec](https://www.pulseworld.net/docs/nano-routers): Routing rules for the 9 nano/local selector models.
+- [WebMCP Tools Reference](https://www.pulseworld.net/docs/webmcp-tools): Schemas, scopes, and confirmation rules for the 20 registered tools.
+
+## Operational Notes
+- Client-side execution only; treat external/iframe contexts as untrusted.
+- Keep auth, secrets, and destructive mutations behind server verification or explicit user confirmation.
