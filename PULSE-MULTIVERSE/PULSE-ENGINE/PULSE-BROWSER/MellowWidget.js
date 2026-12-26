@@ -42,7 +42,7 @@
         const detectedTheme = "dark";
         console.log('Detected theme:', detectedTheme);
         
-        const assetUrl = getAssetUrl('button', detectedTheme);
+        const assetUrl = "https://cdn.mellow.tel/assets/banner-dark.png";
         console.log('Asset URL:', assetUrl);
 
         const widget = document.createElement('div');
