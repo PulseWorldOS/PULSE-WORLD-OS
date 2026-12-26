@@ -1213,7 +1213,6 @@ async function pulseGPUInspector(adapter, device) {
   });
 }
 
-
 let gpuContext = null;
 
 // 1. Initialize once at startup (replaces your warm-up snippet)
