@@ -3651,102 +3651,10 @@ function escapeHTML(s) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-async function pulseWebNNInspector(mlContext, options = {}) {
-  const {
-    contextOptions,
-    createIfMissing = true,
-    onContextLost,
-  } = options;
-
-  let context = mlContext ?? null;
-  let created = false;
-
-  // Reuse an existing MLContext if provided; never recreate it
-  if (!context) {
-    const ml = navigator.ml;
-    if (!ml || typeof ml.createContext !== "function") {
-      console.log("🧠 WebNN: navigator.ml not available");
-      return { supported: false, context: null, created: false };
-    }
-
-    if (!createIfMissing) {
-      console.log("🧠 WebNN: No existing MLContext passed (createIfMissing: false)");
-      return { supported: true, context: null, created: false };
-    }
-
-    const candidates = [
-      contextOptions,
-      { deviceType: "gpu", powerPreference: "high-performance" },
-      { deviceType: "npu", powerPreference: "high-performance" },
-      { deviceType: "cpu" },
-      undefined,
-    ].filter((v, i, arr) => v !== undefined || i === arr.length - 1);
-
-    for (const opts of candidates) {
-      try {
-        context = await ml.createContext(opts);
-        created = true;
-        break;
-      } catch {
-        // Try next fallback candidate
-      }
-    }
-
-    if (!context) {
-      console.log("❌ WebNN: navigator.ml present, but createContext() failed");
-      return { supported: true, context: null, created: false };
-    }
-  }
-
-  // Inspect whatever properties/methods this browser's MLContext exposes
-  const proto = Object.getPrototypeOf(context) ?? {};
-  const methods = Object.getOwnPropertyNames(proto).filter(
-    (k) => k !== "constructor" && typeof context[k] === "function"
-  );
-
-  console.log("🧠 WebNN Inspector");
-  console.log("  Context Source:", created ? "Created" : "Reused Existing");
-  console.log("  Device Type:", context.deviceType ?? contextOptions?.deviceType ?? "unknown");
-  console.log("  Power Preference:", context.powerPreference ?? contextOptions?.powerPreference ?? "unknown");
-  console.log("  Supported Methods:", methods);
-  console.log("  Context:", context);
-
-  // Attach lost-context listener only if the implementation exposes context.lost
-  if (context.lost && typeof context.lost.then === "function") {
-    context.lost.then((info) => {
-      console.warn("⚠️ WebNN Context Lost:", info);
-      onContextLost?.(info, context);
-    });
-  }
-
-  return {
-    supported: true,
-    context,
-    created,
-    deviceType: context.deviceType ?? contextOptions?.deviceType ?? "unknown",
-    powerPreference: context.powerPreference ?? contextOptions?.powerPreference ?? "unknown",
-    methods,
-  };
-}
-
 let gpuContext = null;
-
-async function initOptionalWebNN() {
-  const ml = globalThis.navigator?.ml;
-  if (!ml?.createContext) return null;
-  try {
-    return await ml
-      .createContext({ deviceType: "npu" })
-      .catch(() => ml.createContext({ powerPreference: "high-performance" }));
-  } catch {
-    return null;
-  }
-}
-
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
-
   try {
     // 1. Detect Windows once at startup
     const isWindows =
@@ -3759,34 +3667,11 @@ async function initWebGPUCompute() {
     if (!adapter) return null;
 
     // Safe non-destructive GPU capacity check (never runs an 8 GB VRAM stress probe)
-    const GPUCapacity =
-      typeof detectGPUCapacity === "function"
-        ? await detectGPUCapacity(adapter, { runProbe: false }).catch(() =>
-            detectGPUCapacity(false)
-          )
-        : null;
+    const GPUCapacity = await detectGPUCapacity(false);
 
-    // Request up to the adapter's max storage buffer binding size when available
-    const maxStorageBinding = adapter.limits?.maxStorageBufferBindingSize;
-    const requiredLimits = maxStorageBinding
-      ? { maxStorageBufferBindingSize: maxStorageBinding }
-      : undefined;
-
-    const device = await adapter.requestDevice(
-      requiredLimits ? { requiredLimits } : undefined
-    );
+    const device = await adapter.requestDevice();
     if (!device) return null;
-
-    if (typeof pulseGPUInspector === "function") {
-      pulseGPUInspector(adapter, device);
-    }
-
-    device.lost?.then((info) => {
-      if (gpuContext?.device === device) {
-        gpuContext = null;
-      }
-      console.warn("[PBCompanion] WebGPU device lost:", info?.message || info);
-    });
+    if (device) pulseGPUInspector(adapter, device);
 
     // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
     const shaderCode = `
@@ -3813,82 +3698,20 @@ async function initWebGPUCompute() {
       layout: "auto",
       compute: { module, entryPoint: "main" },
     });
-
-    // Optional WebNN sidecar for pre-dispatch gating/scoring (never blocks GPU)
-    const nnContext = await initOptionalWebNN();
-    pulseWebNNInspector(nnContext);
-
-    // Sync global capability variables & update the UI line safely
-    let tierLabel = "";
+    // Sync global capability variables & update the UI line immediately
     if (GPUCapacity && GPUCapacity.supported) {
-      const smarter = typeof SmarterChecks !== "undefined" && SmarterChecks;
-      const vramMB = Number.isFinite(GPUCapacity.vramMB)
-        ? Math.round(GPUCapacity.vramMB)
-        : 0;
-
-      if (!smarter && vramMB > 0) {
-        globalThis.gpuCapabilitySize = vramMB;
-      }
+      gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
       if (GPUCapacity.description) {
-        globalThis.gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
-      }
-
-      tierLabel =
-        GPUCapacity.tier === "powerhouse"
-          ? "Tier 3 🚀 Gpu Booster [8GB+]"
-          : GPUCapacity.tier === "standard"
-          ? "Tier 2 ⚡ Gpu Booster [4GB+]"
-          : "Tier 1 🛡️ Gpu Booster [<=2GB]";
-
-      const higherGpuLine = document.getElementById("higherGpuLine");
-      if (higherGpuLine) {
-        const desc = globalThis.gpuDescription || "WebGPU Device";
-        const sizePart = globalThis.gpuCapabilitySize
-          ? ` (~${globalThis.gpuCapabilitySize} MB+`
-          : " (";
-        const nnTag = nnContext ? " + WebNN" : "";
-        higherGpuLine.textContent = `🎮 GPU: ${desc}${sizePart} • ${tierLabel}${nnTag})`;
+        gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
       }
     }
 
-    const runItem256Batch = (storageBuffer, itemCount) => {
-      if (!itemCount || itemCount <= 0) return;
-      const bindGroup = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [{ binding: 0, resource: { buffer: storageBuffer } }],
-      });
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginComputePass();
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, bindGroup);
-      pass.dispatchWorkgroups(Math.ceil(itemCount / 64));
-      pass.end();
-      device.queue.submit([encoder.finish()]);
-    };
-
-    if (typeof PB_LOG2 !== "undefined") {
-      PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
-    }
-
-    gpuContext = {
-      adapter,
-      device,
-      pipeline,
-      nnContext,
-      capacity: GPUCapacity,
-      runItem256Batch,
-    };
-
-    if (typeof PB_LOG2 !== "undefined") {
-      PB_LOG2.info("Pulse GPU Compute Context: ", gpuContext);
-    }
-
+    PB_LOG2.info("Pulse GPU Capacity: ", GPUCapacity);
+    gpuContext = { device, pipeline, capacity: GPUCapacity };
+    PB_LOG2.info("Pulse GPU Compute Context: ", gpuContext);
     return gpuContext;
   } catch (err) {
-    console.info(
-      "[PBCompanion] WebGPU compute unavailable on this device hardware:",
-      err?.message || err
-    );
+    console.info("[PBCompanion] WebGPU compute unavailable on this device hardware:", err?.message || err);
     return null;
   }
 }

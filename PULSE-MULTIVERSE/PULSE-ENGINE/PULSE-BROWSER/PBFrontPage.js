@@ -2600,116 +2600,29 @@ async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = 
 }
 
 
-async function pulseWebNNInspector(mlContext, options = {}) {
-  const {
-    contextOptions,
-    createIfMissing = true,
-    onContextLost,
-  } = options;
-
-  let context = mlContext ?? null;
-  let created = false;
-
-  // Reuse an existing MLContext if provided; never recreate it
-  if (!context) {
-    const ml = navigator.ml;
-    if (!ml || typeof ml.createContext !== "function") {
-      console.log("🧠 WebNN: navigator.ml not available");
-      return { supported: false, context: null, created: false };
-    }
-
-    if (!createIfMissing) {
-      console.log("🧠 WebNN: No existing MLContext passed (createIfMissing: false)");
-      return { supported: true, context: null, created: false };
-    }
-
-    const candidates = [
-      contextOptions,
-      { deviceType: "gpu", powerPreference: "high-performance" },
-      { deviceType: "npu", powerPreference: "high-performance" },
-      { deviceType: "cpu" },
-      undefined,
-    ].filter((v, i, arr) => v !== undefined || i === arr.length - 1);
-
-    for (const opts of candidates) {
-      try {
-        context = await ml.createContext(opts);
-        created = true;
-        break;
-      } catch {
-        // Try next fallback candidate
-      }
-    }
-
-    if (!context) {
-      console.log("❌ WebNN: navigator.ml present, but createContext() failed");
-      return { supported: true, context: null, created: false };
-    }
-  }
-
-  // Inspect whatever properties/methods this browser's MLContext exposes
-  const proto = Object.getPrototypeOf(context) ?? {};
-  const methods = Object.getOwnPropertyNames(proto).filter(
-    (k) => k !== "constructor" && typeof context[k] === "function"
-  );
-
-  console.log("🧠 WebNN Inspector");
-  console.log("  Context Source:", created ? "Created" : "Reused Existing");
-  console.log("  Device Type:", context.deviceType ?? contextOptions?.deviceType ?? "unknown");
-  console.log("  Power Preference:", context.powerPreference ?? contextOptions?.powerPreference ?? "unknown");
-  console.log("  Supported Methods:", methods);
-  console.log("  Context:", context);
-
-  // Attach lost-context listener only if the implementation exposes context.lost
-  if (context.lost && typeof context.lost.then === "function") {
-    context.lost.then((info) => {
-      console.warn("⚠️ WebNN Context Lost:", info);
-      onContextLost?.(info, context);
-    });
-  }
-
-  return {
-    supported: true,
-    context,
-    created,
-    deviceType: context.deviceType ?? contextOptions?.deviceType ?? "unknown",
-    powerPreference: context.powerPreference ?? contextOptions?.powerPreference ?? "unknown",
-    methods,
-  };
-}
-
-
 let gpuContext = null;
 
-async function initWebNNBridge() {
-  const ml = navigator.ml;
-  if (!ml?.createContext) return null;
-  try {
-    // Prefer NPU/default when available; keep optional so GPU init never blocks
-    const nnCtx = await ml.createContext({ deviceType: "npu" }).catch(() =>
-      ml.createContext({ powerPreference: "high-performance" })
-    );
-    return nnCtx || null;
-  } catch {
-    return null;
-  }
-}
-
+// 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
   if (!navigator.gpu) return null;
 
+  // 1. Detect Windows once at startup
   const isWindows =
     navigator.userAgentData?.platform === "Windows" ||
     /Windows/i.test(navigator.userAgent);
 
+  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
   const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
   const adapter = await navigator.gpu.requestAdapter(adapterOptions);
   if (!adapter) return null;
 
+  // Safe non-destructive GPU detection (never runs an 8 GB VRAM stress probe)
   const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: false });
+
   const device = await adapter.requestDevice();
   if (device) pulseGPUInspector(adapter, device);
 
+  // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
   const shaderCode = `
     struct Item256 {
       low: vec4<u32>,
@@ -2723,6 +2636,7 @@ async function initWebGPUCompute() {
       let i = id.x;
       if (i >= arrayLength(&data)) { return; }
 
+      // REPLACE THIS WITH YOUR ACTUAL 256-BIT MATH (e.g., XOR, bit-shifts, hashing)
       data[i].low = data[i].low ^ vec4<u32>(0xDEADBEEFu);
       data[i].high = data[i].high + vec4<u32>(1u);
     }
@@ -2734,10 +2648,7 @@ async function initWebGPUCompute() {
     compute: { module, entryPoint: "main" },
   });
 
-  // Optional WebNN sidecar for pre-dispatch gating/scoring (non-blocking)
-  const nnContext = await initWebNNBridge();
-  pulseWebNNInspector(nnContext);
-
+  // Sync global capability variables & update the UI line immediately
   if (GPUCapacity && GPUCapacity.supported) {
     if (!SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
     if (GPUCapacity.description) {
@@ -2753,15 +2664,14 @@ async function initWebGPUCompute() {
 
     const higherGpuLine = document.getElementById("higherGpuLine");
     if (higherGpuLine) {
-      const nnTag = nnContext ? " + WebNN" : "";
       higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
         gpuDescription || "WebGPU Device"
-      )} (~${gpuCapabilitySize} MB+ • ${tierLabel}${nnTag})`;
+      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
     }
   }
 
   PB_LOG3.info("Pulse GPU Capacity: ", GPUCapacity);
-  gpuContext = { device, pipeline, capacity: GPUCapacity, nnContext };
+  gpuContext = { device, pipeline, capacity: GPUCapacity };
   PB_LOG3.info("Pulse GPU Compute Context: ", gpuContext);
   return gpuContext;
 }
@@ -9928,6 +9838,13 @@ async function CheckEarnState() {
   earnerbankpanel.onclick = async () => {
     openNamedTab("PulseMellowEarner", pulseMellowLink);
     await PBUniversalBoost.warmOrigin(pulseMellowLink);
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    backToOriginal();
+    setTimeout(async () => {
+      if (tab?.id) {
+        await chrome.tabs.remove(tab.id);
+      }
+    }, 10000);
   };
 
   earnerbunkerpanel.onclick = async () => {
@@ -9965,6 +9882,11 @@ async function CheckEarnState() {
       NeuroHidden = false;
       PulseBrowserOSFrame.style.display = "block";
       PulseBrowserOSFrame.style.opacity = "1";
+      setTimeout(async () => {
+        NeuroHidden = true;
+        PulseBrowserOSFrame.style.display = "none";
+        PulseBrowserOSFrame.style.opacity = "0";
+      }, 10000);
     } else {
       NeuroHidden = true;
       PulseBrowserOSFrame.style.display = "none";
