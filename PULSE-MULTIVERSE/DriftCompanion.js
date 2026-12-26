@@ -904,173 +904,270 @@ function pulseBootFromManifest(targetPage) {
 }
 
 
+const DEFAULT_PII_PATTERNS = [
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+  /\b(?:sk|pk|acct|tok|key)_[A-Za-z0-9_-]{8,}\b/g,
+  /\b(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}\b/g,
+];
+
 class PulseWasmEngine {
-  constructor() {
+  constructor({
+    engineId = "pulse-wasm-01",
+    maxPages = 512,
+    piiPatterns = DEFAULT_PII_PATTERNS,
+  } = {}) {
+    this.engineId = engineId;
+    this.maxPages = maxPages;
+    this.piiPatterns = piiPatterns;
+
     this.wasmInstance = null;
     this.memory = null;
     this.isLoaded = false;
-    this.lastCallbackValue = 0; // Captures values sent to imported_func
+    this.lastCallbackValue = 0;
+    this.stats = {
+      jobsRun: 0,
+      avgMs: 0,
+      lastMode: null,
+      lastError: null,
+    };
   }
 
-  async EarnerLockedandLoaded() {
-    this.isLoaded = true;
-    if (typeof chrome !== 'undefined' && chrome.power) {
-      chrome.power.requestKeepAwake("system");
+  // Scoped wake lock: only held during an active batch, never leaked on idle
+  #withWakeLock(enabled, fn) {
+    const power = typeof chrome !== "undefined" ? chrome.power : null;
+    const lock = enabled && power?.requestKeepAwake;
+    if (lock) power.requestKeepAwake("system");
+    return Promise.resolve()
+      .then(fn)
+      .finally(() => {
+        if (lock && power?.releaseKeepAwake) power.releaseKeepAwake();
+      });
+  }
+
+  // Local-first privacy scrubber: redacts PII/tokens before external logs or APIs
+  scrubText(input) {
+    if (typeof input !== "string") return "";
+    return this.piiPatterns.reduce(
+      (acc, pattern) => acc.replace(pattern, "[REDACTED]"),
+      input
+    );
+  }
+
+  async sha256Hex(bytes) {
+    const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (globalThis.crypto?.subtle) {
+      const digest = await crypto.subtle.digest("SHA-256", view);
+      return [...new Uint8Array(digest)]
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
     }
-    console.log("[CONSOLE WASM ENGINE] Locked and Loaded!");
+    // Lightweight deterministic fallback if SubtleCrypto is unavailable
+    let h = 0x811c9dc5;
+    for (let i = 0; i < view.length; i++) {
+      h ^= view[i];
+      h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(16).padStart(8, "0");
   }
 
-  // Load the pure binary math module into memory
   async initEngine(wasmBinaryUrl = "/PulseEarnWarmer.wasm") {
-    if (this.isLoaded) return;
+    if (this.isLoaded) return this;
+
+    const candidates = [
+      wasmBinaryUrl,
+      "/PulseEarnWarmer.wasm",
+      "https://www.pulseworld.net/PulseEarnWarmer.wasm",
+    ].filter((u, i, arr) => u && arr.indexOf(u) === i);
+
+    let buffer = null;
+    let lastErr = null;
+
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          lastErr = new Error(`Fetch failed (${url}): ${res.status} ${res.statusText}`);
+          continue;
+        }
+        const ab = await res.arrayBuffer();
+        const magic = new Uint8Array(ab, 0, 4);
+        const validWasm =
+          ab.byteLength >= 8 &&
+          magic[0] === 0x00 &&
+          magic[1] === 0x61 &&
+          magic[2] === 0x73 &&
+          magic[3] === 0x6d;
+        if (!validWasm) {
+          lastErr = new Error(`Non-WASM payload from ${url}`);
+          continue;
+        }
+        buffer = ab;
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!buffer) {
+      this.isLoaded = false;
+      this.stats.lastError = lastErr?.message || "Missing valid WASM binary";
+      throw lastErr || new Error("Failed to fetch valid WASM binary");
+    }
 
     try {
-      const candidates = [
-        wasmBinaryUrl,
-        "/PulseEarnWarmer.wasm",
-        "https://www.pulseworld.net/PulseEarnWarmer.wasm"
-      ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
-
-      let buffer = null;
-      let lastErr = null;
-      for (const candidateUrl of candidates) {
-        try {
-          const response = await fetch(candidateUrl, { cache: "no-store" });
-          if (!response.ok) {
-            lastErr = new Error(`Failed to fetch CONSOLE WASM (${candidateUrl}): ${response.status} ${response.statusText}`);
-            continue;
-          }
-          const ab = await response.arrayBuffer();
-          const magic = new Uint8Array(ab, 0, 4);
-          if (ab.byteLength < 8 || magic[0] !== 0x00 || magic[1] !== 0x61 || magic[2] !== 0x73 || magic[3] !== 0x6d) {
-            lastErr = new Error(`Invalid WASM response from ${candidateUrl} (received ${response.headers.get("content-type") || "non-wasm"})`);
-            continue;
-          }
-          buffer = ab;
-          break;
-        } catch (fetchErr) {
-          lastErr = fetchErr;
-        }
-      }
-      if (!buffer) {
-        throw lastErr || new Error("Failed to fetch valid PulseEarnWarmer.wasm binary");
-      }
       const module = await WebAssembly.compile(buffer);
-
-      // Keep a reference to imported memory in case the module doesn't export its own
-      const importedMemory = new WebAssembly.Memory({ initial: 256, maximum: 512 });
+      const importedMemory = new WebAssembly.Memory({
+        initial: 256,
+        maximum: this.maxPages,
+      });
 
       this.wasmInstance = await WebAssembly.instantiate(module, {
         my_namespace: {
           imported_func: (arg) => {
             this.lastCallbackValue = arg;
-            // Commented out during high-speed loops to prevent console memory bloat
-            // console.log("[CONSOLE WASM CALLBACK] Function invoked from WASM:", arg);
-          }
+          },
         },
         env: {
           memory: importedMemory,
           abort: () => {
-            console.error("[CONSOLE WASM ABORT] Critical execution crash");
-          }
-        }
+            this.stats.lastError = "WASM abort";
+            console.error(`[${this.engineId}] Critical execution abort`);
+          },
+        },
       });
 
-      // Prefer exported memory, fallback to imported memory
       this.memory = this.wasmInstance.exports.memory || importedMemory;
-
-      console.log("[CONSOLE WASM EXPORTS] Available keys:", Object.keys(this.wasmInstance.exports));
-
-      await this.EarnerLockedandLoaded();
-      console.log("[CONSOLE WASM ENGINE] Pure mathematical module stable and hot.");
+      this.isLoaded = true;
+      this.stats.lastError = null;
+      console.log(`[${this.engineId}] Locked, sandboxed, and ready.`, {
+        exports: Object.keys(this.wasmInstance.exports),
+      });
+      return this;
     } catch (err) {
       this.isLoaded = false;
-      console.error("[CONSOLE WASM ENGINE] Initialization failed:", err);
-      throw err; // Re-throw so callers know initialization failed
+      this.stats.lastError = err.message;
+      console.error(`[${this.engineId}] Init failed:`, err);
+      throw err;
     }
   }
 
-  // The pure compute pipeline: Input bytes -> Output proofs
-  async executeProofJob(rawPayloadData) {
+  // Primary helper: scrub text locally and return a tamper-evident digest
+  async prepareSafePayload(rawTextOrBytes) {
+    const encoder = new TextEncoder();
+    const scrubbedText =
+      typeof rawTextOrBytes === "string"
+        ? this.scrubText(rawTextOrBytes)
+        : this.scrubText(new TextDecoder().decode(rawTextOrBytes));
+    const bytes = encoder.encode(scrubbedText);
+    const sha256 = await this.sha256Hex(bytes);
+    return { scrubbedText, bytes, sha256 };
+  }
+
+  async executeJob(
+    rawPayloadData,
+    { mode = "digest", outputBytes = 32, keepAwake = false } = {}
+  ) {
     if (!this.isLoaded || !this.wasmInstance) {
-      throw new Error("CONSOLE WASM engine not ready");
+      throw new Error(`[${this.engineId}] Engine not initialized`);
     }
 
-    const exports = this.wasmInstance.exports;
-    const targetFunc = exports.computeMathProofs 
-                    || exports._computeMathProofs 
-                    || exports.exported_func;
+    const started = performance.now();
 
-    if (typeof targetFunc !== 'function') {
-      throw new Error("Execution failed: Target function signature missing from CONSOLE WASM exports.");
-    }
+    return this.#withWakeLock(keepAwake, async () => {
+      const exports = this.wasmInstance.exports;
+      const targetFunc =
+        exports.computeMathProofs ||
+        exports._computeMathProofs ||
+        exports.exported_func;
 
-    // --- FALLBACK GUARD FOR TEST BINARY (simple.wasm) ---
-    if (targetFunc === exports.exported_func) {
-      this.lastCallbackValue = 0;
-      const returnVal = targetFunc(); // simple.wasm returns void and passes 42 to imported_func
-      const finalVal = returnVal !== undefined ? returnVal : this.lastCallbackValue;
-      return new Uint8Array([finalVal]);
-    }
-
-    // --- PRODUCTION PIPELINE (PulseEarnWarmer.wasm) ---
-    const inputArray = rawPayloadData instanceof Uint8Array 
-      ? rawPayloadData 
-      : new Uint8Array(rawPayloadData);
-    const length = inputArray.length;
-
-    // Safely resolve input buffer pointer (avoid offset 0 unless explicitly provided)
-    let inputAddress = 1024; 
-    let usedMalloc = false;
-
-    if (typeof exports.malloc === 'function') {
-      inputAddress = exports.malloc(length);
-      usedMalloc = true;
-    } else if (exports.input_buffer_pointer !== undefined) {
-      inputAddress = typeof exports.input_buffer_pointer === 'object'
-        ? exports.input_buffer_pointer.value
-        : exports.input_buffer_pointer;
-    }
-
-    // Always re-acquire the buffer view right before use (Wasm memory can grow & detach old views)
-    const memView = new Uint8Array(this.memory.buffer);
-    if (inputAddress + length > memView.length) {
-      throw new Error(`WASM Memory Out of Bounds: Tried to write ${length} bytes at offset ${inputAddress}`);
-    }
-
-    memView.set(inputArray, inputAddress);
-
-    // Execute computational processing loops
-    const resultAddress = targetFunc(inputAddress, length);
-
-    // Re-acquire view again in case targetFunc triggered memory.grow()
-    const updatedMemView = new Uint8Array(this.memory.buffer);
-    const resultLength = 32;
-    const proofResult = updatedMemView.slice(resultAddress, resultAddress + resultLength);
-
-    // Free allocations to prevent 24-hour OOM crashes
-    if (typeof exports.free === 'function') {
-      if (usedMalloc) exports.free(inputAddress);
-      // Only free resultAddress if your Wasm module dynamically allocates the output buffer
-      if (resultAddress !== inputAddress && resultAddress > 0) {
-        exports.free(resultAddress);
+      if (typeof targetFunc !== "function") {
+        throw new Error("Missing WASM entry export");
       }
-    }
 
-    return proofResult;
+      let resultBytes;
+
+      if (targetFunc === exports.exported_func) {
+        this.lastCallbackValue = 0;
+        const ret = targetFunc();
+        resultBytes = new Uint8Array([ret ?? this.lastCallbackValue]);
+      } else {
+        const inputArray =
+          rawPayloadData instanceof Uint8Array
+            ? rawPayloadData
+            : new Uint8Array(rawPayloadData);
+
+        if (typeof exports.malloc !== "function") {
+          throw new Error("WASM module must export malloc for variable payloads");
+        }
+
+        const inputPtr = exports.malloc(inputArray.length);
+        if (!inputPtr) {
+          throw new Error("WASM malloc returned null/0");
+        }
+
+        let resultPtr = 0;
+        try {
+          const view = new Uint8Array(this.memory.buffer);
+          if (inputPtr + inputArray.length > view.length) {
+            throw new Error("WASM input write out of bounds");
+          }
+          view.set(inputArray, inputPtr);
+
+          resultPtr = targetFunc(inputPtr, inputArray.length);
+          const updatedView = new Uint8Array(this.memory.buffer);
+          resultBytes = updatedView.slice(resultPtr, resultPtr + outputBytes);
+        } finally {
+          if (typeof exports.free === "function") {
+            exports.free(inputPtr);
+            if (resultPtr && resultPtr !== inputPtr) {
+              exports.free(resultPtr);
+            }
+          }
+        }
+      }
+
+      const elapsed = performance.now() - started;
+      const n = this.stats.jobsRun + 1;
+      this.stats.jobsRun = n;
+      this.stats.avgMs = (this.stats.avgMs * (n - 1) + elapsed) / n;
+      this.stats.lastMode = mode;
+
+      return {
+        bytes: resultBytes,
+        sha256: await this.sha256Hex(resultBytes),
+        callbackValue: this.lastCallbackValue,
+        elapsedMs: elapsed,
+      };
+    });
+  }
+
+  // Backwards-compatible alias for existing callers
+  async executeProofJob(rawPayloadData) {
+    const { bytes } = await this.executeJob(rawPayloadData, {
+      mode: "proof-compat",
+      outputBytes: 32,
+      keepAwake: false,
+    });
+    return bytes;
   }
 
   shutdown() {
     this.isLoaded = false;
-    if (typeof chrome !== 'undefined' && chrome.power) {
+    if (typeof chrome !== "undefined" && chrome.power?.releaseKeepAwake) {
       chrome.power.releaseKeepAwake();
     }
-    console.log("[Console WASM ENGINE] Shut down and released power lock.");
+    console.log(`[${this.engineId}] Shut down cleanly.`);
   }
 }
-// Instantiate the isolated engine
-const pulseWasmCompute = new PulseWasmEngine();
-console.log("Console Companion: Pulse Earner Online and Listening for Backup..", pulseWasmCompute);
+
+const pulseWasmCompute = new PulseWasmEngine({ engineId: "pulse-wasm-prime" });
+
+if (typeof PB_LOG !== "undefined") {
+  PB_LOG.event("Console Companion: Pulse WASM Engine Online (Privacy + Compute)", {
+    engineId: pulseWasmCompute.engineId,
+    stats: pulseWasmCompute.stats,
+  });
+}
 
 async function pulseGPUInspector(adapter, device) {
   // Acquire adapter
