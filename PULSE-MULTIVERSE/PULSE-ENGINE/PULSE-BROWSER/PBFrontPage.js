@@ -16751,14 +16751,14 @@ function readLocalVerifiedVramRecord(gpu = lastGpuInfo) {
   }
 }
 
-export function makeGpuSignature(gpuInfo = {}) {
+function makeGpuSignature(gpuInfo = {}) {
   const vendor = String(gpuInfo?.vendor || "").trim().toLowerCase();
   const description = String(gpuInfo?.description || "").trim().toLowerCase();
   const f16Flag = gpuInfo?.hasF16 !== false ? 1 : 0;
   return `${vendor}|${description}|f16:${f16Flag}`;
 }
 
-export function getVerifiedRecord(hardwareSignature) {
+function getVerifiedRecord(hardwareSignature) {
   try {
     if (typeof localStorage === "undefined") return null;
     const raw = localStorage.getItem(VERIFIED_VRAM_STORAGE_KEY);
