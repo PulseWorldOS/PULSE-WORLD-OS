@@ -9220,6 +9220,8 @@ let socketsRunOnce = false;
       }, 1000);
       
     } else {
+      const RandomAd1 = document.getElementById("RandomAd1");
+      RandomAd1.style.display = "block";
       // ——— Turn OFF (restore original) ———
       pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
       pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
@@ -9342,6 +9344,8 @@ let socketsRunOnce = false;
         }, 1000);
       } else {
         EarnDetailsHidden = false;
+        const RandomAd1 = document.getElementById("RandomAd1");
+        RandomAd1.style.display = "block";
         if (HigherStatusPanel) {
           HigherPanelSwitch.style.opacity = "0.3";
         } else {
