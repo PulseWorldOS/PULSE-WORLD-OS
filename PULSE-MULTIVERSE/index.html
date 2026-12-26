@@ -11473,6 +11473,7 @@ if (navigator.gpu) {
     // ⭐ PulseStream Ghost Layer (Fake Streaming Telemetry)
     pulseStreamGhost();
     loadPulseIdentityContinual();
+    sendToSW("STAY_AWAKE");
     HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
     console.log("Host Message: ", HostMessages);
     checkMe();
@@ -11982,7 +11983,7 @@ function OvermindCrossTabSync(payload) {
  */
 function handleOvermindResponse(payload, ts) {
   if (payload) logger2.info(`Sound Off: Command Prompt Received [${PulseRealm.CurrentHost}]`, { payload, ts });
-  sendToSW("STAY_AWAKE");
+  
   // Execute command logic based on payload
   if (payload?.action) {
     switch (payload.action) {
