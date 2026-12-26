@@ -16736,6 +16736,52 @@ function filterCleanRealmSummary(summary = "") {
   return s;
 }
 
+// ============================================================================
+//  VERIFIED VRAM STORAGE BRIDGE (Offscreen has localStorage; Workers do not)
+// ============================================================================
+function readLocalVerifiedVramRecord(gpu = lastGpuInfo) {
+  try {
+    if (gpu && (gpu.vendor || gpu.description)) {
+      return getVerifiedRecord(makeGpuSignature(gpu));
+    }
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem("pulse_verified_vram_mb_v1") : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+export function makeGpuSignature(gpuInfo = {}) {
+  const vendor = String(gpuInfo?.vendor || "").trim().toLowerCase();
+  const description = String(gpuInfo?.description || "").trim().toLowerCase();
+  const f16Flag = gpuInfo?.hasF16 !== false ? 1 : 0;
+  return `${vendor}|${description}|f16:${f16Flag}`;
+}
+
+export function getVerifiedRecord(hardwareSignature) {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(VERIFIED_VRAM_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return null;
+    // Accept exact signature or legacy vendor|description prefix match
+    if (
+      parsed.signature === hardwareSignature ||
+      (hardwareSignature && parsed.signature && hardwareSignature.startsWith(parsed.signature + "|"))
+    ) {
+      return parsed;
+    }
+  } catch (_) {}
+  return null;
+}
+
+// Read persisted runtime-promoted VRAM (resets automatically if GPU hardware changes)
+function getVerifiedVRAM(hardwareSignature) {
+  const rec = getVerifiedRecord(hardwareSignature);
+  return Number(rec?.verifiedMB) || 0;
+}
+
 async function StartRegistering() {
   await document.modelContext.registerTool({
     name: 'inspect_transformers_webnn',
@@ -16831,7 +16877,7 @@ async function StartRegistering() {
       const [status, nanoStatus, cachedModels] = await Promise.all([
         callWorkerRpc('status', {
           autoResume: false,
-          verifiedRecord: pbApi.readLocalVerifiedVramRecord(),
+          verifiedRecord: readLocalVerifiedVramRecord(),
         }),
         pbApi.checkChromeNanoAvailable(),
         pbApi.detectCachedWebLLMModels().catch(() => []),
@@ -17075,7 +17121,7 @@ async function StartRegistering() {
       // ------------------------------------------------------------------------
       // Default path: Gemini Nano / WebLLM worker
       // ------------------------------------------------------------------------
-      const rpcRes = await pbApi.invokeModelUnified({
+      const rpcRes = await pbHigherApi.invokeModelUnified({
         modelKey: targetModelKey,
         messages: [{ role: 'user', content: instruction }],
         temperature: 0.2,
@@ -17947,7 +17993,7 @@ await document.modelContext.registerTool({
           'Extract only the exact facts, steps, or code needed to answer the Focus Question. Keep it concise.',
         ].join('\n\n');
 
-        const llmRes = await pbApi.invokeModelUnified({
+        const llmRes = await pbHigherApi.invokeModelUnified({
           modelKey: summarizerModelKey,
           messages: [{ role: 'user', content: readPrompt }],
           temperature: 0.1,
@@ -18050,7 +18096,7 @@ await document.modelContext.registerTool({
       const freshRuns = await Promise.all(
         keys.map(async (modelKey, idx) => {
           const jobT0 = Date.now();
-          const res = await pbApi.invokeModelUnified({
+          const res = await pbHigherApi.invokeModelUnified({
             modelKey,
             messages: [{ role: 'user', content: taskPrompt }],
             temperature: 0.35,
@@ -18107,7 +18153,7 @@ await document.modelContext.registerTool({
       'Act as an impartial technical judge. Compare the candidates, discard hallucinations or errors, merge the strongest parts, and output the single best final response.',
     ].join('\n\n');
 
-    const judgeRes = await pbApi.invokeModelUnified({
+    const judgeRes = await pbHigherApi.invokeModelUnified({
       modelKey: judgeModelKey,
       messages: [{ role: 'user', content: judgePrompt }],
       temperature: 0.1,
