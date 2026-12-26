@@ -6274,7 +6274,10 @@ async function verifyAdminCode(code) {
 
 function pulseConsoleKey(event) {
   if (event.key === "`") {
-    pulseConsoleOpen();
+    pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
+    pbPulseDetailsEarn.style.display = "block";
+    pbPulseDetailsEarn.style.opacity = "1";
+    pbPulseDetailsEarn.click();
   }
 }
 
