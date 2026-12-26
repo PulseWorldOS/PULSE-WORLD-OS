@@ -2820,8 +2820,12 @@ let isTouchMobile = false;
     pulseworkerBtn.style.display = "none";
     pulse404Btn.style.display = "none";
     chromebgmobile.style.display = "block";
-    const pwPillTalkAiBtn = document.getElementById("pwPillTalkAiBtn");
-    pwPillTalkAiBtn.click();
+    setTimeout(() => {
+      pbPulseDetailsEarn.click();
+      const pwPillTalkAiBtn = document.getElementById("pwPillTalkAiBtn");
+      pwPillTalkAiBtn.click();
+      pbPulseDetails.click();
+    }, 1000);
     await PulseWasmEngine.shutdown();
   }
 
