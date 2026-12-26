@@ -9191,6 +9191,8 @@ let socketsRunOnce = false;
     }
     
     if (EarnDetailsHidden) {
+      const RandomAd1 = document.getElementById("RandomAd1");
+      RandomAd1.style.display = "none";
       // ——— Turn ON (transparent / earning mode) ———
       pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
       pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
@@ -9311,6 +9313,8 @@ let socketsRunOnce = false;
       if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
       if (!EarnDetailsHidden) {
         EarnDetailsHidden = true;
+        const RandomAd1 = document.getElementById("RandomAd1");
+        RandomAd1.style.display = "none";
         // ——— Turn ON (transparent / earning mode) ———
         pbPulseDetailsEarn.id = "pbPulseDetailsEarning";
         pbPulseDetailsEarn.className = "pbPulseDetailsEarning";
