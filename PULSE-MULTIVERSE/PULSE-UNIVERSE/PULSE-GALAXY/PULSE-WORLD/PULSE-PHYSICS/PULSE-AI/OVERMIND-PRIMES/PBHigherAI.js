@@ -4889,6 +4889,7 @@ export {
 if (typeof globalThis !== "undefined") {
   globalThis.__PBHigherAI = {
     MODEL_REGISTRY,
+    DEFAULT_SWARM_TOOLS,
     NANO_MODELS,
     PBHigherChatModel,
     buildHigherAgent,

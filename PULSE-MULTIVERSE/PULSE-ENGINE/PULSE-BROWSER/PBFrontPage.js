@@ -7486,7 +7486,25 @@ if (CompanionConsoleSend) {
       name: "open_named_tab",
       shortDesc: "Open a URL/domain in a named tab, or re-highlight it if already open.",
       params: { url: "string (required)", name: "string (optional)" },
-      execute: async (args = {}) => openNamedTab(args.name || "", args.url, false),
+      execute: async (args = {}) => {
+        // 1. Open or highlight the tab (await it if it's async)
+        await openNamedTab(args.name || "", args.url, false);
+
+        // 2. Get the currently active tab in the current window
+        const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+
+        if (activeTab?.id) {
+          // 3. Configure the side panel for that tab
+          await chrome.sidePanel.setOptions({
+            tabId: activeTab.id,
+            path: "PBPopup.html",
+            enabled: true,
+          });
+
+          // 4. Open the side panel in the tab's window
+          await chrome.sidePanel.open({ windowId: activeTab.windowId });
+        }
+      },
     };
   }
 
