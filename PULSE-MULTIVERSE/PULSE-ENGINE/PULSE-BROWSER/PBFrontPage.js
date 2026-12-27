@@ -8307,7 +8307,7 @@ if (CompanionConsoleSend) {
       },
     };
   }
-  if (typeof openNamedTab === "function" && window.PulseNanoTools && !window.PulseNanoTools.open_named_tab) {
+  if (typeof openAINamedTab === "function" && window.PulseNanoTools && !window.PulseNanoTools.open_named_tab) {
     const normalizeTabUrl = (rawUrl) => {
       if (typeof rawUrl !== "string" || !rawUrl.trim()) {
         throw new Error("A non-empty url string is required.");
@@ -8337,7 +8337,7 @@ if (CompanionConsoleSend) {
         const shouldOpenSidePanel = args.openSidePanel !== false;
 
         // 1. Open or highlight the named tab
-        const tabResult = await openNamedTab(tabName, targetUrl, false);
+        const tabResult = await openAINamedTab(tabName, targetUrl, false);
 
         let sidePanelOpened = false;
         let activeTabId = tabResult?.id ?? null;
@@ -13359,238 +13359,238 @@ async function renderTemporary(snapshot, snapIndex, realm, link) {
   }
 }
 
-// async function openNamedTab(name, url, skip) {
-//   PulseRealmSettings = await pbLoadExtensionSettings();
-//   PulseFrame2 = document.getElementById("PulseStreamFrame");
+async function openNamedTab(name, url, skip) {
+  PulseRealmSettings = await pbLoadExtensionSettings();
+  PulseFrame2 = document.getElementById("PulseStreamFrame");
   
-//   showPWLoader();
-//   const identity = normalizeIdentity(url);
-//   name = identity;
-//   const override = true;
-//   const instanceIndex = getNextInstanceIndex(identity);
-//   const existingEntry = pulseTabs[identity];
+  showPWLoader();
+  const identity = normalizeIdentity(url);
+  name = identity;
+  const override = true;
+  const instanceIndex = getNextInstanceIndex(identity);
+  const existingEntry = pulseTabs[identity];
   
-//   MyLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
+  MyLocalMemoryLayer = await runProtectedCompute(getLocalMemoryLayer);
   
-//   try {
-//     if (isPulseWorld(url)) identityrunonce = false;
-//     fetch(url, { mode: "no-cors" }).catch(() => {});
-//   } catch (_) {
+  try {
+    if (isPulseWorld(url)) identityrunonce = false;
+    fetch(url, { mode: "no-cors" }).catch(() => {});
+  } catch (_) {
 
-//   }
+  }
 
-//   // ⭐ If tab already exists → PURE SELECT
-//   if (existingEntry) {
-//     const tabId = Number(existingEntry.id);
+  // ⭐ If tab already exists → PURE SELECT
+  if (existingEntry) {
+    const tabId = Number(existingEntry.id);
 
-//     if (!Number.isInteger(tabId)) {
+    if (!Number.isInteger(tabId)) {
       
-//       chrome.tabs.create({ url }, newTab => {
-//         chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//           if (chrome.runtime.lastError) return;
-//           if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//           if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//         });
-//         pulseTabs[identity] = { id: newTab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
-//         console.log(pulseTabs[identity]);
-//         savePulseTabs(WeLocalMemoryLayerMB);
-//       });
+      chrome.tabs.create({ url }, newTab => {
+        chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+          if (chrome.runtime.lastError) return;
+          if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+          if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+        });
+        pulseTabs[identity] = { id: newTab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
+        console.log(pulseTabs[identity]);
+        savePulseTabs(WeLocalMemoryLayerMB);
+      });
 
-//       PulseURL = url;
-//       hidePWLoader();
-//       PulseSnapshotView = new URL(url).hostname;
+      PulseURL = url;
+      hidePWLoader();
+      PulseSnapshotView = new URL(url).hostname;
 
-//       setTimeout(async () => {
-//         chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//           if (chrome.runtime.lastError) return;
-//           if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//           if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//         });
-//         await pbRenderCacheList2();
-//       }, 2500);
+      setTimeout(async () => {
+        chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+          if (chrome.runtime.lastError) return;
+          if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+          if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+        });
+        await pbRenderCacheList2();
+      }, 2500);
 
-//       chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
-//         if (chrome.runtime.lastError) return;
-//         if (response.time && isValid(response.time)) {
-//             nowFP = response.time;
-//         }
-//         if (response.CustomizePanelsDragNDrop) {
-//           CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
-//         }
-//       });
+      chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
+        if (chrome.runtime.lastError) return;
+        if (response.time && isValid(response.time)) {
+            nowFP = response.time;
+        }
+        if (response.CustomizePanelsDragNDrop) {
+          CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
+        }
+      });
       
-//       setTimeout(() => {
-//         pulseRehydrateTabs(WeLocalMemoryLayerMB);
-//       }, 5000);
-//       return;
-//     }
+      setTimeout(() => {
+        pulseRehydrateTabs(WeLocalMemoryLayerMB);
+      }, 5000);
+      return;
+    }
 
-//     chrome.tabs.get(tabId, tab => {
-//       if (chrome.runtime.lastError || !tab) {
-//         chrome.tabs.update(tabId, { url, active: true, autoDiscardable: false }, updated => {
-//           if (chrome.runtime.lastError || !updated) {
-//             chrome.tabs.create({ url }, newTab => {
-//               chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//                 if (chrome.runtime.lastError) return;
-//                 if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//                 if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//               });
-//               pulseTabs[identity] = { id: newTab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
-//               console.log(pulseTabs[identity]);
-//               savePulseTabs(WeLocalMemoryLayerMB);
-//             });
+    chrome.tabs.get(tabId, tab => {
+      if (chrome.runtime.lastError || !tab) {
+        chrome.tabs.update(tabId, { url, active: true, autoDiscardable: false }, updated => {
+          if (chrome.runtime.lastError || !updated) {
+            chrome.tabs.create({ url }, newTab => {
+              chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+                if (chrome.runtime.lastError) return;
+                if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+                if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+              });
+              pulseTabs[identity] = { id: newTab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
+              console.log(pulseTabs[identity]);
+              savePulseTabs(WeLocalMemoryLayerMB);
+            });
 
-//             PulseURL = url;
-//             hidePWLoader();
-//             PulseSnapshotView = new URL(url).hostname;
+            PulseURL = url;
+            hidePWLoader();
+            PulseSnapshotView = new URL(url).hostname;
 
-//             setTimeout(async () => {
-//               chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//                 if (chrome.runtime.lastError) return;
-//                 if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//                 if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//               });
-//               await pbRenderCacheList2();
-//             }, 2500);
+            setTimeout(async () => {
+              chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+                if (chrome.runtime.lastError) return;
+                if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+                if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+              });
+              await pbRenderCacheList2();
+            }, 2500);
 
-//             chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
-//               if (chrome.runtime.lastError) return;
-//               if (response.time && isValid(response.time)) {
-//                   nowFP = response.time;
-//               }
-//               if (response.CustomizePanelsDragNDrop) {
-//                 CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
-//               }
-//             });
+            chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
+              if (chrome.runtime.lastError) return;
+              if (response.time && isValid(response.time)) {
+                  nowFP = response.time;
+              }
+              if (response.CustomizePanelsDragNDrop) {
+                CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
+              }
+            });
             
-//             setTimeout(() => {
-//               pulseRehydrateTabs(WeLocalMemoryLayerMB);
-//             }, 5000);
-//             return;
-//           }
+            setTimeout(() => {
+              pulseRehydrateTabs(WeLocalMemoryLayerMB);
+            }, 5000);
+            return;
+          }
 
-//           chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//             if (chrome.runtime.lastError) return;
-//             if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//             if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//           });
-//           pulseTabs[identity] = { id: updated.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
-//           console.log(pulseTabs[identity]);
-//           savePulseTabs(WeLocalMemoryLayerMB);
-//         });
+          chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+            if (chrome.runtime.lastError) return;
+            if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+            if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+          });
+          pulseTabs[identity] = { id: updated.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
+          console.log(pulseTabs[identity]);
+          savePulseTabs(WeLocalMemoryLayerMB);
+        });
 
-//         PulseURL = url;
-//         hidePWLoader();
-//         PulseSnapshotView = new URL(url).hostname;
+        PulseURL = url;
+        hidePWLoader();
+        PulseSnapshotView = new URL(url).hostname;
 
-//         setTimeout(async () => {
-//           chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//             if (chrome.runtime.lastError) return;
-//             if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//             if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//           });
-//           await pbRenderCacheList2();
-//         }, 2500);
+        setTimeout(async () => {
+          chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+            if (chrome.runtime.lastError) return;
+            if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+            if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+          });
+          await pbRenderCacheList2();
+        }, 2500);
 
-//         chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
-//           if (chrome.runtime.lastError) return;
-//           if (response.time && isValid(response.time)) {
-//               nowFP = response.time;
-//           }
-//           if (response.CustomizePanelsDragNDrop) {
-//             CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
-//           }
-//         });
+        chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
+          if (chrome.runtime.lastError) return;
+          if (response.time && isValid(response.time)) {
+              nowFP = response.time;
+          }
+          if (response.CustomizePanelsDragNDrop) {
+            CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
+          }
+        });
         
-//         setTimeout(() => {
-//           pulseRehydrateTabs(WeLocalMemoryLayerMB);
-//         }, 5000);
-//         return;
-//       }
+        setTimeout(() => {
+          pulseRehydrateTabs(WeLocalMemoryLayerMB);
+        }, 5000);
+        return;
+      }
 
-//       chrome.tabs.highlight({
-//         windowId: tab.windowId,
-//         tabs: [tab.index]
-//       });
+      chrome.tabs.highlight({
+        windowId: tab.windowId,
+        tabs: [tab.index]
+      });
 
-//       chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//         if (chrome.runtime.lastError) return;
-//         if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//         if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//       });
-//       pulseTabs[identity] = { id: tab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
-//       console.log(pulseTabs[identity]);
-//       savePulseTabs(WeLocalMemoryLayerMB);
-//     });
+      chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+        if (chrome.runtime.lastError) return;
+        if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+        if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+      });
+      pulseTabs[identity] = { id: tab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
+      console.log(pulseTabs[identity]);
+      savePulseTabs(WeLocalMemoryLayerMB);
+    });
 
-//     PulseURL = url;
-//     hidePWLoader();
-//     PulseSnapshotView = new URL(url).hostname;
+    PulseURL = url;
+    hidePWLoader();
+    PulseSnapshotView = new URL(url).hostname;
 
-//     setTimeout(async () => {
-//       chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//         if (chrome.runtime.lastError) return;
-//         if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//         if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//       });
-//       await pbRenderCacheList2();
-//     }, 2500);
+    setTimeout(async () => {
+      chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+        if (chrome.runtime.lastError) return;
+        if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+        if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+      });
+      await pbRenderCacheList2();
+    }, 2500);
 
-//     chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
-//       if (chrome.runtime.lastError) return;
-//       if (response.time && isValid(response.time)) {
-//           nowFP = response.time;
-//       }
-//       if (response.CustomizePanelsDragNDrop) {
-//         CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
-//       }
-//     });
+    chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
+      if (chrome.runtime.lastError) return;
+      if (response.time && isValid(response.time)) {
+          nowFP = response.time;
+      }
+      if (response.CustomizePanelsDragNDrop) {
+        CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
+      }
+    });
     
-//     setTimeout(() => {
-//       pulseRehydrateTabs(WeLocalMemoryLayerMB);
-//     }, 5000);
-//     return;
-//   }
+    setTimeout(() => {
+      pulseRehydrateTabs(WeLocalMemoryLayerMB);
+    }, 5000);
+    return;
+  }
 
-//   // ⭐ No existing tab → create new
-//   chrome.tabs.create({ url }, tab => {
-//     chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//       if (chrome.runtime.lastError) return;
-//       if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//       if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//     });
-//     pulseTabs[identity] = { id: tab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
-//     console.log(pulseTabs[identity]);
-//     savePulseTabs(WeLocalMemoryLayerMB);
-//   });
+  // ⭐ No existing tab → create new
+  chrome.tabs.create({ url }, tab => {
+    chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+      if (chrome.runtime.lastError) return;
+      if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+      if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+    });
+    pulseTabs[identity] = { id: tab.id, realm: identity, snapshot: instanceIndex, memory: WeLocalMemoryLayerMB };
+    console.log(pulseTabs[identity]);
+    savePulseTabs(WeLocalMemoryLayerMB);
+  });
 
-//   PulseURL = url;
-//   hidePWLoader();
-//   PulseSnapshotView = new URL(url).hostname;
+  PulseURL = url;
+  hidePWLoader();
+  PulseSnapshotView = new URL(url).hostname;
   
-//   setTimeout(async () => {
-//     chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
-//       if (chrome.runtime.lastError) return;
-//       if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
-//       if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
-//     });
-//     await pbRenderCacheList2();
-//   }, 2500);
+  setTimeout(async () => {
+    chrome.runtime.sendMessage({ type: "PBCHECK_MEMORY", MyLocalMemoryLayer, override  }, (response) => {
+      if (chrome.runtime.lastError) return;
+      if (response.LocalMemoryLayerMB) MyLocalMemoryLayerMB = response.LocalMemoryLayerMB;
+      if (response.WeLocalMemoryLayerMB) WeLocalMemoryLayerMB = response.WeLocalMemoryLayerMB;
+    });
+    await pbRenderCacheList2();
+  }, 2500);
 
-//   chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
-//     if (chrome.runtime.lastError) return;
-//     if (response.time && isValid(response.time)) {
-//         nowFP = response.time;
-//     }
-//     if (response.CustomizePanelsDragNDrop) {
-//       CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
-//     }
-//   });
+  chrome.runtime.sendMessage({ type: "PULSE_OS_PING", time: nowFP  }, (response) => {
+    if (chrome.runtime.lastError) return;
+    if (response.time && isValid(response.time)) {
+        nowFP = response.time;
+    }
+    if (response.CustomizePanelsDragNDrop) {
+      CustomizePanelsDragNDrop = response.CustomizePanelsDragNDrop;
+    }
+  });
   
-//   setTimeout(() => {
-//     pulseRehydrateTabs(WeLocalMemoryLayerMB);
-//   }, 5000);
-// }
+  setTimeout(() => {
+    pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  }, 5000);
+}
 
 // Shared helper so we don't repeat memory/ping/rehydrate logic 4 times
 function syncPulseTabState(url, identity, tabId, instanceIndex, myLocalMemoryLayer) {
@@ -13643,7 +13643,7 @@ function syncPulseTabState(url, identity, tabId, instanceIndex, myLocalMemoryLay
 }
 
 // Core Promise-based function (always returns a structured result)
-async function openNamedTab(name, url, skip = false) {
+async function openAINamedTab(name, url, skip = false) {
   if (!url || typeof url !== "string") {
     return { ok: false, error: "A valid URL is required." };
   }
