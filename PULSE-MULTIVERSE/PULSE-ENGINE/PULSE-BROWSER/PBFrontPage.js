@@ -137,6 +137,7 @@ function syncFrontTabPulseRealm(extra = {}) {
       PulseRealm.SearchWeb = frontTabSearchWeb;
       PulseRealm.DeepResearch = runTavilyDeepResearch;
       PulseRealm.sync = syncFrontTabPulseRealm;
+      PulseRealm.pulseFreeFirstWebSearch = pulseFreeFirstWebSearch;
     }
     if (typeof MyPulseIdentity !== "undefined" && MyPulseIdentity) {
       PulseRealm.MyPulseIdentity = MyPulseIdentity;
@@ -7023,122 +7024,214 @@ async function ensureNanoSessionHealthy() {
   return Boolean(aiSession);
 }
 
+const CURRENT_FACTS_QUERY_RE =
+  /\b(search|look up|what is|who is|who's|who are|current|currently|right now|today|today's|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|news|price|weather|score|stock|tell me about|find info|where is|hours for|menu for)\b/i;
+
+const TELEMETRY_QUERY_RE =
+  /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i;
+
+const BELIZE_QUERY_RE =
+  /\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife|power outage)\b/i;
+
+const SECURITY_QUERY_RE =
+  /\b(port|ports|bunker\s*scan|security|websocket|firewall|open\s*ports?)\b/i;
+
+function getSamePageWebSearchFn() {
+  if (typeof pulseFreeFirstWebSearch === "function") return pulseFreeFirstWebSearch;
+  const host = typeof globalThis !== "undefined" ? globalThis : {};
+  if (typeof host.PulseRealm?.pulseFreeFirstWebSearch === "function") return host.PulseRealm?.pulseFreeFirstWebSearch;
+  if (typeof host.PulseRealm?.SearchWeb === "function") {
+    return (opts) => host.PulseRealm.SearchWeb(opts.query, opts);
+  }
+  return null;
+}
+
+function formatSearchResultsForContext(results = []) {
+  return results
+    .map((r, i) => {
+      const title = String(r?.title || "Result").trim();
+      const snippet = String(r?.snippet || "").replace(/\s+/g, " ").trim();
+      const url = String(r?.url || "").trim();
+      return `[${i + 1}] ${title}: ${snippet}${url ? ` (${url})` : ""}`;
+    })
+    .join("\n")
+    .slice(0, 1300);
+}
+
 async function buildNanoNetworkContext(userOrder) {
   const cleanOrder = String(userOrder || "").trim();
-  const isCasualGreeting = /^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|awesome|nice|lol|haha)[\s!?.]*$/i.test(cleanOrder);
+  const isCasualGreeting =
+    /^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|awesome|nice|lol|haha)[\s!?.]*$/i.test(
+      cleanOrder
+    );
+
+  // Casual greetings / short pleasantries never trigger sync, links, stats, or search.
+  if (!cleanOrder || isCasualGreeting) {
+    queuedNanoTavilyOffer = null;
+    return { networkFeed: "", userMessage: cleanOrder };
+  }
 
   const delta = await fetchSharedAIContext({
     sinceTs: lastNanoSyncedContextTs,
     excludeSource: "nano",
     maxChars: 1100,
   });
-  if (delta.latestTs && delta.latestTs > lastNanoSyncedContextTs) {
+  if (delta?.latestTs && delta.latestTs > lastNanoSyncedContextTs) {
     lastNanoSyncedContextTs = delta.latestTs;
   }
 
-  // Casual greetings / short pleasantries never get unsolicited links, stats, or system dumps!
-  if (isCasualGreeting) {
-    queuedNanoTavilyOffer = null;
-    return { networkFeed: "", userMessage: cleanOrder };
-  }
-
   const contextBlocks = [];
+  const wantsTelemetry = TELEMETRY_QUERY_RE.test(cleanOrder);
+  const wantsCurrentOrSearch = CURRENT_FACTS_QUERY_RE.test(cleanOrder);
+  const asksBelize = BELIZE_QUERY_RE.test(cleanOrder);
+  const asksSecurity = SECURITY_QUERY_RE.test(cleanOrder);
+  const isOwnExtensionPage =
+    typeof location !== "undefined" && location.protocol === "chrome-extension:";
+  const wantsLinksOrWeb =
+    /\b(link|links|site|sites|website|page|tab|google|search|look\s*up|find|web|realm|browser|url|recommend|where\s+can\s+i)\b/i.test(
+      cleanOrder
+    );
 
-  // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize / San Pedro / Crocs Bar / weather / waves / sargassum / wildlife / storms / power
-  if (/\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife)\b/i.test(cleanOrder)) {
-    try {
-      const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, { namespace: "belize", limit: 5 });
-      if (bz?.ok && bz.aiContext) {
-        contextBlocks.push(bz.aiContext.slice(0, 1400));
-      }
-    } catch (_) {}
-  }
-  
-  // 1) Provide live PulseBrowser OS telemetry ONLY when the user actually asks about system/GPU/RAM/storage/bunker stats
-  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
+  const safeLinks = Array.isArray(realmIntelligence) ? realmIntelligence : [];
+  const safeSummary = typeof realmSummary === "string" ? realmSummary : "";
+  const activeNamespace =
+    typeof namespace === "string" && namespace.trim() ? namespace.trim() : "pulseworld";
 
-  // 4) Zero-cost free-first web lookup whenever user asks about current/live facts (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
+  // 1) Free-first web search via same-page pulseFreeFirstWebSearch for current/live queries
   queuedNanoTavilyOffer = null;
-  if (/\b(search|look up|what is|who is|who's|who are|current|currently|right now|today|today's|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|news|price|weather|score|stock|tell me about|find info|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
-    try {
-      const ws = await PulseRealm.SearchWeb(cleanOrder, {
-        mode: "free",
-        maxResults: 3,
-        realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
-        realmSummary: typeof realmSummary === "string" ? realmSummary : ""
-      });
-      if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
-        contextBlocks.push(
-          `[LIVE VERIFIED FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost, treat as current ground truth)]\n` +
-          ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1300)
-        );
-        if (!ws.tavilyUsed) {
-          queuedNanoTavilyOffer = { query: cleanOrder, provider: ws.provider || "realmIntelligence + free web" };
+  let searchHandledBelize = false;
+
+  if (wantsCurrentOrSearch || (asksBelize && !wantsTelemetry)) {
+    const searchFn = getSamePageWebSearchFn();
+    if (searchFn) {
+      try {
+        const ws = await searchFn({
+          query: cleanOrder,
+          mode: "free",
+          maxResults: 3,
+          realmLinks: safeLinks,
+          realmSummary: safeSummary,
+          saveToMemory: true,
+          namespace: asksBelize ? "belize" : activeNamespace,
+        });
+
+        if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+          searchHandledBelize = ws.provider === "belize-sql-live";
+          contextBlocks.push(
+            `[LIVE VERIFIED FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost, treat as current ground truth)]\n` +
+              formatSearchResultsForContext(ws.results)
+          );
+          if (!ws.tavilyUsed) {
+            queuedNanoTavilyOffer = {
+              query: cleanOrder,
+              provider: ws.provider || "pulseFreeFirstWebSearch",
+            };
+          }
+        } else {
+          queuedNanoTavilyOffer = {
+            query: cleanOrder,
+            provider: "realmSummary + realmIntelligence",
+          };
         }
-      } else {
-        queuedNanoTavilyOffer = { query: cleanOrder, provider: "realmSummary + realmIntelligence" };
+      } catch (_) {
+        queuedNanoTavilyOffer = {
+          query: cleanOrder,
+          provider: "fallback",
+        };
+      }
+    }
+  }
+
+  // 2) Extra Belize memory only if pulseFreeFirstWebSearch didn't already return belize-sql-live
+  if (asksBelize && !searchHandledBelize && typeof PulseRealm?.QueryBelizeMemory === "function") {
+    try {
+      const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, {
+        namespace: "belize",
+        limit: 5,
+      });
+      if (bz?.ok && bz.aiContext) {
+        contextBlocks.push(String(bz.aiContext).slice(0, 1400));
       }
     } catch (_) {}
   }
-  
-  if (wantsTelemetry) {
+
+  // 3) Live telemetry only when explicitly requested
+  if (wantsTelemetry && typeof getCleanPageText === "function") {
     const liveTelemetry = getCleanPageText(2400);
     if (liveTelemetry) {
       lastBunkerScanTelemetry = liveTelemetry;
-      syncFrontTabPulseRealm();
+      if (typeof syncFrontTabPulseRealm === "function") syncFrontTabPulseRealm();
       contextBlocks.push(
         `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page]\n${liveTelemetry}`
       );
     }
   }
 
-  // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence ONLY when relevant to the user's question!
-  const isOwnExtensionPage = typeof location !== "undefined" && location.protocol === "chrome-extension:";
-  const wantsLinksOrWeb = /\b(link|links|site|sites|website|page|tab|google|search|look\s*up|find|web|realm|browser|url|recommend|where\s+can\s+i)\b/i.test(cleanOrder);
-  if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage && wantsLinksOrWeb) {
+  // 4) Page summary & background links: only when user explicitly asks for links/sites/pages
+  if (
+    safeSummary.trim().length > 20 &&
+    !wantsTelemetry &&
+    !isOwnExtensionPage &&
+    wantsLinksOrWeb
+  ) {
     contextBlocks.push(
-      `[ACTIVE PAGE REALM SUMMARY — Network Page Feed]\n${realmSummary.trim().slice(0, 900)}`
+      `[ACTIVE PAGE REALM SUMMARY — Network Page Feed]\n${safeSummary.trim().slice(0, 900)}`
     );
   }
-  if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0 && !wantsTelemetry) {
-    const stopWords = new Set(["the","and","for","are","but","not","you","all","can","her","was","one","our","out","with","that","this","from","have","they","will","what","when","your","about","there","their","which","would","could","should","please","just","some","into","than","then","them","been","were","also","make","like","more","very","much","does","know","help","tell","give","list","read","count"]);
+
+  if (safeLinks.length > 0 && !wantsTelemetry && wantsLinksOrWeb) {
+    const stopWords = new Set([
+      "the","and","for","are","but","not","you","all","can","her","was","one","our","out",
+      "with","that","this","from","have","they","will","what","when","your","about","there",
+      "their","which","would","could","should","please","just","some","into","than","then",
+      "them","been","were","also","make","like","more","very","much","does","know","help",
+      "tell","give","list","read","count"
+    ]);
     const qTerms = cleanOrder
       .toLowerCase()
       .split(/[^a-z0-9]+/)
       .filter((t) => t.length >= 3 && !stopWords.has(t));
-    const scoredLinks = realmIntelligence
-      .filter((l) => l && l.href)
+
+    const scoredLinks = safeLinks
+      .filter((l) => l && l.href && /^https?:\/\//i.test(l.href))
       .map((l, idx) => {
         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
         let keywordHits = 0;
         for (const t of qTerms) if (hay.includes(t)) keywordHits++;
-        const score = Math.max(1, 20 - idx) + keywordHits * 15;
-        return { ...l, rank: l.rank || idx + 1, score, keywordHits };
+        return {
+          ...l,
+          rank: l.rank || idx + 1,
+          keywordHits,
+          score: Math.max(1, 20 - idx) + keywordHits * 15,
+        };
       })
-      .filter((l) => wantsLinksOrWeb || l.keywordHits > 0)
       .sort((a, b) => b.score - a.score)
       .slice(0, 6);
+
     if (scoredLinks.length > 0) {
       contextBlocks.push(
         `[PULSEWORLD NETWORK LINK FEED — Background non-Google links ranked by relevance]\n` +
-        scoredLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
+          scoredLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
       );
     }
   }
 
-  // 5) Dual-AI Shared Bus — filter out Security Port scans & Belize entries unless the user actually asked about them!
-  if (delta.formatted) {
-    const asksSecurity = /\b(port|ports|bunker\s*scan|security|websocket|firewall|open\s*ports?)\b/i.test(cleanOrder);
-    const asksBelize = /\b(belize|san pedro|ambergris|sargassum|crocs\s*bar|power outage)\b/i.test(cleanOrder);
+  // 5) Dual-AI Shared Bus delta (filtered)
+  if (delta?.formatted) {
     const cleanDelta = delta.formatted
       .split("\n")
       .filter((line) => {
-        if (!asksSecurity && /Security Nano|WebSocket Scanner|\bRDP\b|\bSSH\b|\bVNC\b|\bport\s*\d+/i.test(line)) return false;
-        if (!asksBelize && /\b(belize|san pedro|ambergris|sargassum)\b/i.test(line)) return false;
+        if (!asksSecurity && /Security Nano|WebSocket Scanner|\bRDP\b|\bSSH\b|\bVNC\b|\bport\s*\d+/i.test(line)) {
+          return false;
+        }
+        if (!asksBelize && /\b(belize|san pedro|ambergris|sargassum)\b/i.test(line)) {
+          return false;
+        }
         return true;
       })
       .join("\n")
       .trim();
+
     if (cleanDelta) {
       contextBlocks.push(`[OTHER PULSEWORLD AI ACTIVITY]\n${cleanDelta}`);
     }
@@ -7146,6 +7239,129 @@ async function buildNanoNetworkContext(userOrder) {
 
   return { networkFeed: contextBlocks.join("\n\n"), userMessage: cleanOrder };
 }
+// async function buildNanoNetworkContext(userOrder) {
+//   const cleanOrder = String(userOrder || "").trim();
+//   const isCasualGreeting = /^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|awesome|nice|lol|haha)[\s!?.]*$/i.test(cleanOrder);
+
+//   const delta = await fetchSharedAIContext({
+//     sinceTs: lastNanoSyncedContextTs,
+//     excludeSource: "nano",
+//     maxChars: 1100,
+//   });
+//   if (delta.latestTs && delta.latestTs > lastNanoSyncedContextTs) {
+//     lastNanoSyncedContextTs = delta.latestTs;
+//   }
+
+//   // Casual greetings / short pleasantries never get unsolicited links, stats, or system dumps!
+//   if (isCasualGreeting) {
+//     queuedNanoTavilyOffer = null;
+//     return { networkFeed: "", userMessage: cleanOrder };
+//   }
+
+//   const contextBlocks = [];
+  
+//   // 1) Provide live PulseBrowser OS telemetry ONLY when the user actually asks about system/GPU/RAM/storage/bunker stats
+//   const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
+
+//   // 4) Zero-cost free-first web lookup whenever user asks about current/live facts (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
+//   queuedNanoTavilyOffer = null;
+//   if (/\b(search|look up|what is|who is|who's|who are|current|currently|right now|today|today's|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|news|price|weather|score|stock|tell me about|find info|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
+//     try {
+//       const ws = await PulseRealm.SearchWeb(cleanOrder, {
+//         mode: "free",
+//         maxResults: 3,
+//         realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
+//         realmSummary: typeof realmSummary === "string" ? realmSummary : ""
+//       });
+//       if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+//         contextBlocks.push(
+//           `[LIVE VERIFIED FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost, treat as current ground truth)]\n` +
+//           ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1300)
+//         );
+//         if (!ws.tavilyUsed) {
+//           queuedNanoTavilyOffer = { query: cleanOrder, provider: ws.provider || "realmIntelligence + free web" };
+//         }
+//       } else {
+//         queuedNanoTavilyOffer = { query: cleanOrder, provider: "realmSummary + realmIntelligence" };
+//       }
+//     } catch (_) {}
+//   }
+  
+//   // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize / San Pedro / Crocs Bar / weather / waves / sargassum / wildlife / storms / power
+//   if (/\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife)\b/i.test(cleanOrder)) {
+//     try {
+//       const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, { namespace: "belize", limit: 5 });
+//       if (bz?.ok && bz.aiContext) {
+//         contextBlocks.push(bz.aiContext.slice(0, 1400));
+//       }
+//     } catch (_) {}
+//   }
+  
+//   if (wantsTelemetry) {
+//     const liveTelemetry = getCleanPageText(2400);
+//     if (liveTelemetry) {
+//       lastBunkerScanTelemetry = liveTelemetry;
+//       syncFrontTabPulseRealm();
+//       contextBlocks.push(
+//         `[LIVE PULSEBROWSER OS TELEMETRY — exact real-time numbers from this page]\n${liveTelemetry}`
+//       );
+//     }
+//   }
+
+//   // 2) Inject active page realmSummary + Google-ranked non-Google realmIntelligence ONLY when relevant to the user's question!
+//   const isOwnExtensionPage = typeof location !== "undefined" && location.protocol === "chrome-extension:";
+//   const wantsLinksOrWeb = /\b(link|links|site|sites|website|page|tab|google|search|look\s*up|find|web|realm|browser|url|recommend|where\s+can\s+i)\b/i.test(cleanOrder);
+//   if (typeof realmSummary === "string" && realmSummary.trim().length > 20 && !wantsTelemetry && !isOwnExtensionPage && wantsLinksOrWeb) {
+//     contextBlocks.push(
+//       `[ACTIVE PAGE REALM SUMMARY — Network Page Feed]\n${realmSummary.trim().slice(0, 900)}`
+//     );
+//   }
+//   if (Array.isArray(realmIntelligence) && realmIntelligence.length > 0 && !wantsTelemetry) {
+//     const stopWords = new Set(["the","and","for","are","but","not","you","all","can","her","was","one","our","out","with","that","this","from","have","they","will","what","when","your","about","there","their","which","would","could","should","please","just","some","into","than","then","them","been","were","also","make","like","more","very","much","does","know","help","tell","give","list","read","count"]);
+//     const qTerms = cleanOrder
+//       .toLowerCase()
+//       .split(/[^a-z0-9]+/)
+//       .filter((t) => t.length >= 3 && !stopWords.has(t));
+//     const scoredLinks = realmIntelligence
+//       .filter((l) => l && l.href)
+//       .map((l, idx) => {
+//         const hay = `${l.href} ${l.text || ""}`.toLowerCase();
+//         let keywordHits = 0;
+//         for (const t of qTerms) if (hay.includes(t)) keywordHits++;
+//         const score = Math.max(1, 20 - idx) + keywordHits * 15;
+//         return { ...l, rank: l.rank || idx + 1, score, keywordHits };
+//       })
+//       .filter((l) => wantsLinksOrWeb || l.keywordHits > 0)
+//       .sort((a, b) => b.score - a.score)
+//       .slice(0, 6);
+//     if (scoredLinks.length > 0) {
+//       contextBlocks.push(
+//         `[PULSEWORLD NETWORK LINK FEED — Background non-Google links ranked by relevance]\n` +
+//         scoredLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
+//       );
+//     }
+//   }
+
+//   // 5) Dual-AI Shared Bus — filter out Security Port scans & Belize entries unless the user actually asked about them!
+//   if (delta.formatted) {
+//     const asksSecurity = /\b(port|ports|bunker\s*scan|security|websocket|firewall|open\s*ports?)\b/i.test(cleanOrder);
+//     const asksBelize = /\b(belize|san pedro|ambergris|sargassum|crocs\s*bar|power outage)\b/i.test(cleanOrder);
+//     const cleanDelta = delta.formatted
+//       .split("\n")
+//       .filter((line) => {
+//         if (!asksSecurity && /Security Nano|WebSocket Scanner|\bRDP\b|\bSSH\b|\bVNC\b|\bport\s*\d+/i.test(line)) return false;
+//         if (!asksBelize && /\b(belize|san pedro|ambergris|sargassum)\b/i.test(line)) return false;
+//         return true;
+//       })
+//       .join("\n")
+//       .trim();
+//     if (cleanDelta) {
+//       contextBlocks.push(`[OTHER PULSEWORLD AI ACTIVITY]\n${cleanDelta}`);
+//     }
+//   }
+
+//   return { networkFeed: contextBlocks.join("\n\n"), userMessage: cleanOrder };
+// }
 
 async function promptNanoWithNetworkContext(session, userOrder) {
   const { networkFeed, userMessage } = await buildNanoNetworkContext(userOrder);
