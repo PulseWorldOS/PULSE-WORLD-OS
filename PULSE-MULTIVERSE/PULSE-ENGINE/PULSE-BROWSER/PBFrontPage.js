@@ -7733,6 +7733,27 @@ let hostState = { enabled: false, userDisabled: false, modelKey: null };
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 
+const EARNER_NOISE_HOST_RE = /(neurolov\.tech|mellowtel\.com|mellow\.tel|olostep\.com|pascoli\.html|meucci\.js)/i;
+const BELIZE_DOMAIN_QUERY_RE = /\b(belize|san\s*pedro|ambergris|caye|sargassum|bel\s*power|belize\s*power|power\s*outage|power\s*fluctuation|secret\s*beach|crocs\s*bar|belize\s*wildlife|belize\s*weather|belize\s*waves|belize\s*storms?)\b/i;
+
+
+function filterCleanRealmLinks(links = []) {
+  if (!Array.isArray(links)) return [];
+  return links.filter((l) => {
+    if (!l || typeof l.href !== "string") return false;
+    return !EARNER_NOISE_HOST_RE.test(`${l.href} ${l.host || ""} ${l.text || ""}`);
+  });
+}
+
+function filterCleanRealmSummary(summary = "") {
+  const s = String(summary || "").trim();
+  if (!s) return "";
+  if (EARNER_NOISE_HOST_RE.test(s) && /physical\s*ai|neuronode|mellowtel|olostep/i.test(s)) {
+    return "";
+  }
+  return s;
+}
+
 /**
  * Unified Free-First Web Search Helper:
  * 1) Uses PulseBrowser's realmIntelligence (Google-ranked links) + direct site + free DuckDuckGo FIRST
@@ -18267,23 +18288,6 @@ function broadcastRuntime(payload) {
       globalThis.dispatchEvent(new CustomEvent("pb-higher-event", { detail: payload }));
     }
   } catch (_) {}
-}
-
-function filterCleanRealmLinks(links = []) {
-  if (!Array.isArray(links)) return [];
-  return links.filter((l) => {
-    if (!l || typeof l.href !== "string") return false;
-    return !EARNER_NOISE_HOST_RE.test(`${l.href} ${l.host || ""} ${l.text || ""}`);
-  });
-}
-
-function filterCleanRealmSummary(summary = "") {
-  const s = String(summary || "").trim();
-  if (!s) return "";
-  if (EARNER_NOISE_HOST_RE.test(s) && /physical\s*ai|neuronode|mellowtel|olostep/i.test(s)) {
-    return "";
-  }
-  return s;
 }
 
 // ============================================================================
