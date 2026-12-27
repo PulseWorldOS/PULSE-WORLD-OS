@@ -14534,7 +14534,7 @@ async function fetchAndStoreIcon(host, iconUrl) {
     // ⭐ HARD STOP: do NOT blob invalid responses
     if (!response.ok) {
       console.warn("Invalid favicon response:", iconUrl, response.status);
-      PBROWSERFAVICON_CACHE[host] = osfallback;
+      if (!PBROWSERFAVICON_CACHE[host]) PBROWSERFAVICON_CACHE[host] = osfallback;
       saveCache();
       return osfallback; // ← triggers your fallback system
     }

@@ -3265,20 +3265,20 @@ async function fetchAndStoreIcon(host, iconUrl) {
     // ⭐ HARD STOP: do NOT blob invalid responses
     if (!response.ok) {
       console.warn("Invalid favicon response:", iconUrl, response.status);
-      PBROWSERFAVICON_CACHE[host] = osfallback;
+      if (!PBROWSERFAVICON_CACHE[host]) PBROWSERFAVICON_CACHE[host] = osfallback;
       saveCache();
       return osfallback; // ← triggers your fallback system
     }
 
     const blob = await response.blob();
 
-    // ⭐ Fallback if blob is empty
-    if (!blob || blob.size === 0) {
-      console.warn("Empty favicon blob, falling back:", osfallback);
-      PBROWSERFAVICON_CACHE[host] = osfallback;
-      saveCache();
-      return osfallback;
-    }
+    // // ⭐ Fallback if blob is empty
+    // if (!blob || blob.size === 0) {
+    //   console.warn("Empty favicon blob, falling back:", osfallback);
+    //   PBROWSERFAVICON_CACHE[host] = osfallback;
+    //   saveCache();
+    //   return osfallback;
+    // }
 
     // let blobUrl = URL.createObjectURL(blob);
     // await cacheMyBlob(false, blobUrl, blob);
