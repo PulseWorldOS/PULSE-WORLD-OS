@@ -7477,6 +7477,16 @@ if (searchquery) {
   };
 }
 const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
+let worker = null;
+let rpcSeq = 0;
+let activeRunContext = null;
+let lastProgressStage = null;
+let lastProgressModelKey = null;
+let lastProgressPayload = null;
+let lastGpuInfo = null;
+let hostState = { enabled: false, userDisabled: false, modelKey: null };
+let controlChain = Promise.resolve();
+const pendingRpcs = new Map();
 
 /**
  * Unified Free-First Web Search Helper:
