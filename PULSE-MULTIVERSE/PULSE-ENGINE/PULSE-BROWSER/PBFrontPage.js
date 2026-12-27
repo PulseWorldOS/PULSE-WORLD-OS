@@ -7678,6 +7678,180 @@ async function pulseFreeFirstWebSearch({
 if (CompanionConsoleSend) {
   // Multi-tool registry for Master Nano (no ES exports; safe on chrome://newtab/)
   window.PulseNanoTools = window.PulseNanoTools || {};
+  if (!window.PulseNanoTools.gmail_compose) {
+    window.PulseNanoTools.gmail_compose = {
+      name: "gmail_compose",
+      shortDesc: "Open Gmail Compose and optionally prefill To, Subject, or Body (does not auto-send).",
+      triggers: ["compose email", "gmail compose", "draft email", "new email", "write email"],
+      params: {
+        to: "string (optional) - recipient email address(es)",
+        subject: "string (optional) - email subject line",
+        body: "string (optional) - email body text",
+        timeoutMs: "number (optional, 1000-20000, default 8000)",
+      },
+      execute: async (args = {}) => {
+        const t0 = Date.now();
+        const to = String(args.to || "").trim();
+        const subject = String(args.subject || "").trim();
+        const body = String(args.body || "");
+        const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 8000, 1000), 20000);
+
+        const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+
+        const waitForEl = (root, selectors, ms) =>
+          new Promise((resolve, reject) => {
+            const find = () => {
+              for (const sel of selectors) {
+                const el = root.querySelector(sel);
+                if (el) return el;
+              }
+              return null;
+            };
+
+            const existing = find();
+            if (existing) return resolve(existing);
+
+            const obs = new MutationObserver(() => {
+              const el = find();
+              if (el) {
+                obs.disconnect();
+                resolve(el);
+              }
+            });
+
+            obs.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => {
+              obs.disconnect();
+              reject(new Error(`Timed out waiting for: ${selectors.join(" | ")}`));
+            }, ms);
+          });
+
+        const fireClick = (el) => {
+          el.focus();
+          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+            el.dispatchEvent(
+              new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+            );
+          }
+        };
+
+        const setInputValue = (el, val) => {
+          el.focus();
+          if (el.isContentEditable) {
+            el.innerText = val;
+          } else {
+            el.value = val;
+          }
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+
+        try {
+          if (!location.hostname.includes("mail.google.com")) {
+            throw new Error("Active page is not Gmail (mail.google.com).");
+          }
+
+          const btn = await waitForEl(
+            document,
+            [
+              'div[role="button"][gh="cm"]',
+              'div.T-I.T-I-KE[role="button"]',
+            ],
+            timeoutMs
+          );
+
+          fireClick(btn);
+
+          const filled = { to: false, subject: false, body: false };
+
+          if (to || subject || body) {
+            const dialog = await waitForEl(document, ['div[role="dialog"]'], timeoutMs);
+
+            if (to) {
+              const toEl = dialog.querySelector('input[aria-label*="To"], textarea[name="to"]');
+              if (toEl) {
+                setInputValue(toEl, to);
+                toEl.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+                filled.to = true;
+              }
+            }
+
+            if (subject) {
+              const subjEl = dialog.querySelector(
+                'input[name="subjectbox"], input[aria-label*="Subject"]'
+              );
+              if (subjEl) {
+                setInputValue(subjEl, subject);
+                filled.subject = true;
+              }
+            }
+
+            if (body) {
+              const bodyEl = dialog.querySelector(
+                'div[aria-label="Message Body"][contenteditable="true"], div[role="textbox"][contenteditable="true"]'
+              );
+              if (bodyEl) {
+                setInputValue(bodyEl, body);
+                filled.body = true;
+              }
+            }
+          }
+
+          const dur = Date.now() - t0;
+          const preview = `Opened Gmail Compose${to ? ` to=${to}` : ""}${subject ? ` subj="${subject}"` : ""}`;
+
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoGmailCompose",
+              modelKey: "dom-ui",
+              engine: "dom",
+              action: "gmail_compose",
+              summary: preview,
+              outputPreview: JSON.stringify(filled),
+              durationMs: dur,
+              ok: true,
+            });
+          }
+
+          if (runCtx?.subAiOutputs) {
+            runCtx.subAiOutputs.push({
+              role: "gmail_compose",
+              actor: "NanoGmailCompose (dom-ui)",
+              modelKey: "dom-ui",
+              engine: "dom",
+              instruction: preview,
+              output: JSON.stringify(filled),
+            });
+          }
+
+          return JSON.stringify({
+            ok: true,
+            opened: true,
+            filled,
+            sent: false,
+          });
+        } catch (err) {
+          const dur = Date.now() - t0;
+          const errMsg = err?.message || String(err);
+
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoGmailCompose",
+              modelKey: "compose-error",
+              engine: "dom",
+              action: "gmail_compose",
+              summary: to || subject || "open compose",
+              outputPreview: errMsg,
+              durationMs: dur,
+              ok: false,
+            });
+          }
+
+          return JSON.stringify({ ok: false, error: errMsg });
+        }
+      },
+    };
+  }
   if (typeof pulseFreeFirstWebSearch === "function" && !window.PulseNanoTools.web_search) {
     window.PulseNanoTools.web_search = {
       name: "web_search",
@@ -7790,6 +7964,7 @@ if (CompanionConsoleSend) {
       },
     };
   }
+  
   if (!window.PulseNanoTools.sign_in) {
     window.PulseNanoTools.sign_in = {
       name: "sign_in",
