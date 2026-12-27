@@ -14022,15 +14022,15 @@ setInterval(async () => {
   await pbRenderCacheList2();
 }, intervalB);
 
-
 chrome.tabs.onRemoved.addListener((tabId) => {
   let removedSnapshotIndex = null;
-  
-  // Find and remove the entry
+  let foundEntry = false;
+
   for (const identity in pulseTabs) {
     const entry = pulseTabs[identity];
 
     if (entry.id === tabId) {
+      foundEntry = true;
       const realm = entry.realm;
       removedSnapshotIndex = entry.snapshot;
 
@@ -14038,7 +14038,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
       chrome.storage.local.remove(snapshotKey);
 
       if (PulseSnapshotView === realm) {
-        
         PulseSnapshotView = null;
         PulseURL = null;
       }
@@ -14049,13 +14048,15 @@ chrome.tabs.onRemoved.addListener((tabId) => {
       break;
     }
   }
+
+  // Only rehydrate/refill if a tracked tab was actually removed
+  if (!foundEntry) return;
+
   pulseRehydrateTabs(WeLocalMemoryLayerMB);
   FillRealms();
   try {
     backToOriginal();
   } catch (err) {}
-  // injectPulseScreenFromMemory();
-  // location.reload();
 });
 
 
