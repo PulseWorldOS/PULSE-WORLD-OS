@@ -11,11 +11,14 @@ import {
   getTransformersStatus,
   checkModelHardwareFit,
   loadPipeline,
+  scoreTextSimilaritySmart,
+  scoreTextSimilarityWebNN,
   rerankSnippetsWebNN,
   generateImageLocal,
   transcribeAudioLocal,
   analyzeImageLocalVision,
   detectCachedWebLLMModels,
+  isWebNNAvailable,
 } from "./PBTransformers.js";
 
 const pbApi =
