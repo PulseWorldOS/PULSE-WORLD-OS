@@ -1781,10 +1781,10 @@ const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
 async function pulseFreeFirstWebSearch({
   query,
   mode = "free",
-  maxResults = 5,
+  maxResults = 15,
   realmLinks = [],
   realmSummary = "",
-  saveToMemory = false,
+  saveToMemory = true,
   namespace = "pulseworld",
 } = {}) {
   const cleanQuery = String(query || "").trim();
