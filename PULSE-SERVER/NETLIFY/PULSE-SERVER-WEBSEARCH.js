@@ -1,28 +1,21 @@
 // ============================================================================
 // PULSE-SERVER/NETLIFY/PULSE-SERVER-WEBSEARCH.js
-// Secure Free-First + realmIntelligence + Server-Side Tavily Search Proxy
+// Global Free-First Web Search + Optional Addons (Belize addon) + Tavily Proxy
 //
 // Search Waterfall (lowest cost first — saves Tavily credits automatically!):
+//   Tier 0 (Optional Addon): Belize SQL/Memory addon ONLY when requested or matched
 //   Tier 1: realmLinks (Google-ranked links captured by PulseBrowser PBContent.js)
-//   Tier 2: Free DuckDuckGo Instant Answer + DDG HTML Lite + Wikipedia REST API
-//   Tier 3: Secure Tavily REST API (https://api.tavily.com/search) ONLY when
-//           mode === "research" OR Tiers 1+2 returned insufficient results,
-//           reading process.env.TAVILY_API_KEY (ZERO keys ever exposed to browsers!)
-//
-// Optional: pass saveToMemory: true to store verified search findings in Supabase
-// pulse_longterm_memory automatically!
+//   Tier 2: Free Global Web — DDG Instant, DDG HTML Lite, Wikipedia REST, HN Algolia
+//   Tier 3: Secure Tavily REST API (https://api.tavily.com/search) when mode is
+//           "research" | "tavily", or auto-fallback if enabled & results are thin
 // ============================================================================
 
 import { getSupabaseAdmin, jsonResponse, parseBody } from "./_shared/pulse-domains.js";
-import {
-  getSanPedroPowerSummary,
-  saveLongTermMemoryItem,
-  searchLongTermMemory
-} from "./_shared/belize-findings.js";
 
 const TAVILY_ENDPOINT = "https://api.tavily.com/search";
 const EARNER_NOISE_HOST_RE = /(?:neurolov\.tech|mellowtel\.com|olostep\.com|mellow\.tel)/i;
-const BELIZE_QUERY_RE = /(?:belize|san\s*pedro|ambergris|caye|crocsbar|crocs\s+bar|sargassum|hol\s*chan|boca\s*del\s*rio|secret\s*beach|\bbel\s+power\b)/i;
+const BELIZE_QUERY_RE =
+  /(?:belize|san\s*pedro|ambergris|caye|crocsbar|crocs\s+bar|sargassum|hol\s*chan|boca\s*del\s*rio|secret\s*beach|\bbel\s+power\b)/i;
 
 function stripHtmlToText(html = "", maxChars = 700) {
   return String(html || "")
@@ -78,20 +71,31 @@ function isSafePublicHttpUrl(rawUrl) {
   }
 }
 
-async function fetchSnippetFromUrl(rawUrl, fallbackTitle = "", timeoutMs = 4500) {
-  if (!isSafePublicHttpUrl(rawUrl)) return null;
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(rawUrl, {
-      method: "GET",
-      redirect: "follow",
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; PulseWorldOS/1.0; +https://www.pulseworld.net)",
-        Accept: "text/html,application/xhtml+xml,text/plain;q=0.9"
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchSnippetFromUrl(rawUrl, fallbackTitle = "", timeoutMs = 4500) {
+  if (!isSafePublicHttpUrl(rawUrl)) return null;
+  try {
+    const res = await fetchWithTimeout(
+      rawUrl,
+      {
+        method: "GET",
+        redirect: "follow",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; PulseWorldOS/1.0; +https://www.pulseworld.net)",
+          Accept: "text/html,application/xhtml+xml,text/plain;q=0.9"
+        }
       },
-      signal: controller.signal
-    });
+      timeoutMs
+    );
     if (!res.ok) return null;
     const contentType = res.headers.get("content-type") || "";
     if (!/text|html|json|xml/i.test(contentType)) return null;
@@ -104,28 +108,32 @@ async function fetchSnippetFromUrl(rawUrl, fallbackTitle = "", timeoutMs = 4500)
     return { title, url: rawUrl, snippet };
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 /**
- * Tier 1: Rank & extract snippets from PulseBrowser's realmIntelligence (Google-ranked links)
- * Strictly excludes background earner iframes (Neurolov / Mellowtel) and REQUIRES keyword relevance
- * so an unrelated background tab never hijacks the user's question!
+ * Tier 1: Rank & extract snippets from PulseBrowser's realmIntelligence
  */
 async function searchViaRealmLinks(query, realmLinks = [], limit = 3) {
   if (!Array.isArray(realmLinks) || realmLinks.length === 0) return [];
-  const stopWords = new Set(["the", "and", "for", "with", "about", "what", "when", "where", "how", "are", "you", "this", "that", "from", "tell", "know"]);
+  const stopWords = new Set([
+    "the", "and", "for", "with", "about", "what", "when", "where", "how",
+    "are", "you", "this", "that", "from", "tell", "know"
+  ]);
   const terms = String(query || "")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length >= 3 && !stopWords.has(t));
   if (terms.length === 0) return [];
 
-  // Preserve Google's original top-to-bottom rank order while REQUIRING at least 1 real keyword match
   const ranked = realmLinks
-    .filter((item) => item && typeof item.href === "string" && isSafePublicHttpUrl(item.href) && !EARNER_NOISE_HOST_RE.test(item.href))
+    .filter(
+      (item) =>
+        item &&
+        typeof item.href === "string" &&
+        isSafePublicHttpUrl(item.href) &&
+        !EARNER_NOISE_HOST_RE.test(item.href)
+    )
     .map((item, idx) => {
       const hay = `${item.href} ${item.text || ""}`.toLowerCase();
       let keywordHits = 0;
@@ -142,9 +150,7 @@ async function searchViaRealmLinks(query, realmLinks = [], limit = 3) {
   const fetched = await Promise.all(
     ranked.map(async (item) => {
       const hit = await fetchSnippetFromUrl(item.href, item.text || "", 4500);
-      if (hit) {
-        return { ...hit, source: "realmIntelligence", googleRank: item.rank };
-      }
+      if (hit) return { ...hit, source: "realmIntelligence", googleRank: item.rank };
       if (item.text && item.text.length >= 4) {
         return {
           title: item.text,
@@ -165,14 +171,9 @@ async function searchViaRealmLinks(query, realmLinks = [], limit = 3) {
  * Tier 2A: Free DuckDuckGo Instant Answer JSON API
  */
 async function searchDuckDuckGoInstant(query) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
-    const res = await fetch(url, {
-      headers: { "User-Agent": "PulseWorldOS-WebSearch/1.0" },
-      signal: controller.signal
-    });
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "PulseWorldOS-WebSearch/1.0" } }, 4500);
     if (!res.ok) return [];
     const data = await res.json();
     const hits = [];
@@ -199,26 +200,26 @@ async function searchDuckDuckGoInstant(query) {
     return hits;
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 /**
- * Tier 2B: Free DuckDuckGo HTML Lite (correct /html/?q= path!)
+ * Tier 2B: Free DuckDuckGo HTML Lite
  */
 async function searchDuckDuckGoHtml(query, limit = 5) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5500);
   try {
     const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36",
-        Accept: "text/html"
+    const res = await fetchWithTimeout(
+      url,
+      {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36",
+          Accept: "text/html"
+        }
       },
-      signal: controller.signal
-    });
+      5500
+    );
     if (!res.ok) return [];
     const html = await res.text();
     const results = [];
@@ -230,10 +231,11 @@ async function searchDuckDuckGoHtml(query, limit = 5) {
 
     for (let i = 0; i < Math.min(links.length, limit); i++) {
       let href = links[i][1] || "";
-      // Unwrap DuckDuckGo uddg redirect URL if present
       const uddg = href.match(/[?&]uddg=([^&]+)/i);
       if (uddg) {
-        try { href = decodeURIComponent(uddg[1]); } catch {}
+        try {
+          href = decodeURIComponent(uddg[1]);
+        } catch {}
       }
       if (href.startsWith("//")) href = "https:" + href;
       const title = stripHtmlToText(links[i][2], 140);
@@ -245,13 +247,56 @@ async function searchDuckDuckGoHtml(query, limit = 5) {
     return results;
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 /**
- * Tier 2C: Free Direct Domain Fetch if query mentions a specific website (e.g. crocsbar.com)
+ * Tier 2C: Free Wikipedia REST Search API (global encyclopedia grounding)
+ */
+async function searchWikipedia(query, limit = 3) {
+  try {
+    const url = `https://en.wikipedia.org/w/rest.php/v1/search/title?q=${encodeURIComponent(query)}&limit=${Math.min(limit, 5)}`;
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "PulseWorldOS-WebSearch/1.0" } }, 4000);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const pages = Array.isArray(data?.pages) ? data.pages : [];
+    return pages.slice(0, limit).map((p) => ({
+      title: p.title || query,
+      url: p.key ? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.key)}` : "",
+      snippet: stripHtmlToText(p.description || p.excerpt || "", 360),
+      source: "wikipedia"
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Tier 2D: Free Hacker News Algolia API (great for tech/dev/AI queries)
+ */
+async function searchHackerNews(query, limit = 3) {
+  try {
+    const url = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(query)}&tags=story&hitsPerPage=${Math.min(limit, 5)}`;
+    const res = await fetchWithTimeout(url, { headers: { "User-Agent": "PulseWorldOS-WebSearch/1.0" } }, 4000);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const hits = Array.isArray(data?.hits) ? data.hits : [];
+    return hits
+      .filter((h) => h.title && (h.url || h.objectID))
+      .slice(0, limit)
+      .map((h) => ({
+        title: h.title,
+        url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
+        snippet: `HN story (${h.points || 0} pts, ${h.num_comments || 0} comments) — ${h.author || "author"}`,
+        source: "hackernews"
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Tier 2E: Free Direct Domain Fetch if query mentions a specific website
  */
 async function searchDirectMentionedDomain(query) {
   const m = String(query || "").match(
@@ -265,44 +310,93 @@ async function searchDirectMentionedDomain(query) {
 }
 
 /**
- * Tier 3: Secure Server-Side Tavily API (https://api.tavily.com/search)
- * Reads ONLY process.env.TAVILY_API_KEY — never hardcoded or exposed to clients!
+ * Optional Addon: Belize SQL / Long-Term Memory (only when enabled)
+ */
+async function searchBelizeAddon(query) {
+  try {
+    const belizeMod = await import("./_shared/belize-findings.js");
+    const [belizeMem, belizePower] = await Promise.all([
+      belizeMod.searchLongTermMemory({ query, namespace: "belize", limit: 3, includeLiveBelize: true }),
+      /power|outage|grid|jitter|electric|bel\b/i.test(query)
+        ? belizeMod.getSanPedroPowerSummary({ limitHistory: 8 }).catch(() => null)
+        : Promise.resolve(null)
+    ]);
+
+    const hits = [];
+    if (belizeMem?.liveBelize?.aiSummary) {
+      hits.push({
+        title: "Addon: Live San Pedro Belize SQL Conditions",
+        url: "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-LONGTERM-MEMORY?action=belize",
+        snippet: belizeMem.liveBelize.aiSummary.slice(0, 700),
+        source: "addon:belize-sql"
+      });
+    }
+    if (belizePower?.ok && Array.isArray(belizePower.zones) && belizePower.zones.length > 0) {
+      const zoneBrief = belizePower.zones
+        .map(
+          (z) =>
+            `${z.scope_name}: ${z.status} (jitter ${z.jitter_ms ?? 0}ms, dev ${((z.deviation_pct || 0) * 100).toFixed(1)}%)`
+        )
+        .join(" | ");
+      hits.push({
+        title: "Addon: San Pedro Power Grid Telemetry",
+        url: "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-LONGTERM-MEMORY?action=power",
+        snippet: zoneBrief.slice(0, 550),
+        source: "addon:belize-power"
+      });
+    }
+    if (Array.isArray(belizeMem?.items)) {
+      for (const item of belizeMem.items.slice(0, 2)) {
+        if (item.topic === "live_san_pedro_conditions") continue;
+        hits.push({
+          title: item.title || item.topic || "Addon: Belize Memory",
+          url: item.source_url || "pulse://addon-belize-memory",
+          snippet: String(item.content || "").slice(0, 420),
+          source: "addon:belize-memory"
+        });
+      }
+    }
+    return hits;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Tier 3: Secure Server-Side Tavily API
  */
 async function searchViaTavily(query, limit = 5, depth = "basic") {
   const apiKey = (process.env.TAVILY_API_KEY || "").trim();
   if (!apiKey) return { ok: false, configured: false, results: [] };
 
-  // Strip literal "https://" / conversational filler ("into ", "research into ") and normalize spaced brand names
-  // so Tavily searches exact entities (e.g. "HeroGPU", "ZeroGPU") instead of generic GPU roundups!
-  let cleanedTavilyQuery = String(query || "")
-    .trim()
-    .replace(/^(?:please\s+)?(?:deep\s+research|tavily|deep\s+search|research(?:\s+in\s+detail)?)\s*(?:into|about|on|for|regarding|of)?\s*[:,-]?\s*/i, "")
-    .replace(/^(?:into|about|regarding)\s+/i, "")
-    .replace(/^https?:\/\/(?:www\.)?/i, "")
-    .replace(/\/+$/, "")
-    .replace(/\bhero\s+gpu\b/gi, "HeroGPU")
-    .replace(/\bzero\s+gpu\b/gi, "ZeroGPU")
-    .trim() || String(query || "").trim();
+  let cleanedTavilyQuery =
+    String(query || "")
+      .trim()
+      .replace(
+        /^(?:please\s+)?(?:deep\s+research|tavily|deep\s+search|research(?:\s+in\s+detail)?)\s*(?:into|about|on|for|regarding|of)?\s*[:,-]?\s*/i,
+        ""
+      )
+      .replace(/^(?:into|about|regarding)\s+/i, "")
+      .replace(/^https?:\/\/(?:www\.)?/i, "")
+      .replace(/\/+$/, "")
+      .trim() || String(query || "").trim();
 
-  if (/\b(?:HeroGPU|ZeroGPU)\b/i.test(cleanedTavilyQuery) && !/herogpu\.com|browser|sdk|compute|inference/i.test(cleanedTavilyQuery)) {
-    cleanedTavilyQuery = `${cleanedTavilyQuery} HeroGPU ZeroGPU browser AI`;
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
   try {
-    const res = await fetch(TAVILY_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        api_key: apiKey,
-        query: cleanedTavilyQuery,
-        search_depth: depth === "advanced" ? "advanced" : "basic",
-        max_results: Math.min(Math.max(limit, 1), 8),
-        include_answer: true
-      }),
-      signal: controller.signal
-    });
+    const res = await fetchWithTimeout(
+      TAVILY_ENDPOINT,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          api_key: apiKey,
+          query: cleanedTavilyQuery,
+          search_depth: depth === "advanced" ? "advanced" : "basic",
+          max_results: Math.min(Math.max(limit, 1), 10),
+          include_answer: true
+        })
+      },
+      9000
+    );
     if (!res.ok) {
       return { ok: false, configured: true, error: `Tavily HTTP ${res.status}`, results: [] };
     }
@@ -327,8 +421,6 @@ async function searchViaTavily(query, limit = 5, depth = "basic") {
     return { ok: true, configured: true, results };
   } catch (err) {
     return { ok: false, configured: true, error: err?.message || String(err), results: [] };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -346,6 +438,22 @@ function dedupeResults(list, limit) {
   return out;
 }
 
+function resolveAddons(body, qs, query) {
+  if (body.disableAddons === true || qs.disableAddons === "true") return new Set();
+  const raw = body.addons ?? qs.addons;
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)
+      : [];
+  const addons = new Set(list);
+  // Auto-enable Belize addon ONLY when the query explicitly mentions Belize terms
+  if (BELIZE_QUERY_RE.test(query)) {
+    addons.add("belize");
+  }
+  return addons;
+}
+
 export async function handler(event = {}) {
   if (event.httpMethod === "OPTIONS") {
     return jsonResponse(200, { ok: true });
@@ -358,20 +466,31 @@ export async function handler(event = {}) {
     return jsonResponse(200, {
       ok: true,
       service: "PULSE-SERVER-WEBSEARCH",
+      scope: "global-default",
+      addonsSupported: ["belize"],
       tavilyConfigured: Boolean((process.env.TAVILY_API_KEY || "").trim()),
       tavilyEndpoint: TAVILY_ENDPOINT,
-      tiers: ["realmIntelligence", "direct-site", "ddg-instant", "ddg-html", "tavily-fallback"]
+      tiers: [
+        "realmIntelligence",
+        "direct-site",
+        "ddg-instant",
+        "ddg-html",
+        "wikipedia",
+        "hackernews",
+        "tavily-fallback"
+      ]
     });
   }
 
   const query = String(body.query || body.q || qs.query || qs.q || "").trim();
-  const mode = String(body.mode || qs.mode || "free").trim().toLowerCase(); // free | auto | research | tavily
-  const limit = Math.min(Math.max(Number(body.maxResults || qs.maxResults || 5) || 5, 1), 8);
+  const mode = String(body.mode || qs.mode || "free").trim().toLowerCase();
+  const limit = Math.min(Math.max(Number(body.maxResults || qs.maxResults || 8) || 8, 1), 12);
   const realmLinks = Array.isArray(body.realmLinks) ? body.realmLinks : [];
   const realmSummary = typeof body.realmSummary === "string" ? body.realmSummary.trim().slice(0, 2000) : "";
-  const allowTavilyFallback = Boolean(body.allowTavilyFallback);
+  const allowTavilyFallback = body.allowTavilyFallback !== false; // default true for major search fallback
   const saveToMemory = Boolean(body.saveToMemory);
-  const namespace = String(body.namespace || "pulseworld").trim().toLowerCase();
+  const namespace = String(body.namespace || "global").trim().toLowerCase();
+  const activeAddons = resolveAddons(body, qs, query);
 
   if (!query) {
     return jsonResponse(400, { ok: false, error: "Query ('query' or 'q') is required." });
@@ -379,93 +498,25 @@ export async function handler(event = {}) {
 
   const startedAt = Date.now();
   const usedProviders = [];
+  const isTechQuery = /\b(api|sdk|github|npm|rust|python|js|typescript|linux|gpu|llm|ai|hacker\s*news|open\s*source)\b/i.test(query);
+
+  // Run global free tiers in parallel ($0)
+  const [realmHits, directHits, ddgInstantHits, ddgHtmlHits, wikiHits, hnHits, belizeAddonHits] =
+    await Promise.all([
+      searchViaRealmLinks(query, realmLinks, 3),
+      searchDirectMentionedDomain(query),
+      searchDuckDuckGoInstant(query),
+      searchDuckDuckGoHtml(query, limit),
+      searchWikipedia(query, 3),
+      isTechQuery ? searchHackerNews(query, 3) : Promise.resolve([]),
+      activeAddons.has("belize") ? searchBelizeAddon(query) : Promise.resolve([])
+    ]);
+
   let combined = [];
-
-  // Tier 0A: Authoritative Live Supabase Belize SQL Engine FIRST for Belize queries ($0, exact database facts!)
-  if (BELIZE_QUERY_RE.test(query) || namespace === "belize") {
-    try {
-      const [belizeMem, belizePower] = await Promise.all([
-        searchLongTermMemory({ query, namespace: "belize", limit: 4, includeLiveBelize: true }),
-        /power|outage|grid|jitter|electric|bel\b/i.test(query)
-          ? getSanPedroPowerSummary({ limitHistory: 12 }).catch(() => null)
-          : Promise.resolve(null)
-      ]);
-      if (belizeMem?.liveBelize?.aiSummary) {
-        usedProviders.push("belize-sql-engine");
-        combined.push({
-          title: "Live San Pedro Belize SQL Conditions (PulseWorld Database)",
-          url: "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-LONGTERM-MEMORY?action=belize",
-          snippet: belizeMem.liveBelize.aiSummary.slice(0, 900),
-          source: "belize-sql-engine"
-        });
-      }
-      if (belizePower?.ok && Array.isArray(belizePower.zones) && belizePower.zones.length > 0) {
-        const zoneBrief = belizePower.zones
-          .map((z) => `${z.scope_name}: ${z.status} (jitter ${z.jitter_ms ?? 0}ms, dev ${((z.deviation_pct || 0) * 100).toFixed(1)}%)`)
-          .join(" | ");
-        combined.push({
-          title: "San Pedro 6-Zone Power Grid Telemetry (Supabase SQL)",
-          url: "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-LONGTERM-MEMORY?action=power",
-          snippet: zoneBrief.slice(0, 650),
-          source: "belize-sql-engine"
-        });
-      }
-      if (Array.isArray(belizeMem?.items) && belizeMem.items.length > 0) {
-        for (const item of belizeMem.items.slice(0, 3)) {
-          if (item.topic === "live_san_pedro_conditions") continue;
-          combined.push({
-            title: item.title || item.topic || "Belize Long-Term Memory",
-            url: item.source_url || "pulse://supabase-belize-memory",
-            snippet: String(item.content || "").slice(0, 520),
-            source: "belize-sql-memory"
-          });
-        }
-      }
-    } catch (_) {}
-  }
-
-  // Tier 0B: Include active page realmSummary ONLY when NOT an explicit external Tavily research query
-  // (or when the user specifically references the current page/PulseWorld) AND specific non-generic terms match!
-  const isExplicitExternalResearch = mode === "research" || mode === "tavily";
-  const explicitlyMentionsCurrentPage = /\b(this page|current page|current tab|on screen|pulseworld|pulsebrowser)\b/i.test(query);
-  const GENERIC_WEB_STOPWORDS = new Set([
-    "the", "and", "for", "with", "that", "this", "from", "into", "about", "what", "when", "where", "how",
-    "does", "make", "makes", "available", "lower", "higher", "level", "levels", "gpu", "cpu", "ram", "vram",
-    "ai", "web", "site", "page", "data", "system", "research", "info", "details", "can", "you", "your"
-  ]);
-  if (realmSummary && !EARNER_NOISE_HOST_RE.test(realmSummary) && (!isExplicitExternalResearch || explicitlyMentionsCurrentPage)) {
-    const qTerms = query
-      .toLowerCase()
-      .split(/[^a-z0-9]+/)
-      .filter((t) => t.length >= 3 && !GENERIC_WEB_STOPWORDS.has(t));
-    const lowerSum = realmSummary.toLowerCase();
-    const matchedTerms = qTerms.filter((t) => lowerSum.includes(t));
-    if (qTerms.length > 0 && matchedTerms.length >= Math.min(2, qTerms.length)) {
-      usedProviders.push("realmSummary");
-      combined.push({
-        title: "Active Page Realm Summary",
-        url: "pulse://realmSummary",
-        snippet: realmSummary.slice(0, 520),
-        source: "realmSummary"
-      });
-    }
-  }
-
-  // Tier 1 + Direct Domain + Tier 2 Free Search in parallel ($0 cost!)
-  const [realmHits, directHits, ddgInstantHits, ddgHtmlHits] = await Promise.all([
-    searchViaRealmLinks(query, realmLinks, 3),
-    searchDirectMentionedDomain(query),
-    searchDuckDuckGoInstant(query),
-    searchDuckDuckGoHtml(query, limit)
-  ]);
 
   if (directHits.length > 0) {
     usedProviders.push("direct-site");
     combined.push(...directHits);
-  }
-  if (realmHits.length > 0) {
-    usedProviders.push("realmIntelligence");
-    combined.push(...realmHits);
   }
   if (ddgInstantHits.length > 0) {
     usedProviders.push("ddg-instant");
@@ -475,19 +526,40 @@ export async function handler(event = {}) {
     usedProviders.push("ddg-html");
     combined.push(...ddgHtmlHits);
   }
+  if (wikiHits.length > 0) {
+    usedProviders.push("wikipedia");
+    combined.push(...wikiHits);
+  }
+  if (hnHits.length > 0) {
+    usedProviders.push("hackernews");
+    combined.push(...hnHits);
+  }
+  if (realmHits.length > 0) {
+    usedProviders.push("realmIntelligence");
+    combined.push(...realmHits);
+  }
 
-  combined = dedupeResults(combined, limit);
+  // Optional active page realmSummary only when explicitly referenced
+  const isExplicitExternalResearch = mode === "research" || mode === "tavily";
+  const explicitlyMentionsCurrentPage = /\b(this page|current page|current tab|on screen|pulseworld|pulsebrowser)\b/i.test(query);
+  if (realmSummary && !EARNER_NOISE_HOST_RE.test(realmSummary) && (!isExplicitExternalResearch || explicitlyMentionsCurrentPage)) {
+    usedProviders.push("realmSummary");
+    combined.push({
+      title: "Active Page Realm Summary",
+      url: "pulse://realmSummary",
+      snippet: realmSummary.slice(0, 520),
+      source: "realmSummary"
+    });
+  }
 
-  // Tier 3: Zero-Cost-First Guard!
-  // ONLY call Tavily when explicitly requested (mode === "research" | "tavily")
-  // OR when caller explicitly opted into allowTavilyFallback AND free sources returned 0 results.
+  // Tier 3: Tavily when explicitly requested or when free results are thin in auto mode
   const tavilyConfigured = Boolean((process.env.TAVILY_API_KEY || "").trim());
   let tavilyUsed = false;
   let tavilyError = null;
   const shouldUseTavily =
     mode === "research" ||
     mode === "tavily" ||
-    (mode === "auto" && allowTavilyFallback && combined.length === 0);
+    (mode === "auto" && allowTavilyFallback && combined.length < 3);
 
   if (shouldUseTavily) {
     const tavilyDepth = mode === "research" ? "advanced" : "basic";
@@ -495,8 +567,7 @@ export async function handler(event = {}) {
     if (tavilyRes.ok && tavilyRes.results.length > 0) {
       tavilyUsed = true;
       usedProviders.push("tavily");
-      combined = dedupeResults([...tavilyRes.results, ...combined], limit);
-      // Non-blocking SQL API spending audit log when Tavily paid search executes
+      combined = [...tavilyRes.results, ...combined];
       try {
         const supabase = getSupabaseAdmin();
         await supabase.from("pulse_command_audit").insert({
@@ -517,28 +588,40 @@ export async function handler(event = {}) {
     }
   }
 
-  // Optional: Persist verified research summary directly into Supabase Long-Term Memory
+  // Append Belize addon items AFTER global results so it stays an addon
+  if (belizeAddonHits.length > 0) {
+    usedProviders.push("addon:belize");
+    combined.push(...belizeAddonHits);
+  }
+
+  combined = dedupeResults(combined, limit);
+
+  // Optional memory persistence
   let memorySaved = null;
   if (saveToMemory && combined.length > 0) {
-    const summaryBody = combined
-      .slice(0, 4)
-      .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}${r.url ? ` (${r.url})` : ""}`)
-      .join("\n");
-    memorySaved = await saveLongTermMemoryItem({
-      namespace,
-      topic: body.topic || query,
-      title: body.title || query,
-      content: summaryBody,
-      sourceUrl: combined.find((r) => /^https?:\/\//i.test(r.url || ""))?.url || null,
-      tags: Array.isArray(body.tags) ? body.tags : ["web-research", namespace],
-      createdBy: "pulse-websearch"
-    });
+    try {
+      const { saveLongTermMemoryItem } = await import("./_shared/belize-findings.js");
+      const summaryBody = combined
+        .slice(0, 4)
+        .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}${r.url ? ` (${r.url})` : ""}`)
+        .join("\n");
+      memorySaved = await saveLongTermMemoryItem({
+        namespace,
+        topic: body.topic || query,
+        title: body.title || query,
+        content: summaryBody,
+        sourceUrl: combined.find((r) => /^https?:\/\//i.test(r.url || ""))?.url || null,
+        tags: Array.isArray(body.tags) ? body.tags : ["web-research", namespace],
+        createdBy: "pulse-websearch"
+      });
+    } catch (_) {}
   }
 
   return jsonResponse(200, {
     ok: true,
     query,
     mode,
+    addonsActive: [...activeAddons],
     provider: usedProviders.join("+") || "none",
     tavilyUsed,
     tavilyConfigured,
