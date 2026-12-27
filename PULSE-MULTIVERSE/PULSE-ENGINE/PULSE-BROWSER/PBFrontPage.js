@@ -12130,8 +12130,6 @@ async function pulseGPUInspector(adapter, device) {
 const intervalA = getCharacterInterval();
 // Optional: Real-time heartbeat
 setInterval(async () => {
-  fetch(`https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.html`, { mode: "no-cors" });
-  fetch(`https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.js`, { mode: "no-cors" });
   chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, (response) => {
     if (chrome.runtime.lastError) return;
     if (!response || !response.ok) {
