@@ -3409,11 +3409,11 @@ async function PulseBrowserDomScan() {
 
   (async () => {
     try {
+      realmIntelligence = tinyLinks;
       // 1. Get the visible text content of the body
       realmSummary = document.body.innerText;
       // 2. Slice the text to the first 7000 characters
       realmSummary = realmSummary.slice(0, 5000);
-      realmIntelligence = tinyLinks;
       //   await navigator.clipboard.writeText(trimmedText);
       //   console.log('Text successfully copied to clipboard');
     } catch (err) {

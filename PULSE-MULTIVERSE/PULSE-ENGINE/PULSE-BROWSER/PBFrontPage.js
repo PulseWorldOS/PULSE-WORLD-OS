@@ -7108,7 +7108,7 @@ async function buildNanoNetworkContext(userOrder) {
         const ws = await searchFn({
           query: cleanOrder,
           mode: "free",
-          maxResults: 3,
+          maxResults: 15,
           realmLinks: safeLinks,
           realmSummary: safeSummary,
           saveToMemory: true,
