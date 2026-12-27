@@ -7852,6 +7852,200 @@ if (CompanionConsoleSend) {
       },
     };
   }
+  // TRY THIS NEXT ITS A DIFFERENT LESS EDGY VERSION OF GMAIL COMPOSE DON"T GIVE UP
+  // if (!window.PulseNanoTools.gmail_compose) {
+  //   window.PulseNanoTools.gmail_compose = {
+  //     name: "gmail_compose",
+  //     shortDesc: "Click Gmail's Compose button when available and optionally prefill To, Subject, or Body.",
+  //     triggers: ["compose email", "gmail compose", "draft email", "new email", "write email"],
+  //     params: {
+  //       to: "string (optional) - recipient email address(es)",
+  //       subject: "string (optional) - email subject line",
+  //       body: "string (optional) - email body text",
+  //       timeoutMs: "number (optional, 1000-20000, default 6000)",
+  //     },
+  //     execute: async (args = {}) => {
+  //       const t0 = Date.now();
+  //       const to = String(args.to || "").trim();
+  //       const subject = String(args.subject || "").trim();
+  //       const body = String(args.body || "");
+  //       const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 6000, 1000), 20000);
+
+  //       const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+
+  //       const isVisible = (el) => {
+  //         if (!el) return false;
+  //         const rect = el.getBoundingClientRect();
+  //         const style = getComputedStyle(el);
+  //         return (
+  //           rect.width > 0 &&
+  //           rect.height > 0 &&
+  //           style.visibility !== "hidden" &&
+  //           style.display !== "none"
+  //         );
+  //       };
+
+  //       const findComposeBtn = () => {
+  //         const selectors = [
+  //           'div[role="button"][gh="cm"]',
+  //           'div.T-I.T-I-KE[role="button"]',
+  //         ];
+  //         for (const sel of selectors) {
+  //           const el = document.querySelector(sel);
+  //           if (isVisible(el)) return el;
+  //         }
+  //         return null;
+  //       };
+
+  //       const waitForComposeBtn = (ms) =>
+  //         new Promise((resolve, reject) => {
+  //           const existing = findComposeBtn();
+  //           if (existing) return resolve(existing);
+
+  //           const obs = new MutationObserver(() => {
+  //             const el = findComposeBtn();
+  //             if (el) {
+  //               obs.disconnect();
+  //               resolve(el);
+  //             }
+  //           });
+
+  //           obs.observe(document.body, { childList: true, subtree: true });
+  //           setTimeout(() => {
+  //             obs.disconnect();
+  //             reject(new Error("Compose button not available."));
+  //           }, ms);
+  //         });
+
+  //       const waitForDialog = (ms) =>
+  //         new Promise((resolve, reject) => {
+  //           const existing = document.querySelector('div[role="dialog"]');
+  //           if (existing) return resolve(existing);
+
+  //           const obs = new MutationObserver(() => {
+  //             const el = document.querySelector('div[role="dialog"]');
+  //             if (el) {
+  //               obs.disconnect();
+  //               resolve(el);
+  //             }
+  //           });
+
+  //           obs.observe(document.body, { childList: true, subtree: true });
+  //           setTimeout(() => {
+  //             obs.disconnect();
+  //             reject(new Error("Compose dialog did not open."));
+  //           }, ms);
+  //         });
+
+  //       const fireClick = (el) => {
+  //         el.focus();
+  //         for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+  //           el.dispatchEvent(
+  //             new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+  //           );
+  //         }
+  //       };
+
+  //       const setInputValue = (el, val) => {
+  //         el.focus();
+  //         if (el.isContentEditable) {
+  //           el.innerText = val;
+  //         } else {
+  //           el.value = val;
+  //         }
+  //         el.dispatchEvent(new Event("input", { bubbles: true }));
+  //         el.dispatchEvent(new Event("change", { bubbles: true }));
+  //       };
+
+  //       try {
+  //         const btn = await waitForComposeBtn(timeoutMs);
+  //         fireClick(btn);
+
+  //         const filled = { to: false, subject: false, body: false };
+
+  //         if (to || subject || body) {
+  //           const dialog = await waitForDialog(timeoutMs);
+
+  //           if (to) {
+  //             const toEl = dialog.querySelector('input[aria-label*="To"], textarea[name="to"]');
+  //             if (toEl) {
+  //               setInputValue(toEl, to);
+  //               toEl.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  //               filled.to = true;
+  //             }
+  //           }
+
+  //           if (subject) {
+  //             const subjEl = dialog.querySelector(
+  //               'input[name="subjectbox"], input[aria-label*="Subject"]'
+  //             );
+  //             if (subjEl) {
+  //               setInputValue(subjEl, subject);
+  //               filled.subject = true;
+  //             }
+  //           }
+
+  //           if (body) {
+  //             const bodyEl = dialog.querySelector(
+  //               'div[aria-label="Message Body"][contenteditable="true"], div[role="textbox"][contenteditable="true"]'
+  //             );
+  //             if (bodyEl) {
+  //               setInputValue(bodyEl, body);
+  //               filled.body = true;
+  //             }
+  //           }
+  //         }
+
+  //         const dur = Date.now() - t0;
+  //         const summary = `gmail_compose${to ? ` -> ${to}` : ""}${subject ? ` (${subject})` : ""}`;
+
+  //         if (typeof recordAuditStep === "function") {
+  //           recordAuditStep(runCtx, {
+  //             actor: "NanoGmailCompose",
+  //             modelKey: "dom-ui",
+  //             engine: "dom",
+  //             action: "gmail_compose",
+  //             summary,
+  //             outputPreview: JSON.stringify(filled),
+  //             durationMs: dur,
+  //             ok: true,
+  //           });
+  //         }
+
+  //         if (runCtx?.subAiOutputs) {
+  //           runCtx.subAiOutputs.push({
+  //             role: "gmail_compose",
+  //             actor: "NanoGmailCompose (dom-ui)",
+  //             modelKey: "dom-ui",
+  //             engine: "dom",
+  //             instruction: summary,
+  //             output: JSON.stringify(filled),
+  //           });
+  //         }
+
+  //         return JSON.stringify({ ok: true, opened: true, filled, sent: false });
+  //       } catch (err) {
+  //         const dur = Date.now() - t0;
+  //         const errMsg = err?.message || String(err);
+
+  //         if (typeof recordAuditStep === "function") {
+  //           recordAuditStep(runCtx, {
+  //             actor: "NanoGmailCompose",
+  //             modelKey: "compose-error",
+  //             engine: "dom",
+  //             action: "gmail_compose",
+  //             summary: to || subject || "open compose",
+  //             outputPreview: errMsg,
+  //             durationMs: dur,
+  //             ok: false,
+  //           });
+  //         }
+
+  //         return JSON.stringify({ ok: false, error: errMsg });
+  //       }
+  //     },
+  //   };
+  // }
   if (typeof pulseFreeFirstWebSearch === "function" && !window.PulseNanoTools.web_search) {
     window.PulseNanoTools.web_search = {
       name: "web_search",

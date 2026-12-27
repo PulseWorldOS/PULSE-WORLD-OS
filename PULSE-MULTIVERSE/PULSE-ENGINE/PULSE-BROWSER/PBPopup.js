@@ -399,10 +399,14 @@ async function initializeExoskeleton() {
     console.info("Popup Nano unavailable on this hardware.");
     return null;
   }
-  aiPopupSession = await LanguageModel.create({
-    systemPrompt: "You are Popup Nano (Toolbar Pulse Pal), a local cybernetic cognitive assistant inside PulseBrowser OS connected to Prime Nano, Security Nano, Settings Nano, Higher AI, and DeepAgents.",
-    expectedOutputs: [{ type: "text", languages: ["en"] }]
-  });
+  if (!PulseSettingsRealm.PulseAIOvermindSession) {
+    aiPopupSession = await LanguageModel.create({
+      systemPrompt: "You are Popup Nano (Toolbar Pulse Pal), a local cybernetic cognitive assistant inside PulseBrowser OS connected to Prime Nano, Security Nano, Settings Nano, Higher AI, and DeepAgents.",
+      expectedOutputs: [{ type: "text", languages: ["en"] }]
+    });
+  } else {
+    aiPopupSession = PulseSettingsRealm.PulseAIOvermindSession;
+  }
   return aiPopupSession;
 }
 
