@@ -7038,10 +7038,9 @@ const SECURITY_QUERY_RE =
 
 function getSamePageWebSearchFn() {
   if (typeof pulseFreeFirstWebSearch === "function") return pulseFreeFirstWebSearch;
-  const host = typeof globalThis !== "undefined" ? globalThis : {};
-  if (typeof host.PulseRealm?.pulseFreeFirstWebSearch === "function") return host.PulseRealm?.pulseFreeFirstWebSearch;
-  if (typeof host.PulseRealm?.SearchWeb === "function") {
-    return (opts) => host.PulseRealm.SearchWeb(opts.query, opts);
+  if (typeof PulseRealm.pulseFreeFirstWebSearch === "function") return PulseRealm.pulseFreeFirstWebSearch;
+  if (typeof PulseRealm.SearchWeb === "function") {
+    return (opts) => PulseRealm.SearchWeb(opts.query, opts);
   }
   return null;
 }
@@ -8018,6 +8017,8 @@ async function pulseFreeFirstWebSearch({
     ...(debug ? { diagnostics } : {}),
   };
 }
+
+PulseRealm.pulseFreeFirstWebSearch = pulseFreeFirstWebSearch;
 
 if (CompanionConsoleSend) {
   // Multi-tool registry for Master Nano (no ES exports; safe on chrome://newtab/)
