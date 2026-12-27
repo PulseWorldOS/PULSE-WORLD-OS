@@ -8307,29 +8307,74 @@ if (CompanionConsoleSend) {
       },
     };
   }
-  if (typeof openNamedTab === "function" && !window.PulseNanoTools.open_named_tab) {
+  if (typeof openNamedTab === "function" && window.PulseNanoTools && !window.PulseNanoTools.open_named_tab) {
+    const normalizeTabUrl = (rawUrl) => {
+      if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+        throw new Error("A non-empty url string is required.");
+      }
+      const trimmed = rawUrl.trim();
+      const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
+        ? trimmed
+        : `https://${trimmed}`;
+      const parsed = new URL(withScheme);
+      if (!["http:", "https:"].includes(parsed.protocol)) {
+        throw new Error(`Unsupported URL protocol: ${parsed.protocol}`);
+      }
+      return parsed.toString();
+    };
+
     window.PulseNanoTools.open_named_tab = {
       name: "open_named_tab",
       shortDesc: "Open a URL/domain in a named tab, or re-highlight it if already open.",
-      params: { url: "string (required)", name: "string (optional)" },
+      params: {
+        url: "string (required)",
+        name: "string (optional)",
+        openSidePanel: "boolean (optional, default: true)",
+      },
       execute: async (args = {}) => {
-        // 1. Open or highlight the tab (await it if it's async)
-        await openNamedTab(args.name || "", args.url, false);
+        const targetUrl = normalizeTabUrl(args.url);
+        const tabName = typeof args.name === "string" ? args.name.trim() : "";
+        const shouldOpenSidePanel = args.openSidePanel !== false;
 
-        // 2. Get the currently active tab in the current window
-        const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        // 1. Open or highlight the named tab
+        const tabResult = await openNamedTab(tabName, targetUrl, false);
 
-        if (activeTab?.id) {
-          // 3. Configure the side panel for that tab
-          await chrome.sidePanel.setOptions({
-            tabId: activeTab.id,
-            path: "PBPopup.html",
-            enabled: true,
-          });
+        let sidePanelOpened = false;
+        let activeTabId = tabResult?.id ?? null;
 
-          // 4. Open the side panel in the tab's window
-          await chrome.sidePanel.open({ windowId: activeTab.windowId });
+        // 2. Optionally configure and open the side panel for the active tab
+        if (shouldOpenSidePanel && chrome?.sidePanel && chrome?.tabs?.query) {
+          try {
+            const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+            const targetTabId = activeTab?.id ?? activeTabId;
+
+            if (targetTabId) {
+              activeTabId = targetTabId;
+              await chrome.sidePanel.setOptions({
+                tabId: targetTabId,
+                path: "PBPopup.html",
+                enabled: true,
+              });
+
+              if (typeof activeTab?.windowId === "number") {
+                await chrome.sidePanel.open({ windowId: activeTab.windowId });
+                sidePanelOpened = true;
+              }
+            }
+          } catch (sidePanelError) {
+            console.warn("[PulseNanoTools.open_named_tab] Side panel update failed:", sidePanelError);
+          }
         }
+
+        const label = tabName || new URL(targetUrl).hostname;
+        return {
+          ok: true,
+          url: targetUrl,
+          name: tabName,
+          tabId: activeTabId,
+          sidePanelOpened,
+          statusNote: `*A new tab opens or focuses ${label}.*`,
+        };
       },
     };
   }
