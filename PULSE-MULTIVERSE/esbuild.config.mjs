@@ -47,8 +47,8 @@ console.log("🧭 Build Surface: PULSE-MULTIVERSE / IMMORTAL++ Deterministic Lay
 function zipExtensionFolder() {
   const sourceDir = resolve(__dirname, "PULSE-ENGINE/PULSE-BROWSER");
   const outZipPath = resolve(__dirname, "PULSE-ENGINE/pulse-browser.zip");
-  const outZip2Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-copy.zip");
-  const outZip3Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-tier2.zip");
+  // const outZip2Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-copy.zip");
+  // const outZip3Path = resolve(__dirname, "PULSE-ENGINE/pulse-browser-tier2.zip");
 
   if (!existsSync(sourceDir)) {
     console.warn("⚠️ Extension source folder not found, skipping zip:", sourceDir);
@@ -97,12 +97,12 @@ function zipExtensionFolder() {
   }
 
   if (existsSync(outZipPath)) {
-    // Build ONCE, copy twice (3x faster on Windows & Linux!)
-    copyFileSync(outZipPath, outZip2Path);
-    copyFileSync(outZipPath, outZip3Path);
+    // // Build ONCE, copy twice (3x faster on Windows & Linux!)
+    // copyFileSync(outZipPath, outZip2Path);
+    // copyFileSync(outZipPath, outZip3Path);
     console.log(`📦 Extension Zipped (${zippedFresh ? "fresh" : "cached"}): ${outZipPath}`);
-    console.log(`📦 Extension Copied: ${outZip2Path}`);
-    console.log(`📦 Extension Copied: ${outZip3Path}`);
+    // console.log(`📦 Extension Copied: ${outZip2Path}`);
+    // console.log(`📦 Extension Copied: ${outZip3Path}`);
   }
 }
 
