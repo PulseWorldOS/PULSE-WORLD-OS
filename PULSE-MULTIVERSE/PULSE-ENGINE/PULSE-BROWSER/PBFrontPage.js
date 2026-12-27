@@ -834,6 +834,11 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
 
   const PULSE_FRAMES = [
     {
+      id: "PulseEarnerFrame",
+      className: "PulseEarnerFrame",
+      src: "https://www.pulseworld.net"
+    },
+    {
       id: "PulseEarner2Frame",
       className: "PulseEarner2Frame",
       src: "https://www.pulseworld.me"
@@ -877,6 +882,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
         });
         container.appendChild(iframe);
       }
+      if (config.id === "PulseEarnerFrame") PulseFrame = iframe;
       if (config.id === "PulseEarner2Frame") PulseFrameA = iframe;
       if (config.id === "PulseEarner3Frame") PulseFrameB = iframe;
       currentIndex++;
