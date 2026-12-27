@@ -2860,6 +2860,7 @@ let isTouchMobile = false;
   ];
   
   fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
+  fetch(`https://${PulseRealm.CurrentHost}/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.html`, { cache: "force-cache" });
 
   urls.forEach(url => {
     const link = document.createElement("link");
