@@ -7790,6 +7790,83 @@ if (CompanionConsoleSend) {
       },
     };
   }
+  if (!window.PulseNanoTools.sign_in) {
+    window.PulseNanoTools.sign_in = {
+      name: "sign_in",
+      shortDesc: "Locate and trigger the Sign in link on the active page (or navigate to a fallback URL).",
+      params: {
+        selector: "string (optional, default: 'a[data-pt-name=\"hd_fs_sign-in\"]')",
+        fallbackHref: "string (optional, default: 'https://secure.chase.com')",
+        navigateFallback: "boolean (optional, default: false)",
+        tabId: "number (optional, for extension scripting execution)",
+      },
+      execute: async (args = {}) => {
+        const selector = args.selector || 'a[data-pt-name="hd_fs_sign-in"]';
+        const fallbackHref = args.fallbackHref || "https://secure.chase.com";
+        const navigateFallback = Boolean(args.navigateFallback);
+
+        const pageClickFn = (sel, href, allowFallbackNav) => {
+          const primary = document.querySelector(sel);
+          const fallback = !primary && href ? document.querySelector(`a[href="${href}"]`) : null;
+          const target = primary || fallback;
+
+          if (target) {
+            if (target.getAttribute("aria-disabled") === "true") {
+              return { ok: false, reason: "aria-disabled", matched: primary ? "selector" : "fallbackHref" };
+            }
+
+            target.scrollIntoView({ block: "center" });
+            for (const type of ["pointerdown", "mousedown", "mouseup", "click"]) {
+              target.dispatchEvent(
+                new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+              );
+            }
+            target.click();
+
+            return {
+              ok: true,
+              matched: primary ? "selector" : "fallbackHref",
+              href: target.getAttribute("href") || null,
+            };
+          }
+
+          if (allowFallbackNav && href) {
+            window.location.assign(href);
+            return { ok: true, matched: "location.assign", href };
+          }
+
+          return { ok: false, reason: "not_found" };
+        };
+
+        // Case 1: Running inside a Chrome extension context with scripting access
+        if (typeof chrome !== "undefined" && chrome.scripting?.executeScript && chrome.tabs?.query) {
+          let targetTabId = args.tabId;
+          if (!targetTabId) {
+            const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+            targetTabId = activeTab?.id;
+          }
+          if (!targetTabId) {
+            return { ok: false, reason: "no_active_tab" };
+          }
+
+          const [result] = await chrome.scripting.executeScript({
+            target: { tabId: targetTabId },
+            func: pageClickFn,
+            args: [selector, fallbackHref, navigateFallback],
+          });
+
+          return result?.result ?? { ok: false, reason: "no_result" };
+        }
+
+        // Case 2: Running directly inside a content script / DOM context
+        if (typeof document !== "undefined") {
+          return pageClickFn(selector, fallbackHref, navigateFallback);
+        }
+
+        return { ok: false, reason: "no_dom_or_scripting_context" };
+      },
+    };
+  }
   if (typeof openNamedTab === "function" && !window.PulseNanoTools.open_named_tab) {
     window.PulseNanoTools.open_named_tab = {
       name: "open_named_tab",
