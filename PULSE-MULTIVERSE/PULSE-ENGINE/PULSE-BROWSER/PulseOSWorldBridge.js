@@ -19,23 +19,58 @@ import {
 } from "./PBTransformers.js";
 
 const pbApi =
-    (typeof globalThis !== "undefined" && globalThis.PBTransformers) || {
-      PB_TRANSFORMERS_CATALOG:
-        typeof PB_TRANSFORMERS_CATALOG !== "undefined"
-          ? PB_TRANSFORMERS_CATALOG
-          : {},
-      getTransformersStatus:
-        typeof getTransformersStatus === "function"
-          ? getTransformersStatus
-          : null,
-      checkModelHardwareFit:
-        typeof checkModelHardwareFit === "function"
-          ? checkModelHardwareFit
-          : null,
-      loadPipeline: typeof loadPipeline === "function" ? loadPipeline : null,
-      generateImageLocal:
-        typeof generateImageLocal === "function" ? generateImageLocal : null,
-    };
+  (typeof globalThis !== "undefined" && globalThis.PBTransformers) || {
+    PB_TRANSFORMERS_CATALOG:
+      typeof PB_TRANSFORMERS_CATALOG !== "undefined"
+        ? PB_TRANSFORMERS_CATALOG
+        : {},
+    initTransformersWebNN:
+      typeof initTransformersWebNN === "function"
+        ? initTransformersWebNN
+        : null,
+    getTransformersStatus:
+      typeof getTransformersStatus === "function"
+        ? getTransformersStatus
+        : null,
+    checkModelHardwareFit:
+      typeof checkModelHardwareFit === "function"
+        ? checkModelHardwareFit
+        : null,
+    loadPipeline:
+      typeof loadPipeline === "function" ? loadPipeline : null,
+    scoreTextSimilarityWebNN:
+      typeof scoreTextSimilarityWebNN === "function"
+        ? scoreTextSimilarityWebNN
+        : null,
+    scoreTextSimilaritySmart:
+      typeof scoreTextSimilaritySmart === "function"
+        ? scoreTextSimilaritySmart
+        : null,
+    rerankSnippetsWebNN:
+      typeof rerankSnippetsWebNN === "function"
+        ? rerankSnippetsWebNN
+        : null,
+    generateImageLocal:
+      typeof generateImageLocal === "function"
+        ? generateImageLocal
+        : null,
+    transcribeAudioLocal:
+      typeof transcribeAudioLocal === "function"
+        ? transcribeAudioLocal
+        : null,
+    analyzeImageLocalVision:
+      typeof analyzeImageLocalVision === "function"
+        ? analyzeImageLocalVision
+        : null,
+    detectCachedWebLLMModels:
+      typeof detectCachedWebLLMModels === "function"
+        ? detectCachedWebLLMModels
+        : null,
+    isWebNNAvailable:
+      typeof isWebNNAvailable === "function"
+        ? isWebNNAvailable
+        : null,
+  };
 
 globalThis.pbApi = pbApi;
 
