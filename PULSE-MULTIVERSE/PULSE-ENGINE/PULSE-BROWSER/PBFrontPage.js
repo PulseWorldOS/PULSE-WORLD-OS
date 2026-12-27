@@ -2493,76 +2493,100 @@ let gpuContext = null;
 
 // 1. Initialize once at startup (replaces your warm-up snippet)
 async function initWebGPUCompute() {
-  if (!navigator.gpu) return null;
+  try {
+    if (!navigator.gpu) {
+        gpuEnabled = "WebGL";
+        PulseRealm.PulseWebGPU = false;
+        return null;
+      }
 
-  // 1. Detect Windows once at startup
-  const isWindows =
-    navigator.userAgentData?.platform === "Windows" ||
-    /Windows/i.test(navigator.userAgent);
+    // 1. Detect Windows once at startup
+    const isWindows =
+      navigator.userAgentData?.platform === "Windows" ||
+      /Windows/i.test(navigator.userAgent);
 
-  // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
-  const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
-  const adapter = await navigator.gpu.requestAdapter(adapterOptions);
-  if (!adapter) return null;
+    // 2. Build options dynamically (empty on Windows, high-performance everywhere else)
+    const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
+    const adapter = await navigator.gpu.requestAdapter(adapterOptions);
+    if (!adapter) return null;
 
-  // Safe non-destructive GPU detection (never runs an 8 GB VRAM stress probe)
-  const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: false });
-
-  const device = await adapter.requestDevice();
-  if (device) pulseGPUInspector(adapter, device);
-
-  // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
-  const shaderCode = `
-    struct Item256 {
-      low: vec4<u32>,
-      high: vec4<u32>,
-    };
-
-    @group(0) @binding(0) var<storage, read_write> data: array<Item256>;
-
-    @compute @workgroup_size(64)
-    fn main(@builtin(global_invocation_id) id: vec3<u32>) {
-      let i = id.x;
-      if (i >= arrayLength(&data)) { return; }
-
-      // REPLACE THIS WITH YOUR ACTUAL 256-BIT MATH (e.g., XOR, bit-shifts, hashing)
-      data[i].low = data[i].low ^ vec4<u32>(0xDEADBEEFu);
-      data[i].high = data[i].high + vec4<u32>(1u);
+    // Safe non-destructive GPU detection (never runs an 8 GB VRAM stress probe)
+    const GPUCapacity = await detectGPUCapacity(adapter, { runProbe: false });
+    if (!adapter) {
+      gpuEnabled = "WebGL";
+      PulseRealm.PulseWebGPU = false;
+      return null;
     }
-  `;
+    const device = await adapter.requestDevice();
+    if (!device) {
+      gpuEnabled = "WebGL";
+      PulseRealm.PulseWebGPU = false;
+      return null;
+    }
+    gpuEnabled = "WebGPU";
+    PulseRealm.PulseWebGPU = true;
+    try { pulseGPUInspector(adapter, device); } catch (_) {}
 
-  const module = device.createShaderModule({ code: shaderCode });
-  const pipeline = device.createComputePipeline({
-    layout: "auto",
-    compute: { module, entryPoint: "main" },
-  });
+    // WGSL Shader: Treats every 256-bit item as 8 x u32 (two vec4<u32>)
+    const shaderCode = `
+      struct Item256 {
+        low: vec4<u32>,
+        high: vec4<u32>,
+      };
 
-  // Sync global capability variables & update the UI line immediately
-  if (GPUCapacity && GPUCapacity.supported) {
-    if (!SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
-    if (GPUCapacity.description) {
-      gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
+      @group(0) @binding(0) var<storage, read_write> data: array<Item256>;
+
+      @compute @workgroup_size(64)
+      fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+        let i = id.x;
+        if (i >= arrayLength(&data)) { return; }
+
+        // REPLACE THIS WITH YOUR ACTUAL 256-BIT MATH (e.g., XOR, bit-shifts, hashing)
+        data[i].low = data[i].low ^ vec4<u32>(0xDEADBEEFu);
+        data[i].high = data[i].high + vec4<u32>(1u);
+      }
+    `;
+
+    const module = device.createShaderModule({ code: shaderCode });
+    const pipeline = device.createComputePipeline({
+      layout: "auto",
+      compute: { module, entryPoint: "main" },
+    });
+
+    // Sync global capability variables & update the UI line immediately
+    if (GPUCapacity && GPUCapacity.supported) {
+      if (!SmarterChecks) gpuCapabilitySize = Math.round(GPUCapacity.vramMB);
+      if (GPUCapacity.description) {
+        gpuDescription = `PulseEngine 2028 [${GPUCapacity.description}]`;
+      }
+
+      const tierLabel =
+        GPUCapacity.tier === "powerhouse"
+          ? "Tier 3 🚀 Gpu Booster [8GB+]"
+          : GPUCapacity.tier === "standard"
+          ? "Tier 2 ⚡ Gpu Booster [4GB+]"
+          : "Tier 1 🛡️ Gpu Booster [<=2GB]";
+
+      const higherGpuLine = document.getElementById("higherGpuLine");
+      if (higherGpuLine) {
+        higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
+          gpuDescription || "WebGPU Device"
+        )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+      }
     }
 
-    const tierLabel =
-      GPUCapacity.tier === "powerhouse"
-        ? "Tier 3 🚀 Gpu Booster [8GB+]"
-        : GPUCapacity.tier === "standard"
-        ? "Tier 2 ⚡ Gpu Booster [4GB+]"
-        : "Tier 1 🛡️ Gpu Booster [<=2GB]";
-
-    const higherGpuLine = document.getElementById("higherGpuLine");
-    if (higherGpuLine) {
-      higherGpuLine.innerHTML = `🎮 GPU: ${escapeHTML(
-        gpuDescription || "WebGPU Device"
-      )} (~${gpuCapabilitySize} MB+ • ${tierLabel})`;
+    PB_LOG3.info("Pulse GPU Capacity: ", GPUCapacity);
+    gpuContext = { device, pipeline, capacity: GPUCapacity };
+    PB_LOG3.info("Pulse GPU Compute Context: ", gpuContext);
+    return gpuContext;
+  } catch (err) {
+    console.warn("[WebGPU] initWebGPUCompute fallback:", err);
+    if (gpuEnabled !== "WebGPU") {
+      gpuEnabled = "WebGL";
+      PulseRealm.PulseWebGPU = false;
     }
+    return null;
   }
-
-  PB_LOG3.info("Pulse GPU Capacity: ", GPUCapacity);
-  gpuContext = { device, pipeline, capacity: GPUCapacity };
-  PB_LOG3.info("Pulse GPU Compute Context: ", gpuContext);
-  return gpuContext;
 }
 
 
@@ -2847,7 +2871,7 @@ async function gpuWarmExtra() {
         webnnEnabled = true;
 
         if (gpuEnabled === "GPU Driver Error") {
-          gpuEnabled = "WebNPU Still Active";
+          gpuEnabled = "WebNN";
         }
       }
     }
