@@ -688,7 +688,7 @@ self.addEventListener("install", event => {
 async function pbWarmBoot() {
   await pbModuleWarmBoot();
   await pbHomeWarmBoot();
-  fetch(`https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.html`, { cache: "force-cache" });
+  fetch(`https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage`, { cache: "force-cache" });
   fetch(`https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/PBFrontPage.js`, { cache: "force-cache" });
   chrome.runtime.getPlatformInfo();
   console.log("[PULSEWORLD::SYNC] Syncing with Supabase SQL");
