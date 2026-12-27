@@ -2820,6 +2820,7 @@ async function gpuWarmExtra() {
         const device = await adapter.requestDevice();
         if (device) {
           gpuEnabled = "WebGPU";
+          PulseRealm.PulseWebGPU = true;
           const queue = device.queue;
           const buffer = device.createBuffer({
             size: 4,
@@ -2831,7 +2832,10 @@ async function gpuWarmExtra() {
       }
     }
   } catch (_) {
-    // WebGPU failed — leave gpuEnabled as-is
+    if (!navigator.gpu) {
+      gpuEnabled = "WebGL";
+      PulseRealm.PulseWebGPU = false;
+    }
   }
 
   // Warm WebNN / NPU (if available)
