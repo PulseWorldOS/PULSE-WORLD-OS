@@ -7476,11 +7476,310 @@ if (searchquery) {
     checkCompanionForQuery();
   };
 }
+const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
 
+/**
+ * Unified Free-First Web Search Helper:
+ * 1) Uses PulseBrowser's realmIntelligence (Google-ranked links) + direct site + free DuckDuckGo FIRST
+ * 2) Routes through secure Netlify proxy (PULSE-SERVER-WEBSEARCH), which ONLY escalates to
+ *    server-side Tavily (https://api.tavily.com/search using Netlify env TAVILY_API_KEY) when
+ *    mode === "research" or free results are thin. ZERO API keys in extension code!
+ * 3) Offline/local fallback to properly formatted DuckDuckGo HTML Lite + Instant Answer API.
+ */
+async function pulseFreeFirstWebSearch({
+  query,
+  mode = "free",
+  maxResults = 5,
+  realmLinks = [],
+  realmSummary = "",
+  saveToMemory = false,
+  namespace = "pulseworld",
+} = {}) {
+  const cleanQuery = String(query || "").trim();
+  const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
+  if (!cleanQuery) return { ok: false, provider: "none", results: [], error: "Empty search query." };
+
+  const linksPayload = filterCleanRealmLinks(Array.isArray(realmLinks) ? realmLinks : []).slice(0, 25);
+  const summaryPayload = filterCleanRealmSummary(typeof realmSummary === "string" ? realmSummary : "").slice(0, 1800);
+
+  // Tier 0A: Belize / San Pedro queries ALWAYS pull live Supabase Belize SQL Engine first ($0, zero hallucinations!)
+  if (BELIZE_DOMAIN_QUERY_RE.test(cleanQuery) && mode !== "research") {
+    try {
+      const [memRes, powerRes] = await Promise.all([
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=search&namespace=belize&q=${encodeURIComponent(cleanQuery)}&limit=6`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=power&hours=24`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+      const belizeResults = [];
+      if (memRes?.ok && Array.isArray(memRes.items)) {
+        for (const it of memRes.items.slice(0, 4)) {
+          belizeResults.push({
+            title: it.title || `Belize Live: ${it.topic || "Update"}`,
+            url: it.source_url || "https://www.pulseworld.net",
+            snippet: String(it.content || "").slice(0, 520),
+            source: "belize-sql-memory",
+          });
+        }
+      }
+      if (powerRes?.ok && Array.isArray(powerRes.zones) && powerRes.zones.length > 0) {
+        const zoneLine = powerRes.zones
+          .map((z) => `${z.label || z.zone_key}: ${z.status || "normal"} (dev ${z.deviation_pct ?? 0}%, jitter ${z.jitter_pct ?? 0}%)`)
+          .join(" | ");
+        belizeResults.unshift({
+          title: `San Pedro Belize Live 6-Zone Power Telemetry (${powerRes.historyCount || 0} samples)`,
+          url: "https://www.pulseworld.net",
+          snippet: zoneLine.slice(0, 550),
+          source: "belize-power-sql",
+        });
+      }
+      if (belizeResults.length > 0) {
+        return {
+          ok: true,
+          provider: "belize-sql-live",
+          tavilyUsed: false,
+          canDeepenWithTavily: true,
+          results: belizeResults.slice(0, limit),
+        };
+      }
+    } catch (_) {}
+  }
+
+  // Primary: Secure Netlify Zero-Cost-First + realmSummary + realmIntelligence + Server-Side Tavily Proxy
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 11000);
+    try {
+      const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-WEBSEARCH`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: cleanQuery,
+          mode,
+          maxResults: limit,
+          realmLinks: linksPayload,
+          realmSummary: summaryPayload,
+          saveToMemory: Boolean(saveToMemory),
+          namespace,
+        }),
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.results) && data.results.length > 0) {
+          return {
+            ok: true,
+            provider: data.provider || "pulse-websearch",
+            tavilyUsed: Boolean(data.tavilyUsed),
+            canDeepenWithTavily: Boolean(data.canDeepenWithTavily),
+            results: data.results.slice(0, limit),
+            memorySaved: data.memorySaved || null,
+          };
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch (_) {
+    // Fall through to local zero-key fallback
+  }
+
+  // Fallback A: Use matching Google-ranked realmIntelligence links ONLY when they actually match query keywords!
+  const results = [];
+  if (linksPayload.length > 0) {
+    const terms = cleanQuery.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 2);
+    const ranked = linksPayload
+      .filter((l) => l && typeof l.href === "string" && /^https?:\/\//i.test(l.href))
+      .map((l, idx) => {
+        const hay = `${l.href} ${l.text || ""}`.toLowerCase();
+        let keywordHits = 0;
+        for (const t of terms) if (hay.includes(t)) keywordHits++;
+        const score = keywordHits > 0 ? keywordHits * 15 + Math.max(1, 15 - idx) : 0;
+        return { ...l, rank: l.rank || idx + 1, keywordHits, score };
+      })
+      .filter((l) => l.keywordHits > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, Math.min(3, limit));
+
+    for (const l of ranked) {
+      results.push({
+        title: l.text || l.host || l.href,
+        url: l.href,
+        snippet: `Google-ranked link #${l.rank}: ${l.text || l.href}`,
+        source: "realmIntelligence",
+      });
+    }
+  }
+
+  // Fallback B: Local Zero-Key DuckDuckGo Instant Answer + HTML Lite (correct /html/?q= path!)
+  try {
+    const iaRes = await fetch(
+      `https://api.duckduckgo.com/?q=${encodeURIComponent(cleanQuery)}&format=json&no_html=1&skip_disambig=1`
+    );
+    if (iaRes.ok) {
+      const ia = await iaRes.json();
+      if (ia?.AbstractText) {
+        results.unshift({
+          title: ia.Heading || cleanQuery,
+          url: ia.AbstractURL || "",
+          snippet: String(ia.AbstractText).slice(0, 500),
+          source: "ddg-instant",
+        });
+      }
+    }
+  } catch (_) {}
+
+  if (results.length < limit) {
+    try {
+      const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQuery)}`;
+      const res = await fetch(ddgUrl, { headers: { Accept: "text/html" } });
+      if (res.ok) {
+        const html = await res.text();
+        if (typeof DOMParser !== "undefined") {
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit);
+          for (const node of nodes) {
+            const a = node.querySelector(".result__a");
+            const snippetEl = node.querySelector(".result__snippet");
+            const snippet = snippetEl?.textContent?.trim().slice(0, 450) || "";
+            if (!snippet) continue;
+            results.push({
+              title: a?.textContent?.trim() || "Result",
+              url: a?.getAttribute("href") || "",
+              snippet,
+              source: "ddg-html",
+            });
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  return {
+    ok: results.length > 0,
+    provider: results.length > 0 ? "local-free-fallback" : "none",
+    tavilyUsed: false,
+    results: results.slice(0, limit),
+  };
+}
 
 if (CompanionConsoleSend) {
   // Multi-tool registry for Master Nano (no ES exports; safe on chrome://newtab/)
   window.PulseNanoTools = window.PulseNanoTools || {};
+  if (typeof pulseFreeFirstWebSearch === "function" && !window.PulseNanoTools.web_search) {
+    window.PulseNanoTools.web_search = {
+      name: "web_search",
+      shortDesc: "Search the live web for free ($0) when asked to web search, look up, or search online.",
+      triggers: ["web search", "search the web", "search online", "look up online", "free search"],
+      params: {
+        query: "string (required) - concise search query",
+        maxResults: "number (optional, 1-8, default 5)",
+        saveToMemory: "boolean (optional, default false)",
+      },
+      execute: async (args = {}) => {
+        const t0 = Date.now();
+        const cleanQuery = String(args.query || "").trim();
+        const limit = Math.min(Math.max(Number(args.maxResults) || 5, 1), 8);
+        const saveToMemory = Boolean(args.saveToMemory);
+        const namespace = String(args.namespace || "pulseworld");
+
+        if (!cleanQuery) {
+          return JSON.stringify({ ok: false, error: "Empty search query." });
+        }
+
+        const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+        const state = typeof hostState !== "undefined" ? hostState : {};
+
+        try {
+          const searchRes = await pulseFreeFirstWebSearch({
+            query: cleanQuery,
+            mode: "free", // Locked to $0 free routing for Nano
+            maxResults: limit,
+            realmLinks: runCtx?.realmIntelligence || state.realmIntelligence || [],
+            realmSummary: runCtx?.realmSummary || state.realmSummary || "",
+            saveToMemory,
+            namespace,
+          });
+
+          const results = searchRes?.results || [];
+          const provider = searchRes?.provider || "free-first";
+          const dur = Date.now() - t0;
+          const summaryPreview = results
+            .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}`)
+            .join("\n")
+            .slice(0, 1200);
+
+          if (
+            typeof broadcastRuntime === "function" &&
+            !searchRes?.tavilyUsed &&
+            searchRes?.canDeepenWithTavily
+          ) {
+            broadcastRuntime({
+              type: "PB_TAVILY_DEEPEN_OFFER",
+              query: cleanQuery,
+              provider,
+              namespace,
+            });
+          }
+
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoWebSearch",
+              modelKey: provider,
+              engine: "network",
+              action: `web_search (${provider})`,
+              summary: cleanQuery,
+              outputPreview: summaryPreview || "No results found.",
+              durationMs: dur,
+              ok: results.length > 0,
+            });
+          }
+
+          if (runCtx?.subAiOutputs) {
+            runCtx.subAiOutputs.push({
+              role: "web_search",
+              actor: `NanoWebSearch (${provider})`,
+              modelKey: provider,
+              engine: "network",
+              instruction: cleanQuery,
+              output: summaryPreview,
+            });
+          }
+
+          return JSON.stringify({
+            ok: true,
+            provider,
+            tavilyUsed: Boolean(searchRes?.tavilyUsed),
+            canDeepenWithTavily: Boolean(searchRes?.canDeepenWithTavily),
+            query: cleanQuery,
+            count: results.length,
+            results,
+            ...(searchRes?.memorySaved ? { memorySaved: searchRes.memorySaved } : {}),
+          });
+        } catch (err) {
+          const dur = Date.now() - t0;
+          const errMsg = err?.message || String(err);
+
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoWebSearch",
+              modelKey: "search-error",
+              engine: "network",
+              action: "web_search",
+              summary: cleanQuery,
+              outputPreview: errMsg,
+              durationMs: dur,
+              ok: false,
+            });
+          }
+
+          return JSON.stringify({ ok: false, error: errMsg });
+        }
+      },
+    };
+  }
   if (typeof openNamedTab === "function" && !window.PulseNanoTools.open_named_tab) {
     window.PulseNanoTools.open_named_tab = {
       name: "open_named_tab",
