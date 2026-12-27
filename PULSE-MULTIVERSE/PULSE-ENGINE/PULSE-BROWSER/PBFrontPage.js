@@ -7793,26 +7793,77 @@ if (CompanionConsoleSend) {
   if (!window.PulseNanoTools.sign_in) {
     window.PulseNanoTools.sign_in = {
       name: "sign_in",
-      shortDesc: "Locate and trigger the Sign in link on the active page (or navigate to a fallback URL).",
+      shortDesc: "Wait for login info to load, delay before clicking, then trigger Sign in (or fallback URL).",
       params: {
         selector: "string (optional, default: 'a[data-pt-name=\"hd_fs_sign-in\"]')",
         fallbackHref: "string (optional, default: 'https://secure.chase.com')",
         navigateFallback: "boolean (optional, default: false)",
+        waitBeforeMs: "number (optional, default: 1000)",
+        clickDelayMs: "number (optional, default: 2000)",
+        waitForCredentials: "boolean (optional, default: true)",
         tabId: "number (optional, for extension scripting execution)",
       },
       execute: async (args = {}) => {
         const selector = args.selector || 'a[data-pt-name="hd_fs_sign-in"]';
         const fallbackHref = args.fallbackHref || "https://secure.chase.com";
         const navigateFallback = Boolean(args.navigateFallback);
+        const waitBeforeMs = Number.isFinite(args.waitBeforeMs) ? Math.max(0, args.waitBeforeMs) : 1000;
+        const clickDelayMs = Number.isFinite(args.clickDelayMs) ? Math.max(0, args.clickDelayMs) : 2000;
+        const waitForCredentials = args.waitForCredentials !== false;
 
-        const pageClickFn = (sel, href, allowFallbackNav) => {
+        const pageClickFn = async (sel, href, allowFallbackNav, preWaitMs, preClickMs, checkCreds) => {
+          const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+          const hasFilledCredentials = () => {
+            const inputs = Array.from(document.querySelectorAll("input"));
+            const passwordFilled = inputs.some(
+              (input) => input.type === "password" && input.value.trim().length > 0
+            );
+            const userFilled = inputs.some((input) => {
+              const nameOrId = `${input.name || ""} ${input.id || ""} ${input.autocomplete || ""}`.toLowerCase();
+              return (
+                (input.type === "text" || input.type === "email" || nameOrId.includes("user") || nameOrId.includes("login")) &&
+                input.value.trim().length > 0
+              );
+            });
+            return passwordFilled || userFilled;
+          };
+
+          // 1. Wait for autofill / login fields to populate
+          if (preWaitMs > 0) {
+            await sleep(preWaitMs);
+          }
+
+          // Optional short poll if credentials are still filling in
+          let credentialsDetected = hasFilledCredentials();
+          if (checkCreds && !credentialsDetected) {
+            const pollDeadline = Date.now() + 1500;
+            while (Date.now() < pollDeadline) {
+              await sleep(250);
+              if (hasFilledCredentials()) {
+                credentialsDetected = true;
+                break;
+              }
+            }
+          }
+
+          // 2. Wait the requested ~2s before pressing
+          if (preClickMs > 0) {
+            await sleep(preClickMs);
+          }
+
           const primary = document.querySelector(sel);
           const fallback = !primary && href ? document.querySelector(`a[href="${href}"]`) : null;
           const target = primary || fallback;
 
           if (target) {
             if (target.getAttribute("aria-disabled") === "true") {
-              return { ok: false, reason: "aria-disabled", matched: primary ? "selector" : "fallbackHref" };
+              return {
+                ok: false,
+                reason: "aria-disabled",
+                matched: primary ? "selector" : "fallbackHref",
+                credentialsDetected,
+              };
             }
 
             target.scrollIntoView({ block: "center" });
@@ -7827,15 +7878,28 @@ if (CompanionConsoleSend) {
               ok: true,
               matched: primary ? "selector" : "fallbackHref",
               href: target.getAttribute("href") || null,
+              waitedMs: preWaitMs + preClickMs,
+              credentialsDetected,
             };
           }
 
           if (allowFallbackNav && href) {
             window.location.assign(href);
-            return { ok: true, matched: "location.assign", href };
+            return {
+              ok: true,
+              matched: "location.assign",
+              href,
+              waitedMs: preWaitMs + preClickMs,
+              credentialsDetected,
+            };
           }
 
-          return { ok: false, reason: "not_found" };
+          return {
+            ok: false,
+            reason: "not_found",
+            waitedMs: preWaitMs + preClickMs,
+            credentialsDetected,
+          };
         };
 
         // Case 1: Running inside a Chrome extension context with scripting access
@@ -7852,7 +7916,7 @@ if (CompanionConsoleSend) {
           const [result] = await chrome.scripting.executeScript({
             target: { tabId: targetTabId },
             func: pageClickFn,
-            args: [selector, fallbackHref, navigateFallback],
+            args: [selector, fallbackHref, navigateFallback, waitBeforeMs, clickDelayMs, waitForCredentials],
           });
 
           return result?.result ?? { ok: false, reason: "no_result" };
@@ -7860,7 +7924,14 @@ if (CompanionConsoleSend) {
 
         // Case 2: Running directly inside a content script / DOM context
         if (typeof document !== "undefined") {
-          return pageClickFn(selector, fallbackHref, navigateFallback);
+          return pageClickFn(
+            selector,
+            fallbackHref,
+            navigateFallback,
+            waitBeforeMs,
+            clickDelayMs,
+            waitForCredentials
+          );
         }
 
         return { ok: false, reason: "no_dom_or_scripting_context" };
