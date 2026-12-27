@@ -2847,7 +2847,7 @@ async function gpuWarmExtra() {
         webnnEnabled = true;
 
         if (gpuEnabled === "GPU Driver Error") {
-          gpuEnabled = "WebNN";
+          gpuEnabled = "WebNPU Still Active";
         }
       }
     }

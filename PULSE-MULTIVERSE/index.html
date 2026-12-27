@@ -1295,7 +1295,7 @@ async function initWebGPUCompute() {
 
 async function gpuWarmExtra() {
   const elements = document.querySelectorAll("canvas, video");
-  gpuEnabled = "GPU Driver Error";
+  if (!gpuEnabled) gpuEnabled = "GPU Driver Error";
   webnnEnabled = false;
   
   // Warm WebGL + WebGL2 + Canvas2D + Video
