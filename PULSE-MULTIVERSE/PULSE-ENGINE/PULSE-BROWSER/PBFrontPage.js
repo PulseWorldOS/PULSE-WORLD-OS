@@ -8074,7 +8074,7 @@ if (CompanionConsoleSend) {
   //     },
   //   };
   // }
-  if (typeof pulseFreeFirstWebSearch === "function" && !window.PulseNanoTools.web_search) {
+  if (!window.PulseNanoTools.web_search) {
     window.PulseNanoTools.web_search = {
       name: "web_search",
       shortDesc: "Search the live web for free ($0) when asked to web search, look up, or search online.",
@@ -8335,7 +8335,7 @@ if (CompanionConsoleSend) {
       },
     };
   }
-  if (typeof openAINamedTab === "function" && window.PulseNanoTools && !window.PulseNanoTools.open_named_tab) {
+  if (window.PulseNanoTools && !window.PulseNanoTools.open_named_tab) {
     const normalizeTabUrl = (rawUrl) => {
       if (typeof rawUrl !== "string" || !rawUrl.trim()) {
         throw new Error("A non-empty url string is required.");
