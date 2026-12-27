@@ -8580,7 +8580,9 @@ if (CompanionConsoleSend) {
         const targetUrl = normalizeTabUrl(args.url);
         const tabName = typeof args.name === "string" ? args.name.trim() : "";
         const shouldOpenSidePanel = args.openSidePanel !== false;
-
+        if (typeof args?.url !== "string" || args.url.includes("[object Object]")) {
+          return JSON.stringify({ ok: false, error: "Invalid url object" });
+        }
         // 1. Open or highlight the named tab
         const tabResult = await openAINamedTab(tabName, targetUrl, false);
 
