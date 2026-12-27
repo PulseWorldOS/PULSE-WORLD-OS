@@ -1479,7 +1479,9 @@ class NanoVoiceAssistant2 {
 // Must be triggered once by a user gesture (like a button click) for mic & audio permissions
 const assistant2 = new NanoVoiceAssistant2();
 let voiceRecog2 = document.getElementById("voiceRecog");
-voiceRecog2.addEventListener('click', async () => {
-  await assistant2.init();
-  assistant2.start();
-});
+if (voiceRecog2) {
+  voiceRecog2.addEventListener('click', async () => {
+    await assistant2.init();
+    assistant2.start();
+  });
+}

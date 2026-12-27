@@ -1227,7 +1227,7 @@ self.addEventListener('fetch', event => {
   ) {
      return;
   }  
-  event.respondWith(handlePulseRequest(req));
+  if (req) event.respondWith(handlePulseRequest(req));
 });
 
 console.log("%c[PULSEBROWSER OS KERNEL] PBCompanion.js (Ultra Edition v12.0) Loaded",
