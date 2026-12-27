@@ -20404,5 +20404,6 @@ await document.modelContext.registerTool({
   },
 });
 }
-
-StartRegistering();
+setTimeout(async () => {
+  await StartRegistering();
+}, 3000);
