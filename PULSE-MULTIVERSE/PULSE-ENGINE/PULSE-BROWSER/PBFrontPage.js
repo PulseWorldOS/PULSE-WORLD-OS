@@ -7053,6 +7053,9 @@ async function buildNanoNetworkContext(userOrder) {
       }
     } catch (_) {}
   }
+  
+  // 1) Provide live PulseBrowser OS telemetry ONLY when the user actually asks about system/GPU/RAM/storage/bunker stats
+  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
 
   // 4) Zero-cost free-first web lookup whenever user asks about current/live facts (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
   queuedNanoTavilyOffer = null;
@@ -7077,9 +7080,7 @@ async function buildNanoNetworkContext(userOrder) {
       }
     } catch (_) {}
   }
-
-  // 1) Provide live PulseBrowser OS telemetry ONLY when the user actually asks about system/GPU/RAM/storage/bunker stats
-  const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
+  
   if (wantsTelemetry) {
     const liveTelemetry = getCleanPageText(2400);
     if (liveTelemetry) {
