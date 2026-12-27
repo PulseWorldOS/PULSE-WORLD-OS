@@ -17879,7 +17879,7 @@ async function StartRegistering() {
     }
 
     try {
-      const searchRes = await pbApi.pulseFreeFirstWebSearch({
+      const searchRes = await pulseFreeFirstWebSearch({
         query: cleanQuery,
         mode,
         maxResults: limit,
@@ -18104,7 +18104,7 @@ await document.modelContext.registerTool({
 
     const fetchAndRerankSnippets = async (q) => {
       try {
-        const res = await pbApi.pulseFreeFirstWebSearch({
+        const res = await pulseFreeFirstWebSearch({
           query: q,
           mode: 'research',
           maxResults: 5,
