@@ -7044,6 +7044,40 @@ async function buildNanoNetworkContext(userOrder) {
 
   const contextBlocks = [];
 
+  // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize / San Pedro / Crocs Bar / weather / waves / sargassum / wildlife / storms / power
+  if (/\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife)\b/i.test(cleanOrder)) {
+    try {
+      const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, { namespace: "belize", limit: 5 });
+      if (bz?.ok && bz.aiContext) {
+        contextBlocks.push(bz.aiContext.slice(0, 1400));
+      }
+    } catch (_) {}
+  }
+
+  // 4) Zero-cost free-first web lookup whenever user asks about current/live facts (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
+  queuedNanoTavilyOffer = null;
+  if (/\b(search|look up|what is|who is|who's|who are|current|currently|right now|today|today's|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|news|price|weather|score|stock|tell me about|find info|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
+    try {
+      const ws = await PulseRealm.SearchWeb(cleanOrder, {
+        mode: "free",
+        maxResults: 3,
+        realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
+        realmSummary: typeof realmSummary === "string" ? realmSummary : ""
+      });
+      if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+        contextBlocks.push(
+          `[LIVE VERIFIED FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost, treat as current ground truth)]\n` +
+          ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1300)
+        );
+        if (!ws.tavilyUsed) {
+          queuedNanoTavilyOffer = { query: cleanOrder, provider: ws.provider || "realmIntelligence + free web" };
+        }
+      } else {
+        queuedNanoTavilyOffer = { query: cleanOrder, provider: "realmSummary + realmIntelligence" };
+      }
+    } catch (_) {}
+  }
+
   // 1) Provide live PulseBrowser OS telemetry ONLY when the user actually asks about system/GPU/RAM/storage/bunker stats
   const wantsTelemetry = /\b(mb|gb|ram|memory|storage|quota|warm|path|cache|gpu|vram|ratio|rate|earner|bunker|stat|metric|system|performance|accelerator|kernel|artifact|density)\b/i.test(cleanOrder);
   if (wantsTelemetry) {
@@ -7089,40 +7123,6 @@ async function buildNanoNetworkContext(userOrder) {
         scoredLinks.map((l) => `#${l.rank} ${l.text || l.host || ""}: ${l.href}`).join("\n")
       );
     }
-  }
-
-  // 3) Automatically pull Live Belize Long-Term Memory when user asks about Belize / San Pedro / Crocs Bar / weather / waves / sargassum / wildlife / storms / power
-  if (/\b(belize|san pedro|ambergris|crocs\s*bar|crocsbar|sargassum|reef\s*wave|bel\s*power|belize\s*weather|belize\s*storm|belize\s*wildlife)\b/i.test(cleanOrder)) {
-    try {
-      const bz = await PulseRealm.QueryBelizeMemory(cleanOrder, { namespace: "belize", limit: 5 });
-      if (bz?.ok && bz.aiContext) {
-        contextBlocks.push(bz.aiContext.slice(0, 1400));
-      }
-    } catch (_) {}
-  }
-
-  // 4) Zero-cost free-first web lookup whenever user asks about current/live facts (NEVER burns Tavily — offers "Reply yes for Tavily details"!)
-  queuedNanoTavilyOffer = null;
-  if (/\b(search|look up|what is|who is|who's|who are|current|currently|right now|today|today's|latest|recent|2025|2026|president|vice president|ceo|governor|mayor|prime minister|news|price|weather|score|stock|tell me about|find info|where is|hours for|menu for)\b/i.test(cleanOrder) && !wantsTelemetry) {
-    try {
-      const ws = await PulseRealm.SearchWeb(cleanOrder, {
-        mode: "free",
-        maxResults: 3,
-        realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
-        realmSummary: typeof realmSummary === "string" ? realmSummary : ""
-      });
-      if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
-        contextBlocks.push(
-          `[LIVE VERIFIED FREE-FIRST WEB FEED (${ws.provider || "free web"} — $0 cost, treat as current ground truth)]\n` +
-          ws.results.map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet} (${r.url})`).join("\n").slice(0, 1300)
-        );
-        if (!ws.tavilyUsed) {
-          queuedNanoTavilyOffer = { query: cleanOrder, provider: ws.provider || "realmIntelligence + free web" };
-        }
-      } else {
-        queuedNanoTavilyOffer = { query: cleanOrder, provider: "realmSummary + realmIntelligence" };
-      }
-    } catch (_) {}
   }
 
   // 5) Dual-AI Shared Bus — filter out Security Port scans & Belize entries unless the user actually asked about them!
