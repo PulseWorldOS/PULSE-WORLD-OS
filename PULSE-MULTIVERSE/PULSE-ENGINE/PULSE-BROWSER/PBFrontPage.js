@@ -14593,9 +14593,9 @@ function latestSnapshot(realm, link, snapIndex, WeLocalMemoryLayerMB) {
       renderSnapshot(snap, snapIndex, realm, link, WeLocalMemoryLayerMB);
     } else {
       if (!WeLocalMemoryLayerMB) {
-        renderSnapshot(true, PulseSnapIndex, realm, link, 0);
+        renderSnapshot(true, snapIndex, realm, link, 0);
       } else {
-        renderSnapshot(true, PulseSnapIndex, realm, link, WeLocalMemoryLayerMB);
+        renderSnapshot(true, snapIndex, realm, link, WeLocalMemoryLayerMB);
       }
     }
     // else {
