@@ -10858,8 +10858,6 @@ let socketsRunOnce = false;
       };
     }
 
-    PulseMessengerBadge.textContent = window.onlinePulseIdentities;
-
     PulseMessengerMessages.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerTalk.webp")`;
       MessengerMode = "Talk";
@@ -11045,6 +11043,8 @@ let socketsRunOnce = false;
       consoleNotify4HomeCompanion.style.opacity = "0";
       consoleNotificationCompanion.style.opacity = "0";
     };
+
+    PulseMessengerBadge.textContent = window.onlinePulseIdentities;
   }
 
   async function CheckEarnDetailsState() {
@@ -13272,6 +13272,8 @@ setInterval(async () => {
   if (typeof pollDesktopBunkerCommands === "function") {
     pollDesktopBunkerCommands().catch(() => {});
   }
+  PulseMessengerBadge = document.getElementById("PulseMessengerBadge");
+  PulseMessengerBadge.textContent = window.onlinePulseIdentities;
 }, intervalA);
 
 // ============================================================================
