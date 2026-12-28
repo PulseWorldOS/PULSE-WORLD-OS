@@ -282,7 +282,7 @@ a:hover {
     </p>
 
     <p>
-      PulseWorld OS is a unified identity system.  
+      PulseWorld OS is a unified identity system.
       It may interface with external services (light nod: delivery/event systems),
       but your identity remains inside the Pulse‑Identity membrane at all times.
     </p>
@@ -316,6 +316,21 @@ a:hover {
       <li>Presence signals (optional)</li>
     </ul>
 
+    <h3>3. Alias &amp; User-Created Emails (No Affiliation)</h3>
+    <p>
+      Alias and user-created addresses associated with PulseWorld OS domains (such as
+      <code>pulseworld.me</code> or related domains) operate similarly to standard email
+      providers like Gmail. Creating or using an alias address does not make the holder an
+      employee, agent, partner, representative, or affiliate of PulseWorld OS or AI Overmind Prime.
+    </p>
+    <p>
+      For example, PulseWorld OS has no affiliation with, endorsement of, or responsibility for
+      an individual address such as <strong>Unknown-User1@pulseworld.me</strong> — just as
+      <strong>Unknown-User1@gmail.com</strong> has no affiliation with, endorsement of, or
+      responsibility from Google/Gmail. Users are solely responsible for the content,
+      communications, and conduct tied to their aliases.
+    </p>
+
     <div class="divider"></div>
 
     <h2>SECTION B — Acceptable Use</h2>
@@ -324,7 +339,7 @@ a:hover {
     <ul>
       <li>Engage in illegal or harmful activity.</li>
       <li>Harass, threaten, or exploit others.</li>
-      <li>Impersonate individuals or entities.</li>
+      <li>Impersonate individuals or entities (including claiming official PulseWorld OS authority via an alias).</li>
       <li>Attempt to bypass security or disrupt systems.</li>
       <li>Use PulseWorld OS for unlawful financial activity.</li>
     </ul>
@@ -369,8 +384,8 @@ a:hover {
     </ul>
 
     <p>
-      I do not sell your data.  
-      I do not build advertising profiles.  
+      I do not sell your data.
+      I do not build advertising profiles.
       I do not share SMS metadata or phone numbers for marketing.
     </p>
 
@@ -424,7 +439,7 @@ a:hover {
 
     <h3>1. Service “as‑is”</h3>
     <p>
-      PulseWorld OS is provided as‑is.  
+      PulseWorld OS is provided as‑is.
       I strive for stability, but no system is perfect.
     </p>
 
@@ -536,11 +551,9 @@ else {
   setFavicon("./PWFavIcon.ico");
 }
 
-
-
 function setFavicon(url) {
   let link = document.querySelector("link[rel~='icon']");
-  
+
   if (!link) {
     link = document.createElement("link");
     link.rel = "icon";
@@ -549,7 +562,6 @@ function setFavicon(url) {
 
   link.href = url;
 }
-
 </script>
 </body>
 </html>

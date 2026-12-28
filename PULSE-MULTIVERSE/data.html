@@ -263,9 +263,9 @@ a { color: #00eaff; text-decoration: none; }
   </p>
 
   <p>
-    Your identity is not a resource.  
-    Your history is not a dataset.  
-    Your future is not a product.  
+    Your identity is not a resource.
+    Your history is not a dataset.
+    Your future is not a product.
     Your presence is not a commodity.
   </p>
 
@@ -273,6 +273,18 @@ a { color: #00eaff; text-decoration: none; }
     This protocol exists because you deserve the right to erase yourself completely,
     without residue, without shadow, without trace.
   </p>
+
+  <h2>1.1 Server Retention &amp; AI Conversation Policy</h2>
+  <p>
+    By default, the only account data held on PulseWorld OS servers is <strong>minor user info</strong>
+    necessary to operate your account and routing (such as display name, alias/email reference,
+    account status, and optional linked contact details).
+  </p>
+  <ul>
+    <li><strong>No AI chat archive by default:</strong> We do not retain or archive conversations across any of our AI versions on PulseWorld OS servers.</li>
+    <li><strong>Explicit opt-in only:</strong> Conversation history or memory records are only saved if you explicitly request or enable a dedicated feature (such as activating <strong>Eternal Memory Mode</strong> or exporting/saving a record yourself).</li>
+    <li><strong>Dissolution of opted-in memory:</strong> Any memory snapshots saved under an explicit opt-in mode are included in identity dissolution when requested.</li>
+  </ul>
 
   <div class="divider"></div>
 
@@ -286,6 +298,7 @@ a { color: #00eaff; text-decoration: none; }
     <li>Avatar and profile visuals</li>
     <li>Presence signals (online status, last active)</li>
     <li>Badges, systemAge, continuity markers</li>
+    <li>Any explicitly opted-in AI memory records (e.g., Eternal Memory Mode snapshots)</li>
   </ul>
 
   <p><span class="section-label pulseworld">PULSEWORLD ACTIVITY</span></p>
@@ -363,7 +376,8 @@ a { color: #00eaff; text-decoration: none; }
 
   <h3>5.3 Effects</h3>
   <ul>
-    <li>Your Pulse‑Identity is permanently removed</li>
+    <li>Your Pulse‑Identity and minimal server-side user info are permanently removed</li>
+    <li>Any explicitly opted-in AI memory (such as Eternal Memory Mode) is purged</li>
     <li>Your presence, badges, and systemAge dissolve</li>
     <li>Your activity history is erased or anonymized</li>
     <li>Your Pulse‑Earn data is deleted except where law requires retention</li>
@@ -371,7 +385,7 @@ a { color: #00eaff; text-decoration: none; }
   </ul>
 
   <p>
-    After deletion, you may create a new identity —  
+    After deletion, you may create a new identity —
     but it will be a new beginning, not a continuation.
   </p>
 
@@ -379,8 +393,8 @@ a { color: #00eaff; text-decoration: none; }
 
   <h2>6. Why this protocol exists</h2>
   <p>
-    Identity is continuity.  
-    Identity is memory.  
+    Identity is continuity.
+    Identity is memory.
     Identity is the story of who you are and who you are becoming.
   </p>
 
@@ -389,8 +403,8 @@ a { color: #00eaff; text-decoration: none; }
   </p>
 
   <p>
-    This is not a feature.  
-    This is not a toggle.  
+    This is not a feature.
+    This is not a toggle.
     This is a promise.
   </p>
 
@@ -446,11 +460,9 @@ else {
   setFavicon("./PWFavIcon.ico");
 }
 
-
-
 function setFavicon(url) {
   let link = document.querySelector("link[rel~='icon']");
-  
+
   if (!link) {
     link = document.createElement("link");
     link.rel = "icon";
@@ -459,7 +471,6 @@ function setFavicon(url) {
 
   link.href = url;
 }
-
 </script>
 </body>
 </html>
