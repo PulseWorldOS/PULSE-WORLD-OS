@@ -2081,22 +2081,22 @@ async function injectHUD() {
       const ptsEl = document.getElementById('pPts');
       // Clean string ("10,683") and convert to a pure number (10683)
       const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
-      console.log(points); // 10683
       PulseNeurolovDiff = points - PulseNeurolovPts;
       PulseNeurolovPts = points;
       PulseNeurolovNode = nodeName;
     }, 2500);
-    setInterval(() => {
-      const nodeName = "My-NeuroNode";
-      const ptsEl = document.getElementById('pPts');
-      // Clean string ("10,683") and convert to a pure number (10683)
-      const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
-      console.log(points); // 10683
-      PulseNeurolovDiff = points - PulseNeurolovPts;
-      PulseNeurolovPts = points;
-      PulseNeurolovNode = nodeName;
-    }, 5000);
   }
+
+  setInterval(() => {
+    const nodeName = "My-NeuroNode";
+    const ptsEl = document.getElementById('pPts');
+    // Clean string ("10,683") and convert to a pure number (10683)
+    const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
+
+    PulseNeurolovDiff = points - PulseNeurolovPts;
+    PulseNeurolovPts = points;
+    PulseNeurolovNode = nodeName;
+  }, 5000);
   
   if (location.href.includes("mellowtel.com")) {
     // if (isInIframe()) {
