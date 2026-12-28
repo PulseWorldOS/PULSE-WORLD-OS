@@ -907,7 +907,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
 
   // Create dynamic Pulse iframes cleanly and keep global references synced
-  spawnPulseFrames("pulse-frame-container", 1000);
+  spawnPulseFrames("pulse-frame-container", 1500);
 
   // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
   const lockViewportScroll = () => {
