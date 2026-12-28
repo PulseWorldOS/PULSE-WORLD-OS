@@ -749,6 +749,8 @@ let earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
 let earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
 let addPulseEarner = document.getElementById("addPulseEarner");
 let minusPulseEarner = document.getElementById("minusPulseEarner");
+let countPulseEarner = document.getElementById("countPulseEarner");
+let countEarners = 0;
 let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
 let earnerenginepanel = document.getElementById("earner-mini-engine-panel");
@@ -3742,6 +3744,7 @@ addPulseEarner.onclick = async () => {
   backToOriginal();
   await PBUniversalBoost.warmOrigin(target.url);
   pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  countPulseEarner.textContent = countEarners + 1;
   setTimeout(() => {
     pulseRehydrateTabs(WeLocalMemoryLayerMB);
   }, 1000);
@@ -3765,6 +3768,8 @@ minusPulseEarner.onclick = async () => {
       console.warn("Failed closing domain:", target.url, err);
     }
   }
+  countPulseEarner.textContent = offset;
+  countEarners = offset;
 
   return null;
 };
