@@ -8529,6 +8529,144 @@ if (CompanionConsoleSend) {
       },
     };
   }
+
+  if (!window.PulseNanoTools.web_search) {
+    window.PulseNanoTools.take_screenshot = {
+      name: "take_screenshot",
+      shortDesc: "Capture a screenshot of the active browser tab and return it as image data.",
+      triggers: ["take screenshot", "capture screenshot", "screenshot", "snap tab", "grab screen"],
+      params: {
+        format: "string (optional, 'jpeg' | 'png', default 'jpeg')",
+        quality: "number (optional, 1-100 for jpeg, default 70)",
+        windowId: "number (optional, target Chrome windowId, default current)",
+        maxBase64Chars: "number (optional, max dataUrl length before rejecting, default 1800000)",
+        includeDataUrl: "boolean (optional, include full dataUrl in JSON response, default true)",
+      },
+      execute: async (args = {}) => {
+        const t0 = Date.now();
+        const format = args.format === "png" ? "png" : "jpeg";
+        const quality = Math.min(Math.max(Number(args.quality) || 70, 1), 100);
+        const maxBase64Chars = Math.max(Number(args.maxBase64Chars) || 1_800_000, 10_000);
+        const includeDataUrl = args.includeDataUrl !== false;
+
+        const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+
+        const captureVisibleTab = (winId, opts) =>
+          new Promise((resolve, reject) => {
+            if (typeof chrome === "undefined" || !chrome.tabs?.captureVisibleTab) {
+              reject(new Error("chrome.tabs.captureVisibleTab is unavailable in this context."));
+              return;
+            }
+            chrome.tabs.captureVisibleTab(winId, opts, (dataUrl) => {
+              const err = chrome.runtime?.lastError;
+              if (err) {
+                reject(new Error(err.message || "Screenshot capture failed."));
+                return;
+              }
+              if (!dataUrl) {
+                reject(new Error("Empty screenshot returned."));
+                return;
+              }
+              resolve(dataUrl);
+            });
+          });
+
+        const getActiveTab = (winId) =>
+          new Promise((resolve) => {
+            if (typeof chrome === "undefined" || !chrome.tabs?.query) {
+              resolve(null);
+              return;
+            }
+            chrome.tabs.query({ active: true, windowId: winId }, (tabs) => {
+              resolve(tabs?.[0] || null);
+            });
+          });
+
+        try {
+          const targetWindowId =
+            typeof args.windowId === "number"
+              ? args.windowId
+              : chrome.windows?.WINDOW_ID_CURRENT ?? null;
+
+          const [tab, dataUrl] = await Promise.all([
+            getActiveTab(targetWindowId),
+            captureVisibleTab(targetWindowId, {
+              format,
+              ...(format === "jpeg" ? { quality } : {}),
+            }),
+          ]);
+
+          const commaIdx = dataUrl.indexOf(",");
+          const mimeType =
+            dataUrl.match(/^data:([^;]+);base64,/i)?.[1] || `image/${format}`;
+          const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+          const truncated = dataUrl.length > maxBase64Chars;
+
+          const dur = Date.now() - t0;
+          const summaryPreview = `Captured ${mimeType} (${Math.round(base64.length * 0.75 / 1024)} KB) from ${tab?.url || "active tab"}`;
+
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoScreenshot",
+              modelKey: `captureVisibleTab:${format}`,
+              engine: "browser",
+              action: "take_screenshot",
+              summary: tab?.title || tab?.url || "active tab",
+              outputPreview: summaryPreview,
+              durationMs: dur,
+              ok: true,
+            });
+          }
+
+          if (runCtx?.subAiOutputs) {
+            runCtx.subAiOutputs.push({
+              role: "take_screenshot",
+              actor: `NanoScreenshot (${format})`,
+              modelKey: "captureVisibleTab",
+              engine: "browser",
+              instruction: tab?.url || "active tab",
+              output: summaryPreview,
+            });
+          }
+
+          return JSON.stringify({
+            ok: true,
+            format,
+            mimeType,
+            tabId: tab?.id ?? null,
+            url: tab?.url ?? null,
+            title: tab?.title ?? null,
+            approxBytes: Math.round(base64.length * 0.75),
+            truncated,
+            ...(includeDataUrl && !truncated ? { dataUrl, base64 } : {}),
+            ...(truncated
+              ? {
+                  error: `Screenshot exceeded maxBase64Chars (${dataUrl.length} > ${maxBase64Chars}). Retry with format="jpeg" and lower quality.`,
+                }
+              : {}),
+          });
+        } catch (err) {
+          const dur = Date.now() - t0;
+          const errMsg = err?.message || String(err);
+
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoScreenshot",
+              modelKey: "screenshot-error",
+              engine: "browser",
+              action: "take_screenshot",
+              summary: "active tab",
+              outputPreview: errMsg,
+              durationMs: dur,
+              ok: false,
+            });
+          }
+
+          return JSON.stringify({ ok: false, error: errMsg });
+        }
+      },
+    };
+  }
   
   if (!window.PulseNanoTools.sign_in) {
     window.PulseNanoTools.sign_in = {
@@ -12797,12 +12935,197 @@ async function collectDesktopBunkerTargets() {
   return targets;
 }
 
+// async function executeDesktopBunkerCommand(originalText, incomingCmdId) {
+//   let finalReply = "";
+//   const emailMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:(?:my\s+|the\s+)?(?:last|previous)\s+(?:message|reply|response|answer|result)\s+)?(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
+//   const wantsLastMsgEmail = /\b(?:last|previous)\s+(?:message|reply|response|answer|result)\b/i.test(originalText);
+//   const smsMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
+//   const inboxCheck = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?)\b/i.test(originalText);
+//   const isSwarmRemote = /^\/swarm\b/i.test(originalText);
+//   const isBunkerScanRemote = /\bbunker\s+scan\b/i.test(originalText);
+//   const isBelizeRemote = /\b(?:belize|san\s*pedro|ambergris|sargassum|hol\s*chan|secret\s*beach|power\s+zone|power\s+outage)\b/i.test(originalText);
+//   const needsLiveWebRemote = /\b(?:current|who\s+is|today|latest|news|president|weather|price|2025|2026|2027|right\s+now)\b/i.test(originalText);
+
+//   if (emailMatch) {
+//     const toAddr = emailMatch[1].trim();
+//     const rest = (emailMatch[2] || "").trim();
+//     const subjMatch = rest.match(/subject\s*[:=]\s*([^|\n]+?)(?:\s+(?:body|message|saying|text)\s*[:=]\s*([\s\S]+))?$/i);
+//     const subject = subjMatch ? subjMatch[1].trim() : (wantsLastMsgEmail ? "Last PulseWorld AI Message" : "Message from PulseWorld OS");
+//     let body = subjMatch && subjMatch[2]
+//       ? subjMatch[2].trim()
+//       : rest.replace(/^(?:about|saying|that|with\s+message|body)\s*[:=]?\s*/i, "").trim();
+//     if (wantsLastMsgEmail || !body) {
+//       const recentEl = document.querySelector("#consoleOvermindCompanion .pw-msg:last-of-type, #consoleOvermindCognition .pw-msg:last-of-type");
+//       body = (recentEl?.innerText || "").trim().slice(0, 2500) || body || "Hello from PulseWorld OS!";
+//     }
+//     const emailRes = await PulseRealm.SendEmail({
+//       to: toAddr,
+//       subject,
+//       text: body,
+//       requireConfirmation: false,
+//       confirmed: true,
+//     });
+//     finalReply = emailRes?.ok
+//       ? `✅ Email sent via PulseRealm.SendEmail from ${emailRes.from || "PulseWorld"} to ${toAddr} (Subject: "${subject}", MessageId: ${emailRes.messageId || "ok"}).`
+//       : `❌ Email failed to ${toAddr}: ${emailRes?.error || "Unknown error"}`;
+//     if (typeof pushSharedAIContext === "function") {
+//       pushSharedAIContext({ source: "remote-command", modelLabel: "PulseRealm.SendEmail", userText: originalText, assistantText: finalReply });
+//     }
+//   } else if (smsMatch) {
+//     const toPhone = smsMatch[1].replace(/[^\d+]/g, "");
+//     const smsBody = (smsMatch[2] || "").replace(/^(?:saying|message|body)\s*[:=]?\s*/i, "").trim() || "Hello from PulseWorld OS!";
+//     const smsRes = await PulseRealm.SendSMS({ to: toPhone, message: smsBody });
+//     finalReply = smsRes?.ok
+//       ? `✅ SMS sent to ${toPhone}: "${smsBody}"`
+//       : `❌ SMS failed (${toPhone}): ${smsRes?.error || "Check Twilio settings."}`;
+//   } else if (inboxCheck) {
+//     const triage = await renderEmailSubjectTriage(null, { announceIfEmpty: true });
+//     finalReply = triage?.formatted || triage?.summary || "No new email subjects found.";
+//   } else if (isSwarmRemote && typeof window.runPulseDeepAgent === "function") {
+//     const swarmGoal = originalText.replace(/^\/swarm\s*/i, "").trim() || "Summarize my live PulseBrowser OS desktop status in 3 short bullets.";
+//     const agRes = await window.runPulseDeepAgent(swarmGoal, { threadId: `remote_${incomingCmdId}` });
+//     finalReply = agRes?.text || agRes?.error || "Swarm completed on Desktop Bunker.";
+//   } else if (isBunkerScanRemote) {
+//     const liveSnapshot = typeof getCleanPageText === "function" ? getCleanPageText(3200) : "";
+//     lastBunkerScanTelemetry = liveSnapshot;
+//     const identityLabel = String(MyPulseIdentity?.name || PulseRealm?.PulseUser || "Desktop Bunker").replace(/-\d+$/, "");
+//     const quickStats = [
+//       `Identity: ${identityLabel}`,
+//       `PulseWorld Storage: ${isNaN(Number(PulseWorldCacheUsedMB)) ? "syncing" : `${Number(PulseWorldCacheUsedMB).toFixed(2)} MB`}`,
+//       `Identity Storage: ${isNaN(Number(PulseIdentityCacheUsedMB)) ? "syncing" : `${Number(PulseIdentityCacheUsedMB).toFixed(2)} MB`}`,
+//       `Business Storage: ${isNaN(Number(PulseBusinessCacheUsedMB)) ? "syncing" : `${Number(PulseBusinessCacheUsedMB).toFixed(2)} MB`}`,
+//       `Higher AI Enabled: ${higherAIEnabled ? "Yes" : "Standby"}`,
+//       `Timestamp: ${new Date().toLocaleString()}`,
+//     ].join(" | ");
+//     if (typeof ensureNanoSessionHealthy === "function") {
+//       await ensureNanoSessionHealthy().catch(() => {});
+//     }
+//     if (aiSession && typeof aiSession.prompt === "function" && liveSnapshot) {
+//       finalReply = await aiSession.prompt(
+//         `Perform a crisp live Desktop Bunker Scan using ONLY these real metrics from the user's PC (RAM, Local Storage MB, GPU GB, Warm Paths, Earner rates, and one short line on Security Ports):\n${quickStats}\n\n${liveSnapshot}`
+//       );
+//     } else {
+//       finalReply = `🛡️ **Live Desktop Bunker Scan (${identityLabel}):**\n${quickStats}${liveSnapshot ? `\n\n${liveSnapshot.slice(0, 1200)}` : ""}`;
+//     }
+//   } else if (isBelizeRemote) {
+//     const [powerRes, findingsRes] = await Promise.all([
+//       typeof PulseRealm.GetBelizePower === "function" ? PulseRealm.GetBelizePower({ historyLimit: 12 }).catch(() => null) : null,
+//       typeof PulseRealm.GetBelizeFindings === "function" ? PulseRealm.GetBelizeFindings().catch(() => null) : null,
+//     ]);
+//     const zones = Array.isArray(powerRes?.zones) ? powerRes.zones : [];
+//     const zoneLines = zones.map((z) => {
+//       const dev = z.deviation_pct != null ? `${(Number(z.deviation_pct) * 100).toFixed(1)}%` : "0%";
+//       return `- **${z.scope_name || z.scope_id}**: status \`${z.status}\`, jitter \`${z.jitter_ms ?? 0} ms\`, deviation \`${dev}\``;
+//     });
+//     const envItems = Array.isArray(findingsRes?.findings) ? findingsRes.findings : [];
+//     const envLines = envItems.slice(0, 5).map((f) => `- **${f.doc_key || f.category}**: ${String(f.summary || "").slice(0, 180)}`).filter(Boolean);
+//     const belizeBlock = [
+//       "🇧🇿 **Live San Pedro Belize SQL Telemetry (from Desktop Bunker):**",
+//       zoneLines.length ? "**Power Zones (5-min engine):**\n" + zoneLines.join("\n") : "",
+//       envLines.length ? "**Environment Feeds:**\n" + envLines.join("\n") : "",
+//     ].filter(Boolean).join("\n\n");
+//     finalReply = belizeBlock || "Connected to Belize engine — no recent SQL rows returned.";
+//   } else {
+//     let liveWebContext = "";
+//     if (needsLiveWebRemote && typeof PulseRealm.SearchWeb === "function") {
+//       const ws = await PulseRealm.SearchWeb(originalText, {
+//         mode: "free",
+//         maxResults: 5,
+//         realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence : [],
+//         realmSummary: typeof realmSummary === "string" ? realmSummary : "",
+//       }).catch(() => null);
+//       if (ws?.ok && Array.isArray(ws.results) && ws.results.length > 0) {
+//         liveWebContext = ws.results
+//           .slice(0, 4)
+//           .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}${r.url ? ` (${r.url})` : ""}`)
+//           .join("\n");
+//       }
+//     }
+//     if (typeof ensureNanoSessionHealthy === "function") {
+//       await ensureNanoSessionHealthy().catch(() => {});
+//     }
+//     const tryHigherAIBunkerPrompt = async (promptStr) => {
+//       if (!higherAIEnabled || typeof chrome === "undefined" || !chrome.runtime?.sendMessage) return "";
+//       return await new Promise((resolve) => {
+//         chrome.runtime.sendMessage(
+//           { type: "PB_HIGHER_PROMPT", prompt: promptStr, systemPrompt: "You are PulseBrowser OS Home Desktop AI responding directly to the user's linked Mobile Browser. Be clear, direct, and helpful." },
+//           (res) => {
+//             if (chrome.runtime.lastError || !res?.ok) resolve("");
+//             else resolve(String(res.reply || res.text || "").trim());
+//           }
+//         );
+//       });
+//     };
+
+//     if (HigherAuthorityShown && higherAIEnabled) {
+//       finalReply = await tryHigherAIBunkerPrompt(liveWebContext ? `${originalText}\n\nLive web context:\n${liveWebContext}` : originalText);
+//     }
+//     if (!finalReply && aiSession && typeof aiSession.prompt === "function") {
+//       if (liveWebContext) {
+//         const sysWeb = `[PULSEWORLD NETWORK WEB FEED — supplied automatically by the network, NOT written by the user. Answer accurately using these live facts without contradicting them.]\n\n${liveWebContext}`;
+//         try {
+//           finalReply = await aiSession.prompt([
+//             { role: "system", content: sysWeb },
+//             { role: "user", content: originalText },
+//           ]);
+//         } catch (_) {
+//           finalReply = await aiSession.prompt(`${sysWeb}\n\nUser asks: ${originalText}`);
+//         }
+//       } else if (typeof promptNanoWithNetworkContext === "function") {
+//         finalReply = await promptNanoWithNetworkContext(aiSession, originalText);
+//       } else {
+//         finalReply = await aiSession.prompt(originalText);
+//       }
+//     }
+//     if (!finalReply && higherAIEnabled) {
+//       finalReply = await tryHigherAIBunkerPrompt(liveWebContext ? `${originalText}\n\nLive web context:\n${liveWebContext}` : originalText);
+//     }
+//     if (!finalReply && liveWebContext) {
+//       finalReply = `🌐 **Live Desktop Bunker Web Lookup ($0 Free-First):**\n${liveWebContext}`;
+//     } else if (!finalReply && typeof window.runPulseDeepAgent === "function") {
+//       const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
+//       finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";
+//     } else if (!finalReply) {
+//       const identityLabel = String(MyPulseIdentity?.name || "Desktop Bunker").replace(/-\d+$/, "");
+//       finalReply = `✅ Home Desktop AI (${identityLabel}) received your command: "${originalText}" at ${new Date().toLocaleTimeString()}. (Enable Gemini Nano or Higher AI on your PC for full conversational answers.)`;
+//     }
+//   }
+//   return String(finalReply || "").slice(0, 4000);
+// }
+
 async function executeDesktopBunkerCommand(originalText, incomingCmdId) {
   let finalReply = "";
+  let replyImage = null;
+
+  const extractToolImage = (payload) => {
+    if (!payload) return null;
+    const obj = typeof payload === "string"
+      ? (() => {
+          try { return JSON.parse(payload); } catch (_) { return null; }
+        })()
+      : payload;
+    if (!obj || typeof obj !== "object") return null;
+    const img = obj.image || obj.screenshot || obj;
+    const dataUrl = img.dataUrl || img.screenshotDataUrl || (
+      typeof img.base64 === "string" && img.base64.length > 0
+        ? `data:${img.mimeType || "image/jpeg"};base64,${img.base64}`
+        : ""
+    );
+    if (!dataUrl || !dataUrl.startsWith("data:image/")) return null;
+    return {
+      mimeType: img.mimeType || dataUrl.match(/^data:([^;]+);base64,/i)?.[1] || "image/jpeg",
+      dataUrl,
+      tabId: img.tabId ?? obj.tabId ?? null,
+      url: img.url ?? obj.url ?? null,
+      title: img.title ?? obj.title ?? null,
+    };
+  };
+
   const emailMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+email|email)\s+(?:(?:my\s+|the\s+)?(?:last|previous)\s+(?:message|reply|response|answer|result)\s+)?(?:to\s+)?([^\s@,;]+@[^\s@,;]+\.[^\s@,;]+)(?:[\s:,-]+([\s\S]+))?/i);
   const wantsLastMsgEmail = /\b(?:last|previous)\s+(?:message|reply|response|answer|result)\b/i.test(originalText);
   const smsMatch = originalText.match(/\b(?:send(?:\s+an?)?\s+sms|text\s+message|sms)\s+(?:to\s+)?(\+?[\d\s\-()]{7,18})(?:[\s:,-]+([\s\S]+))?/i);
   const inboxCheck = /\b(?:check(?:\s+my)?\s+(?:email|emails|inbox|mail)|any\s+important\s+emails?|read(?:\s+my)?\s+email\s+subjects?|unread\s+emails?)\b/i.test(originalText);
+  const isScreenshotRemote = /\b(?:take\s+(?:a\s+)?screenshot|capture\s+(?:a\s+)?screenshot|snap\s+(?:a\s+)?tab|grab\s+(?:the\s+)?screen|show\s+(?:me\s+)?(?:the\s+|your\s+)?screen)\b/i.test(originalText);
   const isSwarmRemote = /^\/swarm\b/i.test(originalText);
   const isBunkerScanRemote = /\bbunker\s+scan\b/i.test(originalText);
   const isBelizeRemote = /\b(?:belize|san\s*pedro|ambergris|sargassum|hol\s*chan|secret\s*beach|power\s+zone|power\s+outage)\b/i.test(originalText);
@@ -12843,9 +13166,37 @@ async function executeDesktopBunkerCommand(originalText, incomingCmdId) {
   } else if (inboxCheck) {
     const triage = await renderEmailSubjectTriage(null, { announceIfEmpty: true });
     finalReply = triage?.formatted || triage?.summary || "No new email subjects found.";
+  } else if (isScreenshotRemote && window.PulseNanoTools?.take_screenshot?.execute) {
+    const wantsPng = /\bpng\b/i.test(originalText);
+    const rawToolRes = await window.PulseNanoTools.take_screenshot.execute({
+      format: wantsPng ? "png" : "jpeg",
+      quality: wantsPng ? 100 : 65,
+      maxBase64Chars: 600_000,
+      includeDataUrl: true,
+    });
+    const parsed = typeof rawToolRes === "string" ? (() => {
+      try { return JSON.parse(rawToolRes); } catch (_) { return null; }
+    })() : rawToolRes;
+
+    replyImage = extractToolImage(parsed);
+    if (parsed?.ok && replyImage) {
+      const kb = Math.round((parsed.approxBytes || Math.round(replyImage.dataUrl.length * 0.75)) / 1024);
+      finalReply = `📸 Screenshot captured from ${parsed.title || parsed.url || "active tab"} (~${kb} KB).`;
+    } else {
+      finalReply = `❌ Screenshot failed: ${parsed?.error || "Unable to capture active tab."}`;
+    }
+    if (typeof pushSharedAIContext === "function") {
+      pushSharedAIContext({
+        source: "remote-command",
+        modelLabel: "PulseNanoTools.take_screenshot",
+        userText: originalText,
+        assistantText: finalReply,
+      });
+    }
   } else if (isSwarmRemote && typeof window.runPulseDeepAgent === "function") {
     const swarmGoal = originalText.replace(/^\/swarm\s*/i, "").trim() || "Summarize my live PulseBrowser OS desktop status in 3 short bullets.";
     const agRes = await window.runPulseDeepAgent(swarmGoal, { threadId: `remote_${incomingCmdId}` });
+    replyImage = extractToolImage(agRes);
     finalReply = agRes?.text || agRes?.error || "Swarm completed on Desktop Bunker.";
   } else if (isBunkerScanRemote) {
     const liveSnapshot = typeof getCleanPageText === "function" ? getCleanPageText(3200) : "";
@@ -12946,13 +13297,32 @@ async function executeDesktopBunkerCommand(originalText, incomingCmdId) {
       finalReply = `🌐 **Live Desktop Bunker Web Lookup ($0 Free-First):**\n${liveWebContext}`;
     } else if (!finalReply && typeof window.runPulseDeepAgent === "function") {
       const agRes = await window.runPulseDeepAgent(originalText, { threadId: `remote_${incomingCmdId}` });
+      replyImage = extractToolImage(agRes);
       finalReply = agRes?.text || agRes?.error || "Command processed by PulseWorld Desktop AI.";
     } else if (!finalReply) {
       const identityLabel = String(MyPulseIdentity?.name || "Desktop Bunker").replace(/-\d+$/, "");
       finalReply = `✅ Home Desktop AI (${identityLabel}) received your command: "${originalText}" at ${new Date().toLocaleTimeString()}. (Enable Gemini Nano or Higher AI on your PC for full conversational answers.)`;
     }
   }
-  return String(finalReply || "").slice(0, 4000);
+
+  const text = String(finalReply || "").slice(0, 4000);
+  if (replyImage?.dataUrl) {
+    return {
+      ok: true,
+      text,
+      image: replyImage,
+      attachments: [
+        {
+          kind: "image",
+          mimeType: replyImage.mimeType,
+          dataUrl: replyImage.dataUrl,
+          url: replyImage.url,
+          title: replyImage.title,
+        },
+      ],
+    };
+  }
+  return text;
 }
 
 async function pollDesktopBunkerCommands(force = false) {
