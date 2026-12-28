@@ -11,7 +11,7 @@ let nowST = Date.now(); // numeric timestamp
 let lastnowST = Date.now(); // numeric timestamp
 let PulseSettingsAIPalMemoryBuffer = [];
 let aiSettingsSession = null;
-let HostResponse = null;
+let OurHostResponse = null;
 let GLOBALSTART2 = Date.now();
 let aiSettings2Size = 0;
 let OvermindSettingsOrders = null;
@@ -1202,9 +1202,11 @@ if (location.href.includes("PBSettings.html")) {
     }
 
     setInterval(async () => {
-      if (PulseBrowserRealm.HostResponse && PulseBrowserRealm.HostResponse !== HostResponse) {
-        HostResponse = PulseBrowserRealm.HostResponse;
-        appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "🧠 AI Overmind", HostResponse);
+      if (location.href.includes("PBSettings.html")) {
+        if (PulseBrowserRealm.HostResponse && PulseBrowserRealm.HostResponse !== OurHostResponse) {
+          OurHostResponse = PulseBrowserRealm.HostResponse;
+          appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "🧠 AI Overmind", OurHostResponse);
+        }
       }
       aiSettings2Size = await getAI2Size();
       await pbRequestCacheList();
