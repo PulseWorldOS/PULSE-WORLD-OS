@@ -102,14 +102,14 @@ function isPulseWorld(origin) {
       || origin.includes("pulseworld.biz");
 }
 
-function isPulseEarner(origin) {
-  return origin.includes("orbitalmap.net")
-      || origin.includes("booleanlogic.net")
-      || origin.includes("binaryos.net")
-      || origin.includes("serviceworker.net")
-      || origin.includes("gpuprocessing.net")
-      || origin.includes("pulseworld.biz");
-}
+// function isPulseEarner(origin) {
+//   return origin.includes("orbitalmap.net")
+//       || origin.includes("booleanlogic.net")
+//       || origin.includes("binaryos.net")
+//       || origin.includes("serviceworker.net")
+//       || origin.includes("gpuprocessing.net")
+//       || origin.includes("pulseworld.biz");
+// }
 // ---------------------------------------------------------------------------
 // DOMAIN CLASSIFIER
 // ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
 
 console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
 console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
-if (isPulseEarner(SiteOrigin)) {
+if (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)) {
   (async () => {
     try {
       // 1. User clicks "Agree" or toggles opt-in ON
