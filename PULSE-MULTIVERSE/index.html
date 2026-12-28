@@ -435,6 +435,16 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
         <button id="higherVisionClearBtn" type="button" title="Remove attached image" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:4px;padding:1px 6px;font-size:11px;flex-shrink:0;">✕</button>
       </div>
 
+      <!-- Fullscreen-only prompt starters. Selecting a suggestion never submits it. -->
+      <details id="pwChatPromptIdeas">
+        <summary aria-label="Open prompt ideas">✦ Prompt ideas</summary>
+        <div id="pwChatPromptChoices" role="group" aria-label="Suggested prompts">
+          <button type="button" data-pw-prompt="What can you help me with in Pulse World OS?">Explore what Pulse Pal can do</button>
+          <button type="button" data-pw-prompt="Help me break this task into simple next steps: ">Plan my next steps</button>
+          <button type="button" data-pw-prompt="Help me brainstorm practical solutions for: ">Brainstorm ideas</button>
+        </div>
+      </details>
+
       <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
         <img src="./AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
         <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
@@ -14296,5 +14306,35 @@ voiceRecog.addEventListener('click', async () => {
   src="https://cdn.mellow.tel/widget.js?type=button&position=bottom-right&invite_id=zswq3fmt7xj"
   async>
 </script> -->
+<script>
+  (function initPulsePromptIdeas() {
+    const details = document.getElementById("pwChatPromptIdeas");
+    if (!details) return;
+    // Keep interactions separate from the console's drag handlers.
+    details.addEventListener("pointerdown", (event) => event.stopPropagation());
+    details.addEventListener("mousedown", (event) => event.stopPropagation());
+    details.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-pw-prompt]");
+      if (!button || !details.contains(button)) return;
+      event.stopPropagation();
+      const input = document.getElementById("CompanionConsoleInput");
+      if (!input || input.disabled || input.readOnly) return;
+      const prompt = button.dataset.pwPrompt || "";
+      if (!prompt) return;
+      const current = input.value.trimEnd();
+      input.value = current ? current + " " + prompt : prompt;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      details.open = false;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    const panel = document.getElementById("earner-inner-helper-panel");
+    if (panel) {
+      new MutationObserver(() => {
+        if (!panel.classList.contains("pw-console-fullscreen")) details.open = false;
+      }).observe(panel, { attributes: true, attributeFilter: ["class"] });
+    }
+  })();
+</script>
 </body>
 </html>
