@@ -747,6 +747,7 @@ let accountBalanceBiz = document.getElementById("accountBalanceBiz");
 let earnerminiratepanel = document.getElementById("earner-mini-panel");
 let earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
 let earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
+let addPulseEarner = document.getElementById("addPulseEarner");
 let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
 let earnerenginepanel = document.getElementById("earner-mini-engine-panel");
@@ -3680,6 +3681,40 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
   } catch (_) {
     return null;
   }
+};
+
+const PULSE_EARNER_TARGETS = [
+  { name: "PulseIdentity-BinaryOS", url: "https://www.binaryos.net" },
+  { name: "PulseIdentity-GPUProcessing", url: "https://www.gpuprocessing.net" },
+  { name: "PulseIdentity-BooleanLogic", url: "https://www.booleanlogic.net" },
+  { name: "PulseIdentity-OrbitalMap", url: "https://www.orbitalmap.net" },
+];
+
+const PULSE_EARNER_INDEX_KEY = "pulse_earner_step_index";
+
+let pulseEarnerIndex = Number.parseInt(
+  localStorage.getItem(PULSE_EARNER_INDEX_KEY) || "0",
+  10
+);
+if (!Number.isInteger(pulseEarnerIndex) || pulseEarnerIndex < 0) {
+  pulseEarnerIndex = 0;
+}
+
+addPulseEarner.onclick = async () => {
+  if (pulseEarnerIndex >= PULSE_EARNER_TARGETS.length) {
+    const msg = "That's all we have for now (max 4 earner tabs opened).";
+    if (typeof PB_LOG !== "undefined") PB_LOG.event(msg);
+    else console.info(msg);
+    return;
+  }
+
+  const target = PULSE_EARNER_TARGETS[pulseEarnerIndex];
+  pulseEarnerIndex += 1;
+  localStorage.setItem(PULSE_EARNER_INDEX_KEY, String(pulseEarnerIndex));
+
+  openNamedTab(target.name, target.url);
+  await PBUniversalBoost.warmOrigin(target.url);
+  backToOriginal();
 };
 
 PulseRealm.sendPulseSMS = frontTabPulseRealmSendSMS;
