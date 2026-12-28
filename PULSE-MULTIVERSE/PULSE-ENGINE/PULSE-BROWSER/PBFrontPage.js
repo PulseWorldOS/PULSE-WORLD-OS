@@ -837,7 +837,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
     {
       id: "PulseEarnerFrame",
       className: "PulseEarnerFrame",
-      src: "https://www.pulseworld.net"
+      src: "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK"
     },
     {
       id: "PulseEarner2Frame",
