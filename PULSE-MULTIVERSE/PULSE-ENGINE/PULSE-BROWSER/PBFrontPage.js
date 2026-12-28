@@ -3744,7 +3744,8 @@ addPulseEarner.onclick = async () => {
   backToOriginal();
   await PBUniversalBoost.warmOrigin(target.url);
   pulseRehydrateTabs(WeLocalMemoryLayerMB);
-  countPulseEarner.textContent = countEarners + 1;
+  countEarners += 1;
+  countPulseEarner.textContent = countEarners;
   setTimeout(() => {
     pulseRehydrateTabs(WeLocalMemoryLayerMB);
   }, 1000);
@@ -3767,9 +3768,9 @@ minusPulseEarner.onclick = async () => {
     } catch (err) {
       console.warn("Failed closing domain:", target.url, err);
     }
+    countEarners -= 1;
+    countPulseEarner.textContent = countEarners;
   }
-  countPulseEarner.textContent = offset;
-  countEarners = offset;
 
   return null;
 };
