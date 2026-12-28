@@ -3703,7 +3703,7 @@ if (!Number.isInteger(pulseEarnerIndex) || pulseEarnerIndex < 0) {
 addPulseEarner.onclick = async () => {
   if (pulseEarnerIndex >= PULSE_EARNER_TARGETS.length) {
     const msg = "That's all we have for now (max 4 earner tabs opened).";
-    if (typeof PB_LOG !== "undefined") PB_LOG.event(msg);
+    if (typeof PB_LOG3 !== "undefined") PB_LOG3.event(msg);
     else console.info(msg);
     return;
   }
@@ -3713,8 +3713,8 @@ addPulseEarner.onclick = async () => {
   localStorage.setItem(PULSE_EARNER_INDEX_KEY, String(pulseEarnerIndex));
 
   openNamedTab(target.name, target.url);
-  await PBUniversalBoost.warmOrigin(target.url);
   backToOriginal();
+  await PBUniversalBoost.warmOrigin(target.url);
 };
 
 PulseRealm.sendPulseSMS = frontTabPulseRealmSendSMS;
