@@ -6240,3 +6240,132 @@ header {
     min-height: 44px;
   }
 }
+
+/* Compact fullscreen toolbar: reserve space for the conversation, not controls.
+   Applies after async relay/status updates without changing their JS behavior. */
+#earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar {
+  gap: 4px !important;
+  padding: 5px 6px !important;
+  margin-bottom: 0 !important;
+  max-height: 29dvh;
+  font-size: 12px !important;
+  overflow-y: auto;
+}
+
+#earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar > div:first-child {
+  min-width: 0;
+  gap: 4px !important;
+}
+
+#earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar button {
+  box-sizing: border-box;
+  min-height: 32px;
+  height: 32px;
+  padding: 3px 7px !important;
+  font-size: 12px !important;
+  line-height: 1.15 !important;
+  border-radius: 6px !important;
+  white-space: normal;
+}
+
+#earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar > div:nth-child(2) {
+  gap: 4px !important;
+}
+
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  #earner-inner-helper-panel.pw-console-fullscreen {
+    padding-top: calc(48px + env(safe-area-inset-top, 0px)) !important;
+    gap: 5px !important;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen :is(#pbPulseDetails, #earner-mini-bunker-panel, #PBBunker) {
+    width: 36px;
+    height: 36px;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar {
+    flex-direction: column;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    flex-wrap: nowrap !important;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar > div:first-child {
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
+    width: 100%;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerLabel {
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: clamp(10px, 3vw, 12px) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebQuickSwitchBtn {
+    flex: 0 0 auto;
+    max-width: 48%;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar > div:nth-child(2) {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    flex: 0 0 auto;
+    width: 100%;
+    gap: 4px !important;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar > div:nth-child(2) > button,
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebQuickSwitchBtn {
+    min-width: 0;
+    min-height: 34px;
+    height: 34px;
+    font-size: clamp(10px, 2.8vw, 12px) !important;
+    padding: 2px 3px !important;
+    overflow-wrap: anywhere;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebPcPickerDrawer {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    max-width: 100%;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #pwChatPromptIdeas summary {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #CompanionConsoleInputRow {
+    gap: 4px;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen :is(#voiceRecog, #higherVisionAttachBtn, #SwitchPanel, #HigherAuthority) {
+    width: 32px;
+    height: 32px;
+    font-size: 16px !important;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #CompanionConsoleInput {
+    min-height: 40px;
+    padding: 7px 10px;
+    font-size: 16px !important;
+  }
+
+  #earner-inner-helper-panel.pw-console-fullscreen #consoleOvermindCompanionSend {
+    min-height: 40px;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 500px) and (pointer: coarse) {
+  #earner-inner-helper-panel.pw-console-fullscreen #pwWebBunkerBar > div:nth-child(2) {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
