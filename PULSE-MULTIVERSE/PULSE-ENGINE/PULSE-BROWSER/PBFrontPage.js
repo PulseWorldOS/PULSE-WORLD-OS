@@ -907,7 +907,7 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   }
 
   // Create dynamic Pulse iframes cleanly and keep global references synced
-  spawnPulseFrames("pulse-frame-container", 500);
+  spawnPulseFrames("pulse-frame-container", 1000);
 
   // Lock viewport scroll to (0, 0) so focus/overflow never pushes the background or left panel off-screen
   const lockViewportScroll = () => {
@@ -12731,11 +12731,15 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
     countPulseEarner.textContent = countEarners;
     if (countEarners === 5) {
       addPulseEarner.style.opacity = "0.15";
+      closeEarners.style.opacity = "1";
     } else if (countEarners === 0) {
+      closeEarners.style.opacity = "0.15";
       minusPulseEarner.style.opacity = "0.15";
     } else if (countEarners > 0) {
+      closeEarners.style.opacity = "1";
       minusPulseEarner.style.opacity = "1";
     } else if (countEarners < 5) {
+      closeEarners.style.opacity = "1";
       addPulseEarner.style.opacity = "1";
     }
     pulseTabs = rebuilt;
