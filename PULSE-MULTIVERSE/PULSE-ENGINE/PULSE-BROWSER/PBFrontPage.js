@@ -3741,6 +3741,10 @@ addPulseEarner.onclick = async () => {
   openNamedTab(target.name, target.url);
   backToOriginal();
   await PBUniversalBoost.warmOrigin(target.url);
+  pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  setTimeout(() => {
+    pulseRehydrateTabs(WeLocalMemoryLayerMB);
+  }, 1000);
 };
 
 minusPulseEarner.onclick = async () => {
