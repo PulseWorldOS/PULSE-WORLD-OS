@@ -750,6 +750,7 @@ let earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
 let addPulseEarner = document.getElementById("addPulseEarner");
 let minusPulseEarner = document.getElementById("minusPulseEarner");
 let countPulseEarner = document.getElementById("countPulseEarner");
+let closeEarners = document.getElementById("closeEarners");
 let countEarners = 0;
 let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
@@ -3773,6 +3774,26 @@ minusPulseEarner.onclick = async () => {
   }
 
   return null;
+};
+
+closeEarners.onclick = async () => {
+  const closedTargets = [];
+
+  for (const target of PULSE_EARNER_TARGETS) {
+    try {
+      const closed = await closeDomainTabs(target);
+      if (closed) {
+        closedTargets.push(target);
+        countEarners = Math.max(0, countEarners - 1);
+      }
+    } catch (err) {
+      console.warn("Failed closing domain:", target.url, err);
+    }
+  }
+
+  pulseEarnerIndex = 0;
+  countPulseEarner.textContent = countEarners;
+  return closedTargets;
 };
 
 PulseRealm.sendPulseSMS = frontTabPulseRealmSendSMS;
@@ -12714,6 +12735,8 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
       minusPulseEarner.style.opacity = "0.15";
     } else if (countEarners > 0) {
       minusPulseEarner.style.opacity = "1";
+    } else if (countEarners < 5) {
+      addPulseEarner.style.opacity = "1";
     }
     pulseTabs = rebuilt;
     PulsesafeStorageSet({ pulseTabs: rebuilt });
