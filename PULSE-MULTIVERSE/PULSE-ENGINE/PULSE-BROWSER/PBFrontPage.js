@@ -12413,6 +12413,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
     }
 
     countEarners = earnersOpen;
+    countPulseEarner.textContent = countEarners;
     pulseTabs = rebuilt;
     PulsesafeStorageSet({ pulseTabs: rebuilt });
   });
@@ -15246,6 +15247,8 @@ async function getFavicon(url, flags = {}) {
   if (urlStr && urlStr.includes("www.") && !host.startsWith("www.")) {
     host = "www." + host;
   }
+  
+  if (PBROWSERFAVICON_CACHE[host]) return;
 
   // Helper: generate both www and non-www candidates
   function getHostVariants(h) {
@@ -15253,15 +15256,15 @@ async function getFavicon(url, flags = {}) {
     variants.add(h);
 
     if (h.startsWith("www.")) {
-      variants.add(h.slice(4));           // without www
-    } else {
-      variants.add("www." + h);           // with www
+      variants.add(h.slice(4));             // without www
+    } else if (h.split(".").length === 2) {
+      variants.add("www." + h);             // only add www to root domains
     }
 
     // Also strip extra subdomains → root domain (keeping the www/non-www pair)
     const parts = h.split(".");
     if (parts.length > 2) {
-      const root = parts.slice(parts.length - 2).join(".");
+      const root = parts.slice(-2).join(".");
       variants.add(root);
       variants.add("www." + root);
     }
