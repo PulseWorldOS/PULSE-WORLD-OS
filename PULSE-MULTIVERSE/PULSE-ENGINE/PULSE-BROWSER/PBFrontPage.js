@@ -748,6 +748,7 @@ let earnerminiratepanel = document.getElementById("earner-mini-panel");
 let earnerminirate2panel = document.getElementById("earner-mini-rate3-panel");
 let earnerminirate3panel = document.getElementById("earner-mini-rate2-panel");
 let addPulseEarner = document.getElementById("addPulseEarner");
+let minusPulseEarner = document.getElementById("minusPulseEarner");
 let earnerbankpanel = document.getElementById("earner-mini-bank-panel");
 let earnerbunkerpanel = document.getElementById("earner-mini-bunker-panel");
 let earnerenginepanel = document.getElementById("earner-mini-engine-panel");
@@ -3693,13 +3694,81 @@ const PULSE_EARNER_TARGETS = [
 
 let pulseEarnerIndex = 0;
 
+// Track opened earner tabs in LIFO order so minusPulseEarner removes them one by one
+const activePulseEarners = [];
+
+function getEarnerTabId(entry) {
+  if (!entry) return null;
+  if (typeof entry === "number") return entry;
+  if (typeof entry.tabId === "number") return entry.tabId;
+  if (entry.tab && typeof entry.tab.id === "number") return entry.tab.id;
+  return null;
+}
+
+async function closeTabByEntry(entry) {
+  const tabId = getEarnerTabId(entry);
+
+  // Extension / Chrome Tabs API path
+  if (typeof chrome !== "undefined" && chrome.tabs && typeof tabId === "number") {
+    await chrome.tabs.remove(tabId);
+    return true;
+  }
+
+  // Fallback for custom tab-manager helpers if openNamedTab returns a handle/window
+  if (entry && typeof entry.close === "function") {
+    entry.close();
+    return true;
+  }
+
+  if (entry && entry.win && typeof entry.win.close === "function") {
+    entry.win.close();
+    return true;
+  }
+
+  if (typeof closeNamedTab === "function" && entry && entry.name) {
+    await closeNamedTab(entry.name);
+    return true;
+  }
+
+  return false;
+}
+
 addPulseEarner.onclick = async () => {
   const target = PULSE_EARNER_TARGETS[pulseEarnerIndex];
   pulseEarnerIndex = (pulseEarnerIndex + 1) % PULSE_EARNER_TARGETS.length;
 
-  openNamedTab(target.name, target.url);
+  const opened = openNamedTab(target.name, target.url);
+  activePulseEarners.push({
+    name: target.name,
+    url: target.url,
+    handle: opened,
+    tabId: getEarnerTabId(opened),
+  });
+
   backToOriginal();
   await PBUniversalBoost.warmOrigin(target.url);
+};
+
+minusPulseEarner.onclick = async () => {
+  while (activePulseEarners.length > 0) {
+    const entry = activePulseEarners.pop();
+
+    try {
+      const closed = await closeTabByEntry(entry);
+      if (closed) {
+        // Keep pulseEarnerIndex aligned with the next slot to be removed/cycled
+        pulseEarnerIndex =
+          (pulseEarnerIndex - 1 + PULSE_EARNER_TARGETS.length) %
+          PULSE_EARNER_TARGETS.length;
+        return entry;
+      }
+    } catch (err) {
+      // Tab may already be closed by the user; continue to the next tracked earner
+      console.warn("Could not close earner tab, skipping:", entry?.name, err);
+    }
+  }
+
+  return null;
 };
 
 PulseRealm.sendPulseSMS = frontTabPulseRealmSendSMS;
