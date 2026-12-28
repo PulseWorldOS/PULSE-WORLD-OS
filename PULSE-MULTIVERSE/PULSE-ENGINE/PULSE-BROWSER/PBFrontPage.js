@@ -3690,27 +3690,11 @@ const PULSE_EARNER_TARGETS = [
   { name: "PulseIdentity-OrbitalMap", url: "https://www.orbitalmap.net" },
 ];
 
-const PULSE_EARNER_INDEX_KEY = "pulse_earner_step_index";
-
-let pulseEarnerIndex = Number.parseInt(
-  localStorage.getItem(PULSE_EARNER_INDEX_KEY) || "0",
-  10
-);
-if (!Number.isInteger(pulseEarnerIndex) || pulseEarnerIndex < 0) {
-  pulseEarnerIndex = 0;
-}
+let pulseEarnerIndex = 0;
 
 addPulseEarner.onclick = async () => {
-  if (pulseEarnerIndex >= PULSE_EARNER_TARGETS.length) {
-    const msg = "That's all we have for now (max 4 earner tabs opened).";
-    if (typeof PB_LOG3 !== "undefined") PB_LOG3.event(msg);
-    else console.info(msg);
-    return;
-  }
-
   const target = PULSE_EARNER_TARGETS[pulseEarnerIndex];
-  pulseEarnerIndex += 1;
-  localStorage.setItem(PULSE_EARNER_INDEX_KEY, String(pulseEarnerIndex));
+  pulseEarnerIndex = (pulseEarnerIndex + 1) % PULSE_EARNER_TARGETS.length;
 
   openNamedTab(target.name, target.url);
   backToOriginal();
