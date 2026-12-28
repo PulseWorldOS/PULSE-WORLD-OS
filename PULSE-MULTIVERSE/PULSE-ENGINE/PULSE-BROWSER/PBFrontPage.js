@@ -8893,13 +8893,22 @@ if (CompanionConsoleSend) {
       /\b(what|how|why|can|does|do|is|are|where|when|should|would|could)\b/i.test(text) ||
       /\?\s*$/.test(text.trim());
 
-    // Intent gate: wait for explicit open/tab phrasing; asking ABOUT a site stays untouched
+    // // Intent gate: wait for explicit open/tab phrasing; asking ABOUT a site stays untouched
+    // const wantsOpenTabIntent =
+    //   /\b(?:open(?:\s+(?:up|a\s+tab|tab|site|website|page|realm|domain|window))?|expand\s+(?:into|to)|launch|pop\s+out|pull\s+up|bring\s+up|re-?highlight)\b/i.test(text);
+    // const isAskingAboutSite =
+    //   /\b(?:what|who|how|why|check|scan|summarize|summary|info|about|status|review|research)\b/i.test(text) &&
+    //   !/\b(?:open|launch|expand\s+into|pull\s+up|pop\s+out)\b/i.test(text);
+    // const shouldForceOpenTabTool = wantsOpenTabIntent && !isAskingAboutSite;
+    // Intent gate: wait for explicit open/tab phrasing AND an actual URL/domain; asking ABOUT a site stays untouched
+    const hasActualWebsite =
+      /(?:https?:\/\/[^\s<>"']+|(?:\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/[^\s<>"']*)?)/i.test(text);
     const wantsOpenTabIntent =
       /\b(?:open(?:\s+(?:up|a\s+tab|tab|site|website|page|realm|domain|window))?|expand\s+(?:into|to)|launch|pop\s+out|pull\s+up|bring\s+up|re-?highlight)\b/i.test(text);
     const isAskingAboutSite =
       /\b(?:what|who|how|why|check|scan|summarize|summary|info|about|status|review|research)\b/i.test(text) &&
       !/\b(?:open|launch|expand\s+into|pull\s+up|pop\s+out)\b/i.test(text);
-    const shouldForceOpenTabTool = wantsOpenTabIntent && !isAskingAboutSite;
+    const shouldForceOpenTabTool = wantsOpenTabIntent && hasActualWebsite && !isAskingAboutSite;
     const extractedTabTarget =
       (match && match[0]) ||
       text.replace(/^.*?\b(?:open(?:\s+(?:up|a\s+tab|tab|site|website|page|realm|domain|window))?|expand\s+(?:into|to)|launch|pop\s+out|pull\s+up|bring\s+up|re-?highlight)\b\s*/i, "").trim();
