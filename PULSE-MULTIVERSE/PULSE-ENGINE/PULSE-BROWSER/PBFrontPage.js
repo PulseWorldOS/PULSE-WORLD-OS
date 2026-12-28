@@ -12333,17 +12333,35 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   let skipcount = 0;
   PulseRealmSettings = await pbLoadExtensionSettings();
 
+  // Precompute target origins for reliable matching (ignores trailing slashes/paths)
+  const earnerOrigins = new Set(
+    PULSE_EARNER_TARGETS.map(t => new URL(t.url).origin)
+  );
+
   chrome.tabs.query({}, tabs => {
     const rebuilt = {};
     PulseSnapIndex = 1;
     let hasPrimaryNewTab = false;
+    let earnersOpen = 0;
 
     for (const tab of tabs) {
       if (!tab.url) continue;
-      if (PulseSnapIndex > 9) break;
+
+      let urlObj;
+      try {
+        urlObj = new URL(tab.url);
+      } catch (e) {
+        continue; // Skip invalid URLs
+      }
+
+      // Count open earner target tabs (before the PulseSnapIndex > 9 break)
+      if (earnerOrigins.has(urlObj.origin)) {
+        earnersOpen++;
+      }
+
+      if (PulseSnapIndex > 9) continue;
 
       try {
-        const urlObj = new URL(tab.url);
         const identity = normalizeIdentity(urlObj);
         const isHollowPage = tab.url.endsWith("PBNewTab.html");
 
@@ -12394,6 +12412,7 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
       }
     }
 
+    countEarners = earnersOpen;
     pulseTabs = rebuilt;
     PulsesafeStorageSet({ pulseTabs: rebuilt });
   });
