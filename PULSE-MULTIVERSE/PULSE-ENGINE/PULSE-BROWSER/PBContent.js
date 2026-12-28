@@ -107,7 +107,8 @@ function isPulseEarner(origin) {
       || origin.includes("booleanlogic.net")
       || origin.includes("binaryos.net")
       || origin.includes("serviceworker.net")
-      || origin.includes("gpuprocessing.net");
+      || origin.includes("gpuprocessing.net")
+      || origin.includes("pulseworld.biz");
 }
 // ---------------------------------------------------------------------------
 // DOMAIN CLASSIFIER
