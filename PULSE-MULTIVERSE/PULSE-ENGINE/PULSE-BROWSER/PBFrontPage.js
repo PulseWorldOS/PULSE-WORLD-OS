@@ -12414,6 +12414,13 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
 
     countEarners = earnersOpen;
     countPulseEarner.textContent = countEarners;
+    if (countEarners === 5) {
+      addPulseEarner.style.opacity = "0.15";
+    } else if (countEarners === 0) {
+      minusPulseEarner.style.opacity = "0.15";
+    } else if (countEarners > 0) {
+      minusPulseEarner.style.opacity = "1";
+    }
     pulseTabs = rebuilt;
     PulsesafeStorageSet({ pulseTabs: rebuilt });
   });
