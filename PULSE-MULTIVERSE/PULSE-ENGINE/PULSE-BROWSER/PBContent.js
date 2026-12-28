@@ -1569,7 +1569,8 @@ function startWarmPath() {
     setTimeout(startWarmPath, 50);
     return;
   }
-  gpuWarmExtra();
+  setTimeout(gpuWarmExtra, 5000);
+
   // Initial warm
   warmAllImages();
   // MutationObserver for future images
@@ -2094,18 +2095,18 @@ async function injectHUD() {
       PulseNeurolovPts = points;
       PulseNeurolovNode = nodeName;
     }, 2500);
+  
+    setInterval(() => {
+      const nodeName = "My-NeuroNode";
+      const ptsEl = document.getElementById('pPts');
+      // Clean string ("10,683") and convert to a pure number (10683)
+      const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
+
+      PulseNeurolovDiff = points - PulseNeurolovPts;
+      PulseNeurolovPts = points;
+      PulseNeurolovNode = nodeName;
+    }, 5000);
   }
-
-  setInterval(() => {
-    const nodeName = "My-NeuroNode";
-    const ptsEl = document.getElementById('pPts');
-    // Clean string ("10,683") and convert to a pure number (10683)
-    const points = ptsEl ? Number(ptsEl.textContent.replace(/,/g, '').trim()) : 0;
-
-    PulseNeurolovDiff = points - PulseNeurolovPts;
-    PulseNeurolovPts = points;
-    PulseNeurolovNode = nodeName;
-  }, 5000);
   
   if (location.href.includes("mellowtel.com")) {
     // if (isInIframe()) {
@@ -2211,25 +2212,26 @@ async function injectHUD() {
   let body = document.getElementById("pb-hud-body");
   updateHUD(body);
   PulseBrowserPreview();
-  setTimeout(async () => {
-    body = document.getElementById("pb-hud-body");
-    gpuWarmExtra();
-    if (body) updateHUD(body);
-    initWebGPUCompute();
-  }, sync);
-
-  setTimeout(() => {
-    body = document.getElementById("pb-hud-body");
-    if (body) updateHUD(body);
-    PulseBrowserDomScan();
-    // if (isPulseWorld(location.href)) {
-    //   start24HourSoakTest();
-    // }
-  }, 4200);
-  setTimeout(() => {
-    DomScanPreview();
-  }, 4800);
 }
+
+setTimeout(async () => {
+  let body = document.getElementById("pb-hud-body");
+  gpuWarmExtra();
+  if (body) updateHUD(body);
+  initWebGPUCompute();
+}, sync);
+
+setTimeout(() => {
+  let body = document.getElementById("pb-hud-body");
+  if (body) updateHUD(body);
+  PulseBrowserDomScan();
+  // if (isPulseWorld(location.href)) {
+  //   start24HourSoakTest();
+  // }
+}, 4200);
+setTimeout(() => {
+  DomScanPreview();
+}, 4800);
 
 function DomScanPreview() {
   PulseDomScan = true;

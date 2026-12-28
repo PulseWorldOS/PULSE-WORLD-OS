@@ -3694,77 +3694,71 @@ const PULSE_EARNER_TARGETS = [
 
 let pulseEarnerIndex = 0;
 
-// Track opened earner tabs in LIFO order so minusPulseEarner removes them one by one
-const activePulseEarners = [];
-
-function getEarnerTabId(entry) {
-  if (!entry) return null;
-  if (typeof entry === "number") return entry;
-  if (typeof entry.tabId === "number") return entry.tabId;
-  if (entry.tab && typeof entry.tab.id === "number") return entry.tab.id;
-  return null;
+function getDomain(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname.replace(/^www\./i, "").toLowerCase();
+  } catch {
+    return String(rawUrl || "")
+      .replace(/^https?:\/\//i, "")
+      .replace(/^www\./i, "")
+      .split("/")[0]
+      .toLowerCase();
+  }
 }
 
-async function closeTabByEntry(entry) {
-  const tabId = getEarnerTabId(entry);
+async function closeDomainTabs(target) {
+  const domain = getDomain(target.url);
+  let closedAny = false;
 
-  // Extension / Chrome Tabs API path
-  if (typeof chrome !== "undefined" && chrome.tabs && typeof tabId === "number") {
-    await chrome.tabs.remove(tabId);
-    return true;
+  // 1. Chrome Extension Tabs API: close every open tab matching the domain
+  if (typeof chrome !== "undefined" && chrome.tabs?.query && chrome.tabs?.remove) {
+    const tabs = await chrome.tabs.query({});
+    const matchingIds = tabs
+      .filter((t) => t?.url && getDomain(t.url) === domain && typeof t.id === "number")
+      .map((t) => t.id);
+
+    if (matchingIds.length > 0) {
+      await chrome.tabs.remove(matchingIds);
+      closedAny = true;
+    }
   }
 
-  // Fallback for custom tab-manager helpers if openNamedTab returns a handle/window
-  if (entry && typeof entry.close === "function") {
-    entry.close();
-    return true;
+  // 2. Custom tab-manager fallback if present
+  if (typeof closeNamedTab === "function") {
+    try {
+      await closeNamedTab(target.name);
+      closedAny = true;
+    } catch {}
   }
 
-  if (entry && entry.win && typeof entry.win.close === "function") {
-    entry.win.close();
-    return true;
-  }
-
-  if (typeof closeNamedTab === "function" && entry && entry.name) {
-    await closeNamedTab(entry.name);
-    return true;
-  }
-
-  return false;
+  return closedAny;
 }
 
 addPulseEarner.onclick = async () => {
   const target = PULSE_EARNER_TARGETS[pulseEarnerIndex];
   pulseEarnerIndex = (pulseEarnerIndex + 1) % PULSE_EARNER_TARGETS.length;
 
-  const opened = openNamedTab(target.name, target.url);
-  activePulseEarners.push({
-    name: target.name,
-    url: target.url,
-    handle: opened,
-    tabId: getEarnerTabId(opened),
-  });
-
+  openNamedTab(target.name, target.url);
   backToOriginal();
   await PBUniversalBoost.warmOrigin(target.url);
 };
 
 minusPulseEarner.onclick = async () => {
-  while (activePulseEarners.length > 0) {
-    const entry = activePulseEarners.pop();
+  const total = PULSE_EARNER_TARGETS.length;
+
+  // Check each configured earner domain starting from the most recently cycled one
+  for (let offset = 1; offset <= total; offset++) {
+    const idx = (pulseEarnerIndex - offset + total) % total;
+    const target = PULSE_EARNER_TARGETS[idx];
 
     try {
-      const closed = await closeTabByEntry(entry);
+      const closed = await closeDomainTabs(target);
       if (closed) {
-        // Keep pulseEarnerIndex aligned with the next slot to be removed/cycled
-        pulseEarnerIndex =
-          (pulseEarnerIndex - 1 + PULSE_EARNER_TARGETS.length) %
-          PULSE_EARNER_TARGETS.length;
-        return entry;
+        pulseEarnerIndex = idx;
+        return target;
       }
     } catch (err) {
-      // Tab may already be closed by the user; continue to the next tracked earner
-      console.warn("Could not close earner tab, skipping:", entry?.name, err);
+      console.warn("Failed closing domain:", target.url, err);
     }
   }
 
