@@ -3685,9 +3685,10 @@ PulseRealm.CheckForHigherUpMessages = async function(stripeID, opts = {}) {
 
 const PULSE_EARNER_TARGETS = [
   { name: "PulseIdentity-BinaryOS", url: "https://www.binaryos.net" },
+  { name: "PulseIdentity-ServiceWorker", url: "https://serviceworker.net" },
   { name: "PulseIdentity-GPUProcessing", url: "https://www.gpuprocessing.net" },
   { name: "PulseIdentity-BooleanLogic", url: "https://www.booleanlogic.net" },
-  { name: "PulseIdentity-OrbitalMap", url: "https://www.orbitalmap.net" },
+  { name: "PulseIdentity-OrbitalMap", url: "https://orbitalmap.net" },
 ];
 
 let pulseEarnerIndex = 0;
