@@ -15248,8 +15248,6 @@ async function getFavicon(url, flags = {}) {
     host = "www." + host;
   }
   
-  if (PBROWSERFAVICON_CACHE[host]) return;
-
   // Helper: generate both www and non-www candidates
   function getHostVariants(h) {
     const variants = new Set();
