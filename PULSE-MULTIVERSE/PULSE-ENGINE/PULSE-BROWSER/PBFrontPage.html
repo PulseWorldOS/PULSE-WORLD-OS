@@ -568,6 +568,29 @@
       z-index: 5;
     }
 
+    .PulseMessengerMessages .badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #ff3b30;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+      box-sizing: border-box;
+      pointer-events: none; /* Clicks pass straight through to the button */
+    }
+
+    /* Hide badge automatically when count is 0 */
+    .PulseMessengerMessages .badge.hidden {
+      display: none;
+    }
+
     .PulseMessengerMessages {
       position: absolute;
       bottom: 8px;
@@ -4074,7 +4097,7 @@
       <img src="" class="miniidentityPicture" id="miniidentityPicture">
       <div id="middleidentityLogin" class="middleidentityLogin"></div>
       <img src="" class="middleidentityPicture" id="middleidentityPicture">
-      <div id="PulseMessengerMessages" class="PulseMessengerMessages"></div>
+      <div id="PulseMessengerMessages" class="PulseMessengerMessages"><span id="PulseMessengerBadge" class="badge">3</span></div>
       <div id="PulseMessengerWallet" class="PulseMessengerWallet"></div>
       <div id="PulseMessengerWorlds" class="PulseMessengerWorlds"></div>
       <div id="HomeMessenger" class="HomeMessenger"></div>

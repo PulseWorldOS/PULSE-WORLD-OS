@@ -600,6 +600,10 @@
   function renderPngContactsList(filterText = "") {
     const leftBox = document.getElementById("consoleMessagesCompanion");
     if (!leftBox) return;
+
+    const allContacts = Array.isArray(pngMessengerState?.contacts) ? pngMessengerState.contacts : [];
+    window.onlinePulseIdentities = allContacts.filter((c) => Boolean(c && (c.isAI || c.online))).length;
+
     let listEl = document.getElementById("pwPngContactList");
     if (!listEl) {
       leftBox.style.display = "flex";
@@ -631,7 +635,7 @@
     }
 
     const q = String(filterText || "").trim().toLowerCase();
-    const filtered = pngMessengerState.contacts.filter((c) => {
+    const filtered = allContacts.filter((c) => {
       if (!q) return true;
       return `${c.name || ""} ${c.handle || ""} ${c.id || ""}`.toLowerCase().includes(q);
     });
@@ -1258,7 +1262,7 @@
     } catch (_) {}
   }
   globalScope.sendDesktopBunkerHeartbeat = sendDesktopBunkerHeartbeat;
-
+  window.sendDesktopBunkerHeartbeat = sendDesktopBunkerHeartbeat;
   // --------------------------------------------------------------------------
   // 7. Compact Front-Page Hub Dock — ALL items stay integrated inside Front Page!
   // --------------------------------------------------------------------------

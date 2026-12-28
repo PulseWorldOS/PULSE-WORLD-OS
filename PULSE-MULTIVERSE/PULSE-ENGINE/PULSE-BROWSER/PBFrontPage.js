@@ -728,6 +728,7 @@ let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
 let pwPngMsgInput = document.getElementById("pwPngMsgInput");
 let pwPngAiPromptInput = document.getElementById("pwPngAiPromptInput");
 let PulseMessengerMessages = document.getElementById("PulseMessengerMessages");
+let PulseMessengerBadge = document.getElementById("PulseMessengerBadge");
 let notifyBtn = document.getElementById("notifyBtn");
 let PulseMessengerWallet = document.getElementById("PulseMessengerWallet");
 let PulseMessengerWorlds = document.getElementById("PulseMessengerWorlds");
@@ -10856,6 +10857,8 @@ let socketsRunOnce = false;
         NotifyMessenger?.click();
       };
     }
+
+    PulseMessengerBadge.textContent = window.onlinePulseIdentities;
 
     PulseMessengerMessages.onclick = async () => {
       messengerinnerpanel.style.backgroundImage = `url("PulseMessengerTalk.webp")`;

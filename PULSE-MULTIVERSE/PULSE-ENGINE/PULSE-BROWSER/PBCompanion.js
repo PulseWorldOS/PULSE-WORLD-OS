@@ -1005,7 +1005,6 @@ function sendPulseHeartbeat() {
   });
 }
 
-PulseBrowserRealm.sendDesktopBunkerHeartbeat = sendPulseHeartbeat;
 // ============================================================
 // ⭐ MULTITHREADED MICRO-SCHEDULER (SAFE, PASSIVE, NON-INTRUSIVE)
 // ============================================================
