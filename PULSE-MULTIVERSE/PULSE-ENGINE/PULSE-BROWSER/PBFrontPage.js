@@ -7162,6 +7162,15 @@ async function buildNanoNetworkContext(userOrder) {
     /^(?:hi|hello|hey|yo|sup|howdy|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|what'?s\s+up|thanks|thank\s+you|ok|okay|cool|awesome|nice|lol|haha)[\s!?.]*$/i.test(
       cleanOrder
     );
+  const isMetaFeedback =
+    /\b(tavily|web\s*search|search\s*tool|good\s+job|nice\s+job|well\s+done)\b/i.test(cleanOrder) &&
+    !/\b(https?:\/\/|www\.|\.(?:com|net|org|io|ai|dev)\b|lookup|query|compare|pricing|api\s*key)\b/i.test(cleanOrder) &&
+    cleanOrder.length < 260;
+
+  if (!cleanOrder || isCasualGreeting || isMetaFeedback) {
+    queuedNanoTavilyOffer = null;
+    return { networkFeed: "", userMessage: cleanOrder };
+  }
 
   // Casual greetings / short pleasantries never trigger sync, links, stats, or search.
   if (!cleanOrder || isCasualGreeting) {
@@ -7882,6 +7891,240 @@ function normalizeDdgHref(href) {
   }
 }
 
+// async function pulseFreeFirstWebSearch({
+//   query,
+//   mode = "free",
+//   maxResults = 15,
+//   realmLinks = [],
+//   realmSummary = "",
+//   saveToMemory = true,
+//   namespace = "pulseworld",
+//   allowBelizeTier = true,
+//   debug = false,
+// } = {}) {
+//   const cleanQuery = String(query || "").trim();
+//   const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
+//   if (!cleanQuery) {
+//     return { ok: false, provider: "none", results: [], error: "Empty search query." };
+//   }
+
+//   const isBelizeQuery = allowBelizeTier && isExplicitBelizeQuery(cleanQuery);
+//   const linksPayload = filterCleanRealmLinks(Array.isArray(realmLinks) ? realmLinks : []).slice(0, 25);
+//   const summaryPayload = filterCleanRealmSummary(
+//     typeof realmSummary === "string" ? realmSummary : ""
+//   ).slice(0, 1800);
+
+//   const diagnostics = [];
+
+//   // Tier 0A: ONLY for explicit Belize/San Pedro queries (never on general web searches)
+//   if (isBelizeQuery && mode !== "research") {
+//     try {
+//       const [memRes, powerRes] = await Promise.all([
+//         fetch(
+//           `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=search&namespace=belize&q=${encodeURIComponent(cleanQuery)}&limit=6`
+//         )
+//           .then((r) => (r.ok ? r.json() : null))
+//           .catch(() => null),
+//         fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=power&hours=24`)
+//           .then((r) => (r.ok ? r.json() : null))
+//           .catch(() => null),
+//       ]);
+
+//       const belizeResults = [];
+//       if (memRes?.ok && Array.isArray(memRes.items)) {
+//         for (const it of memRes.items.slice(0, 4)) {
+//           belizeResults.push({
+//             title: it.title || `Belize Live: ${it.topic || "Update"}`,
+//             url: it.source_url || "https://www.pulseworld.net",
+//             snippet: String(it.content || "").slice(0, 520),
+//             source: "belize-sql-memory",
+//           });
+//         }
+//       }
+//       if (powerRes?.ok && Array.isArray(powerRes.zones) && powerRes.zones.length > 0) {
+//         const zoneLine = powerRes.zones
+//           .map(
+//             (z) =>
+//               `${z.label || z.zone_key}: ${z.status || "normal"} (dev ${z.deviation_pct ?? 0}%, jitter ${z.jitter_pct ?? 0}%)`
+//           )
+//           .join(" | ");
+//         belizeResults.unshift({
+//           title: `San Pedro Belize Live 6-Zone Power Telemetry (${powerRes.historyCount || 0} samples)`,
+//           url: "https://www.pulseworld.net",
+//           snippet: zoneLine.slice(0, 550),
+//           source: "belize-power-sql",
+//         });
+//       }
+//       if (belizeResults.length > 0) {
+//         return {
+//           ok: true,
+//           provider: "belize-sql-live",
+//           tavilyUsed: false,
+//           canDeepenWithTavily: true,
+//           results: belizeResults.slice(0, limit),
+//           ...(debug ? { diagnostics } : {}),
+//         };
+//       }
+//     } catch (err) {
+//       diagnostics.push(`tier0a:${err?.message || err}`);
+//     }
+//   }
+
+//   // Primary: Netlify web search (pass domainScope so the server doesn't default to Belize)
+//   try {
+//     const controller = new AbortController();
+//     const timer = setTimeout(() => controller.abort(), 11000);
+//     try {
+//       const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-WEBSEARCH`, {
+//         method: "POST",
+//         headers: { "Content-Type": "application/json" },
+//         body: JSON.stringify({
+//           query: cleanQuery,
+//           mode,
+//           maxResults: limit,
+//           domainScope: isBelizeQuery ? "belize" : "global",
+//           realmLinks: isBelizeQuery ? linksPayload : [],
+//           realmSummary: isBelizeQuery ? summaryPayload : "",
+//           saveToMemory: Boolean(saveToMemory),
+//           namespace: isBelizeQuery ? "belize" : namespace,
+//         }),
+//         signal: controller.signal,
+//       });
+
+//       if (res.ok) {
+//         const data = await res.json();
+//         const filtered = Array.isArray(data?.results)
+//           ? data.results.filter((r) => {
+//               if (isBelizeQuery) return true;
+//               const src = String(r?.source || "");
+//               return !src.startsWith("belize-");
+//             })
+//           : [];
+
+//         if (data?.ok && filtered.length > 0) {
+//           return {
+//             ok: true,
+//             provider: data.provider || "pulse-websearch",
+//             tavilyUsed: Boolean(data.tavilyUsed),
+//             canDeepenWithTavily: Boolean(data.canDeepenWithTavily),
+//             results: filtered.slice(0, limit),
+//             memorySaved: data.memorySaved || null,
+//             ...(debug ? { diagnostics } : {}),
+//           };
+//         }
+//         diagnostics.push(`websearch:empty-or-filtered:${data?.provider || "unknown"}`);
+//       } else {
+//         diagnostics.push(`websearch:http_${res.status}`);
+//       }
+//     } finally {
+//       clearTimeout(timer);
+//     }
+//   } catch (err) {
+//     diagnostics.push(`websearch:${err?.name === "AbortError" ? "timeout" : err?.message || err}`);
+//   }
+
+//   // Fallback A: Keyword-matched realmIntelligence links (only when query has clear non-stopword terms)
+//   const results = [];
+//   const seenUrls = new Set();
+//   const pushUnique = (item) => {
+//     const key = item.url || item.title;
+//     if (!key || seenUrls.has(key)) return;
+//     seenUrls.add(key);
+//     results.push(item);
+//   };
+
+//   if (linksPayload.length > 0) {
+//     const terms = cleanQuery
+//       .toLowerCase()
+//       .split(/[^a-z0-9]+/)
+//       .filter((t) => t.length >= 3);
+
+//     if (terms.length > 0) {
+//       const ranked = linksPayload
+//         .filter((l) => l && typeof l.href === "string" && /^https?:\/\//i.test(l.href))
+//         .map((l, idx) => {
+//           const hay = `${l.href} ${l.text || ""}`.toLowerCase();
+//           const keywordHits = terms.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
+//           const score = keywordHits > 0 ? keywordHits * 15 + Math.max(1, 15 - idx) : 0;
+//           return { ...l, rank: l.rank || idx + 1, keywordHits, score };
+//         })
+//         .filter((l) => l.keywordHits > 0)
+//         .sort((a, b) => b.score - a.score)
+//         .slice(0, Math.min(3, limit));
+
+//       for (const l of ranked) {
+//         pushUnique({
+//           title: l.text || l.host || l.href,
+//           url: l.href,
+//           snippet: `Realm link #${l.rank}: ${l.text || l.href}`,
+//           source: "realmIntelligence",
+//         });
+//       }
+//     }
+//   }
+
+//   // Fallback B1: DuckDuckGo Instant Answer
+//   try {
+//     const iaRes = await fetch(
+//       `https://api.duckduckgo.com/?q=${encodeURIComponent(cleanQuery)}&format=json&no_html=1&skip_disambig=1`
+//     );
+//     if (iaRes.ok) {
+//       const ia = await iaRes.json();
+//       if (ia?.AbstractText) {
+//         results.unshift({
+//           title: ia.Heading || cleanQuery,
+//           url: ia.AbstractURL || "",
+//           snippet: String(ia.AbstractText).slice(0, 500),
+//           source: "ddg-instant",
+//         });
+//       }
+//     } else {
+//       diagnostics.push(`ddg-ia:http_${iaRes.status}`);
+//     }
+//   } catch (err) {
+//     diagnostics.push(`ddg-ia:${err?.message || err}`);
+//   }
+
+//   // Fallback B2: DuckDuckGo HTML Lite (unwrap /l/?uddg= redirects)
+//   if (results.length < limit) {
+//     try {
+//       const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQuery)}`;
+//       const res = await fetch(ddgUrl, { headers: { Accept: "text/html" } });
+//       if (res.ok) {
+//         const html = await res.text();
+//         if (typeof DOMParser !== "undefined") {
+//           const doc = new DOMParser().parseFromString(html, "text/html");
+//           const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit * 2);
+//           for (const node of nodes) {
+//             if (results.length >= limit) break;
+//             const a = node.querySelector(".result__a");
+//             const snippetEl = node.querySelector(".result__snippet");
+//             const snippet = snippetEl?.textContent?.trim().slice(0, 450) || "";
+//             if (!snippet) continue;
+//             pushUnique({
+//               title: a?.textContent?.trim() || "Result",
+//               url: normalizeDdgHref(a?.getAttribute("href") || ""),
+//               snippet,
+//               source: "ddg-html",
+//             });
+//           }
+//         }
+//       } else {
+//         diagnostics.push(`ddg-html:http_${res.status}`);
+//       }
+//     } catch (err) {
+//       diagnostics.push(`ddg-html:${err?.message || err}`);
+//     }
+//   }
+
+//   return {
+//     ok: results.length > 0,
+//     provider: results.length > 0 ? "local-free-fallback" : "none",
+//     tavilyUsed: false,
+//     results: results.slice(0, limit),
+//     ...(debug ? { diagnostics } : {}),
+//   };
+// }
 async function pulseFreeFirstWebSearch({
   query,
   mode = "free",
@@ -7899,6 +8142,34 @@ async function pulseFreeFirstWebSearch({
     return { ok: false, provider: "none", results: [], error: "Empty search query." };
   }
 
+  const STOPWORDS = new Set([
+    "the", "and", "for", "are", "but", "not", "you", "all", "can", "her", "was", "one", "our", "out",
+    "with", "that", "this", "from", "have", "they", "will", "what", "when", "your", "about", "there",
+    "their", "which", "would", "could", "should", "please", "just", "some", "into", "than", "then",
+    "them", "been", "were", "also", "make", "like", "more", "very", "much", "does", "know", "help",
+    "really", "doing", "good", "great", "mention", "mentioned", "website", "paragraph"
+  ]);
+
+  const extractFallbackQuery = (q) => {
+    const tokens = q
+      .toLowerCase()
+      .replace(/[^a-z0-9\s.-]+/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length >= 2 && !STOPWORDS.has(t));
+    if (tokens.length === 0) return q.slice(0, 120);
+    return tokens.slice(0, 8).join(" ");
+  };
+
+  const fetchWithTimeout = async (url, init = {}, ms = 7000) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetch(url, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   const isBelizeQuery = allowBelizeTier && isExplicitBelizeQuery(cleanQuery);
   const linksPayload = filterCleanRealmLinks(Array.isArray(realmLinks) ? realmLinks : []).slice(0, 25);
   const summaryPayload = filterCleanRealmSummary(
@@ -7911,12 +8182,18 @@ async function pulseFreeFirstWebSearch({
   if (isBelizeQuery && mode !== "research") {
     try {
       const [memRes, powerRes] = await Promise.all([
-        fetch(
-          `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=search&namespace=belize&q=${encodeURIComponent(cleanQuery)}&limit=6`
+        fetchWithTimeout(
+          `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=search&namespace=belize&q=${encodeURIComponent(cleanQuery)}&limit=6`,
+          {},
+          6500
         )
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
-        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=power&hours=24`)
+        fetchWithTimeout(
+          `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?action=power&hours=24`,
+          {},
+          6500
+        )
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ]);
@@ -7957,16 +8234,15 @@ async function pulseFreeFirstWebSearch({
         };
       }
     } catch (err) {
-      diagnostics.push(`tier0a:${err?.message || err}`);
+      diagnostics.push(`tier0a:${err?.name === "AbortError" ? "timeout" : err?.message || err}`);
     }
   }
 
   // Primary: Netlify web search (pass domainScope so the server doesn't default to Belize)
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 11000);
-    try {
-      const res = await fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-WEBSEARCH`, {
+    const res = await fetchWithTimeout(
+      `${PULSE_NETLIFY_BASE}/PULSE-SERVER-WEBSEARCH`,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -7979,56 +8255,57 @@ async function pulseFreeFirstWebSearch({
           saveToMemory: Boolean(saveToMemory),
           namespace: isBelizeQuery ? "belize" : namespace,
         }),
-        signal: controller.signal,
-      });
+      },
+      11000
+    );
 
-      if (res.ok) {
-        const data = await res.json();
-        const filtered = Array.isArray(data?.results)
-          ? data.results.filter((r) => {
-              if (isBelizeQuery) return true;
-              const src = String(r?.source || "");
-              return !src.startsWith("belize-");
-            })
-          : [];
+    if (res.ok) {
+      const data = await res.json();
+      const filtered = Array.isArray(data?.results)
+        ? data.results.filter((r) => {
+            if (isBelizeQuery) return true;
+            const src = String(r?.source || "");
+            return !src.startsWith("belize-");
+          })
+        : [];
 
-        if (data?.ok && filtered.length > 0) {
-          return {
-            ok: true,
-            provider: data.provider || "pulse-websearch",
-            tavilyUsed: Boolean(data.tavilyUsed),
-            canDeepenWithTavily: Boolean(data.canDeepenWithTavily),
-            results: filtered.slice(0, limit),
-            memorySaved: data.memorySaved || null,
-            ...(debug ? { diagnostics } : {}),
-          };
-        }
-        diagnostics.push(`websearch:empty-or-filtered:${data?.provider || "unknown"}`);
-      } else {
-        diagnostics.push(`websearch:http_${res.status}`);
+      if (data?.ok && filtered.length > 0) {
+        return {
+          ok: true,
+          provider: data.provider || "pulse-websearch",
+          tavilyUsed: Boolean(data.tavilyUsed),
+          canDeepenWithTavily: Boolean(data.canDeepenWithTavily),
+          results: filtered.slice(0, limit),
+          memorySaved: data.memorySaved || null,
+          ...(debug ? { diagnostics } : {}),
+        };
       }
-    } finally {
-      clearTimeout(timer);
+      diagnostics.push(`websearch:empty-or-filtered:${data?.provider || "unknown"}`);
+    } else {
+      diagnostics.push(`websearch:http_${res.status}`);
     }
   } catch (err) {
     diagnostics.push(`websearch:${err?.name === "AbortError" ? "timeout" : err?.message || err}`);
   }
 
-  // Fallback A: Keyword-matched realmIntelligence links (only when query has clear non-stopword terms)
+  // Fallback A: Keyword-matched realmIntelligence links (non-stopword terms only)
   const results = [];
-  const seenUrls = new Set();
+  const seenKeys = new Set();
   const pushUnique = (item) => {
-    const key = item.url || item.title;
-    if (!key || seenUrls.has(key)) return;
-    seenUrls.add(key);
+    const normUrl = String(item?.url || "").trim().replace(/\/+$/, "").toLowerCase();
+    const key = normUrl || `title:${String(item?.title || "").trim().toLowerCase()}`;
+    if (!key || key === "title:" || seenKeys.has(key)) return;
+    seenKeys.add(key);
     results.push(item);
   };
 
+  const fallbackQuery = extractFallbackQuery(cleanQuery);
+
   if (linksPayload.length > 0) {
-    const terms = cleanQuery
+    const terms = fallbackQuery
       .toLowerCase()
       .split(/[^a-z0-9]+/)
-      .filter((t) => t.length >= 3);
+      .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
 
     if (terms.length > 0) {
       const ranked = linksPayload
@@ -8056,55 +8333,56 @@ async function pulseFreeFirstWebSearch({
 
   // Fallback B1: DuckDuckGo Instant Answer
   try {
-    const iaRes = await fetch(
-      `https://api.duckduckgo.com/?q=${encodeURIComponent(cleanQuery)}&format=json&no_html=1&skip_disambig=1`
+    const iaRes = await fetchWithTimeout(
+      `https://api.duckduckgo.com/?q=${encodeURIComponent(fallbackQuery)}&format=json&no_html=1&skip_disambig=1`,
+      {},
+      5500
     );
     if (iaRes.ok) {
       const ia = await iaRes.json();
       if (ia?.AbstractText) {
-        results.unshift({
-          title: ia.Heading || cleanQuery,
+        const instantItem = {
+          title: ia.Heading || fallbackQuery,
           url: ia.AbstractURL || "",
           snippet: String(ia.AbstractText).slice(0, 500),
           source: "ddg-instant",
-        });
+        };
+        results.unshift(instantItem);
       }
     } else {
       diagnostics.push(`ddg-ia:http_${iaRes.status}`);
     }
   } catch (err) {
-    diagnostics.push(`ddg-ia:${err?.message || err}`);
+    diagnostics.push(`ddg-ia:${err?.name === "AbortError" ? "timeout" : err?.message || err}`);
   }
 
   // Fallback B2: DuckDuckGo HTML Lite (unwrap /l/?uddg= redirects)
-  if (results.length < limit) {
+  if (results.length < limit && typeof DOMParser !== "undefined") {
     try {
-      const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(cleanQuery)}`;
-      const res = await fetch(ddgUrl, { headers: { Accept: "text/html" } });
+      const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(fallbackQuery)}`;
+      const res = await fetchWithTimeout(ddgUrl, { headers: { Accept: "text/html" } }, 6500);
       if (res.ok) {
         const html = await res.text();
-        if (typeof DOMParser !== "undefined") {
-          const doc = new DOMParser().parseFromString(html, "text/html");
-          const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit * 2);
-          for (const node of nodes) {
-            if (results.length >= limit) break;
-            const a = node.querySelector(".result__a");
-            const snippetEl = node.querySelector(".result__snippet");
-            const snippet = snippetEl?.textContent?.trim().slice(0, 450) || "";
-            if (!snippet) continue;
-            pushUnique({
-              title: a?.textContent?.trim() || "Result",
-              url: normalizeDdgHref(a?.getAttribute("href") || ""),
-              snippet,
-              source: "ddg-html",
-            });
-          }
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const nodes = Array.from(doc.querySelectorAll(".result")).slice(0, limit * 2);
+        for (const node of nodes) {
+          if (results.length >= limit) break;
+          const a = node.querySelector(".result__a");
+          const snippetEl = node.querySelector(".result__snippet");
+          const snippet = snippetEl?.textContent?.trim().slice(0, 450) || "";
+          if (!snippet) continue;
+          pushUnique({
+            title: a?.textContent?.trim() || "Result",
+            url: normalizeDdgHref(a?.getAttribute("href") || ""),
+            snippet,
+            source: "ddg-html",
+          });
         }
       } else {
         diagnostics.push(`ddg-html:http_${res.status}`);
       }
     } catch (err) {
-      diagnostics.push(`ddg-html:${err?.message || err}`);
+      diagnostics.push(`ddg-html:${err?.name === "AbortError" ? "timeout" : err?.message || err}`);
     }
   }
 
