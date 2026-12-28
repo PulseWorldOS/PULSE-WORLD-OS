@@ -11,6 +11,7 @@ let nowST = Date.now(); // numeric timestamp
 let lastnowST = Date.now(); // numeric timestamp
 let PulseSettingsAIPalMemoryBuffer = [];
 let aiSettingsSession = null;
+let HostResponse = null;
 let GLOBALSTART2 = Date.now();
 let aiSettings2Size = 0;
 let OvermindSettingsOrders = null;
@@ -1201,6 +1202,10 @@ if (location.href.includes("PBSettings.html")) {
     }
 
     setInterval(async () => {
+      if (PulseBrowserRealm.HostResponse && PulseBrowserRealm.HostResponse !== HostResponse) {
+        HostResponse = PulseBrowserRealm.HostResponse;
+        appendSettingsCompanionMessage(CompanionSettingsDetailsMessage, "🧠 AI Overmind", HostResponse);
+      }
       aiSettings2Size = await getAI2Size();
       await pbRequestCacheList();
       loadSettingsOrders(aiSettings2Size);
@@ -1483,5 +1488,21 @@ if (voiceRecog2) {
   voiceRecog2.addEventListener('click', async () => {
     await assistant2.init();
     assistant2.start();
+  });
+}
+
+setTimeout(() => { window.pollDesktopBunkerCommands(true).catch(() => {}); }, 2500);
+setInterval(() => { window.pollDesktopBunkerCommands().catch(() => {}); }, 4000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) window.pollDesktopBunkerCommands(true).catch(() => {});
+});
+if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === "PB_BUNKER_WAKE_POLL") {
+      window.pollDesktopBunkerCommands(true).catch(() => {});
+      if (typeof window.sendDesktopBunkerHeartbeat === "function") {
+        window.sendDesktopBunkerHeartbeat().catch(() => {});
+      }
+    }
   });
 }

@@ -7473,21 +7473,37 @@ async function buildNanoNetworkContext(userOrder) {
 async function promptNanoWithNetworkContext(session, userOrder) {
   const { networkFeed, userMessage } = await buildNanoNetworkContext(userOrder);
   if (!networkFeed) {
-    return await session.prompt(userMessage);
+    const direct = await session.prompt(userMessage);
+    return normalizeNanoReply(direct, userMessage);
   }
+
   const sysContent =
     "[PULSEWORLD NETWORK SYSTEM FEED — supplied automatically by the PulseBrowser network, NOT written or mentioned by the user. " +
-    "Never say 'you mentioned', 'you provided', or 'you shared' about this feed. Only reference facts from it if they directly answer the user's message.]\n\n" +
+    "Never say 'you mentioned', 'you provided', or 'you shared' about this feed. Only reference facts from it if they directly answer the user's message. " +
+    "Always reply in plain conversational text; never output 'NONE'.]\n\n" +
     networkFeed;
-  // Prefer structured system-role message so Chrome Gemini Nano strictly separates Network Feed from User speech!
+
   try {
-    return await session.prompt([
+    const structured = await session.prompt([
       { role: "system", content: sysContent },
       { role: "user", content: userMessage },
     ]);
-  } catch (_) {
-    return await session.prompt(`${sysContent}\n\nUser says: ${userMessage}`);
+    const clean = String(structured ?? "").trim();
+    if (clean && !/^none$/i.test(clean)) return structured;
+  } catch (err) {
+    console.warn("Nano structured prompt fallback:", err?.message || err);
   }
+
+  const fallback = await session.prompt(`${sysContent}\n\nUser says: ${userMessage}`);
+  return normalizeNanoReply(fallback, userMessage);
+}
+
+function normalizeNanoReply(raw, userMessage) {
+  const text = String(raw ?? "").trim();
+  if (!text || /^none$/i.test(text)) {
+    return `Got it — ${userMessage ? "what would you like to look into next?" : "ready when you are."}`;
+  }
+  return raw;
 }
 
 async function buildNanoPromptWithSharedContext(userOrder) {
@@ -13753,6 +13769,7 @@ async function pollDesktopBunkerCommands(force = false) {
         }
 
         HostResponse = await executeDesktopBunkerCommand(originalText, incomingCmdId);
+        PulseBrowserRealm.HostResponse = HostResponse;
 
         if (activeContainer) {
           if (activeContainer.id === "consoleOvermindCognition" && typeof appendHigherMessage === "function") {
@@ -13820,7 +13837,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     if (msg?.type === "PB_BUNKER_WAKE_POLL") {
       pollDesktopBunkerCommands(true).catch(() => {});
       if (typeof window.sendDesktopBunkerHeartbeat === "function") {
-        window.sendDesktopBunkerHeartbeat().catch(() => {});
+        PulseBrowserRealm.sendDesktopBunkerHeartbeat().catch(() => {});
       }
     }
   });
