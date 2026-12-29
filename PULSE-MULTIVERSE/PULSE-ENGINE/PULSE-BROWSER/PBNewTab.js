@@ -10073,7 +10073,7 @@ async function pollDesktopBunkerCommands(force = false) {
     __pwBunkerPollBusy = false;
   }
 }
-window.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
+PulseBrowserRealm.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
 setTimeout(() => { pollDesktopBunkerCommands(true).catch(() => {}); }, 2500);
 setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4000);
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {

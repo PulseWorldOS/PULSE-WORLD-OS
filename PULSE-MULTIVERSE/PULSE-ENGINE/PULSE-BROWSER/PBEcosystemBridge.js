@@ -603,6 +603,7 @@
 
     const allContacts = Array.isArray(pngMessengerState?.contacts) ? pngMessengerState.contacts : [];
     window.onlinePulseIdentities = allContacts.filter((c) => Boolean(c && (c.isAI || c.online))).length;
+    window.PulseIdentities = pngMessengerState?.contacts.length;
 
     let listEl = document.getElementById("pwPngContactList");
     if (!listEl) {
@@ -1179,7 +1180,10 @@
       if (!el) return;
       el.addEventListener("click", () => setTimeout(() => { syncMessengerPointerEvents(); fn(); }, 40));
     };
-
+    setTimeout(() => {
+      loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
+    }, 1000);
+    
     hookClick("PulseMessengerMessages", () => {
       activateTalkPanels();
       ensurePngCenterChatUI();

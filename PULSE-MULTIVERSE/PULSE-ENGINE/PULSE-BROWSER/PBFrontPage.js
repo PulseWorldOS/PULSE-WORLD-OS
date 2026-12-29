@@ -8612,6 +8612,726 @@ if (CompanionConsoleSend) {
       },
     };
   }
+  if (!window.PulseNanoTools.gmail_send) {
+    window.PulseNanoTools.gmail_send = {
+      name: "gmail_send",
+      shortDesc: "Send the currently open Gmail compose draft (with optional prefill, validation, and confirmation gate).",
+      triggers: ["send email", "gmail send", "send draft", "dispatch email"],
+      params: {
+        to: "string (optional) - recipient email address(es) if not already filled",
+        subject: "string (optional) - subject line if not already filled",
+        body: "string (optional) - body text if not already filled",
+        confirmSend: "boolean (optional, default false) - required to actually click Send unless dryRun is true",
+        dryRun: "boolean (optional, default false) - validate compose state and target Send button without sending",
+        allowEmptySubject: "boolean (optional, default false) - allow sending with blank subject",
+        verifySentMs: "number (optional, 500-15000, default 5000) - wait for compose dialog/toast confirmation",
+        timeoutMs: "number (optional, 1000-20000, default 8000)",
+      },
+      execute: async (args = {}) => {
+        const t0 = Date.now();
+        const to = String(args.to || "").trim();
+        const subject = String(args.subject || "").trim();
+        const body = String(args.body || "");
+        const confirmSend = Boolean(args.confirmSend);
+        const dryRun = Boolean(args.dryRun);
+        const allowEmptySubject = Boolean(args.allowEmptySubject);
+        const verifySentMs = Math.min(Math.max(Number(args.verifySentMs) || 5000, 500), 15000);
+        const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 8000, 1000), 20000);
+
+        const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+
+        const waitForEl = (root, selectors, ms) =>
+          new Promise((resolve, reject) => {
+            const find = () => {
+              for (const sel of selectors) {
+                const el = root.querySelector(sel);
+                if (el) return el;
+              }
+              return null;
+            };
+
+            const existing = find();
+            if (existing) return resolve(existing);
+
+            const obs = new MutationObserver(() => {
+              const el = find();
+              if (el) {
+                obs.disconnect();
+                resolve(el);
+              }
+            });
+
+            obs.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => {
+              obs.disconnect();
+              reject(new Error(`Timed out waiting for: ${selectors.join(" | ")}`));
+            }, ms);
+          });
+
+        const fireClick = (el) => {
+          el.focus();
+          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+            el.dispatchEvent(
+              new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+            );
+          }
+        };
+
+        const setInputValue = (el, val) => {
+          el.focus();
+          if (el.isContentEditable) {
+            el.innerText = val;
+          } else {
+            el.value = val;
+          }
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+
+        const findComposeContainer = () => {
+          const dialogs = Array.from(document.querySelectorAll('div[role="dialog"]'));
+          for (let i = dialogs.length - 1; i >= 0; i--) {
+            const d = dialogs[i];
+            if (d.querySelector('[role="button"][aria-label*="Send"], div.T-I.aoO[role="button"]')) {
+              return d;
+            }
+          }
+          return document;
+        };
+
+        const readDraftState = (root) => {
+          const chipEmails = Array.from(root.querySelectorAll("[email], [data-hovercard-id]"))
+            .map((el) => el.getAttribute("email") || el.getAttribute("data-hovercard-id") || "")
+            .filter((v) => v.includes("@"));
+
+          const toInput = root.querySelector('input[aria-label*="To"], textarea[name="to"]');
+          const rawTo = (toInput?.value || "").trim();
+          const recipients = Array.from(new Set([...chipEmails, ...(rawTo ? [rawTo] : [])]));
+
+          const subjEl = root.querySelector('input[name="subjectbox"], input[aria-label*="Subject"]');
+          const subjVal = (subjEl?.value || "").trim();
+
+          const bodyEl = root.querySelector(
+            'div[aria-label="Message Body"][contenteditable="true"], div[role="textbox"][contenteditable="true"]'
+          );
+          const bodyVal = (bodyEl?.innerText || "").trim();
+
+          const sendBtn = root.querySelector(
+            'div[role="button"][aria-label*="Send"], div.T-I.J-J5-Ji.aoO[role="button"]'
+          );
+
+          return { recipients, subjVal, bodyVal, sendBtn, toInput, subjEl, bodyEl };
+        };
+
+        const waitForSendOutcome = (container, sendBtn, ms) =>
+          new Promise((resolve) => {
+            const start = Date.now();
+            const check = () => {
+              const toastText = (document.body.innerText || "");
+              if (/Message sent|Undo/i.test(toastText)) {
+                return resolve({ confirmed: true, signal: "toast" });
+              }
+              const stillInDom = container !== document && document.body.contains(container);
+              const disabled =
+                !sendBtn ||
+                sendBtn.getAttribute("aria-disabled") === "true" ||
+                sendBtn.classList.contains("T-I-JW");
+              if (!stillInDom && disabled) {
+                return resolve({ confirmed: true, signal: "dialog_closed" });
+              }
+              if (Date.now() - start >= ms) {
+                return resolve({ confirmed: false, signal: "timeout" });
+              }
+              setTimeout(check, 250);
+            };
+            check();
+          });
+
+        const logAudit = (ok, summary, outputPreview, dur) => {
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoGmailSend",
+              modelKey: ok ? "dom-ui" : "send-error",
+              engine: "dom",
+              action: "gmail_send",
+              summary,
+              outputPreview,
+              durationMs: dur,
+              ok,
+            });
+          }
+          if (ok && runCtx?.subAiOutputs) {
+            runCtx.subAiOutputs.push({
+              role: "gmail_send",
+              actor: "NanoGmailSend (dom-ui)",
+              modelKey: "dom-ui",
+              engine: "dom",
+              instruction: summary,
+              output: outputPreview,
+            });
+          }
+        };
+
+        try {
+          if (!location.hostname.includes("mail.google.com")) {
+            throw new Error("Active page is not Gmail (mail.google.com).");
+          }
+
+          const container = findComposeContainer();
+          const filled = { to: false, subject: false, body: false };
+
+          let state = readDraftState(container);
+
+          if (to && state.toInput) {
+            setInputValue(state.toInput, to);
+            state.toInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+            filled.to = true;
+          }
+          if (subject && state.subjEl) {
+            setInputValue(state.subjEl, subject);
+            filled.subject = true;
+          }
+          if (body && state.bodyEl) {
+            setInputValue(state.bodyEl, body);
+            filled.body = true;
+          }
+
+          state = readDraftState(container);
+          if (!state.sendBtn) {
+            state.sendBtn = await waitForEl(
+              container,
+              ['div[role="button"][aria-label*="Send"]', 'div.T-I.J-J5-Ji.aoO[role="button"]'],
+              timeoutMs
+            );
+          }
+
+          if (state.recipients.length === 0) {
+            throw new Error("Cannot send: no recipient found in compose draft.");
+          }
+          if (!state.subjVal && !allowEmptySubject) {
+            throw new Error("Cannot send: subject is empty (pass allowEmptySubject: true to override).");
+          }
+
+          const summary = `Send to=${state.recipients.join(",")} subj="${state.subjVal}"`;
+
+          if (dryRun || !confirmSend) {
+            const payload = {
+              ok: true,
+              sent: false,
+              dryRun: true,
+              requiresConfirmSend: !confirmSend,
+              filled,
+              recipients: state.recipients,
+              subject: state.subjVal,
+              bodyPreview: state.bodyVal.slice(0, 120),
+            };
+            logAudit(true, `Dry-run ${summary}`, JSON.stringify(payload), Date.now() - t0);
+            return JSON.stringify(payload);
+          }
+
+          fireClick(state.sendBtn);
+          const outcome = await waitForSendOutcome(container, state.sendBtn, verifySentMs);
+
+          const payload = {
+            ok: true,
+            sent: outcome.confirmed,
+            confirmationSignal: outcome.signal,
+            filled,
+            recipients: state.recipients,
+            subject: state.subjVal,
+          };
+
+          logAudit(true, summary, JSON.stringify(payload), Date.now() - t0);
+          return JSON.stringify(payload);
+        } catch (err) {
+          const dur = Date.now() - t0;
+          const errMsg = err?.message || String(err);
+          logAudit(false, to || subject || "send compose", errMsg, dur);
+          return JSON.stringify({ ok: false, sent: false, error: errMsg });
+        }
+      },
+    };
+  }
+  if (!window.PulseNanoTools.google_ai_overview) {
+    window.PulseNanoTools.google_ai_overview = {
+      name: "google_ai_overview",
+      shortDesc: "Query Google Search for a question and extract the first text block directly under AI Overview (with optional double-check gate).",
+      triggers: ["ai overview", "google ai", "double check", "current info", "fact check 2026"],
+      params: {
+        query: "string (required) - question to search on google.com/search?q=",
+        needsDoubleCheck: "boolean (optional, default true) - gate for model-side staleness check; set false to force lookup",
+        reuseTab: "boolean (optional, default true) - navigate current tab if already on google.com/search, else open/use helper",
+        maxChars: "number (optional, 200-4000, default 1200) - cap extracted overview text",
+        settleMs: "number (optional, 1000-12000, default 3500) - wait for AI Overview DOM to finish streaming",
+        timeoutMs: "number (optional, 2000-20000, default 10000)",
+      },
+      execute: async (args = {}) => {
+        const t0 = Date.now();
+        const query = String(args.query || "").trim();
+        const needsDoubleCheck = args.needsDoubleCheck !== false;
+        const reuseTab = args.reuseTab !== false;
+        const maxChars = Math.min(Math.max(Number(args.maxChars) || 1200, 200), 4000);
+        const settleMs = Math.min(Math.max(Number(args.settleMs) || 3500, 1000), 12000);
+        const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 10000, 2000), 20000);
+
+        const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+
+        const logAudit = (ok, summary, outputPreview, dur) => {
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoAIOverview",
+              modelKey: ok ? "dom-serp" : "serp-error",
+              engine: "dom",
+              action: "google_ai_overview",
+              summary,
+              outputPreview,
+              durationMs: dur,
+              ok,
+            });
+          }
+          if (ok && runCtx?.subAiOutputs) {
+            runCtx.subAiOutputs.push({
+              role: "google_ai_overview",
+              actor: "NanoAIOverview (dom-serp)",
+              modelKey: "dom-serp",
+              engine: "dom",
+              instruction: summary,
+              output: outputPreview,
+            });
+          }
+        };
+
+        const cleanText = (el) =>
+          (el?.innerText || el?.textContent || "")
+            .replace(/\s+/g, " ")
+            .trim();
+
+        const extractOverviewFromDoc = (doc = document) => {
+          // 1. Find explicit "AI Overview" heading/badge/label
+          const candidates = Array.from(
+            doc.querySelectorAll('h1, h2, h3, div[role="heading"], span, div')
+          );
+          const heading = candidates.find((el) => {
+            const txt = cleanText(el);
+            return txt === "AI Overview" && txt.length < 40 && el.offsetHeight !== 0;
+          });
+
+          if (heading) {
+            const scope =
+              heading.closest('[data-attrid], [data-ved], [jscontroller], section, [role="region"]') ||
+              heading.parentElement?.parentElement ||
+              doc.body;
+
+            // Walk forward from heading inside scope for the first substantial prose block
+            const walker = doc.createTreeWalker(scope, NodeFilter.SHOW_ELEMENT);
+            let passedHeading = false;
+            while (walker.nextNode()) {
+              const node = walker.currentNode;
+              if (node === heading || heading.contains(node)) {
+                passedHeading = true;
+                continue;
+              }
+              if (!passedHeading) continue;
+              if (node.closest("button, nav, header, footer, [role='tablist']")) continue;
+
+              const tag = node.tagName;
+              if (tag === "P" || tag === "LI" || (tag === "DIV" && node.children.length === 0)) {
+                const t = cleanText(node);
+                if (t.length >= 40 && !/^AI Overview$/i.test(t)) {
+                  return { found: true, method: "heading-walker", text: t.slice(0, maxChars) };
+                }
+              }
+            }
+
+            const scopeText = cleanText(scope).replace(/^AI Overview\s*/i, "").trim();
+            if (scopeText.length >= 40) {
+              return { found: true, method: "heading-scope", text: scopeText.slice(0, maxChars) };
+            }
+          }
+
+          // 2. Fallback selectors for rendered AI Overview containers
+          const fallbackSelectors = [
+            '[data-sgrd="true"]',
+            '[data-mcp="true"]',
+            '.YzCcne',
+            '.LT6XE',
+            '[aria-label*="AI Overview"]',
+          ];
+          for (const sel of fallbackSelectors) {
+            const el = doc.querySelector(sel);
+            const t = cleanText(el).replace(/^AI Overview\s*/i, "").trim();
+            if (t.length >= 40) {
+              return { found: true, method: `selector:${sel}`, text: t.slice(0, maxChars) };
+            }
+          }
+
+          // 3. Last-resort first organic snippet so the model still gets grounded text
+          const snippet = doc.querySelector('#search .VwiC3b, #search [data-sncf="1"], #rso .g');
+          const fallbackText = cleanText(snippet);
+          return {
+            found: false,
+            method: "organic-fallback",
+            text: fallbackText.slice(0, maxChars),
+          };
+        };
+
+        const waitForOverview = (ms) =>
+          new Promise((resolve) => {
+            const start = Date.now();
+            let lastText = "";
+            let stableTicks = 0;
+
+            const tick = () => {
+              const res = extractOverviewFromDoc(document);
+              if (res.found && res.text.length >= 60) {
+                if (res.text === lastText) {
+                  stableTicks += 1;
+                  if (stableTicks >= 2) return resolve(res);
+                } else {
+                  lastText = res.text;
+                  stableTicks = 0;
+                }
+              }
+              if (Date.now() - start >= ms) return resolve(res);
+              setTimeout(tick, 350);
+            };
+            tick();
+          });
+
+        try {
+          if (!query) throw new Error("Missing required param: query.");
+          if (!needsDoubleCheck) {
+            const payload = { ok: true, skipped: true, reason: "needsDoubleCheck=false" };
+            logAudit(true, `Skipped lookup for "${query}"`, JSON.stringify(payload), Date.now() - t0);
+            return JSON.stringify(payload);
+          }
+
+          const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+          const onGoogleSearch =
+            location.hostname.includes("google.") && location.pathname.startsWith("/search");
+
+          const currentQ = new URLSearchParams(location.search).get("q") || "";
+          const sameQuery = onGoogleSearch && currentQ.trim().toLowerCase() === query.toLowerCase();
+
+          // If already on the exact SERP, scrape directly; if on another SERP and allowed, navigate
+          if (!sameQuery) {
+            if (onGoogleSearch && reuseTab) {
+              location.assign(searchUrl);
+              const payload = {
+                ok: true,
+                navigated: true,
+                url: searchUrl,
+                note: "Navigating current search tab; re-run google_ai_overview after load to extract AI Overview.",
+              };
+              logAudit(true, `Navigated SERP "${query}"`, JSON.stringify(payload), Date.now() - t0);
+              return JSON.stringify(payload);
+            }
+
+            // Optional hook if your Pulse runtime exposes a tab-opener helper
+            if (typeof window.PulseOpenNamedTab === "function") {
+              await window.PulseOpenNamedTab(searchUrl);
+            } else {
+              window.open(searchUrl, "_blank", "noopener,noreferrer");
+            }
+
+            const payload = {
+              ok: true,
+              openedTab: true,
+              url: searchUrl,
+              note: "Opened Google Search tab; run extraction inside that tab once AI Overview renders.",
+            };
+            logAudit(true, `Opened SERP "${query}"`, JSON.stringify(payload), Date.now() - t0);
+            return JSON.stringify(payload);
+          }
+
+          const extracted = await Promise.race([
+            waitForOverview(settleMs),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error("Timed out waiting for AI Overview.")), timeoutMs)
+            ),
+          ]);
+
+          const payload = {
+            ok: true,
+            query,
+            url: searchUrl,
+            aiOverviewFound: extracted.found,
+            method: extracted.method,
+            text: extracted.text,
+          };
+
+          logAudit(true, `SERP "${query}" (${extracted.method})`, JSON.stringify(payload), Date.now() - t0);
+          return JSON.stringify(payload);
+        } catch (err) {
+          const dur = Date.now() - t0;
+          const errMsg = err?.message || String(err);
+          logAudit(false, query || "google_ai_overview", errMsg, dur);
+          return JSON.stringify({ ok: false, error: errMsg });
+        }
+      },
+    };
+  }
+  if (!window.PulseNanoTools.gcal_quick_add) {
+    window.PulseNanoTools.gcal_quick_add = {
+      name: "gcal_quick_add",
+      shortDesc: "Create a Google Calendar event via the Calendar UI compose modal or return a prefilled template URL fallback.",
+      triggers: ["add calendar event", "schedule event", "google calendar", "gcal add"],
+      params: {
+        title: "string (required) - event title",
+        startIso: "string (required) - ISO 8601 start time (e.g. 2026-12-29T14:00:00-07:00)",
+        endIso: "string (optional) - ISO 8601 end time; defaults to startIso + 60m",
+        location: "string (optional) - event location or meeting link",
+        description: "string (optional) - event notes/description",
+        confirmCreate: "boolean (optional, default false) - required to click Save on calendar.google.com unless dryRun is true",
+        dryRun: "boolean (optional, default false) - validate inputs and build payload/URL without saving",
+        openFallbackTab: "boolean (optional, default true) - open prefilled Google Calendar URL when not on calendar.google.com",
+        verifyMs: "number (optional, 500-15000, default 4000) - wait for modal close or confirmation toast",
+        timeoutMs: "number (optional, 1000-20000, default 8000)",
+      },
+      execute: async (args = {}) => {
+        const t0 = Date.now();
+        const title = String(args.title || "").trim();
+        const startDate = new Date(args.startIso || "");
+        const endDate = args.endIso
+          ? new Date(args.endIso)
+          : new Date(startDate.getTime() + 60 * 60 * 1000);
+        const location = String(args.location || "").trim();
+        const description = String(args.description || "").trim();
+        const confirmCreate = Boolean(args.confirmCreate);
+        const dryRun = Boolean(args.dryRun);
+        const openFallbackTab = args.openFallbackTab !== false;
+        const verifyMs = Math.min(Math.max(Number(args.verifyMs) || 4000, 500), 15000);
+        const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 8000, 1000), 20000);
+
+        const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+
+        const logAudit = (ok, summary, outputPreview, dur) => {
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoGCalAdd",
+              modelKey: ok ? "dom-ui" : "gcal-error",
+              engine: "dom",
+              action: "gcal_quick_add",
+              summary,
+              outputPreview,
+              durationMs: dur,
+              ok,
+            });
+          }
+          if (ok && runCtx?.subAiOutputs) {
+            runCtx.subAiOutputs.push({
+              role: "gcal_quick_add",
+              actor: "NanoGCalAdd (dom-ui)",
+              modelKey: "dom-ui",
+              engine: "dom",
+              instruction: summary,
+              output: outputPreview,
+            });
+          }
+        };
+
+        const fmtGCalUTC = (d) =>
+          d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+
+        const pad2 = (n) => String(n).padStart(2, "0");
+        const toLocalDateStr = (d) =>
+          `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        const toLocalTime12 = (d) => {
+          const h24 = d.getHours();
+          const mins = pad2(d.getMinutes());
+          const suffix = h24 >= 12 ? "pm" : "am";
+          const h12 = h24 % 12 || 12;
+          return `${h12}:${mins}${suffix}`;
+        };
+
+        const fireClick = (el) => {
+          el.focus();
+          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+            el.dispatchEvent(
+              new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+            );
+          }
+        };
+
+        const setField = (el, val) => {
+          if (!el) return false;
+          el.focus();
+          if (el.isContentEditable) {
+            el.innerText = val;
+          } else {
+            el.value = val;
+          }
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+          return true;
+        };
+
+        const waitForEl = (root, selectors, ms) =>
+          new Promise((resolve, reject) => {
+            const find = () => {
+              for (const sel of selectors) {
+                const el = root.querySelector(sel);
+                if (el) return el;
+              }
+              return null;
+            };
+            const existing = find();
+            if (existing) return resolve(existing);
+
+            const obs = new MutationObserver(() => {
+              const el = find();
+              if (el) {
+                obs.disconnect();
+                resolve(el);
+              }
+            });
+            obs.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => {
+              obs.disconnect();
+              reject(new Error(`Timed out waiting for: ${selectors.join(" | ")}`));
+            }, ms);
+          });
+
+        const waitForSaveOutcome = (dialog, ms) =>
+          new Promise((resolve) => {
+            const start = Date.now();
+            const check = () => {
+              const bodyText = document.body.innerText || "";
+              if (/Event saved|Saved/i.test(bodyText)) {
+                return resolve({ confirmed: true, signal: "toast" });
+              }
+              if (dialog && !document.body.contains(dialog)) {
+                return resolve({ confirmed: true, signal: "dialog_closed" });
+              }
+              if (Date.now() - start >= ms) {
+                return resolve({ confirmed: false, signal: "timeout" });
+              }
+              setTimeout(check, 250);
+            };
+            check();
+          });
+
+        try {
+          if (!title) throw new Error("Missing required param: title.");
+          if (Number.isNaN(startDate.getTime())) throw new Error("Invalid startIso timestamp.");
+          if (Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+            throw new Error("endIso must be a valid date after startIso.");
+          }
+
+          const templateUrl =
+            "https://calendar.google.com/calendar/render?" +
+            new URLSearchParams({
+              action: "TEMPLATE",
+              text: title,
+              dates: `${fmtGCalUTC(startDate)}/${fmtGCalUTC(endDate)}`,
+              details: description,
+              location,
+            }).toString();
+
+          const summary = `Event "${title}" ${startDate.toISOString()} -> ${endDate.toISOString()}`;
+          const onCalendar = location.hostname.includes("calendar.google.com");
+
+          if (dryRun || !confirmCreate || !onCalendar) {
+            if (!dryRun && confirmCreate && !onCalendar && openFallbackTab) {
+              window.open(templateUrl, "_blank", "noopener,noreferrer");
+            }
+            const payload = {
+              ok: true,
+              created: false,
+              mode: onCalendar ? "dom-gate" : "template-url-fallback",
+              dryRun: dryRun || !confirmCreate,
+              requiresConfirmCreate: !confirmCreate,
+              title,
+              startIso: startDate.toISOString(),
+              endIso: endDate.toISOString(),
+              location,
+              templateUrl,
+            };
+            logAudit(true, `Preview ${summary}`, JSON.stringify(payload), Date.now() - t0);
+            return JSON.stringify(payload);
+          }
+
+          // Open event creation dialog if not already open
+          let dialog = document.querySelector('div[role="dialog"]');
+          if (!dialog) {
+            const createBtn = await waitForEl(
+              document,
+              [
+                'div[role="button"][aria-label*="Create"]',
+                'button[aria-label*="Create"]',
+                '[data-key="create"]',
+              ],
+              timeoutMs
+            );
+            fireClick(createBtn);
+            dialog = await waitForEl(document, ['div[role="dialog"]'], timeoutMs);
+          }
+
+          const titleEl = dialog.querySelector(
+            'input[aria-label*="Add title"], input[placeholder*="Add title"]'
+          );
+          const startDateEl = dialog.querySelector('input[aria-label*="Start date"]');
+          const endDateEl = dialog.querySelector('input[aria-label*="End date"]');
+          const startTimeEl = dialog.querySelector('input[aria-label*="Start time"]');
+          const endTimeEl = dialog.querySelector('input[aria-label*="End time"]');
+          const locEl = dialog.querySelector(
+            'input[aria-label*="Location"], textarea[aria-label*="Location"]'
+          );
+          const descEl = dialog.querySelector(
+            'textarea[aria-label*="Description"], div[aria-label*="Description"][contenteditable="true"]'
+          );
+
+          const filled = {
+            title: setField(titleEl, title),
+            startDate: setField(startDateEl, toLocalDateStr(startDate)),
+            endDate: setField(endDateEl, toLocalDateStr(endDate)),
+            startTime: setField(startTimeEl, toLocalTime12(startDate)),
+            endTime: setField(endTimeEl, toLocalTime12(endDate)),
+            location: location ? setField(locEl, location) : false,
+            description: description ? setField(descEl, description) : false,
+          };
+
+          const saveBtn = await waitForEl(
+            dialog,
+            ['button:has-text("Save")', 'div[role="button"][aria-label*="Save"]'].filter(
+              (s) => !s.includes(":has-text")
+            ),
+            timeoutMs
+          ).catch(() =>
+            Array.from(dialog.querySelectorAll('button, div[role="button"]')).find((el) =>
+              /^\s*save\s*$/i.test(el.textContent || "")
+            )
+          );
+
+          if (!saveBtn) {
+            throw new Error("Could not locate Save button inside Calendar dialog.");
+          }
+
+          fireClick(saveBtn);
+          const outcome = await waitForSaveOutcome(dialog, verifyMs);
+
+          const payload = {
+            ok: true,
+            created: outcome.confirmed,
+            confirmationSignal: outcome.signal,
+            filled,
+            title,
+            startIso: startDate.toISOString(),
+            endIso: endDate.toISOString(),
+            templateUrl,
+          };
+
+          logAudit(true, summary, JSON.stringify(payload), Date.now() - t0);
+          return JSON.stringify(payload);
+        } catch (err) {
+          const dur = Date.now() - t0;
+          const errMsg = err?.message || String(err);
+          logAudit(false, title || "gcal_quick_add", errMsg, dur);
+          return JSON.stringify({ ok: false, created: false, error: errMsg });
+        }
+      },
+    };
+  }
   // TRY THIS NEXT ITS A DIFFERENT LESS EDGY VERSION OF GMAIL COMPOSE DON"T GIVE UP
   // if (!window.PulseNanoTools.gmail_compose) {
   //   window.PulseNanoTools.gmail_compose = {
@@ -11043,7 +11763,7 @@ let socketsRunOnce = false;
       consoleNotify4HomeCompanion.style.opacity = "0";
       consoleNotificationCompanion.style.opacity = "0";
     };
-
+    PulseMessengerBadge = document.getElementById("PulseMessengerBadge");
     PulseMessengerBadge.textContent = window.onlinePulseIdentities;
   }
 
@@ -13858,7 +14578,7 @@ async function pollDesktopBunkerCommands(force = false) {
     __pwBunkerPollBusy = false;
   }
 }
-window.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
+PulseBrowserRealm.pollDesktopBunkerCommands = pollDesktopBunkerCommands;
 setTimeout(() => { pollDesktopBunkerCommands(true).catch(() => {}); }, 2500);
 setInterval(() => { pollDesktopBunkerCommands().catch(() => {}); }, 4000);
 document.addEventListener("visibilitychange", () => {
@@ -13869,7 +14589,7 @@ if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
     if (msg?.type === "PB_BUNKER_WAKE_POLL") {
       pollDesktopBunkerCommands(true).catch(() => {});
       if (typeof window.sendDesktopBunkerHeartbeat === "function") {
-        PulseBrowserRealm.sendDesktopBunkerHeartbeat().catch(() => {});
+        window.sendDesktopBunkerHeartbeat().catch(() => {});
       }
     }
   });
