@@ -1104,7 +1104,13 @@ async function runAsk(id, promptText, sharedContext = "", recentTurns = [], isRe
     generating = false;
     phase = "ready";
 
-    const clean = pwNormalizeThinkText(fullText).trim();
+    // Strip any accidental echoed speaker header (e.g. "🤖 Llama 2 13B (...):" copied from prior chat turns)
+    const stripEchoedModelHeader = (s) =>
+      String(s || "")
+        .replace(/^\s*(?:🤖|🧠)\s*(?:[A-Za-z0-9][A-Za-z0-9 ._\-•·()/]{2,72}):\s*(?:\n+|\s+)/, "")
+        .trim();
+
+    const clean = stripEchoedModelHeader(pwNormalizeThinkText(fullText)).trim();
     if (clean) {
       if (!isMultimodalPrompt) {
         lastAssistantReplyText = clean;

@@ -7885,27 +7885,52 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
 
       if (msg.op === "ask") {
-        // Strict Model Integrity Guard: If the user's chosen Higher AI model is currently downloading/loading
-        // (and not yet ready in GPU memory), NEVER fake an instant reply with Gemini Nano or a stale model!
-        const activeAskKey = hostState.modelKey || lastProgressModelKey || null;
-        const activeAskEntry = activeAskKey && HIGHER_MODELS[activeAskKey] ? HIGHER_MODELS[activeAskKey] : null;
+        // Strict Model Integrity Guard: Verify live worker ready/loading state BEFORE blocking,
+        // so a stale "loading (80%)" progress tick can NEVER block a model that already finished loading!
+        const requestedAskKey =
+          (msg.modelKey && HIGHER_MODELS[msg.modelKey])
+            ? msg.modelKey
+            : (hostState.modelKey || lastProgressModelKey || null);
+        const activeAskEntry = requestedAskKey && HIGHER_MODELS[requestedAskKey] ? HIGHER_MODELS[requestedAskKey] : null;
         if (hostState.enabled && !hostState.userDisabled && lastProgressStage === "loading" && activeAskEntry) {
-          const pct = Math.round((lastProgressPayload?.progress || 0) * 100);
-          const loadingNote =
-            `⏳ **${activeAskEntry.label}** is currently downloading/loading (${pct > 0 ? pct + "%" : "initializing"}). ` +
-            `Please wait until it shows **Ready** before chatting with it — or pick one of your **💾 Cache-Ready AIs** from the dropdown for instant answers!`;
-          broadcastRuntime({
-            type: "PB_HIGHER_REPLY",
-            id: msg.promptId,
-            prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
-            text: loadingNote,
-            modelKey: activeAskKey,
-            modelLabel: `${activeAskEntry.label} (Loading)`,
-            error: false,
-            ts: Date.now(),
-          });
-          sendResponse({ ok: true, id: msg.promptId, loadingBlocked: true });
-          return;
+          let workerStatus = null;
+          if (worker) {
+            try {
+              workerStatus = await callWorkerRpc("status", {}, 1800);
+            } catch (_) {}
+          }
+          if (workerStatus && workerStatus.ready && (!requestedAskKey || workerStatus.modelKey === requestedAskKey)) {
+            // Heal stale progress flag immediately — model is actually Ready in GPU memory!
+            lastProgressStage = "ready";
+            lastProgressModelKey = workerStatus.modelKey || requestedAskKey;
+            lastProgressPayload = {
+              stage: "ready",
+              modelKey: lastProgressModelKey,
+              modelLabel: activeAskEntry.label,
+              progress: 1,
+              text: `${activeAskEntry.label} Ready 🧠`,
+            };
+          } else if (!workerStatus || (workerStatus.loading && !workerStatus.ready)) {
+            const pct = Math.round((workerStatus?.lastProgress?.progress ?? lastProgressPayload?.progress ?? 0) * 100);
+            const loadingNote =
+              `⏳ **${activeAskEntry.label}** is currently downloading/loading (${pct > 0 ? pct + "%" : "initializing"}). ` +
+              `Please wait until it shows **Ready** before chatting with it — or pick one of your **💾 Cache-Ready AIs** from the dropdown for instant answers!`;
+            broadcastRuntime({
+              type: "PB_HIGHER_REPLY",
+              id: msg.promptId,
+              prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+              text: loadingNote,
+              modelKey: requestedAskKey,
+              modelLabel: `${activeAskEntry.label} (Loading)`,
+              error: false,
+              ts: Date.now(),
+            });
+            sendResponse({ ok: true, id: msg.promptId, loadingBlocked: true });
+            return;
+          } else if (workerStatus && !workerStatus.loading) {
+            // Worker is idle (not downloading) — clear stale loading stage and let runAsk load cleanly
+            lastProgressStage = workerStatus.ready ? "ready" : null;
+          }
         }
 
         if (typeof msg.realmSummary === "string" && msg.realmSummary) {

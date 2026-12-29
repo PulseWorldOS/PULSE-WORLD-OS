@@ -89,11 +89,21 @@ export async function handler(event) {
     // ------------------------------------------------------------------------
     if (action === "directory") {
       const meId = String(body.userID || qs.userID || "").trim();
+      const rawExclude = body.excludeIds ?? qs.excludeIds ?? "";
+      const excludeList = Array.isArray(rawExclude)
+        ? rawExclude
+        : String(rawExclude || "").split(",");
+      const excludedSet = new Set(
+        [meId, ...excludeList]
+          .map((v) => String(v || "").trim().toLowerCase())
+          .filter(Boolean)
+      );
+
       const { data: users } = await supabase
         .from("PulseIdentity")
-        .select("userID, name, attrs, lastUpdated")
+        .select("userID, localId, name, attrs, lastUpdated")
         .order("lastUpdated", { ascending: false })
-        .limit(40);
+        .limit(50);
 
       const contacts = [
         {
@@ -108,29 +118,64 @@ export async function handler(event) {
         },
       ];
 
+      let selfProfile = null;
+      const extractAvatar = (attrsObj) => {
+        const rawPhoto =
+          attrsObj.avatarThumb ||
+          attrsObj.photo ||
+          attrsObj.avatar ||
+          attrsObj.avatarUrl ||
+          attrsObj.profilePhoto ||
+          attrsObj.picture ||
+          attrsObj.image ||
+          attrsObj.PulsePhoto ||
+          "";
+        return typeof rawPhoto === "string" &&
+          /^(https?:\/\/|data:image\/)/i.test(rawPhoto.trim()) &&
+          rawPhoto.length <= 65000
+          ? rawPhoto.trim()
+          : null;
+      };
+
       for (const u of users || []) {
         const cleanName = stripTimestamp(u.name || "") || u.userID;
-        if (meId && String(u.userID) === meId) continue;
         const attrs = u.attrs && typeof u.attrs === "object" ? u.attrs : {};
-        const rawPhoto =
-          attrs.avatarThumb ||
-          attrs.photo ||
-          attrs.avatar ||
-          attrs.avatarUrl ||
-          attrs.profilePhoto ||
-          attrs.picture ||
-          attrs.image ||
-          attrs.PulsePhoto ||
-          "";
-        const avatarUrl =
-          typeof rawPhoto === "string" &&
-          (/^(https?:\/\/|data:image\/)/i.test(rawPhoto.trim())) &&
-          rawPhoto.length <= 65000
-            ? rawPhoto.trim()
-            : null;
+        const uidLower = String(u.userID || "").trim().toLowerCase();
+        const localLower = String(u.localId || attrs.localId || "").trim().toLowerCase();
+        const nameLower = String(cleanName || "").trim().toLowerCase();
+        const aliasLower = String(attrs.aliasEmail || "").trim().toLowerCase();
+        const avatarUrl = extractAvatar(attrs);
+
+        if (
+          meId &&
+          !selfProfile &&
+          (uidLower === meId.toLowerCase() ||
+            (localLower && localLower === meId.toLowerCase()) ||
+            nameLower === meId.toLowerCase() ||
+            (aliasLower && aliasLower === meId.toLowerCase()))
+        ) {
+          selfProfile = {
+            id: String(u.userID),
+            userID: String(u.userID),
+            localId: u.localId || attrs.localId || null,
+            name: cleanName,
+            handle: attrs.aliasEmail || `${cleanName}@pulseworld.net`,
+            avatarUrl,
+            lastUpdated: u.lastUpdated,
+          };
+        }
+
+        const isExcluded =
+          (uidLower && excludedSet.has(uidLower)) ||
+          (localLower && excludedSet.has(localLower)) ||
+          (nameLower && excludedSet.has(nameLower)) ||
+          (aliasLower && excludedSet.has(aliasLower));
+        if (isExcluded) continue;
+
         contacts.push({
           id: String(u.userID),
           userID: String(u.userID),
+          localId: u.localId || attrs.localId || null,
           name: cleanName,
           handle: attrs.aliasEmail || `${cleanName}@pulseworld.net`,
           isAI: false,
@@ -141,7 +186,7 @@ export async function handler(event) {
         });
       }
 
-      return jsonResponse(200, { ok: true, count: contacts.length, contacts });
+      return jsonResponse(200, { ok: true, count: contacts.length, selfProfile, contacts });
     }
 
     async function findOnlineDesktops(maxAgeSec = 180) {

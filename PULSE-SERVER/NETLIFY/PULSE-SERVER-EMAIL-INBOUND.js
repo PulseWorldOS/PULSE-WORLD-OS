@@ -77,12 +77,91 @@ function isImportantEmailSubject(subject = "", from = "") {
   return IMPORTANT_SUBJECT_RE.test(s) || /\b(stripe|bank|security|billing|noreply@brevo|paypal|belize)\b/i.test(f);
 }
 
+// Anti-phishing & spam firewall: blocks spoofed billing/SSL phishing lures from EVER being
+// relayed outbound through Brevo SMTP (protecting domain & Brevo account reputation).
+function detectPhishingOrSpam({ from = "", subject = "", text = "", html = "" }, resolution = {}) {
+  const cleanFrom = String(from || "").toLowerCase().trim();
+  const cleanSubject = String(subject || "").trim();
+  const combinedBody = `${String(text || "")}\n${String(html || "")}`;
+  const lowerBody = combinedBody.toLowerCase();
+  const lowerSubj = cleanSubject.toLowerCase();
+  const routeType = String(resolution?.routeType || "");
+
+  // 1. Google Apps Script credential/billing phishing redirect (exact campaign seen hitting info@/sales@)
+  if (/https?:\/\/script\.google\.com\/macros\/s\/[a-z0-9_-]+\/exec/i.test(combinedBody)) {
+    if (/(payment|billing|subscription|account|verify|openai|chatgpt|paypal|stripe|bank|password|suspended|action\s+required)/i.test(`${lowerSubj} ${lowerBody}`)) {
+      return { blocked: true, reason: "phishing_google_apps_script_lure" };
+    }
+  }
+
+  // 2. Classic spoofed cPanel / Horde / SSL certificate malware-attachment scam
+  if (
+    /(invalid\s+ssl\s+certificate|revalidate\s+ssl|revalidate\s+now\s*!!)/i.test(lowerSubj) ||
+    (/horde\s+webmail/i.test(lowerBody) && /roundcube/i.test(lowerBody) && /(attachment|ssl\s+certificate)/i.test(lowerBody))
+  ) {
+    return { blocked: true, reason: "phishing_fake_cpanel_ssl_lure" };
+  }
+
+  // 3. Spoofed OpenAI/ChatGPT billing spam targeting generic role/catch-all addresses (info@, sales@, etc.)
+  const isSpoofedOpenAiBilling =
+    /@openai\.com$/i.test(cleanFrom) &&
+    !/^(?:noreply|otp)@tm\d*\.openai\.com$/i.test(cleanFrom) &&
+    /(payment\s+(?:could\s+not|method)|couldn.?t\s+process\s+your\s+latest\s+payment|subscription\s+alert|update\s+your\s+(?:billing|payment)|account\s+needs\s+attention|immediate\s+action\s+required.*openai)/i.test(lowerSubj);
+  if (isSpoofedOpenAiBilling) {
+    return { blocked: true, reason: "phishing_spoofed_openai_billing" };
+  }
+
+  // 4. Generic brand-billing phishing sent to role/catch-all mailboxes with external suspicious payment links
+  if (
+    (routeType === "admin_alias" || routeType === "catchall_admin_fallback") &&
+    /(update\s+your\s+payment|payment\s+could\s+not\s+be\s+processed|your\s+history.*permanently\s+deleted|mailbox\s+quota.*exceeded)/i.test(`${lowerSubj} ${lowerBody}`)
+  ) {
+    return { blocked: true, reason: "phishing_catchall_billing_lure" };
+  }
+
+  return { blocked: false, reason: null };
+}
+
+function sanitizeForwardedHtml(rawHtml = "") {
+  return String(rawHtml || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<object[\s\S]*?<\/object>/gi, "")
+    .replace(/<embed[^>]*>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+}
+
+async function logQuarantinedSpam(resolution, { from, subject, text, reason }) {
+  try {
+    const supabase = getSupabaseAdmin();
+    await supabase.from("pulse_command_audit").insert({
+      command_type: "email_quarantined",
+      user_id: resolution?.routeType === "user_alias" ? (resolution.userID || null) : null,
+      user_name: resolution?.ownerName || "PulseWorld Firewall",
+      from_address: String(from || "").trim().toLowerCase().slice(0, 120),
+      to_address: resolution?.aliasEmail || null,
+      subject: String(subject || "(No Subject)").trim().slice(0, 180),
+      status: "quarantined",
+      is_owner_email: false,
+      message_body: null,
+      meta: {
+        routeType: resolution?.routeType || "unknown",
+        spam: true,
+        quarantineReason: reason || "phishing_detected",
+        snippetPreview: String(text || "").replace(/\s+/g, " ").trim().slice(0, 220),
+      },
+    });
+  } catch (err) {
+    console.warn("[PULSE-INBOUND] Quarantine log skipped:", err?.message || err);
+  }
+}
+
 async function logInboundSubjectMetadata(resolution, { from, fromName, subject, text, messageId }) {
   try {
     const supabase = getSupabaseAdmin();
-    let targetRow = resolution.matchedRow || null;
+    let targetRow = resolution.routeType === "user_alias" ? (resolution.matchedRow || null) : null;
 
-    if (!targetRow && resolution.userID) {
+    if (!targetRow && resolution.routeType === "user_alias" && resolution.userID) {
       const { data } = await supabase
         .from("PulseIdentity")
         .select("userID, attrs")
@@ -91,15 +170,9 @@ async function logInboundSubjectMetadata(resolution, { from, fromName, subject, 
       targetRow = data || null;
     }
 
-    if (!targetRow && (resolution.routeType === "admin_alias" || resolution.routeType === "catchall_admin_fallback")) {
-      const { data } = await supabase
-        .from("PulseIdentity")
-        .select("userID, attrs")
-        .order("lastUpdated", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      targetRow = data || null;
-    }
+    // IMPORTANT: Never dump unmatched catch-all / admin_alias emails (like info@orbitalmap.net or sales@...)
+    // into whichever user's PulseIdentity happened to have the newest lastUpdated! They stay strictly
+    // in pulse_command_audit for the Admin Dashboard so user inboxes (e.g. Aldwyns-AlterEgo) stay 100% clean.
 
     const cleanSubject = String(subject || "(No Subject)").trim().slice(0, 180);
     const cleanFrom = String(from || "").trim().toLowerCase().slice(0, 120);
@@ -436,6 +509,56 @@ export async function handler(event) {
         continue;
       }
 
+      // 1. Anti-Phishing & Spam Firewall — NEVER relay spoofed billing/SSL phishing lures through Brevo SMTP!
+      const spamCheck = detectPhishingOrSpam(
+        { from: originalSender, subject: msg.subject, text: msg.text, html: msg.html },
+        resolution
+      );
+      if (spamCheck.blocked) {
+        await logQuarantinedSpam(resolution, {
+          from: originalSender,
+          subject: msg.subject,
+          text: msg.text,
+          reason: spamCheck.reason
+        });
+        results.push({
+          ok: true,
+          to: msg.to,
+          routed: false,
+          quarantined: true,
+          alias: resolution.aliasEmail,
+          routeType: resolution.routeType,
+          reason: spamCheck.reason
+        });
+        continue;
+      }
+
+      // 2. Unmatched Catch-All Guard — bot scanners guess random addresses (sales@, billing@, webmaster@)
+      // across all 9 domains. Log them strictly to Admin Audit without outbound Brevo SMTP relay unless explicitly enabled.
+      if (
+        resolution.routeType === "catchall_admin_fallback" &&
+        String(process.env.ALLOW_CATCHALL_BREVO_FORWARD || "").toLowerCase() !== "true"
+      ) {
+        const auditLogged = await logInboundSubjectMetadata(resolution, {
+          from: originalSender,
+          fromName: msg.fromName,
+          subject: msg.subject,
+          text: msg.text,
+          messageId: msg.messageId || null
+        });
+        results.push({
+          ok: true,
+          to: msg.to,
+          routed: false,
+          auditOnly: true,
+          subjectLogged: auditLogged,
+          alias: resolution.aliasEmail,
+          routeType: resolution.routeType,
+          reason: "catchall_audit_only_brevo_protected"
+        });
+        continue;
+      }
+
       // Prevent SMTP forwarding loops back to sender's own mailbox —
       // STILL log the reply/forwarded email into PulseWorld's Check Emails inbox & AI Monitor!
       if (originalSender === resolution.destinationEmail) {
@@ -463,7 +586,7 @@ export async function handler(event) {
 
       const relayFromEmail = resolution.aliasEmail || `relay@${DEFAULT_EMAIL_DOMAIN}`;
       const bodyHtml = msg.html
-        ? msg.html
+        ? sanitizeForwardedHtml(msg.html)
         : `<pre style="white-space:pre-wrap; font-family:inherit; line-height:1.6;">${escapeHtml(msg.text || "(Empty message)")}</pre>`;
 
       const wrappedHtml = `
@@ -490,7 +613,8 @@ export async function handler(event) {
         textContent: `PulseWorld Alias Relay (${resolution.aliasEmail})\nFrom: ${senderLabel}\n\n${msg.text || ""}`,
         headers: {
           "X-PulseWorld-Routed-For": resolution.aliasEmail,
-          "X-PulseWorld-Route-Type": resolution.routeType
+          "X-PulseWorld-Route-Type": resolution.routeType,
+          "X-PulseWorld-Spam-Checked": "pass"
         }
       };
 

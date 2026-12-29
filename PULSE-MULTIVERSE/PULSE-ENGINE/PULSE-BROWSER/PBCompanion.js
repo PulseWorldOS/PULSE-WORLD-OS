@@ -2122,7 +2122,7 @@ function formatSharedAIContext(entries = sharedAIContextEntries, { sinceTs = 0, 
             ? "Settings Nano (Multiverse)"
             : e.source === "deepagent"
               ? "DeepAgent Swarm"
-              : `Higher AI (${e.modelLabel || "WebLLM"})`;
+              : "Previous Higher AI Turn";
     const metaSuffix = e.meta?.fileKeys?.length ? ` [Files: ${e.meta.fileKeys.join(", ")}]` : "";
     const line = `- [${tag}] User: "${e.userText || "(task)"}" -> Reply: "${e.assistantText}"${metaSuffix}`;
     if (total + line.length + 1 > maxChars && lines.length > 0) break;

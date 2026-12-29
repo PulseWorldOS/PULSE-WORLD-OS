@@ -1957,8 +1957,9 @@ const PulseIdentityStore = (() => {
 
   function loadPhotos(identityData = readJSON(IDENTITY_KEY)) {
     const saved = readJSON(PHOTOS_KEY);
+    const syncedThumb = identityData?.avatarThumb || identityData?.attrs?.avatarThumb || null;
     const photos = {
-      photoURL: choosePhoto(saved.photoURL, PulsePhotoDB.loadPhotoSync("photoURL"), identityData.photoURL, PulseRealm.PulsePhoto, DEFAULT_PHOTO),
+      photoURL: choosePhoto(saved.photoURL, PulsePhotoDB.loadPhotoSync("photoURL"), identityData.photoURL || syncedThumb, PulseRealm.PulsePhoto, DEFAULT_PHOTO),
       aliasPhotoURL: choosePhoto(saved.aliasPhotoURL, PulsePhotoDB.loadPhotoSync("aliasPhotoURL"), identityData.aliasPhotoURL, PulseRealm.PulseAliasPhoto, DEFAULT_ALIAS),
       bizphotoURL: choosePhoto(saved.bizphotoURL, PulsePhotoDB.loadPhotoSync("bizphotoURL"), identityData.bizphotoURL, PulseRealm.PulseBizPhoto, DEFAULT_BIZ),
       bizaliasPhotoURL: choosePhoto(saved.bizaliasPhotoURL, PulsePhotoDB.loadPhotoSync("bizaliasPhotoURL"), identityData.bizaliasPhotoURL, PulseRealm.PulseBizAliasPhoto, DEFAULT_BIZ_ALIAS)
@@ -1985,10 +1986,19 @@ const PulseIdentityStore = (() => {
     PulseRealm.PulseBizAliasPhoto = photos.bizaliasPhotoURL;
 
     // Always persist to IndexedDB first (handles larger photos without 5MB localStorage limits)
+    let hasUploadedPhoto = false;
     for (const [key, value] of Object.entries(photos)) {
       if (isDataPhoto(value)) {
+        hasUploadedPhoto = true;
         PulsePhotoDB.savePhoto(key, value).catch(() => {});
       }
+    }
+
+    // Never overwrite existing uploaded photos in localStorage with default placeholders
+    // while IndexedDB is still asynchronously warming up on page boot!
+    const existingHasUpload = Object.values(existing).some((v) => isDataPhoto(v));
+    if (!hasUploadedPhoto && existingHasUpload) {
+      return existing;
     }
 
     try {
@@ -1998,6 +2008,16 @@ const PulseIdentityStore = (() => {
     }
 
     return photos;
+  }
+
+  // Once IndexedDB finishes warming up on page boot, ensure localStorage mirror & PulseRealm stay synced
+  if (typeof PulsePhotoDB !== "undefined" && PulsePhotoDB.ready && typeof PulsePhotoDB.ready.then === "function") {
+    PulsePhotoDB.ready.then((idbPhotos) => {
+      if (idbPhotos && Object.values(idbPhotos).some((v) => isDataPhoto(v))) {
+        loadPhotos();
+        savePhotos();
+      }
+    }).catch(() => {});
   }
 
 
@@ -13349,7 +13369,12 @@ function mountMobileBunkerStripInAIChat(pulseId) {
       ev.stopPropagation();
       const p = btn.getAttribute("data-qpanel");
       const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
-      const q = `?pulseId=${encodeURIComponent(activePid)}`;
+      const localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || pulseId || "").trim();
+      const localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
+      const selfParams = localOwnId && localOwnId !== activePid
+        ? `&selfId=${encodeURIComponent(localOwnId)}${localOwnName ? `&selfName=${encodeURIComponent(localOwnName)}` : ""}`
+        : "";
+      const q = `?pulseId=${encodeURIComponent(activePid)}${selfParams}`;
       if (p === "messenger") openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html${q}`);
       if (p === "emails") openWebIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `https://www.pulseworld.net/PulseCheckEmails.html${q}`);
       if (p === "admin") openWebIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", "https://www.pulseworld.net/PulseAdminDashboard.html");
@@ -13474,7 +13499,12 @@ function savePulseIdentityToHistory() {
     document.getElementById("pwPillMessengerBtn").onclick = (ev) => {
       ev.stopPropagation();
       const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
-      openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html?pulseId=${encodeURIComponent(activePid)}`);
+      const localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || pulseId || "").trim();
+      const localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
+      const selfParams = localOwnId && localOwnId !== activePid
+        ? `&selfId=${encodeURIComponent(localOwnId)}${localOwnName ? `&selfName=${encodeURIComponent(localOwnName)}` : ""}`
+        : "";
+      openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html?pulseId=${encodeURIComponent(activePid)}${selfParams}`);
     };
   }
 }

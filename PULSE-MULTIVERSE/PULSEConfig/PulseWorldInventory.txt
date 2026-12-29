@@ -1176,6 +1176,19 @@ async function renderDashboard(identity) {
         }
       } catch (_) {}
     }
+    // Cross-site Supabase avatarThumb fallback for primary profile photo so images survive across domains!
+    if (realmKey === "PulsePhoto") {
+      const syncedThumb =
+        PulseRealm?.PulseIdentity?.avatarThumb ||
+        PulseRealm?.PulseIdentity?.attrs?.avatarThumb ||
+        null;
+      if (isDataImg(syncedThumb)) {
+        imgEl.dataset.fallbackApplied = "0";
+        imgEl.src = syncedThumb;
+        PulseRealm[realmKey] = syncedThumb;
+        return;
+      }
+    }
     imgEl.src = fallback;
   }
 
@@ -1264,6 +1277,37 @@ async function renderDashboard(identity) {
           imgEl.dataset.fallbackApplied = "0";
           imgEl.src = result;
           PulseRealm.PulseIdentityStore.savePhotos();
+
+          // ⭐ Sync primary profile photo directly to Supabase PulseIdentity + PulseMessenger across all sites/tabs!
+          if (realmKey === "PulsePhoto") {
+            (async () => {
+              try {
+                const thumb96 = await compressUploadedPhoto(result, 96, 0.74);
+                const syncThumb = thumb96 && thumb96.length <= 15500 ? thumb96 : await compressUploadedPhoto(result, 64, 0.68);
+                if (!syncThumb || !/^data:image\//i.test(syncThumb) || syncThumb.length > 15800) return;
+                if (PulseRealm.PulseIdentity && typeof PulseRealm.PulseIdentity === "object") {
+                  PulseRealm.PulseIdentity.avatarThumb = syncThumb;
+                  PulseRealm.PulseIdentityStore.save({ avatarThumb: syncThumb });
+                }
+                const uid = String(
+                  PulseRealm?.PulseIdentity?.userID ||
+                  PulseRealm?.PulseIdentity?.id ||
+                  PulseRealm?.PulseIdentity?.localId ||
+                  localStorage.getItem("pwSignalRouterPulseId") ||
+                  ""
+                ).trim();
+                if (uid) {
+                  await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "sync_avatar", userID: uid, avatarThumb: syncThumb })
+                  }).catch(() => {});
+                }
+                try { window.postMessage({ type: "PW_AVATAR_UPDATED", userID: uid, avatarThumb: syncThumb }, "*"); } catch (_) {}
+                try { if (window.parent && window.parent !== window) window.parent.postMessage({ type: "PW_AVATAR_UPDATED", userID: uid, avatarThumb: syncThumb }, "*"); } catch (_) {}
+              } catch (_) {}
+            })();
+          }
         } catch (error) {
           PulseRealm[realmKey] = oldPhoto;
           imgEl.src = oldPhoto;

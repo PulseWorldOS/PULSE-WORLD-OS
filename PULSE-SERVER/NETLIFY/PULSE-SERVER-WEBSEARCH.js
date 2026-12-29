@@ -362,6 +362,22 @@ async function searchBelizeAddon(query) {
   }
 }
 
+function cleanTrim(str = "", maxChars = 1200) {
+  const s = String(str || "").replace(/\s+/g, " ").trim();
+  if (!s || s.length <= maxChars) return s;
+  const slice = s.slice(0, maxChars);
+  // Prefer ending cleanly on a sentence boundary if within the last 35% of the budget
+  const lastPeriod = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("! "), slice.lastIndexOf("? "));
+  if (lastPeriod >= Math.floor(maxChars * 0.65)) {
+    return slice.slice(0, lastPeriod + 1).trim();
+  }
+  const lastSpace = slice.lastIndexOf(" ");
+  if (lastSpace >= Math.floor(maxChars * 0.75)) {
+    return slice.slice(0, lastSpace).trim() + "…";
+  }
+  return slice.trim() + "…";
+}
+
 /**
  * Tier 3: Secure Server-Side Tavily API
  */
@@ -381,32 +397,91 @@ async function searchViaTavily(query, limit = 5, depth = "basic") {
       .replace(/\/+$/, "")
       .trim() || String(query || "").trim();
 
+  // Enforce real-world recency for current-events, outages, and officeholder queries
+  // so Tavily never blends old 2020/2024 pages into outdated answers.
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  const currentMonthYear = `${monthNames[now.getUTCMonth()]} ${currentYear}`;
+  const isVeryRecentQuery = /\b(today|tonight|last\s+night|yesterday|right\s+now|breaking|outage|power\s+out|this\s+week)\b/i.test(cleanedTavilyQuery);
+  const isCurrentFactQuery =
+    isVeryRecentQuery ||
+    /\b(current|currently|now|latest|recent|president|vice\s+president|prime\s+minister|governor|ceo|mayor|score|price|weather|news|election)\b/i.test(cleanedTavilyQuery);
+  const hasExplicitYear = /\b20\d{2}\b/.test(cleanedTavilyQuery);
+
+  let effectiveTavilyQuery = cleanedTavilyQuery;
+  if (isCurrentFactQuery && !hasExplicitYear && effectiveTavilyQuery.length < 340) {
+    effectiveTavilyQuery = `${effectiveTavilyQuery} (${currentMonthYear})`;
+  }
+
+  const tavilyBody = {
+    api_key: apiKey,
+    query: effectiveTavilyQuery,
+    search_depth: depth === "advanced" ? "advanced" : "basic",
+    max_results: Math.min(Math.max(limit, 1), 10),
+    include_answer: depth === "advanced" ? "advanced" : true,
+  };
+  if (isVeryRecentQuery) {
+    tavilyBody.time_range = "week";
+  } else if (isCurrentFactQuery && !hasExplicitYear) {
+    tavilyBody.time_range = "year";
+  }
+
   try {
-    const res = await fetchWithTimeout(
+    let res = await fetchWithTimeout(
       TAVILY_ENDPOINT,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          api_key: apiKey,
-          query: cleanedTavilyQuery,
-          search_depth: depth === "advanced" ? "advanced" : "basic",
-          max_results: Math.min(Math.max(limit, 1), 10),
-          include_answer: true
-        })
+        body: JSON.stringify(tavilyBody)
       },
-      9000
+      12000
     );
+    // Graceful fallback if Tavily rejects optional time_range/advanced answer on any plan tier
+    if (!res.ok && (tavilyBody.time_range || tavilyBody.include_answer === "advanced")) {
+      const fallbackBody = {
+        api_key: apiKey,
+        query: effectiveTavilyQuery,
+        search_depth: depth === "advanced" ? "advanced" : "basic",
+        max_results: Math.min(Math.max(limit, 1), 10),
+        include_answer: true,
+      };
+      res = await fetchWithTimeout(
+        TAVILY_ENDPOINT,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(fallbackBody)
+        },
+        12000
+      );
+    }
     if (!res.ok) {
       return { ok: false, configured: true, error: `Tavily HTTP ${res.status}`, results: [] };
     }
-    const data = await res.json();
+    let data = await res.json();
+    // If narrow 1-week window returned 0 results (e.g., quiet local Belize outage), retry with 1-month window
+    if (tavilyBody.time_range === "week" && (!Array.isArray(data?.results) || data.results.length === 0)) {
+      const widerRes = await fetchWithTimeout(
+        TAVILY_ENDPOINT,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...tavilyBody, time_range: "month" })
+        },
+        10000
+      );
+      if (widerRes.ok) data = await widerRes.json();
+    }
     const results = [];
     if (data.answer) {
       results.push({
         title: "Tavily Direct Answer",
         url: "tavily://answer",
-        snippet: String(data.answer).slice(0, 650),
+        snippet: cleanTrim(String(data.answer), 3600),
         source: "tavily"
       });
     }
@@ -414,7 +489,8 @@ async function searchViaTavily(query, limit = 5, depth = "basic") {
       results.push({
         title: item.title || "Result",
         url: item.url || "",
-        snippet: String(item.content || "").slice(0, 480),
+        snippet: cleanTrim(String(item.content || ""), 1400),
+        publishedDate: item.published_date || null,
         source: "tavily"
       });
     }

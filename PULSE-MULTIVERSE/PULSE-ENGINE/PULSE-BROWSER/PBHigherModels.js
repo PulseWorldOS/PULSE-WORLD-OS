@@ -747,11 +747,14 @@ function estimateSafeVramMB({
 } = {}) {
   const sig = `${vendor} ${description} ${architecture}`.toLowerCase();
 
-  // Workstation / high-VRAM GPUs explicitly identified by adapter info
-  if (/rtx\s*(4090|5090|6000)|a6000|a100|h100|w7900|rx\s*7900\s*xtx/i.test(sig)) {
+  // Workstation / ultra-high-VRAM 32GB+ GPUs explicitly identified by adapter info
+  if (/r9700|rtx\s*(5090d?|6000|pro\s*(4500|5000|6000)|a6000)|a100|h100|h200|b200|w6800|w7800|w7900|mi300/i.test(sig)) {
+    return 32768;
+  }
+  if (/rtx\s*(4090|3090(\s*ti)?)|rx\s*7900\s*xtx|titan\s*rtx|a5000|l40/i.test(sig)) {
     return 24576;
   }
-  if (/rdna-?4|rtx\s*(4080|5080|3090|4070\s*ti\s*super)|rx\s*(9070|7900|7800)/i.test(sig)) {
+  if (/rdna-?4|rtx\s*(4080|5080|5070\s*ti|4070\s*ti\s*super)|rx\s*(9070|7900|7800)/i.test(sig)) {
     return 16384;
   }
   if (/apple|m1|m2|m3|m4/i.test(sig)) {
@@ -1098,12 +1101,18 @@ export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "", re
   const isCompactModel = (entry && (entry.vramMinMB || 0) < 2500);
 
   // Normalize optional structured multi-turn history (clean alternating user/assistant messages,
-  // NEVER truncated with "..." which makes small models echo and stall!)
+  // NEVER truncated with "..." and NEVER carrying stale model-name headers like "🤖 Llama 2 13B:")
+  const stripStaleModelPrefix = (s) =>
+    String(s || "")
+      .replace(/^\s*(?:🤖|🧠|👁️|⚡)\s*(?:AI Overmind[^\n:]{0,60}|[A-Za-z0-9 ._\-•·()]{2,65}):\s*\n*/i, "")
+      .trim();
+
   const cleanHistory = [];
   if (!isMultimodal && Array.isArray(recentTurns) && recentTurns.length > 0) {
     for (const t of recentTurns.slice(-6)) {
       if (!t || (t.role !== "user" && t.role !== "assistant")) continue;
-      const txt = String(t.content || "").trim();
+      const rawTxt = String(t.content || "").trim();
+      const txt = t.role === "assistant" ? stripStaleModelPrefix(rawTxt) : rawTxt;
       if (!txt || /(\.{3,}|…)\s*$/.test(txt)) continue;
       if (cleanHistory.length === 0 && t.role !== "user") continue;
       if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === t.role) continue;
@@ -1189,8 +1198,11 @@ export function buildOvermindMessages(rawPrompt, entry, { sharedContext = "", re
   - PulseWorld stands on the shoulders of Nine Minds whose ideas shaped the very fabric of Computation, Intelligence, and Reality: Logic, Structure, Information, Cybernetics, Computation, Relativity, Curiosity, Integration, and Synthetic Emergence.
   - Always respond directly and practically in full detail without artificial character limits. Answer coding, UI, and architecture questions head-on without boilerplate disclaimers about having no physical form. Keep any private reasoning focused, then deliver your complete answer, adding an overall theme on important messages in brackets and stars (example) [*Ambitious Goals*] afterwards like a notation.`;
 
+  const activeModelShortName = entry?.label ? String(entry.label).split(" (")[0].trim() : "Higher AI";
+  systemPrompt += `\n- You are currently running as ${activeModelShortName}. Reply directly in plain natural prose without prefixing your message with any robot emoji or another model's name/header.`;
+
   if (sharedContext && typeof sharedContext === "string" && sharedContext.trim()) {
-    systemPrompt += `\n\n[SHARED DUAL-AI SESSION CONTEXT (Nano Prime + DeepAgents)]\n${sharedContext.trim()}`;
+    systemPrompt += `\n\n[SHARED DUAL-AI SESSION CONTEXT (Nano Prime + DeepAgents — background notes only; do not mimic formatting headers)]\n${sharedContext.trim()}`;
   }
 
   return [

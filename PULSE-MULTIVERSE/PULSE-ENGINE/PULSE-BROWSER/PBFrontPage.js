@@ -550,7 +550,7 @@ async function runTavilyDeepResearch(query, opts = {}) {
   try {
     ws = await frontTabSearchWeb(cleanQ, {
       mode: "research",
-      maxResults: 5,
+      maxResults: 6,
       saveToMemory: true,
       namespace: ns,
       realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : [],
@@ -566,16 +566,29 @@ async function runTavilyDeepResearch(query, opts = {}) {
     return { ok: false, error: ws?.tavilyError || ws?.error || "No results" };
   }
 
+  const trimResearchText = (raw, maxChars = 950) => {
+    const s = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!s || s.length <= maxChars) return s;
+    const cut = s.slice(0, maxChars);
+    const sentEnd = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    if (sentEnd >= Math.floor(maxChars * 0.6)) return cut.slice(0, sentEnd + 1).trim();
+    const wordEnd = cut.lastIndexOf(" ");
+    return (wordEnd > Math.floor(maxChars * 0.7) ? cut.slice(0, wordEnd) : cut).trim() + "…";
+  };
+
   const directAnswer = ws.results.find((r) => r.url === "tavily://answer" || r.title === "Tavily Direct Answer");
-  const sources = ws.results.filter((r) => r !== directAnswer).slice(0, 5);
+  const sources = ws.results.filter((r) => r !== directAnswer).slice(0, 6);
   const formattedLines = [];
   if (directAnswer?.snippet) {
-    formattedLines.push(`**Deep Summary (${ws.provider || "tavily"}):**\n${directAnswer.snippet}`);
+    formattedLines.push(`**Deep Summary (${ws.provider || "tavily"}):**\n${String(directAnswer.snippet).trim()}`);
   }
   if (sources.length > 0) {
     formattedLines.push(
       `**Verified Sources:**\n` +
-      sources.map((s, i) => `${i + 1}. **${s.title}** (${s.url || "source"}): ${String(s.snippet || "").slice(0, 240)}`).join("\n")
+      sources.map((s, i) => {
+        const pub = s.publishedDate ? ` [${String(s.publishedDate).slice(0, 10)}]` : "";
+        return `${i + 1}. **${s.title}**${pub} (${s.url || "source"}): ${trimResearchText(s.snippet, 950)}`;
+      }).join("\n")
     );
   }
   if (ws.memorySaved?.ok) {
@@ -588,7 +601,7 @@ async function runTavilyDeepResearch(query, opts = {}) {
     source: activeHigherMode ? "higher" : "nano",
     modelLabel: ws.tavilyUsed ? "Tavily Deep Research" : "PulseWeb Research",
     userText: `Deep Research: ${cleanQ}`,
-    assistantText: finalBrief.slice(0, 1600),
+    assistantText: finalBrief.slice(0, 3500),
   });
   return { ok: true, tavilyUsed: Boolean(ws.tavilyUsed), provider: ws.provider, count: ws.results.length, brief: finalBrief };
 }
@@ -2467,7 +2480,7 @@ async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = 
     const adapterOptions = isWindows ? {} : { powerPreference: "high-performance" };
     const adapter = existingAdapter || (await navigator.gpu.requestAdapter(adapterOptions));
     const maxBuf = adapter.limits.maxBufferSize || 0;
-    const vramMB = Math.round(maxBuf / (1024 * 1024));
+    let vramMB = Math.round(maxBuf / (1024 * 1024));
     const hasF16 = Boolean(adapter.features && typeof adapter.features.has === "function" && adapter.features.has("shader-f16"));
 
     let description = "";
@@ -2489,13 +2502,16 @@ async function detectGPUCapacity(existingAdapter = null, { runProbe = false } = 
 
         const detectedMB = detectGuaranteedHighVRAM(combinedSignal);
         if (detectedMB && detectedMB > 8192) {
-          gpuCapabilitySize = detectedMB;
+          vramMB = Math.max(vramMB, detectedMB);
+          gpuCapabilitySize = Math.max(Number(gpuCapabilitySize) || 0, detectedMB);
           SmarterChecks = true;
         }
       }
     } catch (_) {}
 
-    return { supported: true, vramMB, hasF16, vendor, description };
+    const effectiveTier =
+      vramMB >= 7000 ? "powerhouse" : vramMB >= 3200 ? "standard" : "constrained";
+    return { supported: true, vramMB, tier: effectiveTier, hasF16, vendor, description };
   } catch (err) {
     return { supported: false, reason: String(err && err.message ? err.message : err) };
   }
@@ -10210,6 +10226,35 @@ if (CompanionConsoleSend) {
     const trace = [];
     if (!session || toolNames.length === 0) return { trace, contextText: "" };
 
+    // CRITICAL: NEVER run "otherwise reply NONE" or "Return ONLY valid JSON" prompts on the live
+    // conversational aiSession — doing so poisons Chrome Gemini Nano's chat history so follow-up
+    // messages ("isn't that cool?", "What?") get stuck replying "NONE"!
+    // Always use a disposable isolated session (clone or fresh ephemeral LanguageModel) and destroy it.
+    let routerSession = null;
+    let ownsRouterSession = false;
+    try {
+      if (typeof LanguageModel !== "undefined" && typeof LanguageModel.create === "function") {
+        routerSession = await LanguageModel.create({
+          initialPrompts: [
+            {
+              role: "system",
+              content:
+                "You are an internal tool-selector helper. Follow instructions literally and concisely.",
+            },
+          ],
+          expectedOutputs: [{ type: "text", languages: ["en"] }],
+        });
+        ownsRouterSession = true;
+      } else if (typeof session.clone === "function") {
+        routerSession = await session.clone();
+        ownsRouterSession = true;
+      }
+    } catch (_) {
+      routerSession = null;
+    }
+
+    // If neither an ephemeral session nor a clone could be created, skip LLM tool-picking safely
+    // (still honor explicit forceOpenTab without touching the user's live aiSession!).
     const maxSteps = opts.maxSteps || 2;
     const seen = new Set();
     let contextText = "";
@@ -10218,69 +10263,78 @@ if (CompanionConsoleSend) {
       .map((k) => `- ${k}: ${registry[k].shortDesc || registry[k].description || ""}`)
       .join("\n");
 
-    for (let step = 0; step < maxSteps; step++) {
-      let chosenTool = null;
+    try {
+      for (let step = 0; step < maxSteps; step++) {
+        let chosenTool = null;
 
-      // Step 0: wait for explicit open/tab intent (never hijack "asking about a website")
-      if (step === 0 && opts.forceOpenTab && registry.open_named_tab) {
-        chosenTool = "open_named_tab";
-      } else {
-        const priorNote = contextText
-          ? `\nCompleted tool calls:\n${contextText}\nIf another tool is needed, reply with ONE tool name; otherwise reply NONE.`
-          : "";
-        const pickRaw = await session.prompt(
-          `Choose ONE tool name from the list below if the user explicitly asks to perform that action; otherwise reply NONE.\n${menu}\nUser: "${userText}"${priorNote}`
-        );
-        const pick = String(pickRaw || "").trim().replace(/^`|`$/g, "");
-        if (!registry[pick]) break;
-        chosenTool = pick;
+        // Step 0: wait for explicit open/tab intent (never hijack "asking about a website")
+        if (step === 0 && opts.forceOpenTab && registry.open_named_tab) {
+          chosenTool = "open_named_tab";
+        } else {
+          if (!routerSession) break;
+          const priorNote = contextText
+            ? `\nCompleted tool calls:\n${contextText}\nIf another tool is needed, reply with ONE tool name; otherwise reply NONE.`
+            : "";
+          const pickRaw = await routerSession.prompt(
+            `Choose ONE tool name from the list below if the user explicitly asks to perform that action; otherwise reply NONE.\n${menu}\nUser: "${userText}"${priorNote}`
+          );
+          const pick = String(pickRaw || "").trim().replace(/^`|`$/g, "");
+          if (!registry[pick]) break;
+          chosenTool = pick;
+        }
+
+        const tool = registry[chosenTool];
+        const fallbackArgs =
+          chosenTool === "open_named_tab" && opts.extractedTarget
+            ? { url: opts.extractedTarget, name: opts.extractedTarget }
+            : {};
+
+        const parsedArgs = routerSession
+          ? await parseNanoToolJson(
+              routerSession,
+              `Return ONLY valid JSON arguments for tool "${chosenTool}" (${JSON.stringify(tool.params || {})}) based on: "${userText}"`,
+              fallbackArgs
+            )
+          : fallbackArgs;
+
+        const safe = sanitizeNanoToolArgs(chosenTool, parsedArgs, userText, opts.extractedTarget);
+        if (!safe.valid) {
+          trace.push({ step, tool: chosenTool, ok: false, error: safe.reason });
+          break;
+        }
+
+        const sig = `${chosenTool}:${JSON.stringify(safe.args)}`;
+        if (seen.has(sig)) {
+          trace.push({ step, tool: chosenTool, skipped: "duplicate" });
+          break;
+        }
+        seen.add(sig);
+
+        const t0 = performance.now();
+        let result;
+        try {
+          result = await tool.execute(safe.args);
+        } catch (err) {
+          result = { ok: false, error: err?.message || String(err) };
+        }
+        const durationMs = Math.round(performance.now() - t0);
+
+        trace.push({
+          step,
+          tool: chosenTool,
+          durationMs,
+          ok: result?.ok !== false,
+          args: safe.args,
+          result,
+        });
+
+        contextText += `\n[${chosenTool} #${step + 1} (${durationMs}ms)]: ${compactNanoToolResult(result)}`;
+        if (result?.terminal === true || result?.ok === false) break;
       }
-
-      const tool = registry[chosenTool];
-      const fallbackArgs =
-        chosenTool === "open_named_tab" && opts.extractedTarget
-          ? { url: opts.extractedTarget, name: opts.extractedTarget }
-          : {};
-
-      const parsedArgs = await parseNanoToolJson(
-        session,
-        `Return ONLY valid JSON arguments for tool "${chosenTool}" (${JSON.stringify(tool.params || {})}) based on: "${userText}"`,
-        fallbackArgs
-      );
-
-      const safe = sanitizeNanoToolArgs(chosenTool, parsedArgs, userText, opts.extractedTarget);
-      if (!safe.valid) {
-        trace.push({ step, tool: chosenTool, ok: false, error: safe.reason });
-        break;
+    } finally {
+      if (ownsRouterSession && routerSession && typeof routerSession.destroy === "function") {
+        try { routerSession.destroy(); } catch (_) {}
       }
-
-      const sig = `${chosenTool}:${JSON.stringify(safe.args)}`;
-      if (seen.has(sig)) {
-        trace.push({ step, tool: chosenTool, skipped: "duplicate" });
-        break;
-      }
-      seen.add(sig);
-
-      const t0 = performance.now();
-      let result;
-      try {
-        result = await tool.execute(safe.args);
-      } catch (err) {
-        result = { ok: false, error: err?.message || String(err) };
-      }
-      const durationMs = Math.round(performance.now() - t0);
-
-      trace.push({
-        step,
-        tool: chosenTool,
-        durationMs,
-        ok: result?.ok !== false,
-        args: safe.args,
-        result,
-      });
-
-      contextText += `\n[${chosenTool} #${step + 1} (${durationMs}ms)]: ${compactNanoToolResult(result)}`;
-      if (result?.terminal === true || result?.ok === false) break;
     }
 
     return { trace, contextText: contextText.trim() };
@@ -20056,11 +20110,14 @@ async function StartRegistering() {
         },
       },
     },
-    execute: async ({ maxVramMB = 2512 } = {}) => {
+    execute: async ({ maxVramMB } = {}) => {
       const t0 = Date.now();
       const status = await pbApi.initTransformersWebNN();
       const cached = await pbApi.detectCachedWebLLMModels().catch(() => []);
-      const capMB = Number(maxVramMB) || 2512;
+      const capMB =
+        Number(maxVramMB) ||
+        Math.max(Number(gpuCapabilitySize) || 0, Number(gpuContext?.capacity?.vramMB) || 0) ||
+        4096;
   
       const catalogEntries = Object.entries(PB_TRANSFORMERS_CATALOG || {});
       const catalogFit = catalogEntries.map(([key, entry]) => {
@@ -20142,7 +20199,12 @@ async function StartRegistering() {
         pbApi.detectCachedWebLLMModels().catch(() => []),
       ]);
   
-      const currentVramMB = Number(status?.gpuInfo?.vramMB) || 2512;
+      const currentVramMB =
+        Math.max(
+          Number(gpuCapabilitySize) || 0,
+          Number(gpuContext?.capacity?.vramMB) || 0,
+          Number(status?.gpuInfo?.vramMB) || 0
+        ) || 4096;
       const transformersCatalog = Object.entries(PB_TRANSFORMERS_CATALOG || {}).map(
         ([key, entry]) => {
           const fit = pbApi.checkModelHardwareFit(key, currentVramMB);
@@ -20229,7 +20291,10 @@ async function StartRegistering() {
     },
     execute: async ({ targetModelKey, instruction, maxVramMB }) => {
       const t0 = Date.now();
-      const effectiveVramMB = Number(maxVramMB) || 2512;
+      const effectiveVramMB =
+        Number(maxVramMB) ||
+        Math.max(Number(gpuCapabilitySize) || 0, Number(gpuContext?.capacity?.vramMB) || 0) ||
+        4096;
   
       // ------------------------------------------------------------------------
       // Route directly to PB_TRANSFORMERS_CATALOG if matched (20B+, Image Gen, etc.)

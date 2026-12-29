@@ -533,7 +533,7 @@ async function runTavilyDeepResearch(query, opts = {}) {
   try {
     ws = await frontTabSearchWeb(cleanQ, {
       mode: "research",
-      maxResults: 5,
+      maxResults: 6,
       saveToMemory: true,
       namespace: ns,
       realmLinks: Array.isArray(realmIntelligence) ? realmIntelligence.slice(0, 25) : [],
@@ -549,16 +549,29 @@ async function runTavilyDeepResearch(query, opts = {}) {
     return { ok: false, error: ws?.tavilyError || ws?.error || "No results" };
   }
 
+  const trimResearchText = (raw, maxChars = 950) => {
+    const s = String(raw || "").replace(/\s+/g, " ").trim();
+    if (!s || s.length <= maxChars) return s;
+    const cut = s.slice(0, maxChars);
+    const sentEnd = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    if (sentEnd >= Math.floor(maxChars * 0.6)) return cut.slice(0, sentEnd + 1).trim();
+    const wordEnd = cut.lastIndexOf(" ");
+    return (wordEnd > Math.floor(maxChars * 0.7) ? cut.slice(0, wordEnd) : cut).trim() + "…";
+  };
+
   const directAnswer = ws.results.find((r) => r.url === "tavily://answer" || r.title === "Tavily Direct Answer");
-  const sources = ws.results.filter((r) => r !== directAnswer).slice(0, 5);
+  const sources = ws.results.filter((r) => r !== directAnswer).slice(0, 6);
   const formattedLines = [];
   if (directAnswer?.snippet) {
-    formattedLines.push(`**Deep Summary (${ws.provider || "tavily"}):**\n${directAnswer.snippet}`);
+    formattedLines.push(`**Deep Summary (${ws.provider || "tavily"}):**\n${String(directAnswer.snippet).trim()}`);
   }
   if (sources.length > 0) {
     formattedLines.push(
       `**Verified Sources:**\n` +
-      sources.map((s, i) => `${i + 1}. **${s.title}** (${s.url || "source"}): ${String(s.snippet || "").slice(0, 240)}`).join("\n")
+      sources.map((s, i) => {
+        const pub = s.publishedDate ? ` [${String(s.publishedDate).slice(0, 10)}]` : "";
+        return `${i + 1}. **${s.title}**${pub} (${s.url || "source"}): ${trimResearchText(s.snippet, 950)}`;
+      }).join("\n")
     );
   }
   if (ws.memorySaved?.ok) {
@@ -571,7 +584,7 @@ async function runTavilyDeepResearch(query, opts = {}) {
     source: activeHigherMode ? "higher" : "nano",
     modelLabel: ws.tavilyUsed ? "Tavily Deep Research" : "PulseWeb Research",
     userText: `Deep Research: ${cleanQ}`,
-    assistantText: finalBrief.slice(0, 1600),
+    assistantText: finalBrief.slice(0, 3500),
   });
   return { ok: true, tavilyUsed: Boolean(ws.tavilyUsed), provider: ws.provider, count: ws.results.length, brief: finalBrief };
 }

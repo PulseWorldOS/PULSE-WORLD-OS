@@ -488,7 +488,7 @@
   }
 
   let avatarSyncInFlight = false;
-  async function syncOwnAvatarThumbOnce() {
+  async function syncOwnAvatarThumbOnce(force = false) {
     if (avatarSyncInFlight) return;
     const rawSrc = getLocalUserAvatarUrl();
     if (!rawSrc) return;
@@ -499,9 +499,11 @@
       const thumb = await buildAvatarThumb64(rawSrc);
       if (!thumb) return;
       const sig = `${me.pulseId}:${thumb.length}:${thumb.slice(0, 44)}:${thumb.slice(-24)}`;
-      try {
-        if (sessionStorage.getItem("pwSyncedAvatarSig") === sig) return;
-      } catch (_) {}
+      if (!force) {
+        try {
+          if (sessionStorage.getItem("pwSyncedAvatarSig") === sig) return;
+        } catch (_) {}
+      }
       const res = await fetch(MSG_API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -984,7 +986,28 @@
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
     try {
-      const res = await fetch(`${MSG_API}?action=directory&userID=${encodeURIComponent(me.pulseId)}`, ctrl ? { signal: ctrl.signal } : undefined).then((r) => r.json());
+      const excludeTokens = [me.pulseId, me.localId, me.name]
+        .map((v) => String(v || "").trim())
+        .filter(Boolean);
+      const dirQs = new URLSearchParams({
+        action: "directory",
+        userID: me.pulseId || "",
+      });
+      if (excludeTokens.length > 0) {
+        dirQs.set("excludeIds", Array.from(new Set(excludeTokens)).join(","));
+      }
+      const res = await fetch(`${MSG_API}?${dirQs.toString()}`, ctrl ? { signal: ctrl.signal } : undefined).then((r) => r.json());
+      if (res?.selfProfile?.avatarUrl && /^(https?:\/\/|data:image\/)/i.test(res.selfProfile.avatarUrl)) {
+        ["identityPicture", "miniidentityPicture", "middleidentityPicture"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && el.tagName === "IMG") {
+            const cur = String(el.getAttribute("src") || el.src || "");
+            if (!cur || /PulseIdentity\.png$|Frustrated/i.test(cur)) {
+              el.src = res.selfProfile.avatarUrl;
+            }
+          }
+        });
+      }
       if (res?.ok && Array.isArray(res.contacts) && res.contacts.length > 0) {
         pngMessengerState.contacts = res.contacts;
         if (!pngMessengerState.activePeer || !res.contacts.some((c) => c.id === pngMessengerState.activePeer.id)) {
@@ -1181,8 +1204,40 @@
       el.addEventListener("click", () => setTimeout(() => { syncMessengerPointerEvents(); fn(); }, 40));
     };
     setTimeout(() => {
+      syncOwnAvatarThumbOnce();
       loadPngMessengerDirectory().then(() => refreshPngActiveThread(true));
     }, 1000);
+    // Re-sync contacts & avatars automatically once FillPulseRealms / identity storage finish hydrating on tab open
+    setTimeout(() => {
+      syncOwnAvatarThumbOnce();
+      loadPngMessengerDirectory();
+    }, 3200);
+    setTimeout(() => {
+      syncOwnAvatarThumbOnce();
+      loadPngMessengerDirectory();
+    }, 7500);
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        syncOwnAvatarThumbOnce();
+        loadPngMessengerDirectory();
+      }
+    });
+    window.addEventListener("message", (ev) => {
+      if (ev?.data?.type === "PW_AVATAR_UPDATED") {
+        syncOwnAvatarThumbOnce(true).then(() => loadPngMessengerDirectory());
+      }
+    });
+    try {
+      if (typeof chrome !== "undefined" && chrome.storage?.onChanged) {
+        chrome.storage.onChanged.addListener((changes, areaName) => {
+          if (areaName !== "local") return;
+          if (changes.MyPulseIdentity || changes.PulsePhoto || changes.PulseIdentity) {
+            syncOwnAvatarThumbOnce(true).then(() => loadPngMessengerDirectory());
+          }
+        });
+      }
+    } catch (_) {}
     
     hookClick("PulseMessengerMessages", () => {
       activateTalkPanels();
@@ -1207,12 +1262,19 @@
       }
     });
 
+    let dirTick = 0;
     if (pngMessengerState.pollTimer) clearInterval(pngMessengerState.pollTimer);
     pngMessengerState.pollTimer = setInterval(() => {
       if (document.hidden) return;
       const inner = document.getElementById("messenger-inner-panel");
-      if (inner && inner.style.display !== "none" && document.getElementById("consoleMessengerCompanion")?.style.opacity === "1") {
-        refreshPngActiveThread(false);
+      if (inner && inner.style.display !== "none") {
+        dirTick++;
+        if (dirTick % 5 === 0) {
+          loadPngMessengerDirectory();
+        }
+        if (document.getElementById("consoleMessengerCompanion")?.style.opacity === "1") {
+          refreshPngActiveThread(false);
+        }
       }
     }, 4500);
   }

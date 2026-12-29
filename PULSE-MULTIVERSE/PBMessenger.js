@@ -25,8 +25,12 @@
   let currentUserId = "";
   let resolvedUserId = "";
   let currentUserName = "PulseWorld User";
+  let currentUserAvatarUrl = "";
+  let ownDeviceId = "";
+  let ownDeviceName = "";
   let activeContact = null;
   let pollTimer = null;
+  let directoryPollTimer = null;
   let lastMessageId = 0;
 
   function formatMsgBody(raw) {
@@ -35,9 +39,48 @@
       .replace(/\*\*([^*]+)\*\*/g, '<strong style="color:#9beeff;">$1</strong>');
   }
 
+  function updateHeaderProfileUI() {
+    const profileStrong = document.querySelector(".top-user .mini-profile strong");
+    const rightStrong = document.querySelector(".profile-info strong");
+    const profileSub = document.querySelector(".top-user .mini-profile small, .top-user .mini-profile span");
+    const rightSub = document.querySelector(".profile-info small, .profile-info span");
+    if (currentUserName && currentUserName !== "PulseWorld User") {
+      if (profileStrong) profileStrong.textContent = currentUserName;
+      if (rightStrong) rightStrong.textContent = currentUserName;
+    }
+    const cleanOwn = String(ownDeviceName || "").replace(/-\d+$/, "").trim();
+    const cleanActive = String(currentUserName || "").replace(/-\d+$/, "").trim();
+    if (cleanOwn && cleanActive && cleanOwn.toLowerCase() !== cleanActive.toLowerCase()) {
+      const linkNote = `Bunker Active · Device: ${cleanOwn}`;
+      if (profileSub) profileSub.textContent = linkNote;
+      if (rightSub) rightSub.textContent = linkNote;
+    }
+    if (currentUserAvatarUrl && /^(https?:\/\/|data:image\/)/i.test(currentUserAvatarUrl)) {
+      document.querySelectorAll(".top-user img, .profile-info img").forEach((img) => {
+        img.src = currentUserAvatarUrl;
+      });
+    }
+  }
+
   async function detectIdentity() {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = (params.get("pulseId") || params.get("userID") || "").trim();
+    const selfIdParam = (params.get("selfId") || params.get("ownId") || "").trim();
+    const selfNameParam = (params.get("selfName") || "").trim();
+    if (selfIdParam) ownDeviceId = selfIdParam;
+    if (selfNameParam) ownDeviceName = selfNameParam.replace(/-\d+$/, "").trim();
+
+    // Always detect this device's own local PulseIdentity (e.g. Aldwyn-SignalRouter on mobile)
+    // so when linked to a Home Bunker (e.g. Aldwyns-AlterEgo), the device still knows itself
+    // and never lists its own identity as an offline contact!
+    try {
+      const localStored = JSON.parse(localStorage.getItem("PulseIdentity") || "{}");
+      const localOwnId = String(localStored?.userID || localStored?.id || localStored?.localId || "").trim();
+      const localOwnName = String(localStored?.name || localStored?.displayName || "").replace(/-\d+$/, "").trim();
+      if (!ownDeviceId && localOwnId) ownDeviceId = localOwnId;
+      if (!ownDeviceName && localOwnName) ownDeviceName = localOwnName;
+    } catch (_) {}
+
     if (fromUrl) {
       currentUserId = fromUrl;
       localStorage.setItem("pwSignalRouterPulseId", fromUrl);
@@ -54,14 +97,14 @@
       } catch (_) {}
     }
     if (!currentUserId) {
-      currentUserId = (localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+      currentUserId = (localStorage.getItem("pwSignalRouterPulseId") || ownDeviceId || "").trim();
     }
-    const profileStrong = document.querySelector(".top-user .mini-profile strong");
-    const rightStrong = document.querySelector(".profile-info strong");
-    if (currentUserName && currentUserName !== "PulseWorld User") {
-      if (profileStrong) profileStrong.textContent = currentUserName;
-      if (rightStrong) rightStrong.textContent = currentUserName;
+    if (!currentUserName || currentUserName === "PulseWorld User") {
+      if (ownDeviceName && (!currentUserId || currentUserId === ownDeviceId)) {
+        currentUserName = ownDeviceName;
+      }
     }
+    updateHeaderProfileUI();
   }
 
   const heroPanel = document.querySelector(".hero-panel");
@@ -111,13 +154,31 @@
     }
   }
 
-  async function loadDirectory() {
+  async function loadDirectory(silent = false) {
     // Immediately replace static placeholder items with live Desktop Bunker AI so users never click stale demo rows
-    renderContactList([
-      { id: "ai-bunker", userID: "ai-bunker", name: "My Desktop Bunker AI", handle: "AI Overmind Prime", isAI: true, online: true, avatar: "🧠" },
-    ]);
+    if (!silent) {
+      renderContactList([
+        { id: "ai-bunker", userID: "ai-bunker", name: "My Desktop Bunker AI", handle: "AI Overmind Prime", isAI: true, online: true, avatar: "🧠" },
+      ]);
+    }
     try {
-      const res = await fetch(`${MSG_API}?action=directory&userID=${encodeURIComponent(currentUserId)}`).then((r) => r.json());
+      const excludeTokens = [currentUserId, resolvedUserId, ownDeviceId, ownDeviceName]
+        .map((v) => String(v || "").trim())
+        .filter(Boolean);
+      const qs = new URLSearchParams({
+        action: "directory",
+        userID: currentUserId || "",
+      });
+      if (excludeTokens.length > 0) {
+        qs.set("excludeIds", Array.from(new Set(excludeTokens)).join(","));
+      }
+      const res = await fetch(`${MSG_API}?${qs.toString()}`).then((r) => r.json());
+      if (res?.selfProfile) {
+        if (res.selfProfile.userID) resolvedUserId = res.selfProfile.userID;
+        if (res.selfProfile.name) currentUserName = res.selfProfile.name;
+        if (res.selfProfile.avatarUrl) currentUserAvatarUrl = res.selfProfile.avatarUrl;
+        updateHeaderProfileUI();
+      }
       if (res?.ok && Array.isArray(res.contacts) && res.contacts.length > 0) {
         renderContactList(res.contacts);
       }
@@ -125,6 +186,23 @@
       console.warn("[PBMessenger] Directory load skipped:", err?.message || err);
     }
   }
+
+  // Auto-refresh contacts & avatars whenever returning to this tab or when Inventory syncs an avatar
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) loadDirectory(true);
+  });
+  window.addEventListener("message", (ev) => {
+    if (ev?.data?.type === "PW_AVATAR_UPDATED") {
+      if (ev.data.avatarThumb) {
+        currentUserAvatarUrl = ev.data.avatarThumb;
+        updateHeaderProfileUI();
+      }
+      loadDirectory(true);
+    }
+  });
+  directoryPollTimer = setInterval(() => {
+    if (!document.hidden) loadDirectory(true);
+  }, 25000);
 
   function renderMessagesIntoFeed(feedEl, messages) {
     if (!feedEl) return;

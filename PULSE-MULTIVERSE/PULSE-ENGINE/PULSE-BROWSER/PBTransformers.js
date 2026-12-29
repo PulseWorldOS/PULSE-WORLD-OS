@@ -714,31 +714,70 @@ export function getTransformersStatus() {
 // ----------------------------------------------------------------------------
 // 4. Hardware Guardrail & Lazy Pipeline Loader
 // ----------------------------------------------------------------------------
-export function checkModelHardwareFit(catalogKey, maxVramMB = 2512) {
+export function resolveNumericVramCapMB(rawCap, fallbackMB = 4096) {
+  if (typeof rawCap === "number" && Number.isFinite(rawCap) && rawCap > 0) {
+    return Math.round(rawCap);
+  }
+  if (rawCap && typeof rawCap === "object") {
+    const nested =
+      rawCap.maxVramMB ??
+      rawCap.vramMB ??
+      rawCap.capMB ??
+      rawCap.availableCapMB ??
+      rawCap.capacity?.vramMB ??
+      rawCap.gpuInfo?.vramMB;
+    if (typeof nested === "number" && Number.isFinite(nested) && nested > 0) {
+      return Math.round(nested);
+    }
+  }
+  if (typeof rawCap === "string") {
+    const parsed = Number(rawCap.replace(/[^\d.]/g, ""));
+    if (Number.isFinite(parsed) && parsed > 0) return Math.round(parsed);
+  }
+  try {
+    const globalCap =
+      Number(globalThis?.gpuCapabilitySize) ||
+      Number(globalThis?.gpuContext?.capacity?.vramMB) ||
+      0;
+    if (Number.isFinite(globalCap) && globalCap > 0) return Math.round(globalCap);
+  } catch (_) {}
+  return fallbackMB;
+}
+
+export function checkModelHardwareFit(catalogKey, maxVramMB = null) {
   const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
   if (!entry) return { ok: false, reason: "Model not found in catalog." };
 
-  const fitsGuardrail = entry.vramMB <= maxVramMB;
+  const numericCapMB = resolveNumericVramCapMB(maxVramMB, 4096);
+  const fitsGuardrail = entry.vramMB <= numericCapMB;
   return {
     ok: fitsGuardrail,
     modelId: entry.modelId,
     requiredMB: entry.vramMB,
-    availableCapMB: maxVramMB,
+    availableCapMB: numericCapMB,
     recommendation: fitsGuardrail
-      ? `Safe to load on ${state.preferredDevice}.`
-      : `Exceeds ${maxVramMB}MB HeroGPU cap (needs ~${entry.vramMB}MB). Raise GPU guardrail or route to higher-tier Swarm node.`,
+      ? `Safe to load on ${state.preferredDevice} (${numericCapMB}MB GPU budget).`
+      : `Exceeds ${numericCapMB}MB GPU budget (needs ~${entry.vramMB}MB). Raise GPU guardrail or route to higher-tier Swarm node.`,
   };
 }
 
-export async function loadPipeline(catalogKey, { onProgress = null, maxVramMB = 2512 } = {}) {
+export async function loadPipeline(catalogKey, optionsOrProgress = null, legacyMaxVramMB = null) {
   if (!state.initialized) await initTransformersWebNN();
   const tf = getTransformersRuntime();
   if (!tf || typeof tf.pipeline !== "function") {
     return { ok: false, error: "Transformers.js runtime not bundled or detected on globalThis." };
   }
 
-  const fit = checkModelHardwareFit(catalogKey, maxVramMB);
-  if (!fit.ok) return { ok: false, error: fit.recommendation, fit };
+  const opts =
+    optionsOrProgress && typeof optionsOrProgress === "object"
+      ? optionsOrProgress
+      : { onProgress: typeof optionsOrProgress === "function" ? optionsOrProgress : null, maxVramMB: legacyMaxVramMB };
+  const onProgress = typeof opts.onProgress === "function" ? opts.onProgress : null;
+  const ignoreGuardrail = Boolean(opts.ignoreHeroGpuGuardrail || opts.ignoreGuardrail);
+  const numericCapMB = resolveNumericVramCapMB(opts.maxVramMB ?? legacyMaxVramMB, 4096);
+
+  const fit = checkModelHardwareFit(catalogKey, numericCapMB);
+  if (!fit.ok && !ignoreGuardrail) return { ok: false, error: fit.recommendation, fit };
 
   if (activePipelines.has(catalogKey)) {
     return { ok: true, pipe: activePipelines.get(catalogKey), cached: true };
