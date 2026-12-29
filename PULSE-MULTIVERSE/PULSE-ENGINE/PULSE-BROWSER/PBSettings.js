@@ -1494,8 +1494,8 @@ if (voiceRecog2) {
 }
 
 
-let __pwBunkerPollBusy = false;
-let __pwBunkerLastPollTs = 0;
+let __pwBunkerPollBusy2 = false;
+let __pwBunkerLastPollTs2 = 0;
 
 async function collectDesktopBunkerTargets() {
   const targets = [];
@@ -1538,10 +1538,10 @@ async function collectDesktopBunkerTargets() {
 }
 
 async function pollDesktopBunkerCommands(force = false) {
-  if (__pwBunkerPollBusy) return;
-  if (!force && Date.now() - __pwBunkerLastPollTs < 2500) return;
-  __pwBunkerPollBusy = true;
-  __pwBunkerLastPollTs = Date.now();
+  if (__pwBunkerPollBusy2) return;
+  if (!force && Date.now() - __pwBunkerLastPollTs2 < 2500) return;
+  __pwBunkerPollBusy2 = true;
+  __pwBunkerLastPollTs2 = Date.now();
   try {
     if (!window.__pwInFlightHigherCmds) window.__pwInFlightHigherCmds = new Set();
     const targets = await collectDesktopBunkerTargets();
@@ -1688,7 +1688,7 @@ async function pollDesktopBunkerCommands(force = false) {
   } catch (pollErr) {
     console.warn("⚠️ Desktop Bunker poll error:", pollErr?.message || pollErr);
   } finally {
-    __pwBunkerPollBusy = false;
+    __pwBunkerPollBusy2 = false;
   }
 }
 PulseBrowserRealm.pollDesktopBunkerCommands = pollDesktopBunkerCommands;

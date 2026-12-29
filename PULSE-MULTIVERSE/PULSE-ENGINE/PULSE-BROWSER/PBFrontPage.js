@@ -8448,6 +8448,8 @@ if (CompanionConsoleSend) {
         subject: "string (optional) - email subject line",
         body: "string (optional) - email body text",
         timeoutMs: "number (optional, 1000-20000, default 8000)",
+        preClickDelayMs: "number (optional, 0-15000, default 4000)",
+        useFallbackEvents: "boolean (optional, default true) - try pointer/mouse/shortcut if btn.click() does not open compose",
       },
       execute: async (args = {}) => {
         const t0 = Date.now();
@@ -8455,24 +8457,52 @@ if (CompanionConsoleSend) {
         const subject = String(args.subject || "").trim();
         const body = String(args.body || "");
         const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 8000, 1000), 20000);
+        const preClickDelayMs =
+          args.preClickDelayMs === undefined
+            ? 6000
+            : Math.min(Math.max(Number(args.preClickDelayMs) || 0, 0), 15000);
+        const useFallbackEvents = args.useFallbackEvents !== false;
 
         const runCtx = typeof activeRunContext !== "undefined" ? activeRunContext : null;
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-        const waitForEl = (root, selectors, ms) =>
+        const isVisible = (el) => {
+          if (!el || !el.isConnected) return false;
+          const rect = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            style.display !== "none" &&
+            style.visibility !== "hidden"
+          );
+        };
+
+        const findComposeButton = () => {
+          const selectors = [
+            'div.T-I.T-I-KE.L3[role="button"][gh="cm"]',
+            'div[role="button"][gh="cm"]',
+            'div.T-I.T-I-KE[role="button"]',
+          ];
+          for (const sel of selectors) {
+            const matches = [...document.querySelectorAll(sel)];
+            const visible = matches.find(
+              (el) => isVisible(el) && /compose/i.test(el.textContent || "")
+            );
+            if (visible) return visible;
+            const anyVisible = matches.find(isVisible);
+            if (anyVisible) return anyVisible;
+          }
+          return null;
+        };
+
+        const waitForComposeButton = (ms) =>
           new Promise((resolve, reject) => {
-            const find = () => {
-              for (const sel of selectors) {
-                const el = root.querySelector(sel);
-                if (el) return el;
-              }
-              return null;
-            };
-
-            const existing = find();
+            const existing = findComposeButton();
             if (existing) return resolve(existing);
 
             const obs = new MutationObserver(() => {
-              const el = find();
+              const el = findComposeButton();
               if (el) {
                 obs.disconnect();
                 resolve(el);
@@ -8482,17 +8512,63 @@ if (CompanionConsoleSend) {
             obs.observe(document.body, { childList: true, subtree: true });
             setTimeout(() => {
               obs.disconnect();
-              reject(new Error(`Timed out waiting for: ${selectors.join(" | ")}`));
+              reject(new Error("Timed out waiting for visible Gmail Compose button."));
             }, ms);
           });
 
-        const fireClick = (el) => {
-          el.focus();
-          for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+        const waitForDialog = (ms) =>
+          new Promise((resolve) => {
+            const existing = [...document.querySelectorAll('div[role="dialog"]')].find(isVisible);
+            if (existing) return resolve(existing);
+
+            const obs = new MutationObserver(() => {
+              const el = [...document.querySelectorAll('div[role="dialog"]')].find(isVisible);
+              if (el) {
+                obs.disconnect();
+                resolve(el);
+              }
+            });
+
+            obs.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => {
+              obs.disconnect();
+              resolve(null);
+            }, ms);
+          });
+
+        const directClick = (el) => {
+          el.scrollIntoView({ block: "nearest", inline: "nearest" });
+          el.focus({ preventScroll: true });
+          el.click();
+        };
+
+        const fallbackClick = (el) => {
+          const rect = el.getBoundingClientRect();
+          const clientX = rect.left + rect.width / 2;
+          const clientY = rect.top + rect.height / 2;
+          const base = {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            view: window,
+            clientX,
+            clientY,
+          };
+
+          if (typeof PointerEvent === "function") {
             el.dispatchEvent(
-              new MouseEvent(type, { bubbles: true, cancelable: true, view: window })
+              new PointerEvent("pointerdown", { ...base, pointerId: 1, pointerType: "mouse", isPrimary: true })
             );
           }
+          el.dispatchEvent(new MouseEvent("mousedown", base));
+          if (typeof PointerEvent === "function") {
+            el.dispatchEvent(
+              new PointerEvent("pointerup", { ...base, pointerId: 1, pointerType: "mouse", isPrimary: true })
+            );
+          }
+          el.dispatchEvent(new MouseEvent("mouseup", base));
+          el.dispatchEvent(new MouseEvent("click", base));
+          el.click();
         };
 
         const setInputValue = (el, val) => {
@@ -8500,10 +8576,31 @@ if (CompanionConsoleSend) {
           if (el.isContentEditable) {
             el.innerText = val;
           } else {
-            el.value = val;
+            const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+            const desc = Object.getOwnPropertyDescriptor(proto, "value");
+            if (desc?.set) {
+              desc.set.call(el, val);
+            } else {
+              el.value = val;
+            }
           }
           el.dispatchEvent(new Event("input", { bubbles: true }));
           el.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+
+        const audit = (ok, summary, outputPreview, dur) => {
+          if (typeof recordAuditStep === "function") {
+            recordAuditStep(runCtx, {
+              actor: "NanoGmailCompose",
+              modelKey: ok ? "dom-ui" : "compose-error",
+              engine: "dom",
+              action: "gmail_compose",
+              summary,
+              outputPreview,
+              durationMs: dur,
+              ok,
+            });
+          }
         };
 
         try {
@@ -8511,22 +8608,32 @@ if (CompanionConsoleSend) {
             throw new Error("Active page is not Gmail (mail.google.com).");
           }
 
-          const btn = await waitForEl(
-            document,
-            [
-              'div[role="button"][gh="cm"]',
-              'div.T-I.T-I-KE[role="button"]',
-            ],
-            timeoutMs
-          );
+          const btn = await waitForComposeButton(timeoutMs);
 
-          fireClick(btn);
+          if (preClickDelayMs > 0) {
+            await sleep(preClickDelayMs);
+          }
+
+          let clickMethod = "btn.click";
+          directClick(btn);
+
+          let dialog = await waitForDialog(Math.min(timeoutMs, 2500));
+
+          if (!dialog && useFallbackEvents) {
+            clickMethod = "pointer+mouse+click";
+            fallbackClick(btn);
+            dialog = await waitForDialog(Math.min(timeoutMs, 2500));
+          }
+
+          if (!dialog && useFallbackEvents) {
+            clickMethod = "shortcut-c";
+            document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "c", code: "KeyC", bubbles: true }));
+            dialog = await waitForDialog(Math.min(timeoutMs, 2500));
+          }
 
           const filled = { to: false, subject: false, body: false };
 
-          if (to || subject || body) {
-            const dialog = await waitForEl(document, ['div[role="dialog"]'], timeoutMs);
-
+          if (dialog && (to || subject || body)) {
             if (to) {
               const toEl = dialog.querySelector('input[aria-label*="To"], textarea[name="to"]');
               if (toEl) {
@@ -8558,20 +8665,10 @@ if (CompanionConsoleSend) {
           }
 
           const dur = Date.now() - t0;
-          const preview = `Opened Gmail Compose${to ? ` to=${to}` : ""}${subject ? ` subj="${subject}"` : ""}`;
+          const opened = Boolean(dialog);
+          const preview = `Compose ${opened ? "opened" : "not confirmed"} via ${clickMethod}`;
 
-          if (typeof recordAuditStep === "function") {
-            recordAuditStep(runCtx, {
-              actor: "NanoGmailCompose",
-              modelKey: "dom-ui",
-              engine: "dom",
-              action: "gmail_compose",
-              summary: preview,
-              outputPreview: JSON.stringify(filled),
-              durationMs: dur,
-              ok: true,
-            });
-          }
+          audit(opened, preview, JSON.stringify({ clickMethod, filled }), dur);
 
           if (runCtx?.subAiOutputs) {
             runCtx.subAiOutputs.push({
@@ -8580,34 +8677,22 @@ if (CompanionConsoleSend) {
               modelKey: "dom-ui",
               engine: "dom",
               instruction: preview,
-              output: JSON.stringify(filled),
+              output: JSON.stringify({ opened, clickMethod, filled }),
             });
           }
 
           return JSON.stringify({
-            ok: true,
-            opened: true,
+            ok: opened,
+            opened,
+            clickMethod,
             filled,
             sent: false,
           });
         } catch (err) {
           const dur = Date.now() - t0;
           const errMsg = err?.message || String(err);
-
-          if (typeof recordAuditStep === "function") {
-            recordAuditStep(runCtx, {
-              actor: "NanoGmailCompose",
-              modelKey: "compose-error",
-              engine: "dom",
-              action: "gmail_compose",
-              summary: to || subject || "open compose",
-              outputPreview: errMsg,
-              durationMs: dur,
-              ok: false,
-            });
-          }
-
-          return JSON.stringify({ ok: false, error: errMsg });
+          audit(false, to || subject || "open compose", errMsg, dur);
+          return JSON.stringify({ ok: false, opened: false, error: errMsg });
         }
       },
     };
@@ -9925,10 +10010,81 @@ if (CompanionConsoleSend) {
       },
     };
   }
+  function mapToReadableRealms(urls = []) {
+    return urls
+      .filter(u => u && u.startsWith("http"))
+      .map(url => ({
+        name: getReadableName(url),
+        url
+      }));
+  }
+  function getAIRealms() {
+    return {
+      myRealms: mapToReadableRealms(typeof PB_HOMES !== "undefined" ? PB_HOMES : []),
+      favoriteRealms: mapToReadableRealms(typeof Links !== "undefined" ? Links : []),
+      temporaryRealms: mapToReadableRealms(typeof temporaryLinks !== "undefined" ? temporaryLinks : []),
+    };
+  }
+  function resolveRealmTarget(rawInput, explicitName = "") {
+    const query = typeof rawInput === "string" ? rawInput.trim() : "";
+    const realms = getAIRealms();
+
+    const categoryMap = {
+      "my realms": realms.myRealms,
+      "myRealms": realms.myRealms,
+      "core realms": realms.myRealms,
+      "favorite realms": realms.favoriteRealms,
+      "favoriteRealms": realms.favoriteRealms,
+      "shortcuts": realms.favoriteRealms,
+      "temporary realms": realms.temporaryRealms,
+      "temporaryRealms": realms.temporaryRealms,
+      "open now": realms.temporaryRealms,
+    };
+
+    const lowerQuery = query.toLowerCase();
+    if (categoryMap[lowerQuery] && categoryMap[lowerQuery].length > 0) {
+      const first = categoryMap[lowerQuery][0];
+      return {
+        url: first.url,
+        name: explicitName || first.name,
+        matchedRealm: first,
+        group: lowerQuery,
+      };
+    }
+
+    const allEntries = [
+      ...realms.myRealms.map(item => ({ ...item, group: "myRealms" })),
+      ...realms.favoriteRealms.map(item => ({ ...item, group: "favoriteRealms" })),
+      ...realms.temporaryRealms.map(item => ({ ...item, group: "temporaryRealms" })),
+    ];
+
+    // Exact readable-name match first, then case-insensitive substring match
+    const exactMatch = allEntries.find(item => item.name.toLowerCase() === lowerQuery);
+    const partialMatch = exactMatch || allEntries.find(
+      item => item.name.toLowerCase().includes(lowerQuery) && lowerQuery.length > 1
+    );
+
+    if (partialMatch) {
+      return {
+        url: partialMatch.url,
+        name: explicitName || partialMatch.name,
+        matchedRealm: partialMatch,
+        group: partialMatch.group,
+      };
+    }
+
+    return {
+      url: query,
+      name: explicitName,
+      matchedRealm: null,
+      group: null,
+    };
+  }
+
   if (window.PulseNanoTools && !window.PulseNanoTools.open_named_tab) {
     const normalizeTabUrl = (rawUrl) => {
       if (typeof rawUrl !== "string" || !rawUrl.trim()) {
-        throw new Error("A non-empty url string is required.");
+        throw new Error("A non-empty url or readable realm name is required.");
       }
       const trimmed = rawUrl.trim();
       const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)
@@ -9943,19 +10099,23 @@ if (CompanionConsoleSend) {
 
     window.PulseNanoTools.open_named_tab = {
       name: "open_named_tab",
-      shortDesc: "Open a URL/domain in a named tab, or re-highlight it if already open.",
+      shortDesc: "Open a URL, domain, or readable realm name (my/favorite/temporary realms) in a named tab.",
       params: {
-        url: "string (required)",
+        url: "string (required - URL, domain, or readable realm name)",
         name: "string (optional)",
         openSidePanel: "boolean (optional, default: true)",
       },
       execute: async (args = {}) => {
-        const targetUrl = normalizeTabUrl(args.url);
-        const tabName = typeof args.name === "string" ? args.name.trim() : "";
-        const shouldOpenSidePanel = args.openSidePanel !== false;
         if (typeof args?.url !== "string" || args.url.includes("[object Object]")) {
           return JSON.stringify({ ok: false, error: "Invalid url object" });
         }
+
+        const requestedName = typeof args.name === "string" ? args.name.trim() : "";
+        const resolved = resolveRealmTarget(args.url, requestedName);
+        const targetUrl = normalizeTabUrl(resolved.url);
+        const tabName = resolved.name || resolved.matchedRealm?.name || "";
+        const shouldOpenSidePanel = args.openSidePanel !== false;
+
         // 1. Open or highlight the named tab
         const tabResult = await openAINamedTab(tabName, targetUrl, false);
 
@@ -9991,6 +10151,8 @@ if (CompanionConsoleSend) {
           ok: true,
           url: targetUrl,
           name: tabName,
+          realmGroup: resolved.group,
+          matchedFromRealms: Boolean(resolved.matchedRealm),
           tabId: activeTabId,
           sidePanelOpened,
           statusNote: `*A new tab opens or focuses ${label}.*`,
