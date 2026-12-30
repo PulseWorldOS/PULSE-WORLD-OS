@@ -446,74 +446,207 @@
     </footer>
   </div>
 <script type="module">
-  const HF_CACHE_KEY = "pulse_overmind_hf_models_v1";
+  const HF_CACHE_KEY = "pulse_overmind_hf_models_v2";
+
+  function resolveCatalogSource(explicitCatalog) {
+    if (explicitCatalog && typeof explicitCatalog === "object") {
+      return explicitCatalog;
+    }
+    const pbApi = typeof globalThis !== "undefined" ? globalThis.pbApi : undefined;
+    if (pbApi?.PB_TRANSFORMERS_CATALOG && typeof pbApi.PB_TRANSFORMERS_CATALOG === "object") {
+      return pbApi.PB_TRANSFORMERS_CATALOG;
+    }
+    return null;
+  }
+
+  export function catalogMapToList(catalogObj) {
+    if (!catalogObj || typeof catalogObj !== "object") return [];
+    if (Array.isArray(catalogObj)) return catalogObj;
+
+    return Object.entries(catalogObj)
+      .filter(([, entry]) => entry && typeof entry === "object")
+      .map(([catalogKey, entry]) => ({
+        catalogKey,
+        id: entry.modelId || entry.id || entry.repo_id,
+        modelId: entry.modelId || entry.id || entry.repo_id,
+        task: entry.task || entry.pipeline_tag || "text-generation",
+        dtype: entry.dtype || entry.quantization || "q4",
+        size_MB: entry.vramMB ?? entry.size_MB ?? entry.estimated_MB ?? 0,
+        params: entry.params || null,
+        roleKey: entry.role || null,
+        steps: entry.steps ?? null,
+        fromCatalog: true
+      }));
+  }
 
   export function normalizeTransformersModels(rawList = []) {
-    return rawList
+    const list = Array.isArray(rawList) ? rawList : catalogMapToList(rawList);
+
+    return list
       .map(item => {
-        const id = item.id || item.modelId || item.repo_id;
+        const id = item?.modelId || item?.id || item?.repo_id;
         if (!id) return null;
 
-        const task = item.pipeline_tag || item.task || "text-generation";
+        const task = item.task || item.pipeline_tag || "text-generation";
         const dtype = item.dtype || item.quantization || "q4";
-        const sizeMb = item.size_MB ?? item.estimated_MB ?? 0;
+        const sizeMb = item.vramMB ?? item.size_MB ?? item.estimated_MB ?? 0;
+        const roleLabel = item.roleKey ? formatCatalogRole(item.roleKey) : taskToRole(task);
+        const paramSuffix = item.params ? ` • ${item.params}` : "";
 
         return {
           runtime: "transformers",
+          key: item.catalogKey || id,
           family: item.family || inferTransformersFamily(id, task),
           id,
           vram: Number((sizeMb / 1024).toFixed(3)),
+          vramMB: sizeMb,
+          params: item.params || null,
           ctx: item.ctx || "—",
           req: `${task}, ${dtype}`,
-          role: taskToRole(task),
-          note: item.note || `Transformers.js / ONNX runtime (${task}).`
+          role: roleLabel,
+          source: item.fromCatalog ? "pb_catalog" : "hf_api",
+          note:
+            item.note ||
+            (item.fromCatalog
+              ? `PB_TRANSFORMERS_CATALOG (${item.roleKey || task}${paramSuffix}).`
+              : `Transformers.js / ONNX runtime (${task}).`)
         };
       })
       .filter(Boolean);
   }
 
+  function formatCatalogRole(roleKey) {
+    return String(roleKey)
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+
   function inferTransformersFamily(id, task) {
-    if (/whisper/i.test(id)) return "Whisper (Audio)";
-    if (/stable-diffusion|flux|sdxl|janus/i.test(id)) return "Diffusion";
-    if (/clip|siglip|vit|dinov2/i.test(id)) return "Vision";
-    if (/embed|bge|e5|minilm|gte/i.test(id)) return "Embedding";
-    if (/qwen/i.test(id)) return "Qwen (HF)";
+    if (/whisper|moonshine|silero|clap|kokoro|speecht5/i.test(id)) return "Audio & Speech";
+    if (/sd-turbo|sdxl|dreamshaper|flux|janus/i.test(id)) return "Diffusion / Image Gen";
+    if (/smolvlm|qwen2\.?5-vl|florence|moondream|modnet|rmbg|depth|sam2|detr|trocr|nsfw/i.test(id)) {
+      return "Vision & Multimodal";
+    }
+    if (/rerank|ms-marco/i.test(id)) return "Reranker";
+    if (/embed|bge|e5|minilm|gte|arctic/i.test(id)) return "Embedding";
+    if (/toxic|prompt-guard|ner|bart-large-mnli|nllb|distilbart/i.test(id)) return "NLP & Safety";
+    if (/qwen|qwq/i.test(id)) return "Qwen (HF)";
     if (/llama/i.test(id)) return "Llama (HF)";
+    if (/gemma/i.test(id)) return "Gemma (HF)";
+    if (/phi/i.test(id)) return "Phi (HF)";
+    if (/mistral/i.test(id)) return "Mistral (HF)";
+    if (/smollm/i.test(id)) return "SmolLM (HF)";
     return task === "text-generation" ? "Transformers LLM" : "Other HF";
   }
 
   function taskToRole(task) {
     const map = {
       "automatic-speech-recognition": "Speech-to-Text",
+      "text-to-speech": "Voice Output",
+      "voice-activity-detection": "Turn Detection",
+      "zero-shot-audio-classification": "Audio Tagging",
       "text-to-image": "Image Gen",
+      "multimodal-generation": "Multimodal Gen",
       "feature-extraction": "Vector Search & Memory",
+      "text-classification": "Classification & Rerank",
+      "token-classification": "Entity Extraction",
+      "zero-shot-classification": "Topic Routing",
+      "translation": "Translation",
+      "summarization": "Summarization",
       "image-to-text": "Vision Captioning",
+      "image-text-to-text": "Vision-Language QA",
+      "background-segmentation": "Background Removal",
+      "image-segmentation": "Segmentation",
+      "depth-estimation": "Depth Estimation",
+      "mask-generation": "Mask Generation",
+      "object-detection": "Object Detection",
+      "image-classification": "Image Safety",
       "text-generation": "General Assistant"
     };
     return map[task] || "Browser Task";
   }
 
-  export async function syncTransformersCatalog(search = "", limit = 120) {
-    try {
-      const cached = localStorage.getItem(HF_CACHE_KEY);
-      if (cached && !search) return JSON.parse(cached);
+  function filterModels(models, search = "") {
+    const q = search.trim().toLowerCase();
+    if (!q) return models;
+    return models.filter(m =>
+      [m.id, m.family, m.role, m.req, m.key, m.note]
+        .filter(Boolean)
+        .some(val => String(val).toLowerCase().includes(q))
+    );
+  }
 
-      const url = new URL("https://huggingface.co/api/models");
-      url.searchParams.set("filter", "transformers");
-      url.searchParams.set("sort", "downloads");
-      url.searchParams.set("limit", String(limit));
-      if (search) url.searchParams.set("search", search);
+  function mergeCatalogAndRemote(catalogModels, remoteModels) {
+    const byId = new Map();
 
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HF API ${res.status}`);
-      const data = await res.json();
-      const normalized = normalizeTransformersModels(data);
-      if (!search) localStorage.setItem(HF_CACHE_KEY, JSON.stringify(normalized));
-      return normalized;
-    } catch {
-      const cached = localStorage.getItem(HF_CACHE_KEY);
-      return cached ? JSON.parse(cached) : [];
+    // Catalog entries win so curated VRAM/dtype/role metadata is preserved
+    for (const model of catalogModels) {
+      byId.set(model.id.toLowerCase(), model);
     }
+    for (const model of remoteModels) {
+      const key = model.id.toLowerCase();
+      if (!byId.has(key)) byId.set(key, model);
+    }
+    return Array.from(byId.values());
+  }
+
+  export async function syncTransformersCatalog(search = "", limit = 120, options = {}) {
+    const {
+      catalog = null,
+      includeRemoteHF = true,
+      forceRefresh = false
+    } = options;
+
+    const catalogSource = resolveCatalogSource(catalog);
+    const catalogModels = normalizeTransformersModels(catalogSource);
+
+    if (!forceRefresh && !search) {
+      try {
+        const cachedRaw = localStorage.getItem(HF_CACHE_KEY);
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw);
+          if (Array.isArray(cached) && cached.length > 0) {
+            return mergeCatalogAndRemote(catalogModels, cached);
+          }
+        }
+      } catch {
+        // Ignore malformed cache and fall through
+      }
+    }
+
+    let remoteModels = [];
+    if (includeRemoteHF) {
+      try {
+        const url = new URL("https://huggingface.co/api/models");
+        url.searchParams.set("filter", "transformers");
+        url.searchParams.set("sort", "downloads");
+        url.searchParams.set("limit", String(limit));
+        if (search) url.searchParams.set("search", search);
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HF API ${res.status}`);
+        const data = await res.json();
+        remoteModels = normalizeTransformersModels(data);
+
+        if (!search && remoteModels.length > 0) {
+          try {
+            localStorage.setItem(HF_CACHE_KEY, JSON.stringify(remoteModels));
+          } catch {
+            // Ignore quota errors
+          }
+        }
+      } catch {
+        try {
+          const cachedRaw = localStorage.getItem(HF_CACHE_KEY);
+          if (cachedRaw) remoteModels = JSON.parse(cachedRaw) || [];
+        } catch {
+          remoteModels = [];
+        }
+      }
+    }
+
+    const merged = mergeCatalogAndRemote(catalogModels, remoteModels);
+    return filterModels(merged, search);
   }
 
   const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";

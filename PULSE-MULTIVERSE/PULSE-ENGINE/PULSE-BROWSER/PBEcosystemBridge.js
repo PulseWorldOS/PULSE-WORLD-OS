@@ -1347,6 +1347,7 @@
   async function sendDesktopBunkerHeartbeat(opts = {}) {
     const idInfo = await resolveCurrentIdentity();
     const pulseId = idInfo.pulseId;
+
     if (!pulseId) return;
     try {
       const hb = await fetch(MSG_API, {
