@@ -10332,11 +10332,6 @@ let socketsRunOnce = false;
     if (HigherAuthority) {
       if (HigherAuthorityShown) {
         voiceRecog.style.display = "inline-flex";
-        if (HigherStatusPanel) {
-          HigherPanelSwitch.style.opacity = "0.3";
-        } else {
-          HigherPanelSwitch.style.opacity = "1";
-        }
         pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
         CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
         HigherAuthority.textContent = "🧠";
@@ -10348,8 +10343,8 @@ let socketsRunOnce = false;
         CognitionTitle.style.display = "block";
         aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
         CompanionDetailsMessage.style.display = "none";
-        // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-        // initHigherAIConsoleOnTabStart(true);
+        // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+        initHigherAIConsoleOnTabStart(true);
       } else {
         voiceRecog.style.display = "block";
         pbPulseDetailsEarn.src = "PulsePalDetails.mp4";        
@@ -10364,6 +10359,13 @@ let socketsRunOnce = false;
         aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
         CompanionDetailsMessage.style.display = "block";
       }
+      if (HigherStatusPanel) {
+        HigherPanelSwitch.style.opacity = "0.3";
+      } else {
+        HigherPanelSwitch.style.opacity = "1";
+      }
+      // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+      initHigherAIConsoleOnTabStart(true);
     }
 
     consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
@@ -10549,11 +10551,6 @@ let socketsRunOnce = false;
         }, 1000);
       } else {
         EarnDetailsHidden = false;
-        if (HigherStatusPanel) {
-          HigherPanelSwitch.style.opacity = "0.3";
-        } else {
-          HigherPanelSwitch.style.opacity = "1";
-        }
         // ——— Turn OFF (restore original) ———
         pbPulseDetailsEarn.id = "pbPulseDetailsEarn";
         pbPulseDetailsEarn.className = "pbPulseDetailsEarn";          // or put back any original class if you had one
@@ -10574,6 +10571,11 @@ let socketsRunOnce = false;
           pbPulseDetailsEarn.play();
         }, 1000);
         if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+      }
+      if (HigherStatusPanel) {
+        HigherPanelSwitch.style.opacity = "0.3";
+      } else {
+        HigherPanelSwitch.style.opacity = "1";
       }
       console.log("Earn Details State:", EarnDetailsHidden);
       PulsesafeStorageSet({ EarningDetailsInVisible: EarnDetailsHidden });

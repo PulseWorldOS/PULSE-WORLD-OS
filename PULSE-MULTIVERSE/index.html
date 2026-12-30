@@ -10985,6 +10985,159 @@ function escapeMe(escapePanel) {
   document.addEventListener("keydown", handleEscape3);
 }
 
+function stopHigherThinkingWatch() {
+  if (higherThinkingWatchTimer) {
+    clearInterval(higherThinkingWatchTimer);
+    higherThinkingWatchTimer = null;
+  }
+}
+
+// "thinking…" line while the model works (not saved to history)
+function showHigherThinking(statusText) {
+  const { area, history } = ensureHigherConsoleContainers();
+  const target = history || area;
+  if (!target) return;
+  let el = document.getElementById("higherThinking");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "higherThinking";
+    el.style.cssText = `font-size:${BubbleSize}; line-height:1.4; text-align:left; word-break:normal; overflow-wrap:break-word; color:#7fdfff; margin:4px 0; padding:4px 6px; border-left:2px solid #00ffc8; background:rgba(0,255,200,0.05); border-radius:4px;`;
+    target.appendChild(el);
+    higherThinkingStartedAt = Date.now();
+    higherThinkingDetailsOpen = false;
+  }
+  el.textContent = statusText || "🧠 AI Overmind is thinking…";
+  if (area) area.scrollTop = area.scrollHeight;
+  startHigherThinkingWatch();
+}
+
+async function hydrateHigherHistoryOnce() {
+  if (higherHistoryHydrated) return;
+  higherHistoryHydrated = true;
+  const { area, history } = ensureHigherConsoleContainers();
+  if (!history) return;
+  try {
+    const HigherSessionAI = await chrome.storage.local.get(["PulseCogMemoryAIBuffer"]);
+    const rawSaved = Array.isArray(HigherSessionAI.PulseCogMemoryAIBuffer) ? HigherSessionAI.PulseCogMemoryAIBuffer : [];
+    // Only restore if the user has actually started chatting (ignore old greeting/status-only buffers)
+    const hasUserChat = hasRealUserChat(rawSaved);
+    const saved = hasUserChat ? rawSaved : [];
+    if (!hasUserChat && rawSaved.length > 0) {
+      PulsesafeStorageSet({ PulseCogMemoryAIBuffer: [] });
+      chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearCog: true }, () => { void chrome.runtime.lastError; });
+    }
+    if (saved.length > 0 && PulseCogMemoryAIBuffer.length === 0) {
+      PulseCogMemoryAIBuffer = saved;
+    }
+    if (history.childElementCount === 0 && PulseCogMemoryAIBuffer.length > 0) {
+      history.innerHTML = PulseCogMemoryAIBuffer.join("");
+    }
+    if (area) {
+      area.style.fontSize = BubbleSize;
+      area.scrollTop = area.scrollHeight;
+    }
+  } catch (_) {}
+}
+
+
+let companionHistoryHydrated = false;
+let companionHydratePromise = null;
+async function hydrateCompanionHistoryOnce() {
+  if (companionHistoryHydrated) return;
+  if (companionHydratePromise) return companionHydratePromise;
+  companionHydratePromise = (async () => {
+    try {
+      const SessionAI = await chrome.storage.local.get(["PulsePalMemoryAIBuffer"]);
+      const rawPalSaved = Array.isArray(SessionAI.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
+      const palHasUserChat = hasRealUserChat(rawPalSaved);
+      const saved = palHasUserChat ? rawPalSaved : [];
+      if (!palHasUserChat && rawPalSaved.length > 0) {
+        PulsesafeStorageSet({ PulsePalMemoryAIBuffer: [] });
+        chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearPal: true }, () => { void chrome.runtime.lastError; });
+      }
+      if (saved.length > 0 && saved.length > PulsePalMemoryAIBuffer.length) {
+        PulsePalMemoryAIBuffer = saved.slice(-100);
+      }
+      CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
+      if (
+        CompanionDetailsMessage &&
+        !CompanionDetailsMessage.querySelector(".pw-chat-msg, .higherBubble") &&
+        PulsePalMemoryAIBuffer.length > 0
+      ) {
+        const html = PulsePalMemoryAIBuffer.map((push) =>
+          typeof push === "string"
+            ? push.replace(/(?:<br\s*\/?>|\s)+(<\/div>\s*<\/div>)$/gi, "$1").replace(/(?:<br\s*\/?>|\s)+$/gi, "")
+            : push
+        ).join("");
+        CompanionDetailsMessage.insertAdjacentHTML("beforeend", html);
+        CompanionDetailsMessage.style.fontSize = BubbleSize;
+        CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+      }
+      companionHistoryHydrated = true;
+    } catch (_) {
+      companionHistoryHydrated = true;
+    }
+  })();
+  return companionHydratePromise;
+}
+
+// Run on every tab start (and when switching to Higher AI) — works even when SW is already running.
+// Respects user's Off state and hand-picked model choice (never forces an unsolicited download).
+let higherInitInFlight = null;
+async function initHigherAIConsoleOnTabStart(autoEnableIfSupported = false) {
+  if (higherInitInFlight) return higherInitInFlight;
+  higherInitInFlight = (async () => {
+    await hydrateHigherHistoryOnce();
+    await hydrateCompanionHistoryOnce();
+    renderHigherStatusPanel(null, "Checking AI status…");
+
+    // Deliver any reply that finished while the tab was reloading/closed
+    try {
+      const store = await chrome.storage.local.get(["higherLastReply", "higherLastDeliveredReplyId", "higherPendingRequest"]);
+      const last = store.higherLastReply;
+      if (last && last.id != null && last.prompt && last.id !== store.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
+        showHigherReply({
+          id: last.id,
+          text: last.text,
+          prompt: last.prompt,
+        });
+      } else if (store.higherPendingRequest && store.higherPendingRequest.startedAt && (Date.now() - store.higherPendingRequest.startedAt) < 10 * 60 * 1000) {
+        higherThinkingStartedAt = store.higherPendingRequest.startedAt;
+        showHigherThinking("🧠 AI Overmind is finishing your previous request…");
+      }
+    } catch (_) {}
+
+    let status = await checkHigherAIStatus(true);
+    if (!status) {
+      renderHigherStatusPanel(null, "Waking PulseCompanion service worker & checking GPU…");
+      await new Promise((r) => setTimeout(r, 500));
+      status = await checkHigherAIStatus(true);
+    }
+    if (!status) {
+      renderHigherStatusPanel(null, "PulseCompanion service worker unavailable — click 🧠 to retry.");
+      return;
+    }
+
+    renderHigherStatusPanel(status);
+
+    // Auto-resume ONLY when the user explicitly locked their own chosen model (e.g. OLMo 7B) and did NOT turn AI Off,
+    // or when caller explicitly opted in. Never auto-load an unchosen random recommended model!
+    const shouldResumeUserChoice = Boolean(status.userChosen && status.modelKey && status.enabled && !status.userDisabled && !status.ready && !status.loading);
+    if ((shouldResumeUserChoice || (!status.enabled && !status.userDisabled && autoEnableIfSupported)) && status.gpuInfo?.supported) {
+      await enableHigherAI(status.modelKey || status.recommendedKey);
+      return;
+    }
+
+    // If actively downloading in background (and not disabled), restore progress bar immediately
+    if (status.enabled && !status.userDisabled && status.loading && status.lastProgress) {
+      showHigherProgress(status.lastProgress);
+    }
+  })().finally(() => {
+    higherInitInFlight = null;
+  });
+  return higherInitInFlight;
+}
+
 async function CheckEarnDetailsState() {  
   setTimeout(runLocalAI, 200);
   setTimeout(initWebGPUCompute, 500);
@@ -11034,8 +11187,8 @@ async function CheckEarnDetailsState() {
       CognitionTitle.style.display = "block";
       aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
       CompanionDetailsMessage.style.display = "none";
-      // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-      // initHigherAIConsoleOnTabStart(true);
+      // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+      initHigherAIConsoleOnTabStart(true);
     } else {
       pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";        
       CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
@@ -11048,8 +11201,13 @@ async function CheckEarnDetailsState() {
       aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
       CompanionDetailsMessage.style.display = "block";
     }
-    // // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-    // initHigherAIConsoleOnTabStart(true);
+    if (HigherStatusPanel) {
+      HigherPanelSwitch.style.opacity = "0.3";
+    } else {
+      HigherPanelSwitch.style.opacity = "1";
+    }
+    // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
+    initHigherAIConsoleOnTabStart(true);
   }
 
   consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
