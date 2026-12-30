@@ -3713,6 +3713,7 @@ const PULSE_EARNER_TARGETS = [
 ];
 
 let pulseEarnerIndex = 0;
+let pulseEarnerBag = [];
 
 function getDomain(rawUrl) {
   try {
@@ -3724,6 +3725,28 @@ function getDomain(rawUrl) {
       .split("/")[0]
       .toLowerCase();
   }
+}
+
+function pickRandomEarnerTarget() {
+  const total = PULSE_EARNER_TARGETS.length;
+  if (total === 0) return null;
+  if (total === 1) {
+    pulseEarnerIndex = 0;
+    return PULSE_EARNER_TARGETS[0];
+  }
+
+  if (pulseEarnerBag.length === 0) {
+    pulseEarnerBag = PULSE_EARNER_TARGETS.map((_, i) => i);
+    // Fisher-Yates shuffle so every target is visited before repeating
+    for (let i = pulseEarnerBag.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pulseEarnerBag[i], pulseEarnerBag[j]] = [pulseEarnerBag[j], pulseEarnerBag[i]];
+    }
+  }
+
+  const idx = pulseEarnerBag.pop();
+  pulseEarnerIndex = idx; // Keep minusPulseEarner's reverse-cycle anchor in sync
+  return PULSE_EARNER_TARGETS[idx];
 }
 
 async function closeDomainTabs(target) {
@@ -3755,8 +3778,8 @@ async function closeDomainTabs(target) {
 }
 
 addPulseEarner.onclick = async () => {
-  const target = PULSE_EARNER_TARGETS[pulseEarnerIndex];
-  pulseEarnerIndex = (pulseEarnerIndex + 1) % PULSE_EARNER_TARGETS.length;
+  const target = pickRandomEarnerTarget();
+  if (!target) return;
 
   openNamedTab(target.name, target.url);
   backToOriginal();
@@ -3781,13 +3804,13 @@ minusPulseEarner.onclick = async () => {
       const closed = await closeDomainTabs(target);
       if (closed) {
         pulseEarnerIndex = idx;
+        countEarners = Math.max(0, countEarners - 1);
+        countPulseEarner.textContent = countEarners;
         return target;
       }
     } catch (err) {
       console.warn("Failed closing domain:", target.url, err);
     }
-    countEarners -= 1;
-    countPulseEarner.textContent = countEarners;
   }
 
   return null;
@@ -3809,6 +3832,7 @@ closeEarners.onclick = async () => {
   }
 
   pulseEarnerIndex = 0;
+  pulseEarnerBag = [];
   countPulseEarner.textContent = countEarners;
   return closedTargets;
 };
