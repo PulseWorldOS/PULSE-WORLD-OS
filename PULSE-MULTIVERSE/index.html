@@ -11265,11 +11265,6 @@ async function CheckEarnDetailsState() {
         HigherAuthorityShown = true;
         CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
         HigherPanelSwitch.style.display = "block"
-        if (HigherStatusPanel) {
-          HigherPanelSwitch.style.opacity = "0.3";
-        } else {
-          HigherPanelSwitch.style.opacity = "1";
-        }
         pbPulseDetailsEarn.src = "./PulseOvermindPrime.mp4";
         HigherAuthority.textContent = "🧠";
         higherVisionAttachBtn.style.display = "inline-flex";
@@ -11295,6 +11290,11 @@ async function CheckEarnDetailsState() {
         CognitionTitle.style.display = "none";
         aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
         CompanionDetailsMessage.style.display = "block";
+      }
+      if (HigherStatusPanel) {
+        HigherPanelSwitch.style.opacity = "0.3";
+      } else {
+        HigherPanelSwitch.style.opacity = "1";
       }
       PulsesafeStorageSet({ HigherAuthorityShown });
       // loadOrders();
@@ -11547,8 +11547,8 @@ if (navigator.gpu) {
     pulseStreamGhost();
     loadPulseIdentityContinual();
     sendToSW("STAY_AWAKE");
-    HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID);
-    console.log("Host Message: ", HostMessages);
+    HostMessages = await PulseRealm.CheckForHigherUpMessages(PulseRealm.PulseBankID, PulseRealm.PulseIdentity.id);
+    if (HostMessages) console.log("Host Message: ", HostMessages);
     checkMe();
     // pulseSpeakForCurrentPage(PulseRealm.__PULSE_CURRENT_PAGE__);
     

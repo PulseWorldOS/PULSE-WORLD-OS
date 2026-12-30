@@ -10587,11 +10587,6 @@ let socketsRunOnce = false;
           CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
           HigherPanelSwitch.style.display = "block"
           pbPulseDetailsEarn.style.pointerEvents = "auto";
-          if (HigherStatusPanel) {
-            HigherPanelSwitch.style.opacity = "0.3";
-          } else {
-            HigherPanelSwitch.style.opacity = "1";
-          }
           pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
           HigherAuthority.textContent = "🧠";
           higherVisionAttachBtn.style.display = "inline-flex";
@@ -10621,6 +10616,11 @@ let socketsRunOnce = false;
           if (!aiSession && typeof LanguageModel !== "undefined") {
             ensureNanoSessionHealthy().catch(() => {});
           }
+        }
+        if (HigherStatusPanel) {
+          HigherPanelSwitch.style.opacity = "0.3";
+        } else {
+          HigherPanelSwitch.style.opacity = "1";
         }
         PulsesafeStorageSet({ HigherAuthorityShown });
         loadOrders();
