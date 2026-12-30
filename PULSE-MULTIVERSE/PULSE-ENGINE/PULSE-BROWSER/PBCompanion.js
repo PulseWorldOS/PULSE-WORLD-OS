@@ -185,8 +185,7 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
 chrome.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
     // 1. Check if the URL matches your /stats endpoint
-    if (details.url.includes('/stats')) {
-      
+    if (details.url.includes('mellowtel.com/auth') || details.url.includes('mellowtel.com/dashboard') || details.url.includes('mellowtel.com/stats')) {
       // 2. Find the Authorization header (case-insensitive check is safest)
       const authHeader = details.requestHeaders?.find(
         (header) => header.name.toLowerCase() === 'authorization'
@@ -217,23 +216,6 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
 
         // 4. Save it to chrome.storage.local so other parts of your extension can access it
         chrome.storage.local.set({ capturedBearer2: bearerToken });
-      }
-    }
-    if (details.url.includes('mellowtel.com/auth') || details.url.includes('mellowtel.com/dashboard')) {
-      
-      // 2. Find the Authorization header (case-insensitive check is safest)
-      const authHeader = details.requestHeaders?.find(
-        (header) => header.name.toLowerCase() === 'authorization'
-      );
-
-      if (authHeader && authHeader.value) {
-        // 3. Extract just the token (removes "Bearer ")
-        const bearerToken = authHeader.value.replace(/^Bearer\s+/i, '');
-        
-        console.log('Intercepted Mellow/Auth Bearer Token:', bearerToken);
-
-        // 4. Save it to chrome.storage.local so other parts of your extension can access it
-        chrome.storage.local.set({ capturedBearer3: bearerToken });
       }
     }
     if (details.url.includes('github.com')) {
