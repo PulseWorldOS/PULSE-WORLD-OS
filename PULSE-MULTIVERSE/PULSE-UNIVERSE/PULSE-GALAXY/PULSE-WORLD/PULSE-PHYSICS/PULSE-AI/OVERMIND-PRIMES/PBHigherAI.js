@@ -52,6 +52,54 @@ const IS_EMBEDDED_IFRAME = (() => {
   }
 })();
 
+(function throttleConsole({
+    windowMs = 1000,
+    maxPerWindow = 25,
+    muteOrigins = [
+      'https://neurolov.tech',
+      'https://www.neurolov.tech',
+      'https://mellowtel.com',
+      'https://www.mellowtel.com',
+    ],
+  } = {}) {
+    const origin = window.location.origin;
+    const targets = ['log', 'info', 'warn', 'debug'];
+
+    if (muteOrigins.includes(origin)) {
+      const noop = () => {};
+      for (const name of targets) {
+        console[name] = noop;
+      }
+      return;
+    }
+
+    const state = new Map(); // method -> { windowStart, count, suppressed }
+
+    for (const name of targets) {
+      const orig = console[name]?.bind(console);
+      if (!orig) continue;
+
+      console[name] = (...args) => {
+        const now = Date.now();
+        let entry = state.get(name);
+        if (!entry || now - entry.windowStart >= windowMs) {
+          if (entry && entry.suppressed > 0) {
+            orig(`[console.${name}] suppressed ${entry.suppressed} messages in previous ${windowMs}ms`);
+          }
+          entry = { windowStart: now, count: 0, suppressed: 0 };
+          state.set(name, entry);
+        }
+
+        if (entry.count < maxPerWindow) {
+          entry.count += 1;
+          orig(...args);
+        } else {
+          entry.suppressed += 1;
+        }
+      };
+    }
+  })();
+
 const EARNER_NOISE_HOST_RE = /(neurolov\.tech|mellowtel\.com|mellow\.tel|olostep\.com|pascoli\.html|meucci\.js)/i;
 const BELIZE_DOMAIN_QUERY_RE = /\b(belize|san\s*pedro|ambergris|caye|sargassum|bel\s*power|belize\s*power|power\s*outage|power\s*fluctuation|secret\s*beach|crocs\s*bar|belize\s*wildlife|belize\s*weather|belize\s*waves|belize\s*storms?)\b/i;
 

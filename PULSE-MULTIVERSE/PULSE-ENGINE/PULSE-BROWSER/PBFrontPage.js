@@ -10805,10 +10805,6 @@ function checkCompanionForQuery(caseSensitive = false) {
 async function getBearerToken() {
   const result = await chrome.storage.local.get(["capturedBearer"]);
   let token = result.capturedBearer;
-  if (!token) {
-    const result = await chrome.storage.local.get(["capturedBearer3"]);
-    token = result.capturedBearer3;
-  }
 
   if (!token) {
     console.log("No token found yet.");

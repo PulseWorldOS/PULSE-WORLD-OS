@@ -185,7 +185,7 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
 chrome.webRequest.onBeforeSendHeaders.addListener(
   (details) => {
     // 1. Check if the URL matches your /stats endpoint
-    if (details.url.includes('mellowtel.com/auth') || details.url.includes('mellowtel.com/dashboard') || details.url.includes('mellowtel.com/stats')) {
+    if (details.url.includes('mellowtel.com/auth') || details.url.includes('mellowtel.com/dashboard') || details.url.includes('/prod/stats')) {
       // 2. Find the Authorization header (case-insensitive check is safest)
       const authHeader = details.requestHeaders?.find(
         (header) => header.name.toLowerCase() === 'authorization'
