@@ -480,6 +480,52 @@
       }));
   }
 
+  function detectFormatTag(id = "", req = "") {
+    const s = `${id} ${req}`;
+    if (/gguf/i.test(s)) return "GGUF";
+    if (/mlx/i.test(s)) return "MLX";
+    if (/nvfp4/i.test(s)) return "NVFP4";
+    if (/fp8/i.test(s)) return "FP8";
+    if (/onnx/i.test(s)) return "ONNX";
+    if (/-MLC\b/i.test(s)) return "MLC";
+    return "HF";
+  }
+
+  function extractParamsLabel(id = "") {
+    const moeMatch = id.match(/(\d+(?:\.\d+)?)B-A(\d+(?:\.\d+)?)B/i);
+    if (moeMatch) return `${moeMatch[1]}B (A${moeMatch[2]}B)`;
+    const bMatch = id.match(/(?:^|[-_/])E?(\d+(?:\.\d+)?)B(?:[-_/]|$)/i);
+    if (bMatch) return `${bMatch[1]}B`;
+    const mMatch = id.match(/(?:^|[-_/])(\d{2,3,4})m(?:[-_/]|$)/i);
+    if (mMatch) return `${mMatch[1]}M`;
+    return null;
+  }
+
+  function estimateHfVramGb(id = "", dtype = "q4", params = null) {
+    const label = params || extractParamsLabel(id);
+    if (!label) return null;
+
+    const activeMatch = label.match(/\(A(\d+(?:\.\d+)?)B\)/i);
+    const baseMatch = label.match(/^(\d+(?:\.\d+)?)(B|M)/i);
+    if (!baseMatch) return null;
+
+    const rawNum = parseFloat(baseMatch[1]);
+    const billions = baseMatch[2].toUpperCase() === "M" ? rawNum / 1000 : rawNum;
+    const effectiveB = activeMatch ? Math.max(parseFloat(activeMatch[1]) * 1.4, billions * 0.45) : billions;
+
+    const lower = `${id} ${dtype}`.toLowerCase();
+    let bytesPerParam = 0.65; // q4 default + KV overhead
+    if (/nvfp4|fp4|q3|iq3|iq4/.test(lower)) bytesPerParam = 0.52;
+    else if (/mlx-4bit|q4_k|q4f16/.test(lower)) bytesPerParam = 0.62;
+    else if (/mlx-6bit|q6_k/.test(lower)) bytesPerParam = 0.85;
+    else if (/fp8|mlx-8bit|q8_0/.test(lower)) bytesPerParam = 1.15;
+    else if (/f32|fp32/.test(lower)) bytesPerParam = 4.2;
+    else if (/f16|bf16/.test(lower)) bytesPerParam = 2.15;
+
+    const gb = effectiveB * bytesPerParam + (billions >= 1 ? 0.4 : 0.15);
+    return Number(gb.toFixed(2));
+  }
+
   export function normalizeTransformersModels(rawList = []) {
     const list = Array.isArray(rawList) ? rawList : catalogMapToList(rawList);
 
@@ -489,28 +535,51 @@
         if (!id) return null;
 
         const task = item.task || item.pipeline_tag || "text-generation";
-        const dtype = item.dtype || item.quantization || "q4";
-        const sizeMb = item.vramMB ?? item.size_MB ?? item.estimated_MB ?? 0;
-        const roleLabel = item.roleKey ? formatCatalogRole(item.roleKey) : taskToRole(task);
-        const paramSuffix = item.params ? ` • ${item.params}` : "";
+        const format = detectFormatTag(id, item.req || item.dtype || "");
+        const dtype = item.dtype || item.quantization || format.toLowerCase();
+        const explicitMb = item.vramMB ?? item.size_MB ?? item.estimated_MB ?? 0;
+        const params = item.params || extractParamsLabel(id);
+
+        let vram = typeof item.vram === "number" && item.vram > 0
+          ? item.vram
+          : explicitMb > 0
+            ? Number((explicitMb / 1024).toFixed(3))
+            : null;
+
+        let vramEstimated = false;
+        if (vram === null) {
+          const est = estimateHfVramGb(id, dtype, params);
+          if (est !== null) {
+            vram = est;
+            vramEstimated = true;
+          } else {
+            vram = 0;
+          }
+        }
+
+        const roleLabel = item.roleKey ? formatCatalogRole(item.roleKey) : taskToRole(task, id);
+        const paramSuffix = params ? ` • ${params}` : "";
+        const reqLabel = item.req || `${format}, ${task}`;
 
         return {
           runtime: "transformers",
+          format,
           key: item.catalogKey || id,
           family: item.family || inferTransformersFamily(id, task),
           id,
-          vram: typeof item.vram === "number" ? item.vram : Number((sizeMb / 1024).toFixed(3)),
-          vramMB: sizeMb,
-          params: item.params || null,
+          vram,
+          vramEstimated,
+          vramMB: vram > 0 ? Math.round(vram * 1024) : 0,
+          params,
           ctx: item.ctx || "—",
-          req: item.req || `${task}, ${dtype}`,
+          req: reqLabel,
           role: item.role || roleLabel,
           source: item.source || (item.fromCatalog ? "pb_catalog" : "hf_api"),
           note:
             item.note ||
             (item.fromCatalog
               ? `PB_TRANSFORMERS_CATALOG (${item.roleKey || task}${paramSuffix}).`
-              : `Transformers.js / ONNX runtime (${task}).`)
+              : `${format} repo • ${task}${params ? ` • ${params}` : ""}.`)
         };
       })
       .filter(Boolean);
@@ -523,14 +592,20 @@
   }
 
   function inferTransformersFamily(id, task) {
-    if (/whisper|moonshine|silero|clap|kokoro|speecht5/i.test(id)) return "Audio & Speech";
-    if (/sd-turbo|sdxl|dreamshaper|flux|janus/i.test(id)) return "Diffusion / Image Gen";
-    if (/smolvlm|qwen2\.?5-vl|florence|moondream|modnet|rmbg|depth|sam2|detr|trocr|nsfw/i.test(id)) {
+    if (/rerank|ms-marco|text-ranking/i.test(`${id} ${task}`)) return "Reranker";
+    if (/embed|bge|e5|minilm|gte|arctic|contriever|colbert|sentence-similarity|feature-extraction/i.test(`${id} ${task}`)) {
+      return "Embedding";
+    }
+    if (/whisper|moonshine|silero|clap|kokoro|speecht5|wav2vec|wavlm|audioset|forced-aligner|automatic-speech-recognition|text-to-audio|audio-classification/i.test(`${id} ${task}`)) {
+      return "Audio & Speech";
+    }
+    if (/sd-turbo|sdxl|dreamshaper|flux|janus|text-to-image/i.test(`${id} ${task}`)) return "Diffusion / Image Gen";
+    if (/smolvlm|qwen2\.?5-vl|qwen3-vl|florence|moondream|modnet|rmbg|depth|sam2|detr|trocr|nsfw|ocr|clip|dinov2|siglip|vit-|efficientnet|image-text-to-text|image-feature-extraction|zero-shot-image-classification/i.test(`${id} ${task}`)) {
       return "Vision & Multimodal";
     }
-    if (/rerank|ms-marco/i.test(id)) return "Reranker";
-    if (/embed|bge|e5|minilm|gte|arctic/i.test(id)) return "Embedding";
-    if (/toxic|prompt-guard|ner|bart-large-mnli|nllb|distilbart/i.test(id)) return "NLP & Safety";
+    if (/toxic|prompt-guard|ner|bart-large-mnli|nllb|distilbart|posp-tagger|sst-2|finbert|zero-shot-classification|token-classification/i.test(`${id} ${task}`)) {
+      return "NLP & Safety";
+    }
     if (/qwen|qwq/i.test(id)) return "Qwen (HF)";
     if (/llama/i.test(id)) return "Llama (HF)";
     if (/gemma/i.test(id)) return "Gemma (HF)";
@@ -540,15 +615,21 @@
     return task === "text-generation" ? "Transformers LLM" : "Other HF";
   }
 
-  function taskToRole(task) {
+  function taskToRole(task, id = "") {
+    if (/forced-aligner/i.test(id)) return "Audio Alignment";
+    if (/colbert/i.test(id)) return "Late-Interaction Retrieval";
     const map = {
       "automatic-speech-recognition": "Speech-to-Text",
       "text-to-speech": "Voice Output",
+      "text-to-audio": "Audio Generation",
       "voice-activity-detection": "Turn Detection",
+      "audio-classification": "Audio Tagging",
       "zero-shot-audio-classification": "Audio Tagging",
       "text-to-image": "Image Gen",
       "multimodal-generation": "Multimodal Gen",
       "feature-extraction": "Vector Search & Memory",
+      "sentence-similarity": "Semantic Embeddings",
+      "text-ranking": "Reranking",
       "text-classification": "Classification & Rerank",
       "token-classification": "Entity Extraction",
       "zero-shot-classification": "Topic Routing",
@@ -556,6 +637,8 @@
       "summarization": "Summarization",
       "image-to-text": "Vision Captioning",
       "image-text-to-text": "Vision-Language QA",
+      "image-feature-extraction": "Visual Embeddings",
+      "zero-shot-image-classification": "Zero-Shot Vision",
       "background-segmentation": "Background Removal",
       "image-segmentation": "Segmentation",
       "depth-estimation": "Depth Estimation",
@@ -571,7 +654,7 @@
     const q = search.trim().toLowerCase();
     if (!q) return models;
     return models.filter(m =>
-      [m.id, m.family, m.role, m.req, m.key, m.note, m.runtime]
+      [m.id, m.family, m.role, m.req, m.key, m.note, m.runtime, m.format]
         .filter(Boolean)
         .some(val => String(val).toLowerCase().includes(q))
     );
@@ -702,12 +785,12 @@
         <circle cx="32" cy="32" r="4" fill="#00ffa6"/>
       </svg>`
     },
-    "Audio & Speech": { role: "Voice & Transcription", desc: "Whisper, VAD, and TTS ONNX models for Transformers.js." },
+    "Audio & Speech": { role: "Voice & Transcription", desc: "Whisper, VAD, TTS, and audio models." },
     "Diffusion / Image Gen": { role: "Browser Image Synthesis", desc: "Diffusion and image generation pipelines." },
     "Vision & Multimodal": { role: "Vision-Language & Masking", desc: "Captioning, segmentation, depth, and OCR cores." },
     "Reranker": { role: "Search Relevance", desc: "Cross-encoder rerankers for local RAG." },
     "NLP & Safety": { role: "Moderation & Routing", desc: "Guardrails, NER, classification, and translation." },
-    "Other HF": { role: "Hugging Face ONNX", desc: "Additional Transformers.js-compatible models." }
+    "Other HF": { role: "Hugging Face Hub", desc: "Additional Hugging Face models (check format tag)." }
   };
 
   const DEFAULT_FAMILY_SVG = `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -724,14 +807,14 @@
   ];
 
   const SEED_MODELS = [
-    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Balanced reasoning model for mid-tier GPUs." },
-    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f32_1-MLC", vram: 5.8, ctx: "4K", req: "LLM", note: "Higher-precision f32 accumulation." },
-    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full f32 math stability on Llama 8B distill." },
-    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Fast reasoning distill fitting 6 GB VRAM." },
-    { runtime: "webllm", family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", vram: 1.1, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-fast background daemon node." },
-    { runtime: "webllm", family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", vram: 0.879, ctx: "4K", req: "LLM, low VRAM", note: "Sub-1 GB footprint for instant boot." },
-    { runtime: "webllm", family: "Qwen3", id: "Qwen3-0.6B-q4f16_1-MLC", vram: 1.4, ctx: "4K", req: "LLM, low VRAM", note: "Tiny router & classification core." },
-    { runtime: "webllm", family: "Qwen 2.5", id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM", note: "Fast inline coding helper." }
+    { runtime: "webllm", format: "MLC", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Balanced reasoning model for mid-tier GPUs." },
+    { runtime: "webllm", format: "MLC", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f32_1-MLC", vram: 5.8, ctx: "4K", req: "LLM", note: "Higher-precision f32 accumulation." },
+    { runtime: "webllm", format: "MLC", family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full f32 math stability on Llama 8B distill." },
+    { runtime: "webllm", format: "MLC", family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Fast reasoning distill fitting 6 GB VRAM." },
+    { runtime: "webllm", format: "MLC", family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", vram: 1.1, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-fast background daemon node." },
+    { runtime: "webllm", format: "MLC", family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", vram: 0.879, ctx: "4K", req: "LLM, low VRAM", note: "Sub-1 GB footprint for instant boot." },
+    { runtime: "webllm", format: "MLC", family: "Qwen3", id: "Qwen3-0.6B-q4f16_1-MLC", vram: 1.4, ctx: "4K", req: "LLM, low VRAM", note: "Tiny router & classification core." },
+    { runtime: "webllm", format: "MLC", family: "Qwen 2.5", id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM", note: "Fast inline coding helper." }
   ];
 
   const MODELS = [...SEED_MODELS];
@@ -767,6 +850,8 @@
   }
 
   function humanRole(id, family, req) {
+    if (/forced-aligner/i.test(id)) return "Audio Alignment";
+    if (/colbert/i.test(id)) return "Late-Interaction Retrieval";
     if (/embed/i.test(id) || /embedding/i.test(req)) return "Vector Search & Memory";
     if (/coder/i.test(id)) return "Code Generation";
     if (/math/i.test(id)) return "Math & Proofs";
@@ -793,7 +878,7 @@
     const seen = new Set();
     return rawList.map(entry => {
       if (!entry || typeof entry !== "object") return null;
-      const runtime = entry.runtime || (entry.model_id || entry.vram_required_MB !== undefined ? "webllm" : "webllm");
+      const runtime = entry.runtime || "webllm";
       if (runtime === "transformers" && !entry.model_id && !entry.vram_required_MB) {
         const [norm] = normalizeTransformersModels([entry]);
         if (!norm) return null;
@@ -832,9 +917,11 @@
       const req = reqParts.join(", ");
       return {
         runtime,
+        format: entry.format || detectFormatTag(id, req),
         family,
         id,
         vram,
+        vramEstimated: Boolean(entry.vramEstimated),
         ctx,
         req,
         role: entry.role || humanRole(id, family, req),
@@ -870,14 +957,22 @@
     ).join("");
   }
 
-  function getTierBadge(vram) {
-    if (vram <= 3) return `<span class="badge badge-low">Edge ≤3G</span>`;
-    if (vram <= 6.5) return `<span class="badge badge-mid">Laptop ≤6G</span>`;
-    return `<span class="badge badge-heavy">Overmind 7G+</span>`;
+  function getTierBadge(m) {
+    if (!m.vram || m.vram <= 0) {
+      return `<span class="badge" style="background:rgba(127,155,184,0.14);color:#cbd5e1;border:1px solid rgba(127,155,184,0.35);">VRAM N/A</span>`;
+    }
+    const prefix = m.vramEstimated ? "~" : "";
+    if (m.vram <= 3) return `<span class="badge badge-low">Edge ${prefix}≤3G</span>`;
+    if (m.vram <= 6.5) return `<span class="badge badge-mid">Laptop ${prefix}≤6G</span>`;
+    return `<span class="badge badge-heavy">Overmind ${prefix}7G+</span>`;
   }
 
-  function formatVram(v) {
-    return v < 1 ? `${Math.round(v * 1000)} MB` : `${v.toFixed(1)} GB`;
+  function formatVram(m) {
+    if (!m.vram || m.vram <= 0) return "N/A";
+    const prefix = m.vramEstimated ? "~" : "";
+    return m.vram < 1
+      ? `${prefix}${Math.round(m.vram * 1000)} MB`
+      : `${prefix}${m.vram.toFixed(1)} GB`;
   }
 
   function renderModels() {
@@ -887,10 +982,11 @@
 
     const filtered = MODELS.filter(m => {
       if (activeFamily !== "All" && m.family !== activeFamily) return false;
-      if (m.vram > maxVram) return false;
+      if (Number.isFinite(maxVram) && (m.vram <= 0 || m.vram > maxVram)) return false;
       if (q && !(
         m.id.toLowerCase().includes(q) ||
         (m.runtime || "").toLowerCase().includes(q) ||
+        (m.format || "").toLowerCase().includes(q) ||
         (m.note || "").toLowerCase().includes(q) ||
         (m.role || "").toLowerCase().includes(q) ||
         (m.req || "").toLowerCase().includes(q)
@@ -927,19 +1023,20 @@
           </div>
           <div class="model-grid">
             ${items.map(m => {
-              const pct = Math.min(100, (m.vram / 32) * 100);
+              const pct = m.vram > 0 ? Math.min(100, (m.vram / 32) * 100) : 0;
               const role = m.role || humanRole(m.id, m.family, m.req);
               return `
                 <article class="model-card">
                   <div>
                     <div class="model-top">
-                      <div class="model-id">${escapeHtml(m.id)}</div>
-                      ${getTierBadge(m.vram)}
+                      <div class="model-id" style="overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(m.id)}</div>
+                      ${getTierBadge(m)}
                     </div>
-                    <div class="model-meta" style="margin-top:8px;">
+                    <div class="model-meta" style="margin-top:8px;flex-wrap:wrap;">
                       <span>Runtime: <strong>${escapeHtml(m.runtime || "webllm")}</strong></span>
+                      <span>Fmt: <strong>${escapeHtml(m.format || "HF")}</strong></span>
                       <span>Role: <strong>${escapeHtml(role)}</strong></span>
-                      <span>VRAM: <strong>${formatVram(m.vram)}</strong></span>
+                      <span>VRAM: <strong>${formatVram(m)}</strong></span>
                       <span>CTX: <strong>${escapeHtml(m.ctx)}</strong></span>
                     </div>
                     <div class="vram-bar-wrap" style="margin:8px 0 10px;">
@@ -1005,7 +1102,7 @@
 
     const labels = [];
     if (liveWebllm.length) labels.push(`WebLLM (${liveWebllm.length})`);
-    if (hfModels.length) labels.push(`HF/Transformers (${hfModels.length})`);
+    if (hfModels.length) labels.push(`HF (${hfModels.length})`);
     const finalLabel = labels.length ? labels.join(" + ") : sourceLabel;
 
     replaceModels(combined, finalLabel);
