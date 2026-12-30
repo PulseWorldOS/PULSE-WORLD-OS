@@ -1084,9 +1084,9 @@
     const q = (searchEl?.value || "").trim().toLowerCase();
     const maxVram = !vramEl || vramEl.value === "all" ? Infinity : parseFloat(vramEl.value);
     const activeTier = tierEl?.value || "all";
-    if (activeTier !== "all" && getModelTier(m) !== activeTier) return false;
 
     const filtered = MODELS.filter(m => {
+      if (activeTier !== "all" && getModelTier(m) !== activeTier) return false;
       if (activeFamily !== "All" && m.family !== activeFamily) return false;
       if (Number.isFinite(maxVram) && (m.vram <= 0 || m.vram > maxVram)) return false;
       if (q && !(
@@ -1164,7 +1164,7 @@
   }
 
   tierEl?.addEventListener("change", renderModels);
-  
+
   async function syncCatalog(options = {}) {
     const { includeRemoteHF = true, forceRefresh = false } = options;
 
