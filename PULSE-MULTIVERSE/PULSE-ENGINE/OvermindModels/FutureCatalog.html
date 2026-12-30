@@ -446,6 +446,76 @@
     </footer>
   </div>
 <script type="module">
+  const HF_CACHE_KEY = "pulse_overmind_hf_models_v1";
+
+  export function normalizeTransformersModels(rawList = []) {
+    return rawList
+      .map(item => {
+        const id = item.id || item.modelId || item.repo_id;
+        if (!id) return null;
+
+        const task = item.pipeline_tag || item.task || "text-generation";
+        const dtype = item.dtype || item.quantization || "q4";
+        const sizeMb = item.size_MB ?? item.estimated_MB ?? 0;
+
+        return {
+          runtime: "transformers",
+          family: item.family || inferTransformersFamily(id, task),
+          id,
+          vram: Number((sizeMb / 1024).toFixed(3)),
+          ctx: item.ctx || "—",
+          req: `${task}, ${dtype}`,
+          role: taskToRole(task),
+          note: item.note || `Transformers.js / ONNX runtime (${task}).`
+        };
+      })
+      .filter(Boolean);
+  }
+
+  function inferTransformersFamily(id, task) {
+    if (/whisper/i.test(id)) return "Whisper (Audio)";
+    if (/stable-diffusion|flux|sdxl|janus/i.test(id)) return "Diffusion";
+    if (/clip|siglip|vit|dinov2/i.test(id)) return "Vision";
+    if (/embed|bge|e5|minilm|gte/i.test(id)) return "Embedding";
+    if (/qwen/i.test(id)) return "Qwen (HF)";
+    if (/llama/i.test(id)) return "Llama (HF)";
+    return task === "text-generation" ? "Transformers LLM" : "Other HF";
+  }
+
+  function taskToRole(task) {
+    const map = {
+      "automatic-speech-recognition": "Speech-to-Text",
+      "text-to-image": "Image Gen",
+      "feature-extraction": "Vector Search & Memory",
+      "image-to-text": "Vision Captioning",
+      "text-generation": "General Assistant"
+    };
+    return map[task] || "Browser Task";
+  }
+
+  export async function syncTransformersCatalog(search = "", limit = 120) {
+    try {
+      const cached = localStorage.getItem(HF_CACHE_KEY);
+      if (cached && !search) return JSON.parse(cached);
+
+      const url = new URL("https://huggingface.co/api/models");
+      url.searchParams.set("filter", "transformers");
+      url.searchParams.set("sort", "downloads");
+      url.searchParams.set("limit", String(limit));
+      if (search) url.searchParams.set("search", search);
+
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HF API ${res.status}`);
+      const data = await res.json();
+      const normalized = normalizeTransformersModels(data);
+      if (!search) localStorage.setItem(HF_CACHE_KEY, JSON.stringify(normalized));
+      return normalized;
+    } catch {
+      const cached = localStorage.getItem(HF_CACHE_KEY);
+      return cached ? JSON.parse(cached) : [];
+    }
+  }
+
   const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
 
   const FAMILY_INFO = {
