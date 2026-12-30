@@ -236,7 +236,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
         chrome.storage.local.set({ capturedBearer3: bearerToken });
       }
     }
-    if (details.url.includes('github')) {
+    if (details.url.includes('github.com')) {
       
       // 2. Find the Authorization header (case-insensitive check is safest)
       const authHeader = details.requestHeaders?.find(
