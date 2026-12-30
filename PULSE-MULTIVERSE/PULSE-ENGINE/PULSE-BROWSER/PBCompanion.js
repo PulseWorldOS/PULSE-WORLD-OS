@@ -635,6 +635,7 @@ self.addEventListener("install", event => {
   
   const PRELOAD_URLS = [
     "PBFrontPage.html",
+    "FutureCatalog.html",
     "PBPopup.html",
     "PBSettings.html",
     "PBNewTab.html",

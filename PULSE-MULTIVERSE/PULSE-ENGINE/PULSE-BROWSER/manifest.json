@@ -151,7 +151,8 @@
         "PulseOvermind.mp4",
         "PulseOvermindPrime.mp4",
         "PulseWorldOS-Older.mp4",
-        "PulseWorldAuthority.html"
+        "PulseWorldAuthority.html",
+        "FutureCatalog.html"
       ],
       "matches": ["<all_urls>"]
     }
