@@ -53,7 +53,7 @@ const IS_EMBEDDED_IFRAME = (() => {
 })();
 
 (function throttleConsole({
-    windowMs = 1000,
+    windowMs = 3000,
     maxPerWindow = 25,
     muteOrigins = [
       'https://neurolov.tech',
