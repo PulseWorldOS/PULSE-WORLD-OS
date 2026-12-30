@@ -73,7 +73,7 @@ let WasmSuccess = false;
 let timeProof = null;
 let authoritylink = chrome.runtime.getURL("PulseWorldAuthority.html");
 // let authoritytestlink = chrome.runtime.getURL("PBNewTab.html");
-let authoritytestlink = chrome.runtime.getURL("FutureCatalog.html");;
+let authoritytestlink = chrome.runtime.getURL("FutureAICatalog.html");
 let searchEngineActiveLink = null;
 let bootVideoRun1 = false;
 let CompanionMessage = null;
@@ -13776,35 +13776,65 @@ async function renderTemporary(snapshot, snapIndex, realm, link) {
 
 const __pwRecentTabOpens = new Map();
 let __pwTabBurstTimestamps = [];
-function sanitizeAndGuardTabUrl(rawInput, callerTag = "openTab") {
+
+const CHROME_EXT_ID_RE = /^[a-p]{32}$/;
+
+function sanitizeAndGuardTabUrl(rawInput, callerTag = "openTab", { allowChromeExtension = true } = {}) {
   const extracted = typeof rawInput === "string"
     ? rawInput.trim()
     : (rawInput && typeof rawInput.href === "string" ? rawInput.href.trim() : "");
+
   if (!extracted || /\[object\s+object\]/i.test(extracted)) {
     console.warn(`[${callerTag}] Blocked invalid/object URL:`, rawInput);
     return null;
   }
-  const normalized = /^https?:\/\//i.test(extracted) ? extracted : `https://${extracted}`;
+
+  // Detect an explicit scheme first so we don't blindly prepend https://
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(extracted);
+  const normalized = hasScheme ? extracted : `https://${extracted}`;
+
+  let parsed;
   try {
-    const parsed = new URL(normalized);
-    if (!parsed.hostname || /\[object/i.test(parsed.href)) return null;
+    parsed = new URL(normalized);
+    if (/\[object/i.test(parsed.href)) return null;
   } catch {
     return null;
   }
+
+  const protocol = parsed.protocol.toLowerCase();
+  if (protocol === "http:" || protocol === "https:") {
+    if (!parsed.hostname) return null;
+  } else if (protocol === "chrome-extension:") {
+    if (!allowChromeExtension) {
+      console.warn(`[${callerTag}] Blocked chrome-extension URL:`, normalized);
+      return null;
+    }
+    // Chrome extension IDs are 32 chars of a-p; pathname should be non-empty (or "/" if root)
+    if (!CHROME_EXT_ID_RE.test(parsed.hostname)) {
+      console.warn(`[${callerTag}] Blocked malformed chrome-extension ID:`, normalized);
+      return null;
+    }
+  } else {
+    console.warn(`[${callerTag}] Blocked unsupported protocol:`, parsed.protocol);
+    return null;
+  }
+
   const now = Date.now();
   __pwTabBurstTimestamps = __pwTabBurstTimestamps.filter((ts) => now - ts < 2000);
   if (__pwTabBurstTimestamps.length >= 4) {
     console.warn(`[${callerTag}] Tab-open burst guard prevented runaway tab storm for:`, normalized);
     return null;
   }
+
   const lastForUrl = __pwRecentTabOpens.get(normalized) || 0;
   if (now - lastForUrl < 2500) {
     console.warn(`[${callerTag}] Duplicate tab open suppressed within 2.5s:`, normalized);
     return null;
   }
+
   __pwRecentTabOpens.set(normalized, now);
   __pwTabBurstTimestamps.push(now);
-  return normalized;
+  return parsed.toString();
 }
 
 async function openNamedTab(name, url, skip) {
