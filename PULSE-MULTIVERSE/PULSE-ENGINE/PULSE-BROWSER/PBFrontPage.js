@@ -10307,7 +10307,7 @@ let socketsRunOnce = false;
     
     if (HigherAuthority) {
       if (HigherAuthorityShown) {
-        voiceRecog.style.display = "none";
+        voiceRecog.style.display = "inline-flex";
         if (HigherStatusPanel) {
           HigherPanelSwitch.style.opacity = "0.3";
         } else {
@@ -10353,7 +10353,7 @@ let socketsRunOnce = false;
     }
 
     if (HigherAuthorityShown) {
-      voiceRecog.style.display = "none";
+      voiceRecog.style.display = "inline-flex";
       HigherStatusPanel = document.getElementById("higherStatusPanel");
       HigherPanelSwitch.style.display = "block";
       if (HigherStatusPanel) {
@@ -10558,7 +10558,7 @@ let socketsRunOnce = false;
     if (HigherAuthority) {
       HigherAuthority.onclick = async () => {
         if (!HigherAuthorityShown) {
-          voiceRecog.style.display = "none";
+          voiceRecog.style.display = "inline-flex";
           HigherAuthorityShown = true;
           CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
           HigherPanelSwitch.style.display = "block"
@@ -11854,9 +11854,16 @@ function pulseRestoreTabs() {
   });
 }
 
+let __pwRehydrateInFlight = false;
+let __pwLastRehydrateAt = 0;
 async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
   if (document.hidden) return;
   if (document.visibilityState !== "visible") return;
+  const nowMs = Date.now();
+  if (__pwRehydrateInFlight || (nowMs - __pwLastRehydrateAt) < 1200) return;
+  __pwRehydrateInFlight = true;
+  __pwLastRehydrateAt = nowMs;
+  setTimeout(() => { __pwRehydrateInFlight = false; }, 1200);
 
   document.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').forEach(el => el.remove());
   document.querySelectorAll('[class^="PulseBrowser-OS-Temporary"]').forEach(el => el.remove());
@@ -11929,8 +11936,8 @@ async function pulseRehydrateTabs(WeLocalMemoryLayerMB) {
           continue; // Do NOT increment PulseSnapIndex
         }
 
-        // 3. Normal tab → assign bubble
-        latestSnapshot(identity, urlObj, PulseSnapIndex, WeLocalMemoryLayerMB);
+        // 3. Normal tab → assign bubble (ALWAYS pass string tab.url, never URL object!)
+        latestSnapshot(identity, String(tab.url || urlObj.href), PulseSnapIndex, WeLocalMemoryLayerMB);
         rebuilt[identity] = {
           id: tab.id,
           realm: identity,
@@ -13595,15 +13602,20 @@ function makePanelDraggable(panel, handle = panel, options = {}) {
 
 
 async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLayerMB) {
+  const safeLink = typeof link === "string"
+    ? link.trim()
+    : (link && typeof link.href === "string" ? link.href.trim() : "");
+  if (!safeLink || /\[object\s+object\]/i.test(safeLink)) return null;
   const bubbleId = `PulseBrowser-OS-Snapshot${snapIndex}`;
   let div = document.getElementById(bubbleId);
   let topPanel = document.querySelector(".top-panel");
   let u;
   try {
-    u = new URL(url);
+    u = new URL(safeLink);
   } catch {
     return null;
   }
+  link = safeLink;
   let host = u.hostname;
   
   if (snapshot) {
@@ -13659,8 +13671,6 @@ async function renderSnapshot(snapshot, snapIndex, realm, link, WeLocalMemoryLay
     topPanel.style.backgroundImage = "url(PulseOSBubbles.png)";
   } else {
     topPanel.classList.add("electrify");
-    pulseRehydrateTabs(WeLocalMemoryLayerMB);
-    toppanel = document.getElementById("top-panel left-panel");
     const remaining = topPanel.querySelectorAll('[class^="PulseBrowser-OS-Snapshot"]').length;
     if (remaining === 0) {
       topPanel.style.backdropFilter = "blur(24px)";
@@ -13738,7 +13748,43 @@ async function renderTemporary(snapshot, snapIndex, realm, link) {
   }
 }
 
+const __pwRecentTabOpens = new Map();
+let __pwTabBurstTimestamps = [];
+function sanitizeAndGuardTabUrl(rawInput, callerTag = "openTab") {
+  const extracted = typeof rawInput === "string"
+    ? rawInput.trim()
+    : (rawInput && typeof rawInput.href === "string" ? rawInput.href.trim() : "");
+  if (!extracted || /\[object\s+object\]/i.test(extracted)) {
+    console.warn(`[${callerTag}] Blocked invalid/object URL:`, rawInput);
+    return null;
+  }
+  const normalized = /^https?:\/\//i.test(extracted) ? extracted : `https://${extracted}`;
+  try {
+    const parsed = new URL(normalized);
+    if (!parsed.hostname || /\[object/i.test(parsed.href)) return null;
+  } catch {
+    return null;
+  }
+  const now = Date.now();
+  __pwTabBurstTimestamps = __pwTabBurstTimestamps.filter((ts) => now - ts < 2000);
+  if (__pwTabBurstTimestamps.length >= 4) {
+    console.warn(`[${callerTag}] Tab-open burst guard prevented runaway tab storm for:`, normalized);
+    return null;
+  }
+  const lastForUrl = __pwRecentTabOpens.get(normalized) || 0;
+  if (now - lastForUrl < 2500) {
+    console.warn(`[${callerTag}] Duplicate tab open suppressed within 2.5s:`, normalized);
+    return null;
+  }
+  __pwRecentTabOpens.set(normalized, now);
+  __pwTabBurstTimestamps.push(now);
+  return normalized;
+}
+
 async function openNamedTab(name, url, skip) {
+  const guardedUrl = sanitizeAndGuardTabUrl(url, "openNamedTab");
+  if (!guardedUrl) return null;
+  url = guardedUrl;
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
   
@@ -14023,12 +14069,10 @@ function syncPulseTabState(url, identity, tabId, instanceIndex, myLocalMemoryLay
 
 // Core Promise-based function (always returns a structured result)
 async function openAINamedTab(name, url, skip = false) {
-  if (!url || typeof url !== "string") {
-    return { ok: false, error: "A valid URL is required." };
+  const normalizedUrl = sanitizeAndGuardTabUrl(url, "openAINamedTab");
+  if (!normalizedUrl) {
+    return { ok: false, error: "Blocked invalid, object, or runaway duplicate URL." };
   }
-
-  // Ensure protocol so new URL() and chrome.tabs.create() don't throw
-  const normalizedUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
 
   PulseRealmSettings = await pbLoadExtensionSettings();
   PulseFrame2 = document.getElementById("PulseStreamFrame");
@@ -18146,121 +18190,113 @@ class NanoVoiceAssistant {
   }
 
   async init() {
-    // 1. Initialize Chrome's local Gemini Nano model
-    if (!('LanguageModel' in self)) {
-      throw new Error("Chrome LanguageModel API is not available in this context.");
-    }
-    navigator.mediaDevices.getUserMedia({ audio: true });
-
-    // 3. Re-instantiate a clean slate
-    if (typeof LanguageModel !== "undefined") {
-      try { 
-        await initializeExoskeleton();
-       } catch (_) {}
-    }
-
-    // this.session = await LanguageModel.create({
-    //   systemPrompt: "You are Overmind Prime, a concise, sharp local AI assistant. Keep responses brief and natural for spoken audio without markdown formatting or asterisks.",
-    //   expectedOutputs: [{ type: "text", languages: ["en"] }]
-    // });
-    this.session = aiSession;
-    
-    // 2. Initialize Speech Recognition
+    if (this.recognition) return true;
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       throw new Error("Web Speech Recognition is not supported in this browser.");
     }
-
+    try {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    } catch (_) {}
+    if (typeof LanguageModel !== "undefined" && typeof initializeExoskeleton === "function") {
+      try { await initializeExoskeleton(); } catch (_) {}
+    }
+    this.session = typeof aiSession !== "undefined" ? aiSession : null;
     this.recognition = new SpeechRecognition();
-    this.recognition.lang = 'en-US';
+    this.recognition.lang = "en-US";
     this.recognition.continuous = true;
     this.recognition.interimResults = false;
-
     this.setupListeners();
+    return true;
   }
 
   setupListeners() {
     this.recognition.onresult = async (event) => {
-      // Ignore input if the AI is currently speaking
       if (this.isSpeaking) return;
-
       const lastResult = event.results[event.results.length - 1];
-      if (!lastResult.isFinal) return;
+      const transcript = String(lastResult?.[0]?.transcript || "").trim();
+      if (!lastResult || !lastResult.isFinal || !transcript) return;
 
-      const transcript = lastResult[0].transcript.trim();
       console.log("[Heard]:", transcript);
-
-      // Check if transcript starts with one of the wake phrases
-      if (this.wakeWordRegex.test(transcript)) {
-        // Strip the wake word out to isolate the actual question/command
-        const promptText = transcript.replace(this.wakeWordRegex, '').trim();
-
-        if (!promptText) {
-          // User only said the wake word without a command yet
-          this.speak("Online. What do you need?");
-          return;
-        }
-
-        await this.processAndReply(promptText);
+      const stripped = transcript.replace(this.wakeWordRegex, "").trim();
+      const promptText = stripped || transcript;
+      if (!promptText) {
+        this.speak("Online. What do you need?");
+        return;
       }
+      await this.processAndReply(promptText);
     };
 
-    // Auto-restart recognition when Chrome's continuous listener times out
     this.recognition.onend = () => {
       if (this.isListening && !this.isSpeaking) {
-        try {
-          this.recognition.start();
-        } catch (e) {
-          // Ignore rapid restart race conditions
-        }
+        try { this.recognition.start(); } catch (_) {}
+      } else {
+        this.updateBtn(false);
       }
     };
 
     this.recognition.onerror = (event) => {
       console.warn("[Speech Error]:", event.error);
-      if (event.error === 'not-allowed') {
+      if (event.error === "not-allowed") {
         this.isListening = false;
+        this.updateBtn(false);
       }
     };
   }
 
+  updateBtn(active) {
+    const btn = document.getElementById("voiceRecog");
+    if (!btn) return;
+    btn.textContent = active ? "🎙️" : "🗣️";
+    btn.style.background = active ? "rgba(239,68,68,0.32)" : "";
+    btn.style.borderColor = active ? "#ff6b81" : "";
+    btn.title = active ? "Listening… click to stop" : "Click to speak to AI Overmind";
+  }
+
   async processAndReply(promptText) {
     try {
-      console.log("[Prompting Nano]:", promptText);
-      const rawReply = await this.session.prompt(promptText);
-      
-      // Strip markdown symbols (*, #, `) so TTS doesn't read them aloud
-      const cleanReply = rawReply.replace(/[*#_`]/g, '').trim();
-      console.log("[Nano Reply]:", cleanReply);
-
-      this.speak(cleanReply);
+      // Feed directly into the active PulseBrowser AI console (works for BOTH Master Nano & Higher AI!)
+      const inp = document.getElementById("CompanionConsoleInput");
+      const sendBtn = document.getElementById("consoleOvermindCompanionSend");
+      if (inp && sendBtn && typeof sendBtn.click === "function") {
+        inp.value = promptText;
+        sendBtn.click();
+        return;
+      }
+      if (this.session && typeof this.session.prompt === "function") {
+        const rawReply = await this.session.prompt(promptText);
+        const cleanReply = String(rawReply || "").replace(/[*#_`]/g, "").trim();
+        this.speak(cleanReply);
+      }
     } catch (err) {
-      console.error("[Nano Error]:", err);
+      console.error("[Voice AI Error]:", err);
       this.speak("My local model hit an error processing that.");
     }
   }
 
   speak(text) {
-    // Pause mic while speaking so it doesn't hear itself
     this.isSpeaking = true;
-    this.recognition.stop();
-    window.speechSynthesis.cancel();
+    try { this.recognition?.stop(); } catch (_) {}
+    try { window.speechSynthesis?.cancel(); } catch (_) {}
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(String(text || "").slice(0, 700));
     utterance.rate = 1.05;
     utterance.pitch = 1.0;
 
     utterance.onend = () => {
       this.isSpeaking = false;
       if (this.isListening) {
-        this.recognition.start();
+        try { this.recognition.start(); } catch (_) {}
       }
     };
 
     utterance.onerror = () => {
       this.isSpeaking = false;
       if (this.isListening) {
-        this.recognition.start();
+        try { this.recognition.start(); } catch (_) {}
       }
     };
 
@@ -18269,26 +18305,37 @@ class NanoVoiceAssistant {
 
   start() {
     this.isListening = true;
-    this.recognition.start();
+    this.updateBtn(true);
+    try { this.recognition.start(); } catch (_) {}
     console.log("[Voice Listener Active]");
   }
 
   stop() {
     this.isListening = false;
-    this.recognition.stop();
-    window.speechSynthesis.cancel();
+    this.updateBtn(false);
+    try { this.recognition?.stop(); } catch (_) {}
+    try { window.speechSynthesis?.cancel(); } catch (_) {}
     console.log("[Voice Listener Stopped]");
   }
 }
 
-// --- Usage Example ---
-// Must be triggered once by a user gesture (like a button click) for mic & audio permissions
+// --- Desktop Voice Recognition Toggle ---
 const assistant = new NanoVoiceAssistant();
 
-voiceRecog.addEventListener('click', async () => {
-  await assistant.init();
-  assistant.start();
-});
+if (voiceRecog) {
+  voiceRecog.addEventListener("click", async () => {
+    if (assistant.isListening) {
+      assistant.stop();
+      return;
+    }
+    try {
+      if (!assistant.recognition) await assistant.init();
+      assistant.start();
+    } catch (err) {
+      console.warn("[Desktop Voice] init skipped:", err?.message || err);
+    }
+  });
+}
 
 function recordAuditStep(ctx, entry) {
   if (!ctx || !Array.isArray(ctx.auditLog)) return;

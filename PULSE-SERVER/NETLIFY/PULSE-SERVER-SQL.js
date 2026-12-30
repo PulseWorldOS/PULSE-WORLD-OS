@@ -560,6 +560,29 @@ export async function handler(event) {
     //     Fixes row.userID bug, prevents refresh replay via completedCommandId,
     //     supports stripeID OR localId, and avoids burning Stripe API on polls.
     // ------------------------------------------------------------------------
+function safeCompareBunkerKey(provided, expected) {
+  const aStr = String(provided || "").trim();
+  const bStr = String(expected || "").trim();
+  if (!aStr || !bStr) return false;
+  const a = Buffer.from(aStr);
+  const b = Buffer.from(bStr);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function isAuthorizedForBunker(row, body = {}) {
+  const attrs = row?.attrs && typeof row.attrs === "object" ? row.attrs : {};
+  const storedKey = String(attrs?.bunkerLink?.bunkerKey || "").trim();
+  if (!storedKey) return true; // Pre-lockdown row until Desktop Extension sends its first heartbeat
+  const providedKey = String(body.bunkerKey || body.pairingCode || body.bunkerCode || "").trim();
+  if (providedKey && safeCompareBunkerKey(providedKey, storedKey)) return true;
+  const providedStripe = String(body.stripeID || body.stripeId || body.account || "").trim();
+  if (isValidStripeAccountId(providedStripe) && row?.stripeID && providedStripe === String(row.stripeID).trim()) {
+    return true;
+  }
+  return false;
+}
+
     if (body.action === "sendHigherCommand") {
       const stripeID = String(body.stripeID || body.stripeId || body.account || "").trim();
       const userID = String(body.userID || body.pulseId || "").trim();
@@ -581,6 +604,13 @@ export async function handler(event) {
       });
       if (!row?.userID) {
         return jsonResponse(404, { ok: false, found: false, error: "Identity row not found." });
+      }
+      if (!isAuthorizedForBunker(row, body)) {
+        return jsonResponse(403, {
+          ok: false,
+          requiresBunkerKey: true,
+          error: "Secret Bunker Code required to send commands to this Desktop AI. Open your Desktop Copy Mobile AI Link or enter your Bunker Code in 🔐 Link Bunker."
+        });
       }
       const commandId = String(body.commandId || `cmd_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`);
       const nowIso = new Date().toISOString();
@@ -672,6 +702,14 @@ export async function handler(event) {
           ok: false,
           found: false,
           error: "No PulseWorld identity found for that Stripe ID or Local ID."
+        });
+      }
+
+      if (!isAuthorizedForBunker(row, body)) {
+        return jsonResponse(403, {
+          ok: false,
+          requiresBunkerKey: true,
+          error: "Secret Bunker Code required to read responses from this Desktop AI."
         });
       }
 
@@ -807,6 +845,14 @@ export async function handler(event) {
           ok: false,
           found: false,
           error: "No PulseWorld identity found for that Stripe ID or Local ID."
+        });
+      }
+
+      if (!isAuthorizedForBunker(row, body)) {
+        return jsonResponse(403, {
+          ok: false,
+          requiresBunkerKey: true,
+          error: "Secret Bunker Code required to read responses from this Desktop AI."
         });
       }
 

@@ -26,6 +26,7 @@
   let resolvedUserId = "";
   let currentUserName = "PulseWorld User";
   let currentUserAvatarUrl = "";
+  let currentBunkerKey = "";
   let ownDeviceId = "";
   let ownDeviceName = "";
   let activeContact = null;
@@ -65,10 +66,17 @@
   async function detectIdentity() {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = (params.get("pulseId") || params.get("userID") || "").trim();
+    const keyFromUrl = (params.get("bunkerKey") || params.get("bunkerCode") || params.get("pairingCode") || "").trim();
     const selfIdParam = (params.get("selfId") || params.get("ownId") || "").trim();
     const selfNameParam = (params.get("selfName") || "").trim();
     if (selfIdParam) ownDeviceId = selfIdParam;
     if (selfNameParam) ownDeviceName = selfNameParam.replace(/-\d+$/, "").trim();
+    if (keyFromUrl) {
+      currentBunkerKey = keyFromUrl;
+      try { localStorage.setItem("pwPairedBunkerKey", keyFromUrl); } catch (_) {}
+    } else {
+      try { currentBunkerKey = (localStorage.getItem("pwPairedBunkerKey") || "").trim(); } catch (_) {}
+    }
 
     // Always detect this device's own local PulseIdentity (e.g. Aldwyn-SignalRouter on mobile)
     // so when linked to a Home Bunker (e.g. Aldwyns-AlterEgo), the device still knows itself
@@ -329,8 +337,21 @@
             recipientId: contact.id,
             recipientName: contact.name,
             body: txt,
+            ...(contact.isAI && currentBunkerKey ? { bunkerKey: currentBunkerKey } : {}),
           }),
         }).then((r) => r.json());
+        if (res?.requiresBunkerKey) {
+          const entered = window.prompt("🔒 Enter your Desktop PC's Secret Bunker Code (e.g. BK-...):", currentBunkerKey || "");
+          if (entered && entered.trim()) {
+            currentBunkerKey = entered.trim();
+            try { localStorage.setItem("pwPairedBunkerKey", currentBunkerKey); } catch (_) {}
+            showToast("Secret Bunker Code saved — tap Send again!");
+            inputEl.value = txt;
+          } else {
+            showToast("Secret Bunker Code required for Desktop AI.");
+          }
+          return;
+        }
         if (res?.ok) {
           await refreshActiveThread();
           if (contact.isAI && res.commandId) {

@@ -729,12 +729,13 @@
 
     document.getElementById("pwPngCopyLinkBtn").onclick = async () => {
       const pid = await resolveCurrentPulseId();
-      const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`;
+      const bKey = await ensureDesktopBunkerKey();
+      const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
       try {
         await navigator.clipboard.writeText(link);
-        sideStatus.textContent = "✅ Mobile AI link copied!";
+        sideStatus.textContent = bKey ? "✅ Private Mobile AI Link + Bunker Code copied!" : "✅ Mobile AI link copied!";
       } catch (_) {
-        window.prompt("Copy your Mobile AI link:", link);
+        window.prompt("Copy your private Mobile AI link:", link);
       }
     };
 
@@ -902,6 +903,7 @@
     const badge = document.getElementById("pwPngPeerBadge");
     if (badge) badge.textContent = "Sending…";
     try {
+      const desktopKey = peer.isAI ? await ensureDesktopBunkerKey() : "";
       const res = await fetch(MSG_API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -912,6 +914,7 @@
           recipientId: peer.id,
           recipientName: peer.name,
           body: text,
+          ...(desktopKey ? { bunkerKey: desktopKey } : {}),
         }),
       }).then((r) => r.json());
       if (res?.ok) {
@@ -1029,20 +1032,34 @@
     const h2 = document.getElementById("consoleHomeCompanion2");
     if (!h1 || !h2) return;
     const me = await resolveCurrentIdentity();
+    const bKey = await ensureDesktopBunkerKey();
     h1.innerHTML = `
       <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;margin-bottom:6px;">🌐 PULSE IDENTITY</div>
       <div style="font-size:12px;font-weight:800;color:#fff;margin-bottom:4px;">🧑 ${esc(me.name)}</div>
       <div style="font-size:10.5px;color:#7fdfff;margin-bottom:4px;word-break:break-all;">ID: <code>${esc(me.pulseId || "Syncing…")}</code></div>
-      <div style="font-size:10.5px;color:#9be7ff;margin-bottom:8px;word-break:break-all;">Alias: ${esc(me.aliasEmail || "Not linked")}</div>
-      <div style="padding:6px 8px;border-radius:8px;background:rgba(0,255,156,0.12);border:1px solid rgba(0,255,156,0.4);color:#7ef9d4;font-size:10.5px;font-weight:700;">🟢 Desktop Bunker Online · ${pngMessengerState.contacts.length} Contacts</div>
+      <div style="font-size:10.5px;color:#9be7ff;margin-bottom:5px;word-break:break-all;">Alias: ${esc(me.aliasEmail || "Not linked")}</div>
+      <div style="font-size:10.5px;color:#ffd166;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 6px;border-radius:6px;background:rgba(255,209,102,0.1);border:1px solid rgba(255,209,102,0.35);">
+        <span>🔐 Code: <code id="pwHomeBunkerCodeVal">${esc(bKey || "Generating…")}</code></span>
+        <button type="button" id="pwHomeRotateBunkerBtn" title="Generate a brand-new secret Bunker Code (revokes old links)" style="cursor:pointer;background:rgba(255,209,102,0.18);border:1px solid rgba(255,209,102,0.5);color:#ffe9a8;border-radius:5px;padding:1px 5px;font-size:9.5px;font-weight:700;">🔄 Rotate</button>
+      </div>
+      <div style="padding:6px 8px;border-radius:8px;background:rgba(0,255,156,0.12);border:1px solid rgba(0,255,156,0.4);color:#7ef9d4;font-size:10.5px;font-weight:700;">🟢 Desktop Bunker Locked & Online · ${pngMessengerState.contacts.length} Contacts</div>
     `;
+    const rotBtn = document.getElementById("pwHomeRotateBunkerBtn");
+    if (rotBtn) {
+      rotBtn.onclick = async () => {
+        rotBtn.disabled = true;
+        rotBtn.textContent = "…";
+        await sendDesktopBunkerHeartbeat({ rotate: true });
+        renderPngHomeView();
+      };
+    }
     h2.innerHTML = `
       <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;margin-bottom:6px;">⚡ QUICK CONTROLS</div>
       <div style="display:flex;flex-direction:column;gap:6px;">
         <button type="button" data-home-act="talk" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,234,255,0.45);background:rgba(0,200,255,0.14);color:#eaf8ff;font-size:11px;font-weight:700;">💬 Open Live Messages</button>
         <button type="button" data-home-act="emails" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,255,156,0.4);background:rgba(0,255,156,0.1);color:#c9ffe9;font-size:11px;font-weight:700;">📬 Check Emails (Half Frame)</button>
         <button type="button" data-home-act="admin" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:11px;font-weight:700;">🛡️ Admin Dashboard (Half Frame)</button>
-        <button type="button" data-home-act="copy" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#7ef9d4;font-size:11px;font-weight:700;">📋 Copy Mobile AI Link</button>
+        <button type="button" data-home-act="copy" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#7ef9d4;font-size:11px;font-weight:700;">📋 Copy Private Mobile AI Link</button>
       </div>
     `;
     h2.querySelectorAll("button[data-home-act]").forEach((btn) => {
@@ -1053,8 +1070,9 @@
         else if (act === "emails") openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`);
         else if (act === "admin") openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
         else if (act === "copy") {
-          const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`;
-          try { await navigator.clipboard.writeText(link); btn.textContent = "✅ Mobile AI Link Copied!"; } catch (_) { window.prompt("Copy Mobile AI Link:", link); }
+          const freshKey = await ensureDesktopBunkerKey();
+          const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}${freshKey ? `&bunkerKey=${encodeURIComponent(freshKey)}` : ""}` : ""}`;
+          try { await navigator.clipboard.writeText(link); btn.textContent = "✅ Private Link + Code Copied!"; } catch (_) { window.prompt("Copy Private Mobile AI Link:", link); }
         }
       };
     });
@@ -1307,10 +1325,26 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Lightweight Desktop Bunker online heartbeat (keeps Home PC marked online
-  //    even when Front Page tab is in background so Mobile always connects!)
+  // 6. Lightweight Desktop Bunker online heartbeat + private per-bunker secret key
+  //    (keeps Home PC marked online & locked behind a private Bunker Code!)
   // --------------------------------------------------------------------------
-  async function sendDesktopBunkerHeartbeat() {
+  let lastKnownBunkerKey = "";
+  async function ensureDesktopBunkerKey() {
+    if (lastKnownBunkerKey) return lastKnownBunkerKey;
+    try {
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        const st = await chrome.storage.local.get(["pwDesktopBunkerKey"]);
+        if (st?.pwDesktopBunkerKey) {
+          lastKnownBunkerKey = String(st.pwDesktopBunkerKey).trim();
+          return lastKnownBunkerKey;
+        }
+      }
+    } catch (_) {}
+    await sendDesktopBunkerHeartbeat();
+    return lastKnownBunkerKey;
+  }
+
+  async function sendDesktopBunkerHeartbeat(opts = {}) {
     const idInfo = await resolveCurrentIdentity();
     const pulseId = idInfo.pulseId;
     if (!pulseId) return;
@@ -1322,13 +1356,23 @@
           action: "bunker_heartbeat",
           pulseId,
           source: "desktop",
+          ...(opts.rotate ? { rotateBunkerKey: true } : {}),
         }),
       }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (hb?.userID) lastKnownDesktopUserId = String(hb.userID);
+      if (hb?.bunkerKey) {
+        lastKnownBunkerKey = String(hb.bunkerKey).trim();
+        try {
+          if (typeof chrome !== "undefined" && chrome.storage?.local) {
+            chrome.storage.local.set({ pwDesktopBunkerKey: lastKnownBunkerKey });
+          }
+        } catch (_) {}
+      }
     } catch (_) {}
   }
   globalScope.sendDesktopBunkerHeartbeat = sendDesktopBunkerHeartbeat;
   window.sendDesktopBunkerHeartbeat = sendDesktopBunkerHeartbeat;
+  globalScope.ensureDesktopBunkerKey = ensureDesktopBunkerKey;
   // --------------------------------------------------------------------------
   // 7. Compact Front-Page Hub Dock — ALL items stay integrated inside Front Page!
   // --------------------------------------------------------------------------
@@ -1376,7 +1420,8 @@
         } else if (kind === "admin") {
           openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
         } else if (kind === "copy-mobile") {
-          const link = `${SITE_ORIGIN}/${q}`;
+          const bKey = await ensureDesktopBunkerKey();
+          const link = `${SITE_ORIGIN}/${pulseId ? `?pulseId=${encodeURIComponent(pulseId)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
           try {
             await navigator.clipboard.writeText(link);
             window.alert(`Paired Mobile AI Link copied!\n\n${link}\n\nOpen PulseWorld on your phone (or tap it in Chrome Synced History) and talk directly inside the website AI chat — your Desktop Bunker executes and replies right in chat!`);

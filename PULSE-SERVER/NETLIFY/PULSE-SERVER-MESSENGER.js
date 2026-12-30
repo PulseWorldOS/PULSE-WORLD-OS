@@ -7,12 +7,27 @@
 //    created yet, so messaging works live out of the box!
 // ============================================================================
 
+import crypto from "node:crypto";
 import {
   getSupabaseAdmin,
   jsonResponse,
   parseBody,
   stripTimestamp,
 } from "./_shared/pulse-domains.js";
+
+function generateBunkerKey() {
+  return `BK-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+}
+
+function safeCompareSecret(provided, expected) {
+  const aStr = String(provided || "").trim();
+  const bStr = String(expected || "").trim();
+  if (!aStr || !bStr) return false;
+  const a = Buffer.from(aStr);
+  const b = Buffer.from(bStr);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
 
 function makeThreadId(a, b) {
   const pair = [String(a || "").trim().toLowerCase(), String(b || "").trim().toLowerCase()].sort();
@@ -248,16 +263,63 @@ export async function handler(event) {
     }
 
     // ------------------------------------------------------------------------
-    // 1B. LIST ONLINE DESKTOP EXTENSIONS (for 1-tap Mobile -> Home PC pairing)
+    // 1B. PRIVATE DESKTOP CHECK (NEVER broadcasts strangers' online PCs!)
+    //     Only returns a single bunker if caller supplies BOTH pulseId + secret bunkerKey.
     // ------------------------------------------------------------------------
     if (action === "online_desktops") {
-      const maxAgeSec = Math.min(600, Math.max(60, Number(qs.maxAgeSec || body.maxAgeSec || 180) || 180));
-      const desktops = await findOnlineDesktops(maxAgeSec);
-      return jsonResponse(200, { ok: true, count: desktops.length, desktops });
+      const reqId = String(qs.pulseId || body.pulseId || qs.userID || body.userID || "").trim();
+      const reqKey = String(qs.bunkerKey || body.bunkerKey || qs.pairingCode || body.pairingCode || "").trim();
+      if (!reqId || !reqKey) {
+        return jsonResponse(200, {
+          ok: true,
+          restricted: true,
+          count: 0,
+          desktops: [],
+          message: "Desktop discovery is private. Provide your Pulse ID and Secret Bunker Code to verify your PC.",
+        });
+      }
+      const userRow = await resolvePulseUser(supabase, reqId);
+      const userID = userRow ? String(userRow.userID) : reqId;
+      const { data: linkRow } = await supabase
+        .from("pulse_bunker_links")
+        .select("*")
+        .eq("pulse_id", userID)
+        .maybeSingle();
+      const attrsLink = userRow?.attrs?.bunkerLink || {};
+      const storedKey = String(linkRow?.meta?.bunkerKey || attrsLink.bunkerKey || "").trim();
+      if (!storedKey || !safeCompareSecret(reqKey, storedKey)) {
+        return jsonResponse(403, {
+          ok: false,
+          restricted: true,
+          requiresBunkerKey: true,
+          count: 0,
+          desktops: [],
+          error: "Invalid Pulse ID or Secret Bunker Code.",
+        });
+      }
+      const desktopTs = linkRow?.desktop_online_at || attrsLink.desktopOnlineAt || null;
+      const ageSec = desktopTs ? Math.max(0, Math.round((Date.now() - Date.parse(desktopTs)) / 1000)) : null;
+      const desktopOnline = ageSec !== null && ageSec <= 180;
+      const handle = userRow ? (stripTimestamp(userRow.name || "") || userID) : reqId;
+      return jsonResponse(200, {
+        ok: true,
+        restricted: true,
+        count: desktopOnline ? 1 : 0,
+        desktops: desktopOnline
+          ? [{
+              userID,
+              localId: userRow?.localId || attrsLink.localId || null,
+              pulseId: userID,
+              handle,
+              desktopOnlineAt: desktopTs,
+              lastSeenSecondsAgo: ageSec,
+            }]
+          : [],
+      });
     }
 
     // ------------------------------------------------------------------------
-    // 2. RESOLVE / PAIR BUNKER LINK (History-based `pulseId` or handle)
+    // 2. RESOLVE / PAIR BUNKER LINK (Requires private pulseId + secret bunkerKey!)
     // ------------------------------------------------------------------------
     if (action === "bunker_heartbeat" || action === "bunker_status") {
       const rawId = String(body.pulseId || body.userID || qs.pulseId || qs.userID || "").trim();
@@ -273,16 +335,49 @@ export async function handler(event) {
 
       if (action === "bunker_heartbeat") {
         const source = String(body.source || "desktop").toLowerCase();
+        const rotateKey = body.rotateBunkerKey === true;
+        const { data: existingLink } = await supabase
+          .from("pulse_bunker_links")
+          .select("meta")
+          .eq("pulse_id", userID)
+          .maybeSingle();
+        const existingAttrsKey = String(userRow?.attrs?.bunkerLink?.bunkerKey || "").trim();
+        const existingMetaKey = String(existingLink?.meta?.bunkerKey || "").trim();
+        let activeBunkerKey = existingMetaKey || existingAttrsKey || "";
+
+        if (source === "desktop") {
+          if (!activeBunkerKey || rotateKey) {
+            activeBunkerKey = generateBunkerKey();
+          }
+        } else {
+          // Mobile heartbeat MUST match the desktop's secret bunkerKey if one is set
+          const providedKey = String(body.bunkerKey || body.pairingCode || "").trim();
+          if (activeBunkerKey && !safeCompareSecret(providedKey, activeBunkerKey)) {
+            return jsonResponse(403, {
+              ok: false,
+              authorized: false,
+              requiresBunkerKey: true,
+              error: "Secret Bunker Code required to link mobile presence.",
+            });
+          }
+        }
+
+        const mergedMeta = {
+          ...(existingLink?.meta && typeof existingLink.meta === "object" ? existingLink.meta : {}),
+          ...(body.meta && typeof body.meta === "object" ? body.meta : {}),
+          localId,
+          ...(activeBunkerKey ? { bunkerKey: activeBunkerKey } : {}),
+        };
         const patch = {
           pulse_id: userID,
           handle,
           updated_at: nowIso,
           status: source === "desktop" ? "online" : "linked",
           ...(source === "desktop" ? { desktop_online_at: nowIso } : { mobile_seen_at: nowIso }),
-          meta: { ...(body.meta && typeof body.meta === "object" ? body.meta : {}), localId },
+          meta: mergedMeta,
         };
         const { error: upErr } = await supabase.from("pulse_bunker_links").upsert(patch, { onConflict: "pulse_id" });
-        // Always mirror heartbeat into PulseIdentity.attrs so it works even before SQL migration is run!
+        // Always mirror heartbeat & secret bunkerKey into PulseIdentity.attrs so PULSE-SERVER-SQL can enforce it too!
         if (userRow) {
           const attrs = userRow.attrs && typeof userRow.attrs === "object" ? { ...userRow.attrs } : {};
           attrs.bunkerLink = {
@@ -291,6 +386,7 @@ export async function handler(event) {
             localId,
             pulseId,
             handle,
+            ...(activeBunkerKey ? { bunkerKey: activeBunkerKey } : {}),
             ...(source === "desktop" ? { desktopOnlineAt: nowIso } : { mobileSeenAt: nowIso }),
           };
           await supabase.from("PulseIdentity").update({ attrs }).eq("userID", userRow.userID);
@@ -303,12 +399,14 @@ export async function handler(event) {
           handle,
           tableSynced: !upErr,
           desktopOnlineAt: source === "desktop" ? nowIso : undefined,
+          // Return secret bunkerKey ONLY to the owner's Desktop Chrome Extension heartbeat!
+          ...(source === "desktop" && activeBunkerKey ? { bunkerKey: activeBunkerKey } : {}),
         });
       }
 
       // action === "bunker_status"
-      // Strictly checks genuine Desktop Chrome Extension heartbeats (desktop_online_at / attrs.bunkerLink.desktopOnlineAt),
-      // NEVER website lastUpdated so random web visits never falsely show an online Home PC!
+      // Strictly checks genuine Desktop Chrome Extension heartbeats AND enforces secret bunkerKey!
+      // NEVER exposes strangers' onlineDesktops or whether an unverified bunker is online!
       const { data: linkRow } = await supabase
         .from("pulse_bunker_links")
         .select("*")
@@ -316,14 +414,33 @@ export async function handler(event) {
         .maybeSingle();
 
       const attrsLink = userRow?.attrs?.bunkerLink || {};
+      const storedBunkerKey = String(linkRow?.meta?.bunkerKey || attrsLink.bunkerKey || "").trim();
+      const providedKey = String(body.bunkerKey || qs.bunkerKey || body.pairingCode || qs.pairingCode || "").trim();
+      const isAuthorized = !storedBunkerKey || safeCompareSecret(providedKey, storedBunkerKey);
+
+      if (!isAuthorized) {
+        return jsonResponse(200, {
+          ok: true,
+          found: Boolean(userRow || linkRow),
+          authorized: false,
+          requiresBunkerKey: true,
+          desktopOnline: false,
+          desktopOnlineAt: null,
+          lastSeenSecondsAgo: null,
+          handle: null,
+          onlineDesktops: [],
+        });
+      }
+
       const desktopTs = linkRow?.desktop_online_at || attrsLink.desktopOnlineAt || null;
       const ageSec = desktopTs ? Math.max(0, Math.round((Date.now() - Date.parse(desktopTs)) / 1000)) : null;
       const desktopOnline = ageSec !== null && ageSec <= 150;
-      const onlineDesktops = desktopOnline ? [] : await findOnlineDesktops(180);
 
       return jsonResponse(200, {
         ok: true,
         found: Boolean(userRow || linkRow),
+        authorized: true,
+        requiresBunkerKey: false,
         userID,
         localId,
         pulseId,
@@ -332,7 +449,7 @@ export async function handler(event) {
         desktopOnline,
         desktopOnlineAt: desktopTs,
         lastSeenSecondsAgo: ageSec,
-        onlineDesktops,
+        onlineDesktops: [],
       });
     }
 
@@ -372,6 +489,19 @@ export async function handler(event) {
         body: text.slice(0, 4000),
         meta: body.meta && typeof body.meta === "object" ? body.meta : {},
       };
+
+      // Enforce secret bunkerKey before queueing remote commands to a user's Desktop Bunker AI!
+      if (isBunkerTarget && senderRow && !body.skipQueueCommand) {
+        const storedBunkerKey = String(senderRow?.attrs?.bunkerLink?.bunkerKey || "").trim();
+        const providedBunkerKey = String(body.bunkerKey || body.pairingCode || body.meta?.bunkerKey || "").trim();
+        if (storedBunkerKey && !safeCompareSecret(providedBunkerKey, storedBunkerKey)) {
+          return jsonResponse(403, {
+            ok: false,
+            requiresBunkerKey: true,
+            error: "Secret Bunker Code required to send commands to this Desktop AI.",
+          });
+        }
+      }
 
       let savedMessage = null;
       const { data: inserted, error: insErr } = await supabase

@@ -5273,6 +5273,19 @@ PulseRealm.SendHigherCommand = async function(commandText, opts = {}) {
   if (!commandText || (!sid && !lid && !uid && !nameHint)) {
     return { ok: false, error: "Command text and a Pulse Identity (pulseId, localId, stripeID, or name) are required." };
   }
+  const bunkerKey = String(
+    opts.bunkerKey ||
+    (typeof window.getActiveWebsiteBunkerKey === "function" ? window.getActiveWebsiteBunkerKey() : "") ||
+    (() => {
+      try {
+        return (
+          new URLSearchParams(window.location.search).get("bunkerKey") ||
+          localStorage.getItem("pwPairedBunkerKey") ||
+          ""
+        ).trim();
+      } catch (_) { return ""; }
+    })()
+  ).trim();
   const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-pulse-mode": "higherCommand" },
@@ -5282,6 +5295,7 @@ PulseRealm.SendHigherCommand = async function(commandText, opts = {}) {
       stripeID: sid || undefined,
       localId: lid || undefined,
       name: nameHint || undefined,
+      bunkerKey: bunkerKey || undefined,
       command: String(commandText).trim(),
       commandId: opts.commandId || undefined,
       source: opts.source || "website-ai"
@@ -13017,10 +13031,35 @@ function focusWebsiteAIConsole(opts = {}) {
 window.__pwBunkerRelayEnabled = true;
 window.__pwLastBunkerStatus = null;
 
-function setPairedDesktopPulseId(newPid, newLabel) {
+function getActiveWebsiteBunkerKey() {
+  if (window.__pwActiveBunkerKey) return String(window.__pwActiveBunkerKey).trim();
+  try {
+    const u = new URL(window.location.href);
+    const fromUrl = (u.searchParams.get("bunkerKey") || u.searchParams.get("bunkerCode") || u.searchParams.get("pairingCode") || "").trim();
+    if (fromUrl) {
+      window.__pwActiveBunkerKey = fromUrl;
+      localStorage.setItem("pwPairedBunkerKey", fromUrl);
+      return fromUrl;
+    }
+    const stored = (localStorage.getItem("pwPairedBunkerKey") || "").trim();
+    if (stored) {
+      window.__pwActiveBunkerKey = stored;
+      return stored;
+    }
+  } catch (_) {}
+  return "";
+}
+window.getActiveWebsiteBunkerKey = getActiveWebsiteBunkerKey;
+
+function setPairedDesktopPulseId(newPid, newLabel, newBunkerKey) {
   const cleanId = String(newPid || "").trim();
+  const cleanKey = typeof newBunkerKey === "string" ? newBunkerKey.trim() : "";
   if (!cleanId) return;
   window.__pwActivePairedPulseId = cleanId;
+  if (cleanKey) {
+    window.__pwActiveBunkerKey = cleanKey;
+    try { localStorage.setItem("pwPairedBunkerKey", cleanKey); } catch (_) {}
+  }
   try {
     localStorage.setItem("pwPairedDesktopPulseId", cleanId);
     localStorage.setItem("pwSignalRouterPulseId", cleanId);
@@ -13028,8 +13067,10 @@ function setPairedDesktopPulseId(newPid, newLabel) {
   try {
     const u = new URL(window.location.href);
     u.searchParams.set("pulseId", cleanId);
-    window.history.replaceState({ pulseId: cleanId }, "", u.toString());
+    if (cleanKey) u.searchParams.set("bunkerKey", cleanKey);
+    window.history.replaceState({ pulseId: cleanId, bunkerKey: cleanKey || getActiveWebsiteBunkerKey() }, "", u.toString());
   } catch (_) {}
+  window.__pwLastBunkerStatus = null;
   if (typeof window.__pwRefreshBunkerStatus === "function") {
     window.__pwRefreshBunkerStatus();
   }
@@ -13038,7 +13079,7 @@ function setPairedDesktopPulseId(newPid, newLabel) {
     appendCompanionMessage(
       comp,
       "🧠 Home Desktop AI",
-      `✅ Connected directly to **${newLabel || cleanId}**! Your messages now execute automatically on your Home PC's New Tab AI.`,
+      `✅ Private Bunker Link saved for **${newLabel || cleanId}**${cleanKey ? " (Secret Code verified)" : ""}! Your messages now execute securely on your Home PC's New Tab AI.`,
       { persist: false }
     );
   }
@@ -13052,12 +13093,13 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   focusWebsiteAIConsole({ keepPosition: true, silent: true, noFocus: true });
   CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
   const pairedPid = String(opts.pulseId || getActiveWebsitePairedPulseId() || "").trim();
+  const activeBunkerKey = String(opts.bunkerKey || getActiveWebsiteBunkerKey() || "").trim();
   if (!pairedPid) {
     if (CompanionDetailsMessage) {
       appendCompanionMessage(
         CompanionDetailsMessage,
         "🧠 Home Desktop AI",
-        "⚠️ No Home Desktop PC linked yet. Tap **🔗 Switch PC** above or open your Desktop Copy Mobile AI Link (`?pulseId=...`).",
+        "⚠️ No Home Desktop PC linked yet. Tap **🔐 Link Bunker** above and enter your Pulse ID + Secret Bunker Code (or open your Desktop Copy Private Mobile AI Link).",
         { persist: false }
       );
     }
@@ -13073,19 +13115,19 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   statusEl.className = "pw-chat-msg pw-chat-ai";
   statusEl.style.cssText =
     "margin:4px 0;padding:8px 10px;border-radius:10px;background:rgba(4,24,48,0.94);border:1px solid rgba(0,255,156,0.45);color:#aefee8;font-size:12px;line-height:1.45;";
-  statusEl.textContent = `🤖 Checking Home Desktop AI (${pairedPid.slice(0, 24)})…`;
+  statusEl.textContent = `🔐 Verifying private link to Home Desktop AI (${pairedPid.slice(0, 24)})…`;
   if (CompanionDetailsMessage) {
     CompanionDetailsMessage.appendChild(statusEl);
     CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
   }
 
-  // Quick pre-check: reuse recent status instantly (0ms!) if fetched within 30s for this exact pairedPid,
-  // otherwise fetch with high priority + 3s abort timeout so preloaded page videos NEVER stall mobile chat!
+  // Quick pre-check: reuse recent status instantly (0ms!) if fetched within 30s for this exact pairedPid + bunkerKey
   let preStatus = null;
   const cachedSt = window.__pwLastBunkerStatus;
   const cachedAgeMs = cachedSt && cachedSt.__fetchedAt ? (Date.now() - cachedSt.__fetchedAt) : Infinity;
   const cachedMatches = Boolean(
     cachedSt && cachedAgeMs < 30000 &&
+    cachedSt.__queriedKey === activeBunkerKey &&
     (cachedSt.__queriedPid === pairedPid || cachedSt.userID === pairedPid || cachedSt.localId === pairedPid || cachedSt.pulseId === pairedPid)
   );
   if (cachedMatches) {
@@ -13094,45 +13136,57 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     try {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
       const tmo = ctrl ? setTimeout(() => ctrl.abort(), 3000) : null;
+      const stQs = new URLSearchParams({ action: "bunker_status", pulseId: pairedPid });
+      if (activeBunkerKey) stQs.set("bunkerKey", activeBunkerKey);
       preStatus = await fetch(
-        `https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(pairedPid)}`,
+        `https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?${stQs.toString()}`,
         { cache: "no-store", priority: "high", ...(ctrl ? { signal: ctrl.signal } : {}) }
       ).then((r) => (r.ok ? r.json() : null)).finally(() => { if (tmo) clearTimeout(tmo); });
       if (preStatus) {
         preStatus.__fetchedAt = Date.now();
         preStatus.__queriedPid = pairedPid;
+        preStatus.__queriedKey = activeBunkerKey;
         window.__pwLastBunkerStatus = preStatus;
       }
     } catch (_) {}
   }
 
+  if (preStatus && preStatus.requiresBunkerKey) {
+    statusEl.style.borderColor = "rgba(255,209,102,0.8)";
+    statusEl.style.color = "#ffe8a3";
+    statusEl.innerHTML = "";
+    const msgDiv = document.createElement("div");
+    msgDiv.textContent = "🔒 This Desktop Bunker is private and requires its Secret Bunker Code. Copy your private Mobile AI Link from your Desktop PC or enter your code below:";
+    statusEl.appendChild(msgDiv);
+    const unlockBtn = document.createElement("button");
+    unlockBtn.type = "button";
+    unlockBtn.style.cssText =
+      "margin-top:6px;cursor:pointer;background:rgba(255,209,102,0.22);border:1px solid #ffd166;color:#fff4cc;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:800;";
+    unlockBtn.textContent = "🔑 Enter Secret Bunker Code";
+    unlockBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      const entered = window.prompt("Enter your Desktop PC's Secret Bunker Code (e.g. BK-...):", activeBunkerKey);
+      if (entered && entered.trim()) {
+        setPairedDesktopPulseId(pairedPid, pairedPid, entered.trim());
+        relayCommandToDesktopBunker(cmdText, { pulseId: pairedPid, bunkerKey: entered.trim() });
+      }
+    };
+    statusEl.appendChild(unlockBtn);
+    if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
+    return { ok: false, requiresBunkerKey: true };
+  }
+
   if (preStatus && preStatus.desktopOnline === false && !opts.forceOfflineQueue) {
-    const onlineList = Array.isArray(preStatus.onlineDesktops) ? preStatus.onlineDesktops : [];
     const offlineHandle = preStatus.handle || pairedPid;
     statusEl.style.borderColor = "rgba(255,107,129,0.75)";
     statusEl.style.color = "#ffd0d7";
     statusEl.innerHTML = "";
     const msgSpan = document.createElement("div");
-    msgSpan.textContent = onlineList.length > 0
-      ? `⚠️ Your Home Desktop Extension is OFFLINE on "${offlineHandle}", so that identity has no AI listening. Tap your online Home PC below to run "${cmdText.slice(0, 50)}" automatically right now:`
-      : `⚠️ Desktop Extension is OFFLINE on "${offlineHandle}". Open PulseBrowser New Tab on your Home PC (logged into "${offlineHandle}") or tap 🔗 Switch PC above to pick your active PC.`;
+    msgSpan.textContent = `⚠️ Desktop Extension is OFFLINE on "${offlineHandle}". Open PulseBrowser New Tab on your Home PC or tap 🔐 Link Bunker above to update your Pulse ID & Bunker Code.`;
     statusEl.appendChild(msgSpan);
 
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;";
-    for (const d of onlineList.slice(0, 3)) {
-      const swBtn = document.createElement("button");
-      swBtn.type = "button";
-      swBtn.style.cssText =
-        "cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid #00ff9c;color:#c9ffe9;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:800;";
-      swBtn.textContent = `⚡ Switch & Run on ${d.handle}`;
-      swBtn.onclick = (ev) => {
-        ev.stopPropagation();
-        setPairedDesktopPulseId(d.userID || d.pulseId, d.handle);
-        relayCommandToDesktopBunker(cmdText, { pulseId: d.userID || d.pulseId });
-      };
-      btnRow.appendChild(swBtn);
-    }
     const forceBtn = document.createElement("button");
     forceBtn.type = "button";
     forceBtn.style.cssText =
@@ -13140,16 +13194,17 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     forceBtn.textContent = `Queue for ${offlineHandle} anyway`;
     forceBtn.onclick = (ev) => {
       ev.stopPropagation();
-      relayCommandToDesktopBunker(cmdText, { pulseId: pairedPid, forceOfflineQueue: true });
+      relayCommandToDesktopBunker(cmdText, { pulseId: pairedPid, bunkerKey: activeBunkerKey, forceOfflineQueue: true });
     };
     btnRow.appendChild(forceBtn);
     statusEl.appendChild(btnRow);
     if (CompanionDetailsMessage) CompanionDetailsMessage.scrollTop = CompanionDetailsMessage.scrollHeight;
-    return { ok: false, offline: true, onlineDesktops: onlineList };
+    return { ok: false, offline: true };
   }
 
   const sent = await PulseRealm.SendHigherCommand(cmdText, {
     localId: pairedPid,
+    bunkerKey: activeBunkerKey || undefined,
     source: opts.source || "mobile-web-ai",
     explicitTarget: true
   });
@@ -13157,8 +13212,10 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   if (!sent?.ok) {
     statusEl.style.borderColor = "rgba(255,107,129,0.75)";
     statusEl.style.color = "#ff9aa8";
-    statusEl.textContent = `⚠️ Could not reach Home Desktop AI (${sent?.error || "Tap 🔗 Switch PC above"}).`;
-    return { ok: false, error: sent?.error || "Send failed" };
+    statusEl.textContent = sent?.requiresBunkerKey
+      ? "🔒 Secret Bunker Code required. Tap 🔐 Link Bunker above and enter your Desktop PC's Bunker Code."
+      : `⚠️ Could not reach Home Desktop AI (${sent?.error || "Tap 🔐 Link Bunker above"}).`;
+    return { ok: false, requiresBunkerKey: Boolean(sent?.requiresBunkerKey), error: sent?.error || "Send failed" };
   }
 
   const cmdId = sent.commandId;
@@ -13176,6 +13233,7 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
       recipientId: "ai-bunker",
       recipientName: "My Desktop Bunker AI",
       body: cmdText,
+      bunkerKey: activeBunkerKey || undefined,
       skipQueueCommand: true,
       meta: { commandId: cmdId, source: "website-bunker-bar" }
     })
@@ -13189,7 +13247,6 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     ? (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : "")
     : (PulseRealm.PulseIdentity?.name || (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : ""));
 
-  // Strict 45-second wall-clock deadline (NEVER climbs to 291s even if mobile Chrome backgrounds the tab!)
   const MAX_WAIT_MS = 90000;
   const startedAt = Date.now();
   let gotReply = false;
@@ -13207,7 +13264,8 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
         userID: resolvedUid || (isUuid ? pairedPid : undefined),
         stripeID: sid || undefined,
         localId: !resolvedUid && !isUuid ? pairedPid : undefined,
-        name: !resolvedUid ? (nameHint || undefined) : undefined
+        name: !resolvedUid ? (nameHint || undefined) : undefined,
+        bunkerKey: activeBunkerKey || undefined
       })
     }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
@@ -13262,11 +13320,11 @@ function mountMobileBunkerStripInAIChat(pulseId) {
     '<button type="button" data-qpanel="messenger" style="cursor:pointer;background:rgba(32,217,255,0.14);border:1px solid rgba(32,217,255,0.5);color:#9beeff;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">💬 Messenger</button>' +
     '<button type="button" data-qpanel="emails" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">📬 Emails</button>' +
     '<button type="button" data-qpanel="admin" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">🛡️ Admin</button>' +
-    '<button type="button" id="pwWebSwitchPcBtn" title="Switch which Home Desktop PC AI this phone/browser talks to" style="cursor:pointer;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.65);color:#e9d5ff;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">🔗 Switch PC</button>' +
+    '<button type="button" id="pwWebSwitchPcBtn" title="Pair privately to your Home Desktop PC using your Pulse ID and Secret Bunker Code" style="cursor:pointer;background:rgba(168,85,247,0.22);border:1px solid rgba(192,132,252,0.65);color:#e9d5ff;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:700;">🔐 Link Bunker</button>' +
     '<button type="button" id="pwWebRelayToggleBtn" title="Toggle sending chat messages to your Home Desktop AI vs Local browser AI" style="cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid rgba(0,255,156,0.7);color:#00ff9c;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:800;">📡 Relay: ON</button>' +
     '<button type="button" id="pwWebConsoleHideBtn" title="Minimize AI Console" style="cursor:pointer;background:rgba(255,60,88,0.22);border:1px solid rgba(255,107,129,0.7);color:#ffb3be;border-radius:7px;padding:3px 7px;font-size:10.5px;font-weight:800;">✕</button>' +
     '</div>' +
-    '<div id="pwWebPcPickerDrawer" style="display:none;width:100%;margin-top:4px;padding:6px 8px;border-radius:8px;background:rgba(2,12,28,0.97);border:1px solid rgba(0,234,255,0.45);"></div>';
+    '<div id="pwWebPcPickerDrawer" style="display:none;width:100%;margin-top:4px;padding:8px 9px;border-radius:8px;background:rgba(2,12,28,0.97);border:1px solid rgba(0,234,255,0.45);"></div>';
   compArea.parentElement.insertBefore(bar, compArea);
   // Stop pointerdown/mousedown bubbling so outer drag-and-drop handlers NEVER steal button clicks!
   bar.addEventListener("pointerdown", (ev) => ev.stopPropagation());
@@ -13274,67 +13332,48 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 
   const pickerDrawer = document.getElementById("pwWebPcPickerDrawer");
   const switchPcBtn = document.getElementById("pwWebSwitchPcBtn");
-  const renderPcPickerList = (list, isRefreshing = false) => {
+  const renderPrivateBunkerLinkForm = () => {
     if (!pickerDrawer) return;
-    pickerDrawer.innerHTML = "";
-    const head = document.createElement("div");
-    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;color:#0FF;font-size:11px;font-weight:800;";
-    head.innerHTML = `<span>🖥️ Online Home Desktop AIs (${list.length})${isRefreshing ? " · refreshing…" : ""}</span>`;
-    const manualBtn = document.createElement("button");
-    manualBtn.type = "button";
-    manualBtn.textContent = "✏️ Enter ID";
-    manualBtn.style.cssText = "cursor:pointer;background:rgba(255,255,255,0.1);border:1px solid rgba(148,163,184,0.45);color:#e2e8f0;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;";
-    manualBtn.onclick = (e2) => {
-      e2.stopPropagation();
-      const typed = window.prompt("Enter your Home Desktop PulseWorld handle or userID (e.g. Aldwyns-AlterEgo):", getActiveWebsitePairedPulseId());
-      if (typed && typed.trim()) {
+    const curPid = getActiveWebsitePairedPulseId() || "";
+    const curKey = getActiveWebsiteBunkerKey() || "";
+    pickerDrawer.innerHTML = `
+      <div style="color:#0FF;font-size:11px;font-weight:800;margin-bottom:5px;">🔐 Private Desktop Bunker Pairing (Code Required)</div>
+      <div style="font-size:10.5px;color:#9bd2eb;margin-bottom:6px;line-height:1.35;">Only someone with your Desktop PC's Pulse ID and Secret Bunker Code can connect. Copy them from Desktop Messenger Home -> Copy Private Mobile AI Link.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+        <input id="pwBunkerIdInput" type="text" placeholder="Pulse ID or Handle (e.g. Aldwyns-AlterEgo)" value="${curPid.replace(/"/g, "&quot;")}" style="flex:1;min-width:140px;padding:5px 7px;border-radius:6px;border:1px solid rgba(0,234,255,0.45);background:rgba(4,18,38,0.95);color:#fff;font-size:11px;" />
+        <input id="pwBunkerKeyInput" type="text" placeholder="Secret Bunker Code (BK-...)" value="${curKey.replace(/"/g, "&quot;")}" style="flex:1;min-width:130px;padding:5px 7px;border-radius:6px;border:1px solid rgba(255,209,102,0.55);background:rgba(4,18,38,0.95);color:#ffe8a3;font-size:11px;" />
+        <button type="button" id="pwBunkerLinkSaveBtn" style="cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid #00ff9c;color:#c9ffe9;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:800;">Connect</button>
+      </div>
+    `;
+    ["pwBunkerIdInput", "pwBunkerKeyInput"].forEach((inpId) => {
+      const el = document.getElementById(inpId);
+      if (el) {
+        ["keydown", "keypress", "keyup", "pointerdown", "mousedown"].forEach((evName) => {
+          el.addEventListener(evName, (e) => e.stopPropagation());
+        });
+      }
+    });
+    const saveBtn = document.getElementById("pwBunkerLinkSaveBtn");
+    if (saveBtn) {
+      saveBtn.onclick = (e2) => {
+        e2.stopPropagation();
+        const pidVal = (document.getElementById("pwBunkerIdInput")?.value || "").trim();
+        const keyVal = (document.getElementById("pwBunkerKeyInput")?.value || "").trim();
+        if (!pidVal) return;
         pickerDrawer.style.display = "none";
-        setPairedDesktopPulseId(typed.trim(), typed.trim());
-      }
-    };
-    head.appendChild(manualBtn);
-    pickerDrawer.appendChild(head);
-
-    if (!list.length) {
-      const empty = document.createElement("div");
-      empty.style.cssText = "color:#ffd166;font-size:11px;line-height:1.4;";
-      empty.textContent = isRefreshing
-        ? "Scanning for online Home Desktop Extensions…"
-        : "No Desktop PulseBrowser Extensions detected online in the last 3 minutes. Open PulseBrowser New Tab on your Home PC or tap ✏️ Enter ID.";
-      pickerDrawer.appendChild(empty);
-    } else {
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
-      for (const d of list) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.style.cssText = "cursor:pointer;background:rgba(0,255,156,0.18);border:1px solid #00ff9c;color:#c9ffe9;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;";
-        b.textContent = `🟢 ${d.handle} (${d.lastSeenSecondsAgo ?? 0}s ago)`;
-        b.onclick = (e2) => {
-          e2.stopPropagation();
-          pickerDrawer.style.display = "none";
-          setPairedDesktopPulseId(d.userID || d.pulseId, d.handle);
-        };
-        wrap.appendChild(b);
-      }
-      pickerDrawer.appendChild(wrap);
+        setPairedDesktopPulseId(pidVal, pidVal, keyVal);
+      };
     }
   };
   if (switchPcBtn && pickerDrawer) {
-    switchPcBtn.onclick = async (ev) => {
+    switchPcBtn.onclick = (ev) => {
       ev.stopPropagation();
       if (pickerDrawer.style.display === "block") {
         pickerDrawer.style.display = "none";
         return;
       }
       pickerDrawer.style.display = "block";
-      const cachedList = Array.isArray(window.__pwLastBunkerStatus?.onlineDesktops) ? window.__pwLastBunkerStatus.onlineDesktops : [];
-      renderPcPickerList(cachedList, true);
-      const data = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=online_desktops", { cache: "no-store", priority: "high" })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null);
-      const list = Array.isArray(data?.desktops) ? data.desktops : cachedList;
-      renderPcPickerList(list, false);
+      renderPrivateBunkerLinkForm();
     };
   }
 
@@ -13369,12 +13408,14 @@ function mountMobileBunkerStripInAIChat(pulseId) {
       ev.stopPropagation();
       const p = btn.getAttribute("data-qpanel");
       const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
+      const activeBKey = getActiveWebsiteBunkerKey();
       const localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || pulseId || "").trim();
       const localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
       const selfParams = localOwnId && localOwnId !== activePid
         ? `&selfId=${encodeURIComponent(localOwnId)}${localOwnName ? `&selfName=${encodeURIComponent(localOwnName)}` : ""}`
         : "";
-      const q = `?pulseId=${encodeURIComponent(activePid)}${selfParams}`;
+      const keyParam = activeBKey ? `&bunkerKey=${encodeURIComponent(activeBKey)}` : "";
+      const q = `?pulseId=${encodeURIComponent(activePid)}${selfParams}${keyParam}`;
       if (p === "messenger") openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html${q}`);
       if (p === "emails") openWebIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `https://www.pulseworld.net/PulseCheckEmails.html${q}`);
       if (p === "admin") openWebIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", "https://www.pulseworld.net/PulseAdminDashboard.html");
@@ -13396,42 +13437,38 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 
   const refreshBunkerStatus = () => {
     const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
-    fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?action=bunker_status&pulseId=${encodeURIComponent(activePid)}`, { cache: "no-store", priority: "high" })
+    const activeBKey = getActiveWebsiteBunkerKey();
+    const stQs = new URLSearchParams({ action: "bunker_status", pulseId: activePid });
+    if (activeBKey) stQs.set("bunkerKey", activeBKey);
+    fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?${stQs.toString()}`, { cache: "no-store", priority: "high" })
       .then((r) => r.json())
       .then((st) => {
         if (st && typeof st === "object") {
           st.__fetchedAt = Date.now();
           st.__queriedPid = activePid;
+          st.__queriedKey = activeBKey;
         }
         window.__pwLastBunkerStatus = st;
         const dot = document.getElementById("pwWebBunkerDot");
         const lbl = document.getElementById("pwWebBunkerLabel");
         const quickBtn = document.getElementById("pwWebQuickSwitchBtn");
+        if (quickBtn) quickBtn.style.display = "none";
         if (!dot || !lbl) return;
-        if (st?.desktopOnline) {
+        if (st?.requiresBunkerKey) {
+          dot.style.background = "#ffd166";
+          dot.style.boxShadow = "0 0 6px rgba(255,209,102,0.75)";
+          lbl.style.color = "#ffe8a3";
+          lbl.textContent = "🔒 Bunker Code Needed (Tap 🔐 Link Bunker)";
+        } else if (st?.desktopOnline) {
           dot.style.background = "#00ff9c";
           dot.style.boxShadow = "0 0 8px #00ff9c";
           lbl.style.color = "#7ef9d4";
           lbl.textContent = `🟢 Home AI Online (${st.handle || "Linked"})`;
-          if (quickBtn) quickBtn.style.display = "none";
         } else {
           dot.style.background = "#ff6b81";
           dot.style.boxShadow = "0 0 6px rgba(255,107,129,0.75)";
           lbl.style.color = "#ffb3be";
           lbl.textContent = `🔴 Desktop Offline (${st?.handle || activePid.slice(0, 18)})`;
-          const alt = Array.isArray(st?.onlineDesktops) && st.onlineDesktops.length ? st.onlineDesktops[0] : null;
-          if (quickBtn) {
-            if (alt) {
-              quickBtn.style.display = "inline-flex";
-              quickBtn.textContent = `⚡ Link ${alt.handle}`;
-              quickBtn.onclick = (ev) => {
-                ev.stopPropagation();
-                setPairedDesktopPulseId(alt.userID || alt.pulseId, alt.handle);
-              };
-            } else {
-              quickBtn.style.display = "none";
-            }
-          }
         }
       })
       .catch(() => {});
@@ -13441,17 +13478,25 @@ function mountMobileBunkerStripInAIChat(pulseId) {
   if (!window.__pwWebBunkerStatusTimer) {
     window.__pwWebBunkerStatusTimer = setInterval(refreshBunkerStatus, 20000);
   }
-  // Register mobile presence heartbeat once
-  fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "bunker_heartbeat", pulseId: String(pulseId), source: "mobile" })
-  }).catch(() => {});
+  // Register mobile presence heartbeat once (only when authorized with bunkerKey)
+  const initBKey = getActiveWebsiteBunkerKey();
+  if (initBKey) {
+    fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "bunker_heartbeat", pulseId: String(pulseId), bunkerKey: initBKey, source: "mobile" })
+    }).catch(() => {});
+  }
 }
 
 function savePulseIdentityToHistory() {
   const url = new URL(window.location.href);
   const urlPulseId = (url.searchParams.get("pulseId") || "").trim();
+  const urlBunkerKey = (url.searchParams.get("bunkerKey") || url.searchParams.get("bunkerCode") || url.searchParams.get("pairingCode") || "").trim();
+  if (urlBunkerKey) {
+    window.__pwActiveBunkerKey = urlBunkerKey;
+    try { localStorage.setItem("pwPairedBunkerKey", urlBunkerKey); } catch (_) {}
+  }
   const ownId = String(window.PulseRealm?.PulseIdentity?.id || "").trim();
   // Explicit pairing wins: a ?pulseId= link from the desktop is remembered separately so this device's OWN identity never overrides it
   if (urlPulseId && urlPulseId !== ownId) {
@@ -13470,9 +13515,11 @@ function savePulseIdentityToHistory() {
   try { localStorage.setItem("pwSignalRouterPulseId", String(pulseId)); } catch (_) {}
 
   // Avoid duplicate history entries if the exact ID is already in the URL
-  if (url.searchParams.get("pulseId") !== String(pulseId)) {
+  const activeKey = getActiveWebsiteBunkerKey();
+  if (url.searchParams.get("pulseId") !== String(pulseId) || (activeKey && url.searchParams.get("bunkerKey") !== activeKey)) {
     url.searchParams.set("pulseId", pulseId);
-    window.history.pushState({ pulseId }, "", url.toString());
+    if (activeKey) url.searchParams.set("bunkerKey", activeKey);
+    window.history.pushState({ pulseId, bunkerKey: activeKey || undefined }, "", url.toString());
   }
 
   mountMobileBunkerStripInAIChat(pulseId);
@@ -13499,12 +13546,14 @@ function savePulseIdentityToHistory() {
     document.getElementById("pwPillMessengerBtn").onclick = (ev) => {
       ev.stopPropagation();
       const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
+      const activeBKey = getActiveWebsiteBunkerKey();
       const localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || pulseId || "").trim();
       const localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
       const selfParams = localOwnId && localOwnId !== activePid
         ? `&selfId=${encodeURIComponent(localOwnId)}${localOwnName ? `&selfName=${encodeURIComponent(localOwnName)}` : ""}`
         : "";
-      openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html?pulseId=${encodeURIComponent(activePid)}${selfParams}`);
+      const keyParam = activeBKey ? `&bunkerKey=${encodeURIComponent(activeBKey)}` : "";
+      openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html?pulseId=${encodeURIComponent(activePid)}${selfParams}${keyParam}`);
     };
   }
 }
@@ -14039,149 +14088,200 @@ class NanoVoiceAssistant2 {
   }
 
   async init() {
-    // 1. Initialize Chrome's local Gemini Nano model
-    if (!('LanguageModel' in self)) {
-      throw new Error("Chrome LanguageModel API is not available in this context.");
-    }
-    navigator.mediaDevices.getUserMedia({ audio: true });
+    if (this.recognition) return true;
 
-    // 3. Re-instantiate a clean slate
-    if (typeof LanguageModel !== "undefined") {
-      try { 
-        await initializeExoskeleton();
-       } catch (_) {}
-    }
-
-    // this.session = await LanguageModel.create({
-    //   systemPrompt: "You are Overmind Prime, a concise, sharp local AI assistant. Keep responses brief and natural for spoken audio without markdown formatting or asterisks.",
-    //   expectedOutputs: [{ type: "text", languages: ["en"] }]
-    // });
-    this.session = aiSettingsSession;
-    
-    // 2. Initialize Speech Recognition
+    // Works on BOTH Mobile & Desktop — NEVER crash when Chrome's desktop LanguageModel API isn't present!
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      throw new Error("Web Speech Recognition is not supported in this browser.");
+      throw new Error("Voice recognition is not supported in this browser.");
     }
 
-    this.recognition = new SpeechRecognition();
-    this.recognition.lang = 'en-US';
-    this.recognition.continuous = true;
-    this.recognition.interimResults = false;
+    try {
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function") {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    } catch (_) {}
 
+    if (typeof LanguageModel !== "undefined" && typeof initializeExoskeleton === "function") {
+      try { await initializeExoskeleton(); } catch (_) {}
+    }
+    this.session = typeof aiSettingsSession !== "undefined" ? aiSettingsSession : null;
+
+    this.recognition = new SpeechRecognition();
+    this.recognition.lang = "en-US";
+    this.recognition.continuous = false; // clean single-utterance mode works reliably on iOS/Android Mobile Chrome!
+    this.recognition.interimResults = true;
     this.setupListeners();
+    return true;
+  }
+
+  updateButtonUI(listening, label = "") {
+    const btn = document.getElementById("voiceRecog");
+    if (!btn) return;
+    if (listening) {
+      btn.textContent = "🎙️";
+      btn.style.background = "rgba(239,68,68,0.32)";
+      btn.style.borderColor = "#ff6b81";
+      btn.style.boxShadow = "0 0 10px rgba(255,107,129,0.7)";
+      btn.title = label || "Listening… tap to stop";
+    } else {
+      btn.textContent = "🗣️";
+      btn.style.background = "#0c2a3a";
+      btn.style.borderColor = "#00c8ff";
+      btn.style.boxShadow = "none";
+      btn.title = "Tap to speak to your AI (works with Mobile -> Desktop Bunker!)";
+    }
   }
 
   setupListeners() {
     this.recognition.onresult = async (event) => {
-      // Ignore input if the AI is currently speaking
       if (this.isSpeaking) return;
-
       const lastResult = event.results[event.results.length - 1];
-      if (!lastResult.isFinal) return;
+      const liveText = String(lastResult?.[0]?.transcript || "").trim();
+      const inp = document.getElementById("CompanionConsoleInput");
+      if (inp && liveText) inp.value = liveText;
+      if (!lastResult || !lastResult.isFinal) return;
 
-      const transcript = lastResult[0].transcript.trim();
-      console.log("[Heard]:", transcript);
+      this.isListening = false;
+      this.updateButtonUI(false);
 
-      // Check if transcript starts with one of the wake phrases
-      if (this.wakeWordRegex.test(transcript)) {
-        // Strip the wake word out to isolate the actual question/command
-        const promptText = transcript.replace(this.wakeWordRegex, '').trim();
-
-        if (!promptText) {
-          // User only said the wake word without a command yet
-          this.speak("Online. What do you need?");
-          return;
-        }
-
-        await this.processAndReply(promptText);
+      const stripped = liveText.replace(this.wakeWordRegex, "").trim();
+      const promptText = stripped || liveText;
+      if (!promptText) {
+        this.speak("Online. What do you need?");
+        return;
       }
+      await this.processAndReply(promptText);
     };
 
-    // Auto-restart recognition when Chrome's continuous listener times out
     this.recognition.onend = () => {
-      if (this.isListening && !this.isSpeaking) {
-        try {
-          this.recognition.start();
-        } catch (e) {
-          // Ignore rapid restart race conditions
-        }
-      }
+      this.isListening = false;
+      this.updateButtonUI(false);
     };
 
     this.recognition.onerror = (event) => {
       console.warn("[Speech Error]:", event.error);
-      if (event.error === 'not-allowed') {
-        this.isListening = false;
-      }
+      this.isListening = false;
+      this.updateButtonUI(false);
     };
   }
 
   async processAndReply(promptText) {
     try {
-      console.log("[Prompting Nano]:", promptText);
-      const rawReply = await this.session.prompt(promptText);
-      
-      // Strip markdown symbols (*, #, `) so TTS doesn't read them aloud
-      const cleanReply = rawReply.replace(/[*#_`]/g, '').trim();
-      console.log("[Nano Reply]:", cleanReply);
+      const hasExtRuntime = typeof chrome !== "undefined" && Boolean(chrome.runtime?.sendMessage);
+      const pairedPid = typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "";
+      const inp = document.getElementById("CompanionConsoleInput");
+      if (inp) inp.value = "";
 
-      this.speak(cleanReply);
+      // 1. Mobile/Website -> Desktop Bunker AI direct voice pipe!
+      if (!hasExtRuntime && pairedPid && window.__pwBunkerRelayEnabled !== false && typeof window.relayCommandToDesktopBunker === "function") {
+        const res = await window.relayCommandToDesktopBunker(promptText, { pulseId: pairedPid, source: "mobile-voice-ai" });
+        if (res?.ok && res.reply) {
+          this.speak(res.reply);
+        } else if (res?.requiresBunkerKey) {
+          this.speak("Your desktop bunker needs its secret bunker code first.");
+        } else if (res?.offline) {
+          this.speak("Your home desktop AI is currently offline.");
+        }
+        return;
+      }
+
+      // 2. Local AI chat box route (works on desktop/local web AI even without Bunker)
+      const sendBtn = document.getElementById("consoleOvermindCompanionSend");
+      if (inp && sendBtn && typeof sendBtn.click === "function") {
+        const comp = document.getElementById("consoleOvermindCompanion");
+        const prevCount = comp ? comp.children.length : 0;
+        inp.value = promptText;
+        sendBtn.click();
+        // Wait briefly for local AI reply and read it aloud
+        if (comp) {
+          const waitStart = Date.now();
+          while (Date.now() - waitStart < 15000) {
+            await new Promise((r) => setTimeout(r, 450));
+            if (comp.children.length >= prevCount + 2) {
+              const lastEl = comp.lastElementChild;
+              const txt = String(lastEl?.textContent || "").trim();
+              if (txt && txt.length > 2) {
+                this.speak(txt);
+                break;
+              }
+            }
+          }
+        }
+        return;
+      }
+
+      // 3. Fallback direct Nano session
+      if (this.session && typeof this.session.prompt === "function") {
+        const rawReply = await this.session.prompt(promptText);
+        this.speak(rawReply);
+      }
     } catch (err) {
-      console.error("[Nano Error]:", err);
-      this.speak("My local model hit an error processing that.");
+      console.error("[Voice AI Error]:", err);
+      this.speak("Sorry, I hit an error processing your voice request.");
     }
   }
 
   speak(text) {
-    // Pause mic while speaking so it doesn't hear itself
+    if (!text || typeof window.speechSynthesis === "undefined") return;
+    const cleanSpeech = String(text)
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/[*#_`~>]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 700);
+    if (!cleanSpeech) return;
     this.isSpeaking = true;
-    this.recognition.stop();
-    window.speechSynthesis.cancel();
+    try { this.recognition?.stop(); } catch (_) {}
+    try { window.speechSynthesis.cancel(); } catch (_) {}
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 1.05;
+    const utterance = new SpeechSynthesisUtterance(cleanSpeech);
+    utterance.rate = 1.04;
     utterance.pitch = 1.0;
-
-    utterance.onend = () => {
-      this.isSpeaking = false;
-      if (this.isListening) {
-        this.recognition.start();
-      }
-    };
-
-    utterance.onerror = () => {
-      this.isSpeaking = false;
-      if (this.isListening) {
-        this.recognition.start();
-      }
-    };
-
+    utterance.onend = () => { this.isSpeaking = false; };
+    utterance.onerror = () => { this.isSpeaking = false; };
     window.speechSynthesis.speak(utterance);
   }
 
   start() {
     this.isListening = true;
-    this.recognition.start();
+    this.updateButtonUI(true, "Listening… speak now");
+    try { this.recognition.start(); } catch (_) {}
     console.log("[Voice Listener Active]");
   }
 
   stop() {
     this.isListening = false;
-    this.recognition.stop();
-    window.speechSynthesis.cancel();
+    this.updateButtonUI(false);
+    try { this.recognition?.stop(); } catch (_) {}
+    try { window.speechSynthesis?.cancel(); } catch (_) {}
     console.log("[Voice Listener Stopped]");
   }
 }
 
-// --- Usage Example ---
-// Must be triggered once by a user gesture (like a button click) for mic & audio permissions
+// --- Voice Recognition Button (Mobile -> Desktop Bunker AI + Local AI) ---
 const assistant2 = new NanoVoiceAssistant2();
 let voiceRecog = document.getElementById("voiceRecog");
-voiceRecog.addEventListener('click', async () => {
-  await assistant2.init();
-  assistant2.start();
-});
+if (voiceRecog) {
+  voiceRecog.title = "Tap to speak to your AI (works with Mobile -> Desktop Bunker!)";
+  voiceRecog.addEventListener("click", async (ev) => {
+    ev.stopPropagation();
+    if (assistant2.isListening) {
+      assistant2.stop();
+      return;
+    }
+    try {
+      await assistant2.init();
+      assistant2.start();
+    } catch (err) {
+      const comp = document.getElementById("consoleOvermindCompanion");
+      if (comp && typeof appendCompanionMessage === "function") {
+        appendCompanionMessage(comp, "🎙️ Voice AI", `⚠️ ${err?.message || "Voice recognition unavailable in this browser."}`, { persist: false });
+      }
+    }
+  });
+}
 
 (function() {
   const origin = location.origin;
