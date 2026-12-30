@@ -18,17 +18,6 @@ export {
   tool,
 } from "./PBDeepAgentBundle.js";
 
-import {
-  BaseChatModel,
-  AIMessage,
-  createDeepAgent,
-  StateBackend,
-  CompositeBackend,
-  StoreBackend,
-  BASE_AGENT_PROMPT,
-  MemorySaver,
-  zodToJsonSchema,
-} from "./PBDeepAgentBundle.js";
 import { HIGHER_DEFAULT_KEY } from "./PBHigherModels.js";
 
 // ---- Lazy connection to PBHigherAIWorker.js with timeout & error recovery ----
@@ -189,6 +178,36 @@ function createBrowserMemoryStore(namespace = "pb_deepagent_store") {
   };
 }
 
+function pulseNanoParamsToSchema(params = {}) {
+  const properties = {};
+  const required = [];
+
+  for (const [key, rawDesc] of Object.entries(params || {})) {
+    const desc = String(rawDesc || "");
+    const match = desc.match(/^\s*(string|number|boolean|object|array)\b/i);
+    properties[key] = {
+      type: match ? match[1].toLowerCase() : "string",
+      description: desc,
+    };
+    if (/\brequired\b/i.test(desc)) required.push(key);
+  }
+
+  return { type: "object", properties, required };
+}
+
+export function pulseNanoToolsToBoundTools(registry = globalThis.PulseNanoTools, { includeSignIn = false } = {}) {
+  if (!registry || typeof registry !== "object") return [];
+  return Object.values(registry)
+    .filter((t) => t && typeof t.name === "string" && typeof t.execute === "function")
+    .filter((t) => includeSignIn || t.name !== "sign_in")
+    .map((t) => ({
+      name: t.name,
+      description: `${t.shortDesc || t.name}${t.triggers?.length ? ` Triggers: ${t.triggers.join(", ")}.` : ""}`,
+      parameters: pulseNanoParamsToSchema(t.params),
+      execute: t.execute,
+    }));
+}
+
 export class PBWorkerChatModel extends BaseChatModel {
   constructor(fields = {}) {
     super(fields);
@@ -196,8 +215,12 @@ export class PBWorkerChatModel extends BaseChatModel {
     this.temperature = fields.temperature ?? 0.2;
     this.maxTokens = fields.maxTokens;
     this.boundTools = fields.boundTools ?? [];
+    this.toolExecutors = fields.toolExecutors instanceof Map
+      ? fields.toolExecutors
+      : new Map(Object.entries(fields.toolExecutors || {}));
     this.toolChoice = fields.toolChoice;
     this.onTrace = fields.onTrace;
+    this.remoteExec = fields.remoteExec ?? null; // optional: async (name, args) => string
   }
 
   _llmType() {
@@ -220,15 +243,51 @@ export class PBWorkerChatModel extends BaseChatModel {
     };
   }
 
-  bindTools(tools, kwargs = {}) {
+  bindTools(tools = [], kwargs = {}) {
+    const nextExecutors = new Map(this.toolExecutors);
+    const byName = new Map(
+      (this.boundTools || []).map((spec) => [spec?.function?.name, spec])
+    );
+
+    for (const t of tools || []) {
+      const spec = this._formatToolSpec(t);
+      const name = spec?.function?.name;
+      if (!name) continue;
+      byName.set(name, spec);
+
+      const execFn = t?.execute || t?.func || t?.invoke;
+      if (typeof execFn === "function") {
+        nextExecutors.set(name, execFn);
+      }
+    }
+
     return new PBWorkerChatModel({
       modelKey: this.modelKey,
       temperature: this.temperature,
       maxTokens: this.maxTokens,
-      boundTools: (tools || []).map((t) => this._formatToolSpec(t)),
+      boundTools: Array.from(byName.values()),
+      toolExecutors: nextExecutors,
       toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
       onTrace: this.onTrace,
+      remoteExec: this.remoteExec,
     });
+  }
+
+  bindPulseNanoTools(kwargs = {}, registry = globalThis.PulseNanoTools) {
+    return this.bindTools(pulseNanoToolsToBoundTools(registry, kwargs), kwargs);
+  }
+
+  async executeTool(name, args = {}) {
+    const fn = this.toolExecutors.get(name);
+    let raw;
+    if (typeof fn === "function") {
+      raw = await fn(args);
+    } else if (typeof this.remoteExec === "function") {
+      raw = await this.remoteExec(name, args);
+    } else {
+      return JSON.stringify({ ok: false, error: `Tool "${name}" is not bound in this context.` });
+    }
+    return typeof raw === "string" ? raw : JSON.stringify(raw);
   }
 
   async _generate(messages, options = {}) {
@@ -300,17 +359,64 @@ export class PBWorkerChatModel extends BaseChatModel {
   }
 }
 
+const pendingNanoExecs = new Map();
+
+if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) {
+  self.addEventListener("message", (event) => {
+    const data = event.data || {};
+    if (data.type === "PULSE_NANO_EXEC_RESULT" && data.execId) {
+      const pending = pendingNanoExecs.get(data.execId);
+      if (pending) {
+        clearTimeout(pending.timer);
+        pendingNanoExecs.delete(data.execId);
+        if (data.error) pending.reject(new Error(data.error));
+        else pending.resolve(data.result);
+      }
+    }
+  });
+}
+
+function createWorkerNanoRemoteExec(timeoutMs = 20000) {
+  return (name, args = {}) =>
+    new Promise((resolve, reject) => {
+      const execId = `nano_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const timer = setTimeout(() => {
+        pendingNanoExecs.delete(execId);
+        reject(new Error(`Timed out waiting for host execution of Nano tool "${name}".`));
+      }, timeoutMs);
+      pendingNanoExecs.set(execId, { resolve, reject, timer });
+      self.postMessage({ type: "PULSE_NANO_EXEC", execId, name, args });
+    });
+}
+
 export function createStandalonePulseDeepAgent({
   modelKey = HIGHER_DEFAULT_KEY,
   tools = [],
+  nanoTools = globalThis.PulseNanoTools,
+  includeNanoSignIn = false,
+  remoteExec = null,
   subagents = [],
   systemPrompt = `${BASE_AGENT_PROMPT}\n\nUse /workspace for scratchpad files and /memories for durable cross-thread notes.`,
   onTrace,
 } = {}) {
   const memoryStore = createBrowserMemoryStore();
 
+  const baseModel = new PBWorkerChatModel({
+    modelKey,
+    onTrace,
+    remoteExec,
+  });
+
+  // Bind PulseNanoTools onto the chat model (and merge any extra tools passed in)
+  const model =
+    nanoTools && typeof baseModel.bindPulseNanoTools === "function"
+      ? baseModel.bindPulseNanoTools({ includeSignIn: includeNanoSignIn }, nanoTools).bindTools(tools)
+      : tools.length > 0
+        ? baseModel.bindTools(tools)
+        : baseModel;
+
   return createDeepAgent({
-    model: new PBWorkerChatModel({ modelKey, onTrace }),
+    model,
     backend: (config) =>
       new CompositeBackend(new StateBackend(config), {
         "/memories/": new StoreBackend(config, { store: memoryStore }),
@@ -329,15 +435,46 @@ const isDedicatedWorker =
 if (isDedicatedWorker) {
   const agentsByKey = new Map();
   const threads = new Map();
+  const activeRunIdsByKey = new Map();
+  const remoteExec = createWorkerNanoRemoteExec();
 
-  const getOrCreateAgent = (modelKey, systemPrompt, runId) => {
+  const getOrCreateAgent = (modelKey, systemPrompt, runId, nanoSchemas = []) => {
     const key = `${modelKey || HIGHER_DEFAULT_KEY}::${systemPrompt || "default"}`;
-    const onTrace = (event) => self.postMessage({ type: "trace", runId, event });
+    activeRunIdsByKey.set(key, runId);
+
     let agent = agentsByKey.get(key);
     if (!agent) {
+      const onTrace = (event) =>
+        self.postMessage({
+          type: "trace",
+          runId: activeRunIdsByKey.get(key),
+          event,
+        });
+
+      // In a dedicated worker, pass schema descriptors (no DOM functions) so bindTools()
+      // advertises the Nano tools while remoteExec() dispatches execution to the host.
+      const workerNanoRegistry = Array.isArray(nanoSchemas)
+        ? Object.fromEntries(
+            nanoSchemas
+              .filter((s) => s?.name)
+              .map((s) => [
+                s.name,
+                {
+                  name: s.name,
+                  shortDesc: s.shortDesc || s.description || s.name,
+                  triggers: s.triggers || [],
+                  params: s.params || {},
+                  execute: (args) => remoteExec(s.name, args),
+                },
+              ])
+          )
+        : null;
+
       agent = createStandalonePulseDeepAgent({
         modelKey: modelKey || HIGHER_DEFAULT_KEY,
         systemPrompt,
+        nanoTools: workerNanoRegistry,
+        remoteExec,
         onTrace,
       });
       agentsByKey.set(key, agent);
@@ -347,17 +484,25 @@ if (isDedicatedWorker) {
 
   self.addEventListener("message", async (event) => {
     const { id, type, payload = {} } = event.data || {};
-    if (!type) return;
+    if (!type || type === "PULSE_NANO_EXEC_RESULT") return;
     try {
       if (type === "run" || type === "stream") {
         const threadId = payload.threadId || "worker-default-thread";
-        const agent = getOrCreateAgent(payload.modelKey, payload.systemPrompt, id);
+        const agent = getOrCreateAgent(
+          payload.modelKey,
+          payload.systemPrompt,
+          id,
+          payload.nanoSchemas
+        );
         const inputMessages = payload.messages || [{ role: "user", content: payload.prompt || "" }];
         const config = { configurable: { thread_id: threadId } };
 
         if (type === "stream" && typeof agent.stream === "function") {
           let finalState = null;
-          for await (const chunk of await agent.stream({ messages: inputMessages }, { ...config, streamMode: "values" })) {
+          for await (const chunk of await agent.stream(
+            { messages: inputMessages },
+            { ...config, streamMode: "values" }
+          )) {
             finalState = chunk;
             self.postMessage({
               id,

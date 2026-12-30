@@ -21,14 +21,6 @@ export {
   tool,
 } from "./PBDeepAgentBundle.js";
 
-import {
-  BaseChatModel,
-  AIMessage,
-  createDeepAgent,
-  StateBackend,
-  MemorySaver,
-  zodToJsonSchema,
-} from "./PBDeepAgentBundle.js";
 import { HIGHER_DEFAULT_KEY } from "./PBHigherModels.js";
 
 // ---- Lazy connection to the real PBHigherAIWorker.js ----
@@ -97,7 +89,36 @@ function extractToolCallsFromText(text) {
   }
 }
 
-// Standalone BaseChatModel wrapper for callers running inside a Dedicated Worker
+function pulseNanoParamsToSchema(params = {}) {
+  const properties = {};
+  const required = [];
+
+  for (const [key, rawDesc] of Object.entries(params || {})) {
+    const desc = String(rawDesc || "");
+    const match = desc.match(/^\s*(string|number|boolean|object|array)\b/i);
+    properties[key] = {
+      type: match ? match[1].toLowerCase() : "string",
+      description: desc,
+    };
+    if (/\brequired\b/i.test(desc)) required.push(key);
+  }
+
+  return { type: "object", properties, required };
+}
+
+export function pulseNanoToolsToBoundTools(registry = globalThis.PulseNanoTools, { includeSignIn = false } = {}) {
+  if (!registry || typeof registry !== "object") return [];
+  return Object.values(registry)
+    .filter((t) => t && typeof t.name === "string" && typeof t.execute === "function")
+    .filter((t) => includeSignIn || t.name !== "sign_in")
+    .map((t) => ({
+      name: t.name,
+      description: `${t.shortDesc || t.name}${t.triggers?.length ? ` Triggers: ${t.triggers.join(", ")}.` : ""}`,
+      parameters: pulseNanoParamsToSchema(t.params),
+      execute: t.execute,
+    }));
+}
+
 export class PBWorkerChatModel extends BaseChatModel {
   constructor(fields = {}) {
     super(fields);
@@ -105,7 +126,12 @@ export class PBWorkerChatModel extends BaseChatModel {
     this.temperature = fields.temperature ?? 0.2;
     this.maxTokens = fields.maxTokens;
     this.boundTools = fields.boundTools ?? [];
+    this.toolExecutors = fields.toolExecutors instanceof Map
+      ? fields.toolExecutors
+      : new Map(Object.entries(fields.toolExecutors || {}));
     this.toolChoice = fields.toolChoice;
+    this.onTrace = fields.onTrace;
+    this.remoteExec = fields.remoteExec ?? null; // optional: async (name, args) => string
   }
 
   _llmType() {
@@ -128,14 +154,51 @@ export class PBWorkerChatModel extends BaseChatModel {
     };
   }
 
-  bindTools(tools, kwargs = {}) {
+  bindTools(tools = [], kwargs = {}) {
+    const nextExecutors = new Map(this.toolExecutors);
+    const byName = new Map(
+      (this.boundTools || []).map((spec) => [spec?.function?.name, spec])
+    );
+
+    for (const t of tools || []) {
+      const spec = this._formatToolSpec(t);
+      const name = spec?.function?.name;
+      if (!name) continue;
+      byName.set(name, spec);
+
+      const execFn = t?.execute || t?.func || t?.invoke;
+      if (typeof execFn === "function") {
+        nextExecutors.set(name, execFn);
+      }
+    }
+
     return new PBWorkerChatModel({
       modelKey: this.modelKey,
       temperature: this.temperature,
       maxTokens: this.maxTokens,
-      boundTools: (tools || []).map((t) => this._formatToolSpec(t)),
+      boundTools: Array.from(byName.values()),
+      toolExecutors: nextExecutors,
       toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
+      onTrace: this.onTrace,
+      remoteExec: this.remoteExec,
     });
+  }
+
+  bindPulseNanoTools(kwargs = {}, registry = globalThis.PulseNanoTools) {
+    return this.bindTools(pulseNanoToolsToBoundTools(registry, kwargs), kwargs);
+  }
+
+  async executeTool(name, args = {}) {
+    const fn = this.toolExecutors.get(name);
+    let raw;
+    if (typeof fn === "function") {
+      raw = await fn(args);
+    } else if (typeof this.remoteExec === "function") {
+      raw = await this.remoteExec(name, args);
+    } else {
+      return JSON.stringify({ ok: false, error: `Tool "${name}" is not bound in this context.` });
+    }
+    return typeof raw === "string" ? raw : JSON.stringify(raw);
   }
 
   async _generate(messages, options = {}) {
@@ -147,11 +210,14 @@ export class PBWorkerChatModel extends BaseChatModel {
     const serialized = (messages || []).map((m) => {
       const role = typeof m._getType === "function" ? m._getType() : (m.role || "user");
       const mapped = role === "human" ? "user" : role === "ai" ? "assistant" : role === "tool" ? "user" : role;
-      const content = role === "tool"
-        ? `[Tool ${m.name || "tool"} result]: ${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`
-        : m.content;
+      const content =
+        role === "tool"
+          ? `[Tool ${m.name || "tool"} result]: ${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`
+          : m.content;
       return { role: mapped, content };
     });
+
+    this.onTrace?.({ type: "llm_start", modelKey: this.modelKey, messageCount: serialized.length });
 
     const res = await callHigherWorker("chat", {
       modelKey: this.modelKey,
@@ -167,67 +233,208 @@ export class PBWorkerChatModel extends BaseChatModel {
     const { think, cleanedText } = extractThinkAndText(rawContent, res?.think || "");
     const meta = { think, modelKey: res?.modelKey || this.modelKey };
 
+    if (think) this.onTrace?.({ type: "think", content: think });
+
     if (Array.isArray(res?.message?.tool_calls) && res.message.tool_calls.length > 0) {
-      const calls = res.message.tool_calls.map((tc, idx) => ({
-        id: String(tc.id || `call_${Date.now()}_${idx}`),
-        name: String(tc.name || tc.function?.name || ""),
-        args: safeParseArgs(tc.args ?? tc.function?.arguments),
-        type: "tool_call",
-      })).filter((tc) => tc.name);
+      const calls = res.message.tool_calls
+        .map((tc, idx) => ({
+          id: String(tc.id || `call_${Date.now()}_${idx}`),
+          name: String(tc.name || tc.function?.name || ""),
+          args: safeParseArgs(tc.args ?? tc.function?.arguments),
+          type: "tool_call",
+        }))
+        .filter((tc) => tc.name);
       if (calls.length > 0) {
-        return { generations: [{ text: cleanedText, message: new AIMessage({ content: cleanedText, tool_calls: calls, additional_kwargs: meta }) }] };
+        this.onTrace?.({ type: "tool_calls", calls });
+        return {
+          generations: [
+            { text: cleanedText, message: new AIMessage({ content: cleanedText, tool_calls: calls, additional_kwargs: meta }) },
+          ],
+        };
       }
     }
 
     if (activeTools.length > 0) {
       const parsed = extractToolCallsFromText(cleanedText);
       if (parsed.length > 0) {
-        return { generations: [{ text: "", message: new AIMessage({ content: "", tool_calls: parsed, additional_kwargs: meta }) }] };
+        this.onTrace?.({ type: "tool_calls", calls: parsed });
+        return {
+          generations: [{ text: "", message: new AIMessage({ content: "", tool_calls: parsed, additional_kwargs: meta }) }],
+        };
       }
     }
 
     const msg = new AIMessage({ content: cleanedText, additional_kwargs: meta });
+    this.onTrace?.({ type: "llm_end", textLength: cleanedText.length });
     return { generations: [{ text: msg.content, message: msg }] };
   }
+}
+
+const pendingNanoExecs = new Map();
+
+if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) {
+  self.addEventListener("message", (event) => {
+    const data = event.data || {};
+    if (data.type === "PULSE_NANO_EXEC_RESULT" && data.execId) {
+      const pending = pendingNanoExecs.get(data.execId);
+      if (pending) {
+        clearTimeout(pending.timer);
+        pendingNanoExecs.delete(data.execId);
+        if (data.error) pending.reject(new Error(data.error));
+        else pending.resolve(data.result);
+      }
+    }
+  });
+}
+
+function createWorkerNanoRemoteExec(timeoutMs = 20000) {
+  return (name, args = {}) =>
+    new Promise((resolve, reject) => {
+      const execId = `nano_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const timer = setTimeout(() => {
+        pendingNanoExecs.delete(execId);
+        reject(new Error(`Timed out waiting for host execution of Nano tool "${name}".`));
+      }, timeoutMs);
+      pendingNanoExecs.set(execId, { resolve, reject, timer });
+      self.postMessage({ type: "PULSE_NANO_EXEC", execId, name, args });
+    });
 }
 
 export function createStandalonePulseDeepAgent({
   modelKey = HIGHER_DEFAULT_KEY,
   tools = [],
-  systemPrompt = "You are a helpful PulseWorld DeepAgent that plans tasks and writes virtual files.",
+  nanoTools = globalThis.PulseNanoTools,
+  includeNanoSignIn = false,
+  remoteExec = null,
+  subagents = [],
+  systemPrompt = `${BASE_AGENT_PROMPT}\n\nUse /workspace for scratchpad files and /memories for durable cross-thread notes.`,
+  onTrace,
 } = {}) {
+  const memoryStore = createBrowserMemoryStore();
+
+  const baseModel = new PBWorkerChatModel({
+    modelKey,
+    onTrace,
+    remoteExec,
+  });
+
+  // Bind PulseNanoTools onto the chat model (and merge any extra tools passed in)
+  const model =
+    nanoTools && typeof baseModel.bindPulseNanoTools === "function"
+      ? baseModel.bindPulseNanoTools({ includeSignIn: includeNanoSignIn }, nanoTools).bindTools(tools)
+      : tools.length > 0
+        ? baseModel.bindTools(tools)
+        : baseModel;
+
   return createDeepAgent({
-    model: new PBWorkerChatModel({ modelKey }),
-    backend: (config) => new StateBackend(config),
+    model,
+    backend: (config) =>
+      new CompositeBackend(new StateBackend(config), {
+        "/memories/": new StoreBackend(config, { store: memoryStore }),
+      }),
     checkpointer: new MemorySaver(),
     tools,
+    subagents,
     systemPrompt,
   });
 }
 
-// Only attach DedicatedWorkerGlobalScope listener when actually spawned as a Worker
+// ---- Dedicated Worker Host with streaming traces & thread management ----
 const isDedicatedWorker =
   typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
 
 if (isDedicatedWorker) {
-  let defaultAgent = null;
+  const agentsByKey = new Map();
+  const threads = new Map();
+  const activeRunIdsByKey = new Map();
+  const remoteExec = createWorkerNanoRemoteExec();
+
+  const getOrCreateAgent = (modelKey, systemPrompt, runId, nanoSchemas = []) => {
+    const key = `${modelKey || HIGHER_DEFAULT_KEY}::${systemPrompt || "default"}`;
+    activeRunIdsByKey.set(key, runId);
+
+    let agent = agentsByKey.get(key);
+    if (!agent) {
+      const onTrace = (event) =>
+        self.postMessage({
+          type: "trace",
+          runId: activeRunIdsByKey.get(key),
+          event,
+        });
+
+      // In a dedicated worker, pass schema descriptors (no DOM functions) so bindTools()
+      // advertises the Nano tools while remoteExec() dispatches execution to the host.
+      const workerNanoRegistry = Array.isArray(nanoSchemas)
+        ? Object.fromEntries(
+            nanoSchemas
+              .filter((s) => s?.name)
+              .map((s) => [
+                s.name,
+                {
+                  name: s.name,
+                  shortDesc: s.shortDesc || s.description || s.name,
+                  triggers: s.triggers || [],
+                  params: s.params || {},
+                  execute: (args) => remoteExec(s.name, args),
+                },
+              ])
+          )
+        : null;
+
+      agent = createStandalonePulseDeepAgent({
+        modelKey: modelKey || HIGHER_DEFAULT_KEY,
+        systemPrompt,
+        nanoTools: workerNanoRegistry,
+        remoteExec,
+        onTrace,
+      });
+      agentsByKey.set(key, agent);
+    }
+    return agent;
+  };
+
   self.addEventListener("message", async (event) => {
     const { id, type, payload = {} } = event.data || {};
-    if (!type) return;
+    if (!type || type === "PULSE_NANO_EXEC_RESULT") return;
     try {
-      if (type === "run") {
-        if (!defaultAgent || payload.modelKey) {
-          defaultAgent = createStandalonePulseDeepAgent({
-            modelKey: payload.modelKey || HIGHER_DEFAULT_KEY,
-            systemPrompt: payload.systemPrompt,
-          });
-        }
+      if (type === "run" || type === "stream") {
         const threadId = payload.threadId || "worker-default-thread";
-        const result = await defaultAgent.invoke(
-          { messages: payload.messages || [{ role: "user", content: payload.prompt || "" }] },
-          { configurable: { thread_id: threadId } }
+        const agent = getOrCreateAgent(
+          payload.modelKey,
+          payload.systemPrompt,
+          id,
+          payload.nanoSchemas
         );
-        self.postMessage({ id, ok: true, result });
+        const inputMessages = payload.messages || [{ role: "user", content: payload.prompt || "" }];
+        const config = { configurable: { thread_id: threadId } };
+
+        if (type === "stream" && typeof agent.stream === "function") {
+          let finalState = null;
+          for await (const chunk of await agent.stream(
+            { messages: inputMessages },
+            { ...config, streamMode: "values" }
+          )) {
+            finalState = chunk;
+            self.postMessage({
+              id,
+              streaming: true,
+              state: {
+                todos: chunk?.todos ?? [],
+                files: chunk?.files ?? {},
+                messageCount: chunk?.messages?.length ?? 0,
+              },
+            });
+          }
+          threads.set(threadId, finalState);
+          self.postMessage({ id, ok: true, result: finalState });
+        } else {
+          const result = await agent.invoke({ messages: inputMessages }, config);
+          threads.set(threadId, result);
+          self.postMessage({ id, ok: true, result });
+        }
+      } else if (type === "resetThread") {
+        threads.delete(payload.threadId || "worker-default-thread");
+        self.postMessage({ id, ok: true });
       } else if (type === "higher") {
         const res = await callHigherWorker(payload.op || payload.type, payload.payload || {});
         self.postMessage({ id, ...res });

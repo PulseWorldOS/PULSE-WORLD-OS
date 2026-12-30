@@ -1289,6 +1289,9 @@ export class PBHigherChatModel extends BaseChatModel {
     this.temperature = fields.temperature ?? 0.2;
     this.maxTokens = fields.maxTokens;
     this.boundTools = fields.boundTools ?? [];
+    this.toolExecutors = fields.toolExecutors instanceof Map
+      ? fields.toolExecutors
+      : new Map(Object.entries(fields.toolExecutors || {}));
     this.toolChoice = fields.toolChoice;
     this.runContext = fields.runContext ?? null;
     this.baseSystemPrompt = fields.baseSystemPrompt ?? null;
@@ -1317,17 +1320,36 @@ export class PBHigherChatModel extends BaseChatModel {
   }
 
   bindTools(tools, kwargs = {}) {
-    const formattedTools = (tools || []).map((t) => this._formatToolSpec(t));
+    const nextExecutors = new Map(this.toolExecutors);
+    const formattedTools = (tools || []).map((t) => {
+      const spec = this._formatToolSpec(t);
+      const fn = t?.func || t?.execute || t?.invoke;
+      if (spec?.function?.name && typeof fn === "function") {
+        nextExecutors.set(spec.function.name, fn);
+      }
+      return spec;
+    });
+
     return new PBHigherChatModel({
       modelKey: this.modelKey,
       temperature: this.temperature,
       maxTokens: this.maxTokens,
       boundTools: formattedTools,
+      toolExecutors: nextExecutors,
       toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
       runContext: this.runContext,
       baseSystemPrompt: this.baseSystemPrompt,
       maxVramMB: this.maxVramMB,
     });
+  }
+
+  async executeBoundTool(name, args = {}) {
+    const fn = this.toolExecutors.get(name);
+    if (typeof fn !== "function") {
+      return JSON.stringify({ ok: false, error: `No bound executor for tool: ${name}` });
+    }
+    const raw = await fn(args);
+    return typeof raw === "string" ? raw : JSON.stringify(raw);
   }
 
   _extractMessagePayload(m) {
@@ -6441,9 +6463,64 @@ export const DEFAULT_SWARM_TOOLS = [
 // ============================================================================
 //  DEEP AGENT BUILDER & TASK RUNNER
 // ============================================================================
+// ============================================================================
+//  PULSE NANO TOOLS ADAPTER FOR HIGHER AI
+// ============================================================================
+export function buildPulseNanoHigherTools(
+  registry = globalThis.PulseNanoTools,
+  { includeSignIn = false, remoteExec = null } = {}
+) {
+  if (!registry || typeof registry !== "object") return [];
+
+  return Object.values(registry)
+    .filter((tool) => tool && typeof tool.name === "string")
+    .filter((tool) => includeSignIn || tool.name !== "sign_in")
+    .filter((tool) => typeof tool.execute === "function" || typeof remoteExec === "function")
+    .map((tool) => {
+      const properties = {};
+      const required = [];
+
+      for (const [key, rawDesc] of Object.entries(tool.params || {})) {
+        const desc = String(rawDesc || "");
+        const typeMatch = desc.match(/^\s*(string|number|boolean|object|array)\b/i);
+        properties[key] = {
+          type: typeMatch ? typeMatch[1].toLowerCase() : "string",
+          description: desc,
+        };
+        if (/\brequired\b/i.test(desc)) required.push(key);
+      }
+
+      const description = `${tool.shortDesc || tool.name}${
+        Array.isArray(tool.triggers) && tool.triggers.length
+          ? ` Triggers: ${tool.triggers.join(", ")}.`
+          : ""
+      }`;
+
+      return {
+        name: tool.name,
+        description,
+        schema: { type: "object", properties, required },
+        func: async (args = {}) => {
+          const raw =
+            typeof tool.execute === "function"
+              ? await tool.execute(args)
+              : await remoteExec(tool.name, args);
+          return typeof raw === "string" ? raw : JSON.stringify(raw ?? { ok: false });
+        },
+      };
+    });
+}
+
+// ============================================================================
+//  DEEP AGENT BUILDER & TASK RUNNER
+// ============================================================================
 export function buildHigherAgent({
   modelKey = null,
   tools = [],
+  includeNanoTools = true,
+  nanoRegistry = globalThis.PulseNanoTools,
+  includeNanoSignIn = false,
+  nanoRemoteExec = null,
   systemPrompt = [
     "You are Higher AI (AI Overmind / PBHigherAI), a local WebGPU DeepAgent specialist inside PulseBrowser OS collaborating with Nano Prime and cached models.",
     "Rules:",
@@ -6458,6 +6535,7 @@ export function buildHigherAgent({
     "   - Use judge_and_merge_outputs to compare competing answers and produce a verified verdict.",
     "   - Use swarm_scratchpad_memory to store large drafts or data between steps.",
     "   - Use write_file with file_path and full markdown content if asked to save a file (such as /notes.md).",
+    "   - For Gmail UI compose/send, Calendar quick-add, AI Overview SERP extraction, or opening named tabs, use the bound PulseNanoTools.",
     "3. Once tasks and files are saved, respond with a concise plain-text summary (never output raw tool_calls JSON as your final answer).",
   ].join("\n"),
   sharedContext = "",
@@ -6466,6 +6544,20 @@ export function buildHigherAgent({
   const fullSystemPrompt = sharedContext
     ? `${systemPrompt}\n\n[SHARED DUAL-AI SESSION CONTEXT]\n${sharedContext}`
     : systemPrompt;
+
+  const nanoTools = includeNanoTools
+    ? buildPulseNanoHigherTools(nanoRegistry, {
+        includeSignIn: includeNanoSignIn,
+        remoteExec: nanoRemoteExec,
+      })
+    : [];
+
+  // Deduplicate by tool name: explicit `tools` override Nano tools, which override defaults
+  const mergedByName = new Map();
+  for (const t of [...DEFAULT_SWARM_TOOLS, ...nanoTools, ...tools]) {
+    if (t?.name) mergedByName.set(t.name, t);
+  }
+  const mergedTools = Array.from(mergedByName.values());
 
   const model = new PBHigherChatModel({
     modelKey,
@@ -6478,7 +6570,7 @@ export function buildHigherAgent({
     model,
     checkpointer,
     backend: (config) => new StateBackend(config),
-    tools: [...DEFAULT_SWARM_TOOLS, ...tools],
+    tools: mergedTools,
     systemPrompt: fullSystemPrompt,
   });
 }
