@@ -13075,14 +13075,91 @@ function openWebIntegratedHalfFrame(title, url) {
   wrap.style.display = "flex";
 }
 
+function getSavedBunkers() {
+  try {
+    const arr = JSON.parse(localStorage.getItem("pwSavedBunkers") || "[]");
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((b) => b && typeof b.pulseId === "string" && b.pulseId.trim());
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveBunkersList(list) {
+  try {
+    localStorage.setItem("pwSavedBunkers", JSON.stringify(Array.isArray(list) ? list.slice(0, 20) : []));
+  } catch (_) {}
+}
+
+function upsertSavedBunker({ pulseId, userID, handle, bunkerKey }) {
+  const cleanId = String(userID || pulseId || "").trim();
+  const cleanKey = String(bunkerKey || "").trim();
+  if (!cleanId) return getSavedBunkers();
+  const cleanLabel = String(handle || cleanId).replace(/-\d+$/, "").trim() || cleanId;
+  const list = getSavedBunkers();
+  const idx = list.findIndex(
+    (b) =>
+      String(b.pulseId || "").toLowerCase() === cleanId.toLowerCase() ||
+      (pulseId && String(b.pulseId || "").toLowerCase() === String(pulseId).trim().toLowerCase()) ||
+      (handle && String(b.label || "").toLowerCase() === cleanLabel.toLowerCase())
+  );
+  const entry = {
+    pulseId: cleanId,
+    label: cleanLabel,
+    bunkerKey: cleanKey || (idx >= 0 ? list[idx].bunkerKey : ""),
+    addedAt: idx >= 0 ? (list[idx].addedAt || Date.now()) : Date.now(),
+  };
+  if (idx >= 0) list[idx] = entry;
+  else list.unshift(entry);
+  saveBunkersList(list);
+  return list;
+}
+
+function removeSavedBunker(targetId) {
+  const clean = String(targetId || "").trim().toLowerCase();
+  const list = getSavedBunkers().filter(
+    (b) => String(b.pulseId || "").toLowerCase() !== clean && String(b.label || "").toLowerCase() !== clean
+  );
+  saveBunkersList(list);
+  const curActive = String(localStorage.getItem("pwPairedDesktopPulseId") || "").trim().toLowerCase();
+  if (curActive === clean) {
+    if (list.length > 0) {
+      setPairedDesktopPulseId(list[0].pulseId, list[0].label, list[0].bunkerKey, { silent: true });
+    } else {
+      window.__pwActivePairedPulseId = "";
+      window.__pwActiveBunkerKey = "";
+      try {
+        localStorage.removeItem("pwPairedDesktopPulseId");
+        localStorage.removeItem("pwPairedBunkerKey");
+      } catch (_) {}
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("bunkerId");
+        u.searchParams.delete("bunkerKey");
+        window.history.replaceState({}, "", u.toString());
+      } catch (_) {}
+      if (typeof window.__pwRefreshBunkerStatus === "function") window.__pwRefreshBunkerStatus();
+    }
+  }
+  return list;
+}
+
 function getActiveWebsitePairedPulseId() {
   try {
+    const qs = new URLSearchParams(window.location.search);
+    const urlBunkerId = (qs.get("bunkerId") || "").trim();
+    const urlPulseId = (qs.get("pulseId") || "").trim();
+    const urlKey = (qs.get("bunkerKey") || qs.get("bunkerCode") || qs.get("pairingCode") || "").trim();
+    if (urlBunkerId) return urlBunkerId;
+    if (urlPulseId && urlKey) return urlPulseId;
+    const storedPaired = (localStorage.getItem("pwPairedDesktopPulseId") || "").trim();
+    if (storedPaired) return storedPaired;
+    const saved = getSavedBunkers();
+    if (saved.length > 0) return saved[0].pulseId;
     return (
-      new URLSearchParams(window.location.search).get("pulseId") ||
-      localStorage.getItem("pwPairedDesktopPulseId") ||
+      urlPulseId ||
       window.PulseRealm?.PulseIdentity?.id ||
       window.PulseRealm?.PulseIdentity?.userID ||
-      localStorage.getItem("pwSignalRouterPulseId") ||
       ""
     ).trim();
   } catch (_) {
@@ -13237,7 +13314,7 @@ function getActiveWebsiteBunkerKey() {
 }
 window.getActiveWebsiteBunkerKey = getActiveWebsiteBunkerKey;
 
-function setPairedDesktopPulseId(newPid, newLabel, newBunkerKey) {
+function setPairedDesktopPulseId(newPid, newLabel, newBunkerKey, opts = {}) {
   const cleanId = String(newPid || "").trim();
   const cleanKey = typeof newBunkerKey === "string" ? newBunkerKey.trim() : "";
   if (!cleanId) return;
@@ -13245,29 +13322,42 @@ function setPairedDesktopPulseId(newPid, newLabel, newBunkerKey) {
   if (cleanKey) {
     window.__pwActiveBunkerKey = cleanKey;
     try { localStorage.setItem("pwPairedBunkerKey", cleanKey); } catch (_) {}
+  } else {
+    // Pull saved key for this bunker if it already exists in our local vault
+    const existing = getSavedBunkers().find(
+      (b) => String(b.pulseId || "").toLowerCase() === cleanId.toLowerCase() || String(b.label || "").toLowerCase() === cleanId.toLowerCase()
+    );
+    if (existing?.bunkerKey) {
+      window.__pwActiveBunkerKey = existing.bunkerKey;
+      try { localStorage.setItem("pwPairedBunkerKey", existing.bunkerKey); } catch (_) {}
+    }
   }
+  // Keep remote bunker link 100% separate from this device's OWN PulseIdentity!
   try {
     localStorage.setItem("pwPairedDesktopPulseId", cleanId);
-    localStorage.setItem("pwSignalRouterPulseId", cleanId);
   } catch (_) {}
   try {
     const u = new URL(window.location.href);
-    u.searchParams.set("pulseId", cleanId);
-    if (cleanKey) u.searchParams.set("bunkerKey", cleanKey);
-    window.history.replaceState({ pulseId: cleanId, bunkerKey: cleanKey || getActiveWebsiteBunkerKey() }, "", u.toString());
+    u.searchParams.set("bunkerId", cleanId);
+    const activeKey = cleanKey || getActiveWebsiteBunkerKey();
+    if (activeKey) u.searchParams.set("bunkerKey", activeKey);
+    window.history.replaceState({ bunkerId: cleanId, bunkerKey: activeKey || undefined }, "", u.toString());
   } catch (_) {}
   window.__pwLastBunkerStatus = null;
   if (typeof window.__pwRefreshBunkerStatus === "function") {
     window.__pwRefreshBunkerStatus();
   }
-  const comp = document.getElementById("consoleOvermindCompanion");
-  if (comp && typeof appendCompanionMessage === "function") {
-    appendCompanionMessage(
-      comp,
-      "🧠 Home Desktop AI",
-      `✅ Private Bunker Link saved for **${newLabel || cleanId}**${cleanKey ? " (Secret Code verified)" : ""}! Your messages now execute securely on your Home PC's New Tab AI.`,
-      { persist: false }
-    );
+  if (!opts.silent) {
+    const comp = document.getElementById("consoleOvermindCompanion");
+    if (comp && typeof appendCompanionMessage === "function") {
+      const displayName = String(newLabel || cleanId).replace(/-\d+$/, "").trim();
+      appendCompanionMessage(
+        comp,
+        "🧠 Home Desktop AI",
+        `✅ Switched active Bunker to ${displayName}${cleanKey ? " (Secret Code verified)" : ""}. Your own device identity stays unchanged!`,
+        { persist: false }
+      );
+    }
   }
 }
 window.setPairedDesktopPulseId = setPairedDesktopPulseId;
@@ -13518,19 +13608,41 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 
   const pickerDrawer = document.getElementById("pwWebPcPickerDrawer");
   const switchPcBtn = document.getElementById("pwWebSwitchPcBtn");
-  const renderPrivateBunkerLinkForm = () => {
+  const renderPrivateBunkerLinkForm = async () => {
     if (!pickerDrawer) return;
-    const curPid = getActiveWebsitePairedPulseId() || "";
-    const curKey = getActiveWebsiteBunkerKey() || "";
+    const savedList = getSavedBunkers();
+    const activePid = (getActiveWebsitePairedPulseId() || "").toLowerCase();
+    const ownName = String(window.PulseRealm?.PulseIdentity?.name || window.PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
+
     pickerDrawer.innerHTML = `
-      <div style="color:#0FF;font-size:11px;font-weight:800;margin-bottom:5px;">🔐 Private Desktop Bunker Pairing (Code Required)</div>
-      <div style="font-size:10.5px;color:#9bd2eb;margin-bottom:6px;line-height:1.35;">Only someone with your Desktop PC's Pulse ID and Secret Bunker Code can connect. Copy them from Desktop Messenger Home -> Copy Private Mobile AI Link.</div>
-      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
-        <input id="pwBunkerIdInput" type="text" placeholder="Pulse ID or Handle (e.g. Aldwyns-AlterEgo)" value="${curPid.replace(/"/g, "&quot;")}" style="flex:1;min-width:140px;padding:5px 7px;border-radius:6px;border:1px solid rgba(0,234,255,0.45);background:rgba(4,18,38,0.95);color:#fff;font-size:11px;" />
-        <input id="pwBunkerKeyInput" type="text" placeholder="Secret Bunker Code (BK-...)" value="${curKey.replace(/"/g, "&quot;")}" style="flex:1;min-width:130px;padding:5px 7px;border-radius:6px;border:1px solid rgba(255,209,102,0.55);background:rgba(4,18,38,0.95);color:#ffe8a3;font-size:11px;" />
-        <button type="button" id="pwBunkerLinkSaveBtn" style="cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid #00ff9c;color:#c9ffe9;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:800;">Connect</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+        <span style="color:#0FF;font-size:11px;font-weight:800;">🔐 Your Verified Bunkers (${savedList.length})</span>
+        ${ownName ? `<span style="font-size:10px;color:#7ef9d4;">This Device: ${ownName.replace(/</g, "&lt;")}</span>` : ""}
+      </div>
+      <div id="pwSavedBunkersList" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+        ${savedList.length === 0
+          ? `<span style="font-size:10.5px;color:#9bd2eb;">No saved bunkers yet. Add any PC below using its Pulse ID + Secret Bunker Code (BK-...).</span>`
+          : savedList.map((b) => {
+              const isAct = String(b.pulseId || "").toLowerCase() === activePid || String(b.label || "").toLowerCase() === activePid;
+              return `<div data-bunker-pill="${String(b.pulseId).replace(/"/g, "&quot;")}" style="display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:7px;background:${isAct ? "rgba(0,255,156,0.22)" : "rgba(15,23,42,0.88)"};border:1px solid ${isAct ? "#00ff9c" : "rgba(0,234,255,0.4)"};">
+                <button type="button" data-select-bunker="${String(b.pulseId).replace(/"/g, "&quot;")}" style="cursor:pointer;background:transparent;border:none;color:${isAct ? "#c9ffe9" : "#d8f4ff"};font-size:11px;font-weight:800;padding:0;">
+                  <span data-bunker-dot="${String(b.pulseId).replace(/"/g, "&quot;")}">⚪</span> ${String(b.label || b.pulseId).replace(/</g, "&lt;")}${isAct ? " ✓" : ""}
+                </button>
+                <button type="button" data-remove-bunker="${String(b.pulseId).replace(/"/g, "&quot;")}" title="Remove this saved bunker" style="cursor:pointer;background:rgba(255,60,88,0.22);border:1px solid rgba(255,107,129,0.55);color:#ffb3be;border-radius:4px;padding:0 4px;font-size:10px;line-height:1.3;">✕</button>
+              </div>`;
+            }).join("")}
+      </div>
+      <div style="border-top:1px solid rgba(0,234,255,0.22);padding-top:6px;">
+        <div style="color:#ffe8a3;font-size:10.5px;font-weight:700;margin-bottom:5px;">➕ Add Another Bunker (Secret Code Required)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;">
+          <input id="pwBunkerIdInput" type="text" placeholder="Pulse ID or Handle (e.g. Aldwyns-AlterEgo)" value="" style="flex:1;min-width:140px;padding:5px 7px;border-radius:6px;border:1px solid rgba(0,234,255,0.45);background:rgba(4,18,38,0.95);color:#fff;font-size:11px;" />
+          <input id="pwBunkerKeyInput" type="text" placeholder="Secret Bunker Code (BK-...)" value="" style="flex:1;min-width:125px;padding:5px 7px;border-radius:6px;border:1px solid rgba(255,209,102,0.55);background:rgba(4,18,38,0.95);color:#ffe8a3;font-size:11px;" />
+          <button type="button" id="pwBunkerLinkSaveBtn" style="cursor:pointer;background:rgba(0,255,156,0.22);border:1px solid #00ff9c;color:#c9ffe9;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:800;">Verify &amp; Add</button>
+        </div>
+        <div id="pwBunkerFormMsg" style="font-size:10.5px;margin-top:4px;color:#9bd2eb;"></div>
       </div>
     `;
+
     ["pwBunkerIdInput", "pwBunkerKeyInput"].forEach((inpId) => {
       const el = document.getElementById(inpId);
       if (el) {
@@ -13539,16 +13651,85 @@ function mountMobileBunkerStripInAIChat(pulseId) {
         });
       }
     });
+
+    // Wire 1-tap switch and remove buttons on every saved verified bunker
+    pickerDrawer.querySelectorAll("button[data-select-bunker]").forEach((btn) => {
+      btn.onclick = (e2) => {
+        e2.stopPropagation();
+        const pid = btn.getAttribute("data-select-bunker");
+        const found = getSavedBunkers().find((b) => b.pulseId === pid);
+        if (!found) return;
+        pickerDrawer.style.display = "none";
+        setPairedDesktopPulseId(found.pulseId, found.label, found.bunkerKey);
+      };
+    });
+    pickerDrawer.querySelectorAll("button[data-remove-bunker]").forEach((btn) => {
+      btn.onclick = (e2) => {
+        e2.stopPropagation();
+        const pid = btn.getAttribute("data-remove-bunker");
+        removeSavedBunker(pid);
+        renderPrivateBunkerLinkForm();
+      };
+    });
+
+    // Verify & Add new bunker (NEVER adds without verifying its secret Bunker Code!)
     const saveBtn = document.getElementById("pwBunkerLinkSaveBtn");
+    const msgEl = document.getElementById("pwBunkerFormMsg");
     if (saveBtn) {
-      saveBtn.onclick = (e2) => {
+      saveBtn.onclick = async (e2) => {
         e2.stopPropagation();
         const pidVal = (document.getElementById("pwBunkerIdInput")?.value || "").trim();
         const keyVal = (document.getElementById("pwBunkerKeyInput")?.value || "").trim();
-        if (!pidVal) return;
-        pickerDrawer.style.display = "none";
-        setPairedDesktopPulseId(pidVal, pidVal, keyVal);
+        if (!pidVal) {
+          if (msgEl) { msgEl.style.color = "#ff9aa8"; msgEl.textContent = "Enter the Bunker's Pulse ID or Handle first."; }
+          return;
+        }
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Checking…";
+        if (msgEl) { msgEl.style.color = "#7ce8ff"; msgEl.textContent = "Verifying secret Bunker Code…"; }
+        try {
+          const stQs = new URLSearchParams({ action: "bunker_status", pulseId: pidVal });
+          if (keyVal) stQs.set("bunkerKey", keyVal);
+          const st = await fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?${stQs.toString()}`, { cache: "no-store" })
+            .then((r) => r.json())
+            .catch(() => null);
+          if (!st || !st.ok || st.found === false) {
+            if (msgEl) { msgEl.style.color = "#ff9aa8"; msgEl.textContent = "Bunker identity not found. Check the Pulse ID or Handle."; }
+            return;
+          }
+          if (st.requiresBunkerKey || st.authorized === false) {
+            if (msgEl) { msgEl.style.color = "#ffd166"; msgEl.textContent = "🔒 Invalid or missing Secret Bunker Code (BK-...). Copy it from that PC's Messenger Home."; }
+            return;
+          }
+          const cleanUid = st.userID || pidVal;
+          const cleanHandle = st.handle || pidVal;
+          upsertSavedBunker({ pulseId: cleanUid, userID: cleanUid, handle: cleanHandle, bunkerKey: keyVal });
+          setPairedDesktopPulseId(cleanUid, cleanHandle, keyVal);
+          renderPrivateBunkerLinkForm();
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Verify & Add";
+        }
       };
+    }
+
+    // Live-check online/offline dots ONLY for THIS device's own verified saved bunkers
+    for (const b of savedList) {
+      const dotEl = pickerDrawer.querySelector(`[data-bunker-dot="${CSS.escape(b.pulseId)}"]`);
+      const qsCheck = new URLSearchParams({ action: "bunker_status", pulseId: b.pulseId });
+      if (b.bunkerKey) qsCheck.set("bunkerKey", b.bunkerKey);
+      fetch(`https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-MESSENGER?${qsCheck.toString()}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((st) => {
+          if (!dotEl || !st) return;
+          if (st.requiresBunkerKey) dotEl.textContent = "🔒";
+          else if (st.desktopOnline) dotEl.textContent = "🟢";
+          else dotEl.textContent = "🔴";
+          if (st.handle && st.handle !== b.label && st.authorized) {
+            upsertSavedBunker({ pulseId: st.userID || b.pulseId, userID: st.userID || b.pulseId, handle: st.handle, bunkerKey: b.bunkerKey });
+          }
+        })
+        .catch(() => {});
     }
   };
   if (switchPcBtn && pickerDrawer) {
@@ -13650,11 +13831,17 @@ function mountMobileBunkerStripInAIChat(pulseId) {
           dot.style.boxShadow = "0 0 8px #00ff9c";
           lbl.style.color = "#7ef9d4";
           lbl.textContent = `🟢 Home AI Online (${st.handle || "Linked"})`;
+          if (st.authorized && activeBKey) {
+            upsertSavedBunker({ pulseId: st.userID || activePid, userID: st.userID || activePid, handle: st.handle || activePid, bunkerKey: activeBKey });
+          }
         } else {
           dot.style.background = "#ff6b81";
           dot.style.boxShadow = "0 0 6px rgba(255,107,129,0.75)";
           lbl.style.color = "#ffb3be";
           lbl.textContent = `🔴 Desktop Offline (${st?.handle || activePid.slice(0, 18)})`;
+          if (st?.authorized && activeBKey && st?.handle) {
+            upsertSavedBunker({ pulseId: st.userID || activePid, userID: st.userID || activePid, handle: st.handle, bunkerKey: activeBKey });
+          }
         }
       })
       .catch(() => {});
@@ -13677,38 +13864,49 @@ function mountMobileBunkerStripInAIChat(pulseId) {
 
 function savePulseIdentityToHistory() {
   const url = new URL(window.location.href);
+  const urlBunkerId = (url.searchParams.get("bunkerId") || "").trim();
   const urlPulseId = (url.searchParams.get("pulseId") || "").trim();
   const urlBunkerKey = (url.searchParams.get("bunkerKey") || url.searchParams.get("bunkerCode") || url.searchParams.get("pairingCode") || "").trim();
   if (urlBunkerKey) {
     window.__pwActiveBunkerKey = urlBunkerKey;
     try { localStorage.setItem("pwPairedBunkerKey", urlBunkerKey); } catch (_) {}
   }
-  const ownId = String(window.PulseRealm?.PulseIdentity?.id || "").trim();
-  // Explicit pairing wins: a ?pulseId= link from the desktop is remembered separately so this device's OWN identity never overrides it
-  if (urlPulseId && urlPulseId !== ownId) {
+  const ownId = String(window.PulseRealm?.PulseIdentity?.id || window.PulseRealm?.PulseIdentity?.userID || "").trim();
+
+  // Remote Bunker link (?bunkerId=... or ?pulseId=...&bunkerKey=...) stays 100% SEPARATE from this device's OWN PulseIdentity!
+  // NEVER overwrite window.PulseRealm.PulseIdentity.id or pwSignalRouterPulseId with a remote bunker ID!
+  const incomingBunkerId = urlBunkerId || (urlPulseId && urlBunkerKey ? urlPulseId : "");
+  if (incomingBunkerId) {
+    try { localStorage.setItem("pwPairedDesktopPulseId", incomingBunkerId); } catch (_) {}
+    if (urlBunkerKey) {
+      upsertSavedBunker({ pulseId: incomingBunkerId, handle: incomingBunkerId, bunkerKey: urlBunkerKey });
+    }
+  } else if (urlPulseId && ownId && urlPulseId !== ownId) {
     try { localStorage.setItem("pwPairedDesktopPulseId", urlPulseId); } catch (_) {}
   }
+
   let pairedStored = "";
   try { pairedStored = (localStorage.getItem("pwPairedDesktopPulseId") || "").trim(); } catch (_) {}
-  const pulseId = urlPulseId || pairedStored || ownId || localStorage.getItem("pwSignalRouterPulseId") || "";
-  if (urlPulseId) {
-    try { localStorage.setItem("pwSignalRouterPulseId", urlPulseId); } catch (_) {}
-    if (!window.PulseRealm.PulseIdentity) window.PulseRealm.PulseIdentity = { id: urlPulseId };
-    else if (!window.PulseRealm.PulseIdentity.id) window.PulseRealm.PulseIdentity.id = urlPulseId;
+  const activeBunkerId = incomingBunkerId || pairedStored || (getSavedBunkers()[0]?.pulseId || "") || ownId || urlPulseId || "";
+  if (!activeBunkerId) return; // Exit if neither own ID nor bunker link is ready yet
+
+  // Store ONLY this device's own identity in pwSignalRouterPulseId (never clobber with remote bunker)
+  if (ownId) {
+    try { localStorage.setItem("pwSignalRouterPulseId", ownId); } catch (_) {}
   }
-  if (!pulseId) return; // Exit if ID isn't ready yet
 
-  try { localStorage.setItem("pwSignalRouterPulseId", String(pulseId)); } catch (_) {}
-
-  // Avoid duplicate history entries if the exact ID is already in the URL
+  // Keep remote bunker pairing in ?bunkerId= & ?bunkerKey= so the user's own identity stays visually separate
   const activeKey = getActiveWebsiteBunkerKey();
-  if (url.searchParams.get("pulseId") !== String(pulseId) || (activeKey && url.searchParams.get("bunkerKey") !== activeKey)) {
-    url.searchParams.set("pulseId", pulseId);
+  const shouldSyncUrl =
+    Boolean(incomingBunkerId || pairedStored) &&
+    (url.searchParams.get("bunkerId") !== activeBunkerId || (activeKey && url.searchParams.get("bunkerKey") !== activeKey));
+  if (shouldSyncUrl) {
+    url.searchParams.set("bunkerId", activeBunkerId);
     if (activeKey) url.searchParams.set("bunkerKey", activeKey);
-    window.history.pushState({ pulseId, bunkerKey: activeKey || undefined }, "", url.toString());
+    window.history.replaceState({ bunkerId: activeBunkerId, bunkerKey: activeKey || undefined }, "", url.toString());
   }
 
-  mountMobileBunkerStripInAIChat(pulseId);
+  mountMobileBunkerStripInAIChat(activeBunkerId);
 
   // Skip floating website launcher ONLY inside the hidden PULSE-ENGINE-BLOCK earner iframe
   const isEmbeddedEarnerBlock = window.self !== window.top && url.searchParams.get("Impulse") === "PULSE-ENGINE-BLOCK";

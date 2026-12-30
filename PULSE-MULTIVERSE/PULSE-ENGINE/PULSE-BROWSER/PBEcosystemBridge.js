@@ -730,7 +730,7 @@
     document.getElementById("pwPngCopyLinkBtn").onclick = async () => {
       const pid = await resolveCurrentPulseId();
       const bKey = await ensureDesktopBunkerKey();
-      const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
+      const link = `${SITE_ORIGIN}/${pid ? `?bunkerId=${encodeURIComponent(pid)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
       try {
         await navigator.clipboard.writeText(link);
         sideStatus.textContent = bKey ? "✅ Private Mobile AI Link + Bunker Code copied!" : "✅ Mobile AI link copied!";
@@ -1071,7 +1071,7 @@
         else if (act === "admin") openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
         else if (act === "copy") {
           const freshKey = await ensureDesktopBunkerKey();
-          const link = `${SITE_ORIGIN}/${pid ? `?pulseId=${encodeURIComponent(pid)}${freshKey ? `&bunkerKey=${encodeURIComponent(freshKey)}` : ""}` : ""}`;
+          const link = `${SITE_ORIGIN}/${pid ? `?bunkerId=${encodeURIComponent(pid)}${freshKey ? `&bunkerKey=${encodeURIComponent(freshKey)}` : ""}` : ""}`;
           try { await navigator.clipboard.writeText(link); btn.textContent = "✅ Private Link + Code Copied!"; } catch (_) { window.prompt("Copy Private Mobile AI Link:", link); }
         }
       };
@@ -1422,7 +1422,7 @@
           openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
         } else if (kind === "copy-mobile") {
           const bKey = await ensureDesktopBunkerKey();
-          const link = `${SITE_ORIGIN}/${pulseId ? `?pulseId=${encodeURIComponent(pulseId)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
+          const link = `${SITE_ORIGIN}/${pulseId ? `?bunkerId=${encodeURIComponent(pulseId)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
           try {
             await navigator.clipboard.writeText(link);
             window.alert(`Paired Mobile AI Link copied!\n\n${link}\n\nOpen PulseWorld on your phone (or tap it in Chrome Synced History) and talk directly inside the website AI chat — your Desktop Bunker executes and replies right in chat!`);
