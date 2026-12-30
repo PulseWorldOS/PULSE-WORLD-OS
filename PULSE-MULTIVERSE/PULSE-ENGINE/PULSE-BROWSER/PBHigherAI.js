@@ -58,52 +58,63 @@ const IS_EMBEDDED_IFRAME = (() => {
 })();
 
 (function throttleConsole({
-    windowMs = 3000,
-    maxPerWindow = 25,
-    muteOrigins = [
-      'https://neurolov.tech',
-      'https://www.neurolov.tech',
-      'https://mellowtel.com',
-      'https://www.mellowtel.com',
-    ],
-  } = {}) {
-    const origin = window.location.origin;
-    const targets = ['log', 'info', 'warn', 'debug'];
+  muteMs = 5000,
+  windowMs = 5000,
+  maxPerWindow = 25,
+} = {}) {
+  const noop = () => {};
+  const targets = [
+    'log', 'info', 'warn', 'debug', 'error', 'trace',
+    'table', 'dir', 'dirxml', 'group', 'groupCollapsed', 'groupEnd',
+    'time', 'timeLog', 'timeEnd', 'count', 'countReset', 'assert', 'clear'
+  ];
 
-    if (muteOrigins.includes(origin)) {
-      const noop = () => {};
-      for (const name of targets) {
-        console[name] = noop;
-      }
-      return;
+  // Snapshot original bound methods before mutating
+  const originals = new Map();
+  for (const name of targets) {
+    if (typeof console[name] === 'function') {
+      originals.set(name, console[name].bind(console));
     }
+  }
 
+  // Phase 1: Mute ALL console methods for muteMs on every domain
+  const muteUntil = Date.now() + muteMs;
+  for (const name of targets) {
+    if (originals.has(name)) {
+      console[name] = noop;
+    }
+  }
+
+  // Phase 2: Restore throttled wrappers after muteMs
+  setTimeout(() => {
     const state = new Map(); // method -> { windowStart, count, suppressed }
 
-    for (const name of targets) {
-      const orig = console[name]?.bind(console);
-      if (!orig) continue;
-
-      console[name] = (...args) => {
-        const now = Date.now();
-        let entry = state.get(name);
-        if (!entry || now - entry.windowStart >= windowMs) {
-          if (entry && entry.suppressed > 0) {
-            orig(`[console.${name}] suppressed ${entry.suppressed} messages in previous ${windowMs}ms`);
+    for (const [name, orig] of originals.entries()) {
+      if (['log', 'info', 'warn', 'debug', 'error'].includes(name)) {
+        console[name] = (...args) => {
+          const now = Date.now();
+          let entry = state.get(name);
+          if (!entry || now - entry.windowStart >= windowMs) {
+            if (entry && entry.suppressed > 0) {
+              orig(`[console.${name}] suppressed ${entry.suppressed} messages in previous ${windowMs}ms`);
+            }
+            entry = { windowStart: now, count: 0, suppressed: 0 };
+            state.set(name, entry);
           }
-          entry = { windowStart: now, count: 0, suppressed: 0 };
-          state.set(name, entry);
-        }
 
-        if (entry.count < maxPerWindow) {
-          entry.count += 1;
-          orig(...args);
-        } else {
-          entry.suppressed += 1;
-        }
-      };
+          if (entry.count < maxPerWindow) {
+            entry.count += 1;
+            orig(...args);
+          } else {
+            entry.suppressed += 1;
+          }
+        };
+      } else {
+        console[name] = orig;
+      }
     }
-  })();
+  }, muteMs);
+})();
 
 const EARNER_NOISE_HOST_RE = /(neurolov\.tech|mellowtel\.com|mellow\.tel|olostep\.com|pascoli\.html|meucci\.js)/i;
 const BELIZE_DOMAIN_QUERY_RE = /\b(belize|san\s*pedro|ambergris|caye|sargassum|bel\s*power|belize\s*power|power\s*outage|power\s*fluctuation|secret\s*beach|crocs\s*bar|belize\s*wildlife|belize\s*weather|belize\s*waves|belize\s*storms?)\b/i;
