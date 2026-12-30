@@ -1648,9 +1648,22 @@ export const PulseBootWorld = {
 
     function resolvePulseImage(path) {
       if (!path) return null;
-      const name = path.split("/").pop() || "";
-      if (!name.includes(".")) return path + ".png";
-      return path;
+
+      // Do not modify data URIs, blob URLs, or empty/whitespace strings
+      const trimmed = path.trim();
+      if (trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+        return trimmed;
+      }
+
+      // Check only the filename portion (ignoring ?query or #hash)
+      const cleanPath = trimmed.split(/[?#]/)[0];
+      const name = cleanPath.split("/").pop() || "";
+
+      if (name && !name.includes(".")) {
+        return trimmed + ".png";
+      }
+
+      return trimmed;
     }
 
     async function hydrateNode(node) {
@@ -1659,7 +1672,9 @@ export const PulseBootWorld = {
         if (!raw) return;
 
         const resolved = resolvePulseImage(raw);
-        node.setAttribute("src", resolved);
+        if (resolved && node.getAttribute("src") !== resolved) {
+          node.setAttribute("src", resolved);
+        }
         return;
       }
 
@@ -1668,7 +1683,9 @@ export const PulseBootWorld = {
         if (!raw) return;
 
         const resolved = resolvePulseImage(raw);
-        node.setAttribute("poster", resolved);
+        if (resolved && node.getAttribute("poster") !== resolved) {
+          node.setAttribute("poster", resolved);
+        }
         return;
       }
 
@@ -1676,7 +1693,7 @@ export const PulseBootWorld = {
         const bgRaw = node.getAttribute("data-pulse-bg");
         if (bgRaw) {
           const resolved = resolvePulseImage(bgRaw);
-          node.style.backgroundImage = `url(${resolved})`;
+          node.style.backgroundImage = `url("${resolved}")`;
         }
       }
     }

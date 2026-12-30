@@ -1,16 +1,6 @@
 # ============================================================================
 # GLOBAL SECURITY & CORS HEADERS (applied to all routes by default)
 # ============================================================================
-# ⚡ FIX: This block MUST include Allow-Headers + Allow-Methods so that
-#        preflight OPTIONS requests (which browsers send before any
-#        cross-origin fetch with headers like `accept`, `content-type`,
-#        `authorization`, etc.) are NOT blocked by the browser.
-#        Without these, Netlify returns an empty preflight response and
-#        the browser raises:  "Request header field X is not allowed by
-#        Access-Control-Allow-Headers in preflight response."
-# ============================================================================
-
-# ============================================================================
 [[headers]]
   for = "/*"
   [headers.values]
@@ -22,9 +12,10 @@
     Access-Control-Allow-Methods = "GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD"
     Access-Control-Allow-Headers = "Accept, Accept-Language, Accept-Encoding, Authorization, Cache-Control, Content-Type, Content-Length, DNT, If-Modified-Since, Keep-Alive, Origin, Pragma, Range, Referer, User-Agent, X-Requested-With, X-HTTP-Method-Override, x-pulse-mode, x-pulse-admin-key, x-pulse-inbound-secret"
     Access-Control-Max-Age       = "86400"
-    Content-Security-Policy      = "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; script-src * 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; style-src * 'unsafe-inline' data: blob:; style-src-elem * 'unsafe-inline' data: blob:; style-src-attr 'unsafe-inline'; connect-src * data: blob: ws: wss: https: http:; worker-src * data: blob: https:; img-src * data: blob: https:; media-src * data: blob: https:; font-src * data: blob: https:; frame-src * data: blob: https:;"
+    X-Content-Type-Options       = "nosniff"
+    X-Robots-Tag                 = "noindex, nofollow, noarchive, nosnippet, noimageindex"
+    Content-Security-Policy      = "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; script-src * 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' data: blob:; style-src * 'unsafe-inline' data: blob:; style-src-elem * 'unsafe-inline' data: blob:; style-src-attr 'unsafe-inline'; connect-src * data: blob: ws: wss: https: http:; worker-src * data: blob: https:; img-src * data: blob: https:; media-src * data: blob: https:; font-src * data: blob: https:; frame-src * data: blob: https:; object-src 'none'; base-uri 'self';"
     Permissions-Policy           = "language-model=*, summarizer=*, writer=*, rewriter=*, translator=*, language-detector=*, proofreader=*, webnn=*"
-# ============================================================================
 
 [[headers]]
   for = "/404.html"
@@ -34,11 +25,11 @@
     Cross-Origin-Resource-Policy = "cross-origin"
     Access-Control-Allow-Origin  = "*"
     Access-Control-Allow-Methods = "GET, OPTIONS, HEAD"
-    Access-Control-Allow-Headers = "*"
-
+    Access-Control-Allow-Headers = "Accept, Content-Type, Origin, User-Agent"
+    X-Content-Type-Options       = "nosniff"
 
 # ============================================================================
-# ⚡ PULSE-PORT: Open CORS for PulseOSSpeed.js  (port.serviceworker.net)
+# ⚡ PULSE-PORT: Open CORS for PulseOSSpeed.js (port.serviceworker.net)
 # ============================================================================
 [[headers]]
   for = "/PULSE-PORT/PulseOSSpeed.js"
@@ -51,7 +42,7 @@
     Cache-Control                = "public, max-age=60, must-revalidate"
 
 # ============================================================================
-# ⚡ PULSE-PORT: Open CORS for PulseOSWorld.js  (port.pulseworld.net)
+# ⚡ PULSE-PORT: Open CORS for PulseOSWorld.js (port.binaryos.net)
 # ============================================================================
 [[headers]]
   for = "/PULSE-PORT/PulseOSWorld.js"
@@ -64,7 +55,7 @@
     Cache-Control                = "public, max-age=60, must-revalidate"
 
 # ============================================================================
-# ⚡ PULSE-PORT: Open CORS for PulseOSAbilities.js (abilities)
+# ⚡ PULSE-PORT: Open CORS for PulseOSAbilities.js (port.gpuprocessing.net)
 # ============================================================================
 [[headers]]
   for = "/PULSE-PORT/PulseOSAbilities.js"
@@ -76,9 +67,8 @@
     Content-Type                 = "application/javascript; charset=utf-8"
     Cache-Control                = "public, max-age=60, must-revalidate"
 
-
 # ============================================================================
-# ⚡ PULSE-PORT: Open CORS for PulseOSTouch.js (touch)
+# ⚡ PULSE-PORT: Open CORS for PulseOSTouch.js (port.booleanlogic.net)
 # ============================================================================
 [[headers]]
   for = "/PULSE-PORT/PulseOSTouch.js"
@@ -90,8 +80,8 @@
     Content-Type                 = "application/javascript; charset=utf-8"
     Cache-Control                = "public, max-age=60, must-revalidate"
 
-    # ============================================================================
-# ⚡ PULSE-PORT: Open CORS for PulseOSSenses.js (satellites)
+# ============================================================================
+# ⚡ PULSE-PORT: Open CORS for PulseOSSenses.js (port.orbitalmap.net)
 # ============================================================================
 [[headers]]
   for = "/PULSE-PORT/PulseOSSenses.js"
@@ -104,7 +94,7 @@
     Cache-Control                = "public, max-age=60, must-revalidate"
 
 # ============================================================================
-# ⚡ PULSE-PORT: Open CORS for PulseOSEvolution.js (evolution)
+# ⚡ PULSE-PORT: Open CORS for PulseOSEvolution.js (port.pulseworld.net)
 # ============================================================================
 [[headers]]
   for = "/PULSE-PORT/PulseOSEvolution.js"
@@ -159,122 +149,183 @@
     Cross-Origin-Resource-Policy = "cross-origin"
     Access-Control-Max-Age       = "86400"
 
+# ============================================================================
+# BUILD CONFIGURATION
+# ============================================================================
 [build]
   command = "if [ -d node_modules/esbuild ]; then npm run build:world; else npm install --no-save esbuild && npm run build:world; fi"
   publish = "PULSE-MULTIVERSE"
   functions = "PULSE-SERVER/NETLIFY"
-  # Secondary mirror sites (booleanlogic.net, gpuprocessing.net, orbitalmap.net, serviceworker.net)
-  # set PULSE_DAILY_BUILD_ONLY=true at project level so git pushes skip them (exit 0 = ignore build),
-  # while daily/on-request Netlify Build Hooks (INCOMING_HOOK_TITLE set) or manual Clear-Cache deploys build normally.
   ignore = "if [ \"$PULSE_DAILY_BUILD_ONLY\" = \"true\" ] && [ -z \"$INCOMING_HOOK_TITLE\" ]; then echo 'Skipping push build (daily-only mirror site)'; exit 0; else exit 1; fi"
 
-# Prewarm function (runs every minute)
 [functions."PULSEWORLDNET-PREWARM"]
   schedule = "* * * * *"
 
-# Belize Long-Term Memory & Live Environment Findings (runs continuously every 30 minutes)
 [functions."PULSE-BELIZE-FINDINGS-CRON"]
   schedule = "*/30 * * * *"
 
-# San Pedro Belize 6-Zone Power Fluctuation & Jitter Logger (runs continuously every 5 minutes)
 [functions."PULSE-BELIZE-POWER-CRON"]
   schedule = "*/5 * * * *"
-  
 
-# Route: Make FILES.PULSEWORLD.NET serve the _EXPRESSIONS folder
+# ============================================================================
+# 🚫 BLOCK DOWNLOADABLE FILE EXTENSIONS (ALL MIRROR DOMAINS)
+# Must be placed BEFORE general redirects so Netlify catches them first.
+# ============================================================================
 [[redirects]]
-  from = "https://files.pulseworld.net/*"
-  to = "https://www.pulseworld.net/:splat"
-  status = 200
-  force = true
+  from   = "/*.exe"
+  to     = "/404.html"
+  status = 404
+  force  = true
 
-# Route: Make PICTURES.PULSEWORLD.NET serve the _PICTURES folder
 [[redirects]]
-  from = "https://pictures.pulseworld.net/*"
-  to = "https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/:splat"
-  status = 200
-  force = true
+  from   = "/*.pdf"
+  to     = "/404.html"
+  status = 404
+  force  = true
 
-# Route: Make BACKGROUNDS.PULSEWORLD.NET serve the _BACKGROUNDS folder
-[[redirects]]
-  from = "https://backgrounds.pulseworld.net/*"
-  to = "https://www.pulseworld.net/_EXPRESSIONS/_BACKGROUNDS/:splat"
-  status = 200
-  force = true
 
-# Route: Make STORY.PULSEWORLD.NET serve the _README folder
 [[redirects]]
-  from = "https://story.pulseworld.net/*"
-  to = "https://www.pulseworld.net/_README/:splat"
-  status = 200
-  force = true
+  from   = "/*.msi"
+  to     = "/404.html"
+  status = 404
+  force  = true
 
-# Route: Make SOUNDS.PULSEWORLD.NET serve the _SOUNDS folder
 [[redirects]]
-  from = "https://sounds.pulseworld.net/*"
-  to = "https://www.pulseworld.net/_EXPRESSIONS/_SOUNDS/:splat"
-  status = 200
-  force = true
+  from   = "/*.dmg"
+  to     = "/404.html"
+  status = 404
+  force  = true
 
-# Route: Make VIDEOS.PULSEWORLD.NET serve the _VIDEOS folder
 [[redirects]]
-  from = "https://videos.pulseworld.net/*"
-  to = "https://www.pulseworld.net/_EXPRESSIONS/_VIDEOS/:splat"
-  status = 200
-  force = true
+  from   = "/*.bat"
+  to     = "/404.html"
+  status = 404
+  force  = true
 
-# Route: Make ANIMATIONS.PULSEWORLD.NET serve the _ANIMATIONS folder
 [[redirects]]
-  from = "https://animations.pulseworld.net/*"
-  to = "https://www.pulseworld.net/_EXPRESSIONS/_ANIMATIONS/:splat"
-  status = 200
-  force = true
+  from   = "/*.sh"
+  to     = "/404.html"
+  status = 404
+  force  = true
 
-# ⚡ PORT.PULSEWORLD.NET → PulseOSEvolution.js  (import world from "https://port.pulseworld.net")
+
 [[redirects]]
-  from   = "https://port.pulseworld.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSEvolution.js"
+  from   = "/*.7z"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/*.apk"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/*.dll"
+  to     = "/404.html"
+  status = 404
+  force  = true
+
+# ============================================================================
+# SUBDOMAIN ASSET ROUTES (pulseworld.net)
+# ============================================================================
+[[redirects]]
+  from   = "https://files.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/:splat"
   status = 200
   force  = true
-  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
-  
-# ⚡ PORT.BINARYOS.NET → PulseOSWorld.js  (import world from "https://port.binaryos.net")
-# Always serve from www.pulseworld.net (primary always-built site) so git pushes immediately update port.binaryos.net
 [[redirects]]
-  from   = "https://port.binaryos.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSWorld.js"
+  from   = "https://pictures.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/_EXPRESSIONS/_PICTURES/:splat"
   status = 200
   force  = true
-  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
-# ⚡ PORT.SERVICEWORKER.NET → PulseOSKernel.js  (import speed from "https://port.serviceworker.net")
 [[redirects]]
-  from   = "https://port.serviceworker.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSSpeed.js"
+  from   = "https://backgrounds.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/_EXPRESSIONS/_BACKGROUNDS/:splat"
   status = 200
   force  = true
-  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
-# ⚡ PORT.GPUPROCESSING.NET → PulseOSAbilities.js (import abilities from "https://port.gpuprocessing.net")
 [[redirects]]
-  from   = "https://port.gpuprocessing.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSAbilities.js"
+  from   = "https://story.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/_README/:splat"
   status = 200
   force  = true
-  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
-
-# ⚡ PORT.BOOLEANLOGIC.NET → PulseOSAbilities.js (import touch from "https://port.booleanlogic.net")
 [[redirects]]
-  from   = "https://port.booleanlogic.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSTouch.js"
+  from   = "https://sounds.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/_EXPRESSIONS/_SOUNDS/:splat"
   status = 200
   force  = true
+
+[[redirects]]
+  from   = "https://videos.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/_EXPRESSIONS/_VIDEOS/:splat"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "https://animations.pulseworld.net/*"
+  to     = "https://www.pulseworld.net/_EXPRESSIONS/_ANIMATIONS/:splat"
+  status = 200
+  force  = true
+
+# ============================================================================
+# ⚡ PULSE-PORT REDIRECTS
+# ============================================================================
+# PORT.PULSEWORLD.NET → PulseOSEvolution.js
+[[redirects]]
+  from    = "https://port.pulseworld.net/"
+  to      = "https://www.pulseworld.net/PULSE-PORT/PulseOSEvolution.js"
+  status  = 200
+  force   = true
   headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
+# PORT.BINARYOS.NET → PulseOSWorld.js
+[[redirects]]
+  from    = "https://port.binaryos.net/"
+  to      = "https://www.pulseworld.net/PULSE-PORT/PulseOSWorld.js"
+  status  = 200
+  force   = true
+  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
 
-# ⚡ INVENTORY & PULSEConfig REWRITES (prevent any 404 on /PulseWorldInventory.html or /PulseWorld*.txt)
+# PORT.SERVICEWORKER.NET → PulseOSSpeed.js
+[[redirects]]
+  from    = "https://port.serviceworker.net/"
+  to      = "https://www.pulseworld.net/PULSE-PORT/PulseOSSpeed.js"
+  status  = 200
+  force   = true
+  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
+
+# PORT.GPUPROCESSING.NET → PulseOSAbilities.js
+[[redirects]]
+  from    = "https://port.gpuprocessing.net/"
+  to      = "https://www.pulseworld.net/PULSE-PORT/PulseOSAbilities.js"
+  status  = 200
+  force   = true
+  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
+
+# PORT.BOOLEANLOGIC.NET → PulseOSTouch.js
+[[redirects]]
+  from    = "https://port.booleanlogic.net/"
+  to      = "https://www.pulseworld.net/PULSE-PORT/PulseOSTouch.js"
+  status  = 200
+  force   = true
+  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
+
+# PORT.ORBITALMAP.NET → PulseOSSenses.js
+[[redirects]]
+  from    = "https://port.orbitalmap.net/"
+  to      = "https://www.pulseworld.net/PULSE-PORT/PulseOSSenses.js"
+  status  = 200
+  force   = true
+  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}
+
+# ============================================================================
+# ⚡ INVENTORY & PULSEConfig REWRITES
+# ============================================================================
 [[redirects]]
   from   = "/PulseWorldInventory.html"
   to     = "/?Impulse=PulseWorldInventory"
@@ -303,11 +354,3 @@
   from   = "/PulseWorld*.txt"
   to     = "/PULSEConfig/PulseWorld:splat.txt"
   status = 200
-
-# ⚡ PORT.BOOLEANLOGIC.NET → PulseOSSenses.js (import senses from "https://port.orbitalmap.net")
-[[redirects]]
-  from   = "https://port.orbitalmap.net/"
-  to     = "https://www.pulseworld.net/PULSE-PORT/PulseOSSenses.js"
-  status = 200
-  force  = true
-  headers = {Access-Control-Allow-Origin = "*", Cross-Origin-Resource-Policy = "cross-origin", Cache-Control = "public, max-age=60, must-revalidate"}

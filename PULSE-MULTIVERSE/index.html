@@ -13190,7 +13190,7 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
     : (PulseRealm.PulseIdentity?.name || (!pairedPid.startsWith("world-") && !isUuid ? pairedPid : ""));
 
   // Strict 45-second wall-clock deadline (NEVER climbs to 291s even if mobile Chrome backgrounds the tab!)
-  const MAX_WAIT_MS = 45000;
+  const MAX_WAIT_MS = 90000;
   const startedAt = Date.now();
   let gotReply = false;
   while (Date.now() - startedAt < MAX_WAIT_MS) {
