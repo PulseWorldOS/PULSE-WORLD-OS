@@ -763,42 +763,68 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
       </div>
     </div>
 <script>
-// (function() {
-//   // Detect hash-based realm entry
-//   const hashRealm = location.hash.startsWith("#Pulse");
+  (function throttleConsole({
+    windowMs = 1000,
+    maxPerWindow = 25,
+    muteOrigins = [
+      'https://pulseworld.biz',
+      'https://www.pulseworld.biz',
+      'https://pulseworld.me',
+      'https://www.pulseworld.me',
+    ],
+  } = {}) {
+    const origin = window.location.origin;
+    const targets = ['log', 'info', 'warn', 'debug'];
 
-//   if (hashRealm) {
-//     const realm = location.hash.slice(1); // remove '#'
+    if (muteOrigins.includes(origin)) {
+      const noop = () => {};
+      for (const name of targets) {
+        console[name] = noop;
+      }
+      return;
+    }
 
-//     // ⭐ If already in the correct realm, DO NOTHING
-//     // Check BOTH the hash AND the Impulse identity
-//     const alreadyHere =
-//       location.hash === `#${realm}` &&
-//       location.search.includes(`Impulse=${realm}`);
+    const state = new Map(); // method -> { windowStart, count, suppressed }
 
-//     if (alreadyHere) {
-//       return; // Skip — prevents stutter / double travel / realm twitch
-//     }
+    for (const name of targets) {
+      const orig = console[name]?.bind(console);
+      if (!orig) continue;
 
-//     // Diplomatic visa: convert hash → Impulse travel
-//     location.href = `?Impulse=${realm}`;
-//   }
-// })();
+      console[name] = (...args) => {
+        const now = Date.now();
+        let entry = state.get(name);
+        if (!entry || now - entry.windowStart >= windowMs) {
+          if (entry && entry.suppressed > 0) {
+            orig(`[console.${name}] suppressed ${entry.suppressed} messages in previous ${windowMs}ms`);
+          }
+          entry = { windowStart: now, count: 0, suppressed: 0 };
+          state.set(name, entry);
+        }
 
-function isPulseWorld(origin) {
-  return origin.includes("pulseworld.net")
-      || origin.includes("orbitalmap.net")
-      || ((origin.includes("mcbbhkdjpaakjabngfjmaeihnoilognk") || origin.includes("opfhikeeenmhpcbcigjfnbfhedidmhgf") || origin.includes("kkidimiknkgfkjplagaohacidaagcbjg")) && (origin.includes("chromewebstore") || origin.includes("chrome")))
-      || origin.includes("booleanlogic.net")
-      || origin.includes("binaryos.net")
-      || origin.includes("serviceworker.net")
-      || origin.includes("gpuprocessing.net")
-      || origin.includes("pulseworld.me")
-      || origin.includes("pulseworld.money")
-      || origin.includes("pulseworld.biz");
-}
+        if (entry.count < maxPerWindow) {
+          entry.count += 1;
+          orig(...args);
+        } else {
+          entry.suppressed += 1;
+        }
+      };
+    }
+  })();
 
-if (isInIframe() && !IframeOpen) {
+  function isPulseWorld(origin) {
+    return origin.includes("pulseworld.net")
+        || origin.includes("orbitalmap.net")
+        || ((origin.includes("mcbbhkdjpaakjabngfjmaeihnoilognk") || origin.includes("opfhikeeenmhpcbcigjfnbfhedidmhgf") || origin.includes("kkidimiknkgfkjplagaohacidaagcbjg")) && (origin.includes("chromewebstore") || origin.includes("chrome")))
+        || origin.includes("booleanlogic.net")
+        || origin.includes("binaryos.net")
+        || origin.includes("serviceworker.net")
+        || origin.includes("gpuprocessing.net")
+        || origin.includes("pulseworld.me")
+        || origin.includes("pulseworld.money")
+        || origin.includes("pulseworld.biz");
+  }
+
+  if (isInIframe() && !IframeOpen) {
 //   console.log("Running inside an iframe");
   
 //   const pwTopBand = document.getElementById("pwTopBand");
