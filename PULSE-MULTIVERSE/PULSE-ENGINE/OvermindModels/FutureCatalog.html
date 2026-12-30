@@ -447,6 +447,7 @@
   </div>
 <script type="module">
   const HF_CACHE_KEY = "pulse_overmind_hf_models_v2";
+  const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
 
   function resolveCatalogSource(explicitCatalog) {
     if (explicitCatalog && typeof explicitCatalog === "object") {
@@ -498,13 +499,13 @@
           key: item.catalogKey || id,
           family: item.family || inferTransformersFamily(id, task),
           id,
-          vram: Number((sizeMb / 1024).toFixed(3)),
+          vram: typeof item.vram === "number" ? item.vram : Number((sizeMb / 1024).toFixed(3)),
           vramMB: sizeMb,
           params: item.params || null,
           ctx: item.ctx || "—",
-          req: `${task}, ${dtype}`,
-          role: roleLabel,
-          source: item.fromCatalog ? "pb_catalog" : "hf_api",
+          req: item.req || `${task}, ${dtype}`,
+          role: item.role || roleLabel,
+          source: item.source || (item.fromCatalog ? "pb_catalog" : "hf_api"),
           note:
             item.note ||
             (item.fromCatalog
@@ -570,24 +571,30 @@
     const q = search.trim().toLowerCase();
     if (!q) return models;
     return models.filter(m =>
-      [m.id, m.family, m.role, m.req, m.key, m.note]
+      [m.id, m.family, m.role, m.req, m.key, m.note, m.runtime]
         .filter(Boolean)
         .some(val => String(val).toLowerCase().includes(q))
     );
   }
 
-  function mergeCatalogAndRemote(catalogModels, remoteModels) {
-    const byId = new Map();
+  function mergeRegistryModels(primaryList = [], secondaryList = []) {
+    const byKey = new Map();
+    for (const model of primaryList) {
+      if (!model?.id) continue;
+      const runtime = model.runtime || "webllm";
+      byKey.set(`${runtime}:${model.id.toLowerCase()}`, { ...model, runtime });
+    }
+    for (const model of secondaryList) {
+      if (!model?.id) continue;
+      const runtime = model.runtime || "webllm";
+      const key = `${runtime}:${model.id.toLowerCase()}`;
+      if (!byKey.has(key)) byKey.set(key, { ...model, runtime });
+    }
+    return Array.from(byKey.values());
+  }
 
-    // Catalog entries win so curated VRAM/dtype/role metadata is preserved
-    for (const model of catalogModels) {
-      byId.set(model.id.toLowerCase(), model);
-    }
-    for (const model of remoteModels) {
-      const key = model.id.toLowerCase();
-      if (!byId.has(key)) byId.set(key, model);
-    }
-    return Array.from(byId.values());
+  function mergeCatalogAndRemote(catalogModels, remoteModels) {
+    return mergeRegistryModels(catalogModels, remoteModels);
   }
 
   export async function syncTransformersCatalog(search = "", limit = 120, options = {}) {
@@ -606,7 +613,7 @@
         if (cachedRaw) {
           const cached = JSON.parse(cachedRaw);
           if (Array.isArray(cached) && cached.length > 0) {
-            return mergeCatalogAndRemote(catalogModels, cached);
+            return mergeCatalogAndRemote(catalogModels, normalizeTransformersModels(cached));
           }
         }
       } catch {
@@ -638,7 +645,7 @@
       } catch {
         try {
           const cachedRaw = localStorage.getItem(HF_CACHE_KEY);
-          if (cachedRaw) remoteModels = JSON.parse(cachedRaw) || [];
+          if (cachedRaw) remoteModels = normalizeTransformersModels(JSON.parse(cachedRaw) || []);
         } catch {
           remoteModels = [];
         }
@@ -648,8 +655,6 @@
     const merged = mergeCatalogAndRemote(catalogModels, remoteModels);
     return filterModels(merged, search);
   }
-
-  const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
 
   const FAMILY_INFO = {
     "DeepSeek": {
@@ -696,7 +701,13 @@
         <circle cx="40" cy="32" r="14" stroke="#a855f7" stroke-width="2.2"/>
         <circle cx="32" cy="32" r="4" fill="#00ffa6"/>
       </svg>`
-    }
+    },
+    "Audio & Speech": { role: "Voice & Transcription", desc: "Whisper, VAD, and TTS ONNX models for Transformers.js." },
+    "Diffusion / Image Gen": { role: "Browser Image Synthesis", desc: "Diffusion and image generation pipelines." },
+    "Vision & Multimodal": { role: "Vision-Language & Masking", desc: "Captioning, segmentation, depth, and OCR cores." },
+    "Reranker": { role: "Search Relevance", desc: "Cross-encoder rerankers for local RAG." },
+    "NLP & Safety": { role: "Moderation & Routing", desc: "Guardrails, NER, classification, and translation." },
+    "Other HF": { role: "Hugging Face ONNX", desc: "Additional Transformers.js-compatible models." }
   };
 
   const DEFAULT_FAMILY_SVG = `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -707,80 +718,25 @@
   const FAMILY_ORDER = [
     "DeepSeek", "Llama 3", "Llama 2", "Qwen3", "Qwen 2.5",
     "Qwen 2", "Phi", "Gemma", "Mistral", "SmolLM",
-    "StableLM", "TinyLlama", "RedPajama", "Embedding", "Other"
+    "StableLM", "TinyLlama", "RedPajama", "Embedding",
+    "Audio & Speech", "Vision & Multimodal", "Diffusion / Image Gen",
+    "Reranker", "NLP & Safety", "Other HF", "Other"
   ];
 
-  // Verified seed entries from your current WebLLM tab (71 models); live sync expands to full catalog
   const SEED_MODELS = [
-    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Balanced reasoning model for mid-tier GPUs." },
-    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f32_1-MLC", vram: 5.8, ctx: "4K", req: "LLM", note: "Higher-precision f32 accumulation." },
-    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full f32 math stability on Llama 8B distill." },
-    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Fast reasoning distill fitting 6 GB VRAM." },
-    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", vram: 1.1, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-fast background daemon node." },
-    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", vram: 0.879, ctx: "4K", req: "LLM, low VRAM", note: "Sub-1 GB footprint for instant boot." },
-    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q0f32-MLC", vram: 5.0, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized FP32 reference build." },
-    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q0f16-MLC", vram: 2.5, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized FP16 precision build." },
-    { family: "Llama 3", id: "Llama-3.2-3B-Instruct-q4f32_1-MLC", vram: 2.9, ctx: "4K", req: "LLM, low VRAM", note: "Solid daily driver with f32 stability." },
-    { family: "Llama 3", id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", vram: 2.2, ctx: "4K", req: "LLM, low VRAM", note: "Crisp speed-to-intelligence ratio." },
-    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f32_1-MLC-1k", vram: 5.2, ctx: "1K", req: "LLM, low VRAM", note: "Trimmed context for tight VRAM." },
-    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f16_1-MLC-1k", vram: 4.5, ctx: "1K", req: "LLM, low VRAM", note: "Low-context 8B fast responder." },
-    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full 4K context Llama 3.1 8B (f32)." },
-    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Popular general-purpose 8B engine." },
-    { family: "Llama 3", id: "Hermes-2-Theta-Llama-3-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Function-calling & agentic tuning." },
-    { family: "Llama 3", id: "Hermes-2-Theta-Llama-3-8B-q4f32_1-MLC", vram: 5.9, ctx: "4K", req: "LLM", note: "Agentic tuning with f32 stability." },
-    { family: "Llama 3", id: "Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Structured JSON & tool-use specialist." },
-    { family: "Llama 3", id: "Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC", vram: 5.9, ctx: "4K", req: "LLM", note: "Pro tool-use with f32 precision." },
-    { family: "Llama 3", id: "Hermes-3-Llama-3.2-3B-q4f32_1-MLC", vram: 2.9, ctx: "4K", req: "LLM, low VRAM", note: "Compact autonomous assistant." },
-    { family: "Llama 3", id: "Hermes-3-Llama-3.2-3B-q4f16_1-MLC", vram: 2.2, ctx: "4K", req: "LLM, low VRAM", note: "Fast lightweight agent core." },
-    { family: "Llama 3", id: "Hermes-3-Llama-3.1-8B-q4f32_1-MLC", vram: 5.6, ctx: "4K", req: "LLM", note: "Hermes 3 flagship 8B (f32)." },
-    { family: "Llama 3", id: "Hermes-3-Llama-3.1-8B-q4f16_1-MLC", vram: 4.8, ctx: "4K", req: "LLM", note: "Hermes 3 flagship 8B (f16)." },
-    { family: "Llama 3", id: "Hermes-2-Pro-Mistral-7B-q4f16_1-MLC", vram: 3.9, ctx: "4K", req: "LLM, shader-f16", note: "Requires WebGPU shader-f16." },
-    { family: "Llama 3", id: "Llama-3.1-70B-Instruct-q3f16_1-MLC", vram: 30.4, ctx: "4K", req: "LLM", note: "Overmind Tier: 32 GB GPU workstation class." },
-    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f32_1-MLC-1k", vram: 5.2, ctx: "1K", req: "LLM, low VRAM", note: "Compact context Llama 3 8B." },
-    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f16_1-MLC-1k", vram: 4.5, ctx: "1K", req: "LLM, low VRAM", note: "Fast 1K context 8B." },
-    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full 4K Llama 3 8B (f32)." },
-    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Standard Llama 3 8B (f16)." },
-    { family: "Llama 3", id: "Llama-3-70B-Instruct-q3f16_1-MLC", vram: 30.4, ctx: "4K", req: "LLM", note: "Overmind Tier: 70B flagship in 3-bit." },
-    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f32_1-MLC-1k", vram: 5.2, ctx: "1K", req: "LLM", note: "Legacy 7B chat with 1K context." },
-    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f16_1-MLC-1k", vram: 4.5, ctx: "1K", req: "LLM, shader-f16", note: "Requires WebGPU shader-f16." },
-    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f32_1-MLC", vram: 8.9, ctx: "4K", req: "LLM", note: "Full context legacy 7B (f32)." },
-    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f16_1-MLC", vram: 6.6, ctx: "4K", req: "LLM, shader-f16", note: "Full context legacy 7B (f16)." },
-    { family: "Llama 2", id: "Llama-2-13b-chat-hf-q4f16_1-MLC", vram: 11.5, ctx: "4K", req: "LLM, shader-f16", note: "Mid-tier legacy 13B backbone." },
-    { family: "Qwen3", id: "Qwen3-0.6B-q4f16_1-MLC", vram: 1.4, ctx: "4K", req: "LLM, low VRAM", note: "Tiny router & classification core." },
-    { family: "Qwen3", id: "Qwen3-0.6B-q4f32_1-MLC", vram: 1.9, ctx: "4K", req: "LLM, low VRAM", note: "Compact Qwen3 with f32 math." },
-    { family: "Qwen3", id: "Qwen3-0.6B-q0f16-MLC", vram: 2.2, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized FP16 tiny core." },
-    { family: "Qwen3", id: "Qwen3-0.6B-q0f32-MLC", vram: 3.8, ctx: "4K", req: "LLM, low VRAM", note: "Full FP32 tiny core." },
-    { family: "Qwen3", id: "Qwen3-1.7B-q4f16_1-MLC", vram: 2.0, ctx: "4K", req: "LLM, low VRAM", note: "Sharp micro-assistant." },
-    { family: "Qwen3", id: "Qwen3-1.7B-q4f32_1-MLC", vram: 2.6, ctx: "4K", req: "LLM, low VRAM", note: "Micro-assistant (f32)." },
-    { family: "Qwen3", id: "Qwen3-4B-q4f16_1-MLC", vram: 3.4, ctx: "4K", req: "LLM, low VRAM", note: "Strong laptop-friendly powerhouse." },
-    { family: "Qwen3", id: "Qwen3-4B-q4f32_1-MLC", vram: 4.2, ctx: "4K", req: "LLM, low VRAM", note: "4B reasoning core (f32)." },
-    { family: "Qwen3", id: "Qwen3-8B-q4f16_1-MLC", vram: 5.6, ctx: "4K", req: "LLM", note: "High-accuracy general Qwen3 8B." },
-    { family: "Qwen3", id: "Qwen3-8B-q4f32_1-MLC", vram: 6.7, ctx: "4K", req: "LLM", note: "High-precision Qwen3 8B." },
-    { family: "Qwen3", id: "Qwen3.5-0.8B-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM, low VRAM", note: "Next-gen ultra-light edge node." },
-    { family: "Qwen3", id: "Qwen3.5-0.8B-q4f32_1-MLC", vram: 1.8, ctx: "4K", req: "LLM, low VRAM", note: "Edge node (f32)." },
-    { family: "Qwen3", id: "Qwen3.5-0.8B-q0f16-MLC", vram: 2.6, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized Qwen3.5 0.8B." },
-    { family: "Qwen3", id: "Qwen3.5-2B-q4f16_1-MLC", vram: 2.2, ctx: "4K", req: "LLM", note: "Agile 2B next-gen core." },
-    { family: "Qwen3", id: "Qwen3.5-2B-q4f32_1-MLC", vram: 2.5, ctx: "4K", req: "LLM", note: "Agile 2B (f32)." },
-    { family: "Qwen3", id: "Qwen3.5-4B-q4f16_1-MLC", vram: 3.8, ctx: "4K", req: "LLM", note: "Mid-compact next-gen workhorse." },
-    { family: "Qwen3", id: "Qwen3.5-4B-q4f32_1-MLC", vram: 4.6, ctx: "4K", req: "LLM", note: "Workhorse with f32 stability." },
-    { family: "Qwen3", id: "Qwen3.5-9B-q4f16_1-MLC", vram: 6.3, ctx: "4K", req: "LLM", note: "Flagship Qwen3.5 dense core." },
-    { family: "Qwen3", id: "Qwen3.5-9B-q4f32_1-MLC", vram: 7.4, ctx: "4K", req: "LLM", note: "High-precision 9B dense core." },
-    { family: "Qwen 2.5", id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", vram: 0.945, ctx: "4K", req: "LLM, low VRAM", note: "Minimalist sub-1 GB helper." },
-    { family: "Qwen 2.5", id: "Qwen2.5-0.5B-Instruct-q4f32_1-MLC", vram: 1.0, ctx: "4K", req: "LLM, low VRAM", note: "1 GB helper with f32." },
-    { family: "Qwen 2.5", id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM, low VRAM", note: "Snappy everyday assistant." },
-    { family: "Qwen 2.5", id: "Qwen2.5-3B-Instruct-q4f16_1-MLC", vram: 2.4, ctx: "4K", req: "LLM, low VRAM", note: "Balanced 3B instruction model." },
-    { family: "Qwen 2.5", id: "Qwen2.5-7B-Instruct-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Full-featured 7B generalist." },
-    { family: "Qwen 2.5", id: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC", vram: 0.945, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-light JS/code autocomplete." },
-    { family: "Qwen 2.5", id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM", note: "Fast inline coding helper." },
-    { family: "Qwen 2.5", id: "Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC", vram: 2.4, ctx: "4K", req: "LLM, low VRAM", note: "Strong local coding specialist." },
-    { family: "Qwen 2.5", id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Heavyweight browser code engine." },
-    { family: "Qwen 2.5", id: "Qwen2.5-Math-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM, low VRAM", note: "Dedicated symbolic & math solver." },
-    { family: "Qwen 2.5", id: "Qwen2.5-Math-1.5B-Instruct-q4f32_1-MLC", vram: 1.8, ctx: "4K", req: "LLM, low VRAM", note: "Higher-precision math solver." }
+    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Balanced reasoning model for mid-tier GPUs." },
+    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f32_1-MLC", vram: 5.8, ctx: "4K", req: "LLM", note: "Higher-precision f32 accumulation." },
+    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full f32 math stability on Llama 8B distill." },
+    { runtime: "webllm", family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Fast reasoning distill fitting 6 GB VRAM." },
+    { runtime: "webllm", family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", vram: 1.1, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-fast background daemon node." },
+    { runtime: "webllm", family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", vram: 0.879, ctx: "4K", req: "LLM, low VRAM", note: "Sub-1 GB footprint for instant boot." },
+    { runtime: "webllm", family: "Qwen3", id: "Qwen3-0.6B-q4f16_1-MLC", vram: 1.4, ctx: "4K", req: "LLM, low VRAM", note: "Tiny router & classification core." },
+    { runtime: "webllm", family: "Qwen 2.5", id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM", note: "Fast inline coding helper." }
   ];
 
   const MODELS = [...SEED_MODELS];
   let activeFamily = "All";
-  let sourceLabel = "Seed (71)";
+  let sourceLabel = `Seed (${SEED_MODELS.length})`;
 
   const chipsEl = document.getElementById("familyChips");
   const rootEl = document.getElementById("registryRoot");
@@ -823,9 +779,11 @@
     if (!FAMILY_INFO[family]) {
       FAMILY_INFO[family] = {
         role: "Specialized Core",
-        desc: `${family} WebLLM-compatible models synced for PulseBrowser OS.`,
+        desc: `${family} models synced for PulseBrowser OS.`,
         svg: DEFAULT_FAMILY_SVG
       };
+    } else if (!FAMILY_INFO[family].svg) {
+      FAMILY_INFO[family].svg = DEFAULT_FAMILY_SVG;
     }
     return FAMILY_INFO[family];
   }
@@ -834,9 +792,22 @@
     if (!Array.isArray(rawList)) return [];
     const seen = new Set();
     return rawList.map(entry => {
+      if (!entry || typeof entry !== "object") return null;
+      const runtime = entry.runtime || (entry.model_id || entry.vram_required_MB !== undefined ? "webllm" : "webllm");
+      if (runtime === "transformers" && !entry.model_id && !entry.vram_required_MB) {
+        const [norm] = normalizeTransformersModels([entry]);
+        if (!norm) return null;
+        const key = `transformers:${norm.id.toLowerCase()}`;
+        if (seen.has(key)) return null;
+        seen.add(key);
+        ensureFamilyInfo(norm.family);
+        return norm;
+      }
+
       const id = entry.model_id || entry.id;
-      if (!id || seen.has(id)) return null;
-      seen.add(id);
+      const key = `${runtime}:${String(id || "").toLowerCase()}`;
+      if (!id || seen.has(key)) return null;
+      seen.add(key);
 
       const family = entry.family || inferFamily(id);
       ensureFamilyInfo(family);
@@ -860,12 +831,13 @@
 
       const req = reqParts.join(", ");
       return {
+        runtime,
         family,
         id,
         vram,
         ctx,
         req,
-        role: humanRole(id, family, req),
+        role: entry.role || humanRole(id, family, req),
         note: entry.note || `WebLLM prebuilt entry (${family}).`
       };
     }).filter(Boolean);
@@ -889,20 +861,13 @@
   }
 
   function renderChips() {
+    if (!chipsEl) return;
     const families = getFamilies();
     if (statFamiliesEl) statFamiliesEl.textContent = Math.max(0, families.length - 1);
 
     chipsEl.innerHTML = families.map(f =>
       `<button class="chip ${f === activeFamily ? "active" : ""}" data-family="${escapeHtml(f)}">${escapeHtml(f)}</button>`
     ).join("");
-
-    chipsEl.querySelectorAll(".chip").forEach(btn => {
-      btn.addEventListener("click", () => {
-        activeFamily = btn.dataset.family;
-        renderChips();
-        renderModels();
-      });
-    });
   }
 
   function getTierBadge(vram) {
@@ -916,14 +881,16 @@
   }
 
   function renderModels() {
-    const q = searchEl.value.trim().toLowerCase();
-    const maxVram = vramEl.value === "all" ? Infinity : parseFloat(vramEl.value);
+    if (!rootEl) return;
+    const q = (searchEl?.value || "").trim().toLowerCase();
+    const maxVram = !vramEl || vramEl.value === "all" ? Infinity : parseFloat(vramEl.value);
 
     const filtered = MODELS.filter(m => {
       if (activeFamily !== "All" && m.family !== activeFamily) return false;
       if (m.vram > maxVram) return false;
       if (q && !(
         m.id.toLowerCase().includes(q) ||
+        (m.runtime || "").toLowerCase().includes(q) ||
         (m.note || "").toLowerCase().includes(q) ||
         (m.role || "").toLowerCase().includes(q) ||
         (m.req || "").toLowerCase().includes(q)
@@ -931,7 +898,7 @@
       return true;
     });
 
-    statCountEl.textContent = `${filtered.length}/${MODELS.length}`;
+    if (statCountEl) statCountEl.textContent = `${filtered.length}/${MODELS.length}`;
 
     if (!filtered.length) {
       rootEl.innerHTML = `<div class="empty-state">No models match your filter (${escapeHtml(sourceLabel)}).</div>`;
@@ -970,6 +937,7 @@
                       ${getTierBadge(m.vram)}
                     </div>
                     <div class="model-meta" style="margin-top:8px;">
+                      <span>Runtime: <strong>${escapeHtml(m.runtime || "webllm")}</strong></span>
                       <span>Role: <strong>${escapeHtml(role)}</strong></span>
                       <span>VRAM: <strong>${formatVram(m.vram)}</strong></span>
                       <span>CTX: <strong>${escapeHtml(m.ctx)}</strong></span>
@@ -990,45 +958,94 @@
         </section>
       `;
     }).join("");
-
-    rootEl.querySelectorAll(".btn-copy").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(btn.dataset.id);
-          const orig = btn.textContent;
-          btn.textContent = "Copied ✓";
-          setTimeout(() => (btn.textContent = orig), 1200);
-        } catch {
-          btn.textContent = "Select manually";
-        }
-      });
-    });
   }
 
-  async function syncCatalog() {
+  async function syncCatalog(options = {}) {
+    const { includeRemoteHF = true, forceRefresh = false } = options;
+
+    let webllmModels = [];
     try {
       const cached = localStorage.getItem(CACHE_KEY);
-      if (cached) replaceModels(JSON.parse(cached), "Cached Snapshot");
-
-      const mod = await import("https://esm.run/@mlc-ai/web-llm");
-      const list = mod?.prebuiltAppConfig?.model_list;
-      if (Array.isArray(list) && list.length) {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(list));
-        replaceModels(list, `Live WebLLM (${list.length})`);
+      if (cached) {
+        webllmModels = normalizeModelList(JSON.parse(cached));
+        if (webllmModels.length) {
+          replaceModels(mergeRegistryModels(SEED_MODELS, webllmModels), "Cached Snapshot");
+        }
       }
     } catch {
-      // Offline or CSP-blocked: stay on cached or 71-model seed
+      // Ignore malformed cache
     }
+
+    const [webllmRes, hfRes] = await Promise.allSettled([
+      (async () => {
+        const mod = await import("https://esm.run/@mlc-ai/web-llm");
+        const list = mod?.prebuiltAppConfig?.model_list;
+        if (!Array.isArray(list) || !list.length) return webllmModels;
+        try {
+          localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+        } catch {
+          // Ignore quota errors
+        }
+        return normalizeModelList(list);
+      })(),
+      syncTransformersCatalog("", 120, { includeRemoteHF, forceRefresh })
+    ]);
+
+    const liveWebllm = webllmRes.status === "fulfilled" && webllmRes.value?.length
+      ? webllmRes.value
+      : webllmModels;
+    const hfModels = hfRes.status === "fulfilled" && Array.isArray(hfRes.value)
+      ? hfRes.value
+      : [];
+
+    const combined = mergeRegistryModels(
+      mergeRegistryModels(SEED_MODELS, liveWebllm),
+      hfModels
+    );
+
+    const labels = [];
+    if (liveWebllm.length) labels.push(`WebLLM (${liveWebllm.length})`);
+    if (hfModels.length) labels.push(`HF/Transformers (${hfModels.length})`);
+    const finalLabel = labels.length ? labels.join(" + ") : sourceLabel;
+
+    replaceModels(combined, finalLabel);
   }
 
-  searchEl.addEventListener("input", renderModels);
-  vramEl.addEventListener("change", renderModels);
+  chipsEl?.addEventListener("click", event => {
+    const btn = event.target.closest(".chip");
+    if (!btn) return;
+    activeFamily = btn.dataset.family || "All";
+    renderChips();
+    renderModels();
+  });
+
+  rootEl?.addEventListener("click", async event => {
+    const btn = event.target.closest(".btn-copy");
+    if (!btn) return;
+    try {
+      await navigator.clipboard.writeText(btn.dataset.id);
+      const orig = btn.textContent;
+      btn.textContent = "Copied ✓";
+      setTimeout(() => (btn.textContent = orig), 1200);
+    } catch {
+      btn.textContent = "Select manually";
+    }
+  });
+
+  searchEl?.addEventListener("input", renderModels);
+  vramEl?.addEventListener("change", renderModels);
 
   renderChips();
   renderModels();
   syncCatalog();
 
-  window.PulseOvermindRegistry = { FAMILY_INFO, MODELS, replaceModels, syncCatalog };
+  window.PulseOvermindRegistry = {
+    FAMILY_INFO,
+    MODELS,
+    replaceModels,
+    syncCatalog,
+    syncTransformersCatalog
+  };
 </script>
 </body>
 </html>
