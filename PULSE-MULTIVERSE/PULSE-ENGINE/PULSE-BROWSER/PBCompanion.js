@@ -4149,96 +4149,112 @@ setTimeout(initWebGPUCompute, 50);
 self.addEventListener('error', (event) => {
   safeSpeak(event.error);
 });
-
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  if (!msg) return;
-  if (msg.target === "pb-offscreen-ai") return;
-  if (!msg.type) return;
-
-  // Keep SW fallback state fresh when Offscreen AI host emits progress/replies
-  if (msg.type === "PB_HIGHER_PROGRESS") {
-    if (msg.stage === "disabled") {
-      higherEngineLoading = false;
-      higherEngineReady = false;
-      higherLastProgress = null;
-      return;
-    }
-    // Ignore stale loading/ready ticks if user already turned Higher AI off
-    if (higherUserDisabled || !higherEnabled) {
-      return;
-    }
-    higherLastProgress = msg;
-    if (msg.stage === "ready") {
-      higherEngineReady = true;
-      higherEngineLoading = false;
-      higherEngineError = null;
-    } else if (msg.stage === "error") {
-      higherEngineLoading = false;
-      higherEngineReady = false;
-      higherEngineError = msg.text || "AI failed to load";
-    } else if (msg.stage === "loading") {
-      higherEngineLoading = true;
-    }
-    return;
-  }
-  
-  if (msg.type === "PB_HIGHER_STREAM") {
-    return;
-  }
-  if (msg.type === "PB_HIGHER_REPLY") {
-    HigherIntellect = msg.text || HigherIntellect;
-    HigherIntellectId = msg.id ?? HigherIntellectId;
-    HigherIntellectPrompt = msg.prompt || HigherIntellectPrompt;
-    safeStorageSet({
-      higherLastReply: {
-        id: msg.id,
-        prompt: msg.prompt || null,
-        text: msg.text,
-        modelKey: msg.modelKey || higherActiveModelKey || null,
-        modelLabel: msg.modelLabel || (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]?.label) || null,
-        error: Boolean(msg.error),
-        ts: msg.ts || Date.now(),
-      },
-      higherPendingRequest: null,
-    });
-    if (msg.prompt && !msg.error && msg.text) {
-      sharedAIContextInitPromise.then(() => {
-        appendSharedAIContext({
-          source: "higher",
-          modelLabel: msg.modelLabel || msg.modelKey || higherActiveModelKey || "Higher AI",
-          userText: msg.prompt,
-          assistantText: msg.text,
-        });
-      });
-    }
-    return;
-  }
-  if (msg.type === "PB_HIGHER_AGENT_RESULT") {
-    if (msg.text) {
-      sharedAIContextInitPromise.then(() => {
-        appendSharedAIContext({
-          source: "deepagent",
-          modelLabel: msg.modelKey || "DeepAgent Swarm",
-          userText: msg.prompt || "DeepAgent Swarm Task",
-          assistantText: msg.text,
-          meta: {
-            threadId: msg.threadId,
-            fileKeys: Array.isArray(msg.fileKeys) ? msg.fileKeys : [],
-            taskCount: msg.taskCount || 0,
-          },
-        });
-      });
-    }
-    return;
-  }
+  if (!msg || !msg.type || msg.target === "pb-offscreen-ai") return;
 
   switch (msg.type) {
-    case "PULSE_OS_NOTIFY":
-      console.log("%c[PULSEWORLD CONTENT] Kernel Notification:",
-        "color:#00C8FF; font-family:monospace;", msg.text);
-      break;
+    case "PB_HIGHER_PROGRESS": {
+      // Keep SW fallback state fresh when Offscreen AI host emits progress/replies
+      if (msg.stage === "disabled") {
+        higherEngineLoading = false;
+        higherEngineReady = false;
+        higherLastProgress = null;
+        return;
+      }
 
-    case "HISTORY_BACK":
+      // Ignore stale loading/ready ticks if user already turned Higher AI off
+      if (higherUserDisabled || !higherEnabled) return;
+
+      higherLastProgress = msg;
+      if (msg.stage === "ready") {
+        higherEngineReady = true;
+        higherEngineLoading = false;
+        higherEngineError = null;
+      } else if (msg.stage === "error") {
+        higherEngineLoading = false;
+        higherEngineReady = false;
+        higherEngineError = msg.text || "AI failed to load";
+      } else if (msg.stage === "loading") {
+        higherEngineLoading = true;
+      }
+      return;
+    }
+
+    case "STAY_AWAKE": {
+      self.pulseDeviceActive = true;
+      if (typeof chrome !== "undefined" && chrome.power) {
+        chrome.power.releaseKeepAwake();
+      }
+      return;
+    }
+
+    case "PB_HIGHER_STREAM": {
+      return;
+    }
+
+    case "PB_HIGHER_REPLY": {
+      HigherIntellect = msg.text || HigherIntellect;
+      HigherIntellectId = msg.id ?? HigherIntellectId;
+      HigherIntellectPrompt = msg.prompt || HigherIntellectPrompt;
+
+      safeStorageSet({
+        higherLastReply: {
+          id: msg.id,
+          prompt: msg.prompt || null,
+          text: msg.text,
+          modelKey: msg.modelKey || higherActiveModelKey || null,
+          modelLabel:
+            msg.modelLabel ||
+            (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]?.label) ||
+            null,
+          error: Boolean(msg.error),
+          ts: msg.ts || Date.now(),
+        },
+        higherPendingRequest: null,
+      });
+
+      if (msg.prompt && !msg.error && msg.text) {
+        sharedAIContextInitPromise.then(() => {
+          appendSharedAIContext({
+            source: "higher",
+            modelLabel: msg.modelLabel || msg.modelKey || higherActiveModelKey || "Higher AI",
+            userText: msg.prompt,
+            assistantText: msg.text,
+          });
+        });
+      }
+      return;
+    }
+
+    case "PB_HIGHER_AGENT_RESULT": {
+      if (msg.text) {
+        sharedAIContextInitPromise.then(() => {
+          appendSharedAIContext({
+            source: "deepagent",
+            modelLabel: msg.modelKey || "DeepAgent Swarm",
+            userText: msg.prompt || "DeepAgent Swarm Task",
+            assistantText: msg.text,
+            meta: {
+              threadId: msg.threadId,
+              fileKeys: Array.isArray(msg.fileKeys) ? msg.fileKeys : [],
+              taskCount: msg.taskCount || 0,
+            },
+          });
+        });
+      }
+      return;
+    }
+
+    case "PULSE_OS_NOTIFY": {
+      console.log(
+        "%c[PULSEWORLD CONTENT] Kernel Notification:",
+        "color:#00C8FF; font-family:monospace;",
+        msg.text
+      );
+      return;
+    }
+
+    case "HISTORY_BACK": {
       if (msg.url) {
         comeback = true;
         comebackURL = msg.url;
@@ -4247,7 +4263,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         setTimeout(backToOriginal, 200);
         sendResponse({ ok: true });
       }
-      break;
+      return;
+    }
 
     case "PB_GATHER_ORDERS": {
       const promptText = msg.LowerIntellect || msg.MyLowerIntellect;
