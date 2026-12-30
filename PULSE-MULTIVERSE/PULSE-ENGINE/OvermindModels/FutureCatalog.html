@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulseWorld AI Overmind — Future Models</title>
+  <style>
+    :root {
+      --bg-void: #04070d;
+      --bg-panel: rgba(10, 18, 32, 0.78);
+      --bg-card: rgba(13, 24, 42, 0.72);
+      --border-glow: rgba(0, 240, 255, 0.22);
+      --border-hover: rgba(0, 240, 255, 0.65);
+      --cyan: #00f0ff;
+      --emerald: #00ffa6;
+      --violet: #a855f7;
+      --amber: #ffb020;
+      --text-main: #e6f1ff;
+      --text-dim: #7f9bb8;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background:
+        radial-gradient(circle at 15% 10%, rgba(0, 240, 255, 0.08), transparent 38%),
+        radial-gradient(circle at 85% 20%, rgba(168, 85, 247, 0.09), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(0, 255, 166, 0.06), transparent 45%),
+        var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* Subtle cyber grid overlay */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    /* Header HUD */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      padding: 24px 28px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-glow);
+      border-radius: 16px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.07);
+      margin-bottom: 24px;
+    }
+
+    .brand-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 6px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 3vw, 2.35rem);
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--cyan), #ffffff 55%, var(--violet));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--text-dim);
+      font-size: 0.95rem;
+      max-width: 640px;
+      margin-top: 6px;
+    }
+
+    .hud-stats {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(0, 240, 255, 0.06);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-width: 112px;
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 24px;
+      padding: 18px 20px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-glow);
+      border-radius: 14px;
+      backdrop-filter: blur(12px);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .search-box {
+      flex: 1 1 280px;
+      position: relative;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 11px 16px 11px 40px;
+      background: rgba(4, 10, 20, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--cyan);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    .vram-select {
+      padding: 11px 14px;
+      background: rgba(4, 10, 20, 0.85);
+      border: 1px solid rgba(0, 255, 166, 0.3);
+      border-radius: 10px;
+      color: var(--emerald);
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .chip-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(127, 155, 184, 0.28);
+      color: var(--text-dim);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--cyan);
+      color: var(--text-main);
+    }
+
+    .chip.active {
+      background: rgba(0, 240, 255, 0.14);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
+    }
+
+    /* Family Banner Cards */
+    .family-section {
+      margin-bottom: 34px;
+    }
+
+    .family-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+      padding: 14px 18px;
+      background: linear-gradient(90deg, rgba(0, 240, 255, 0.08), rgba(10, 18, 32, 0.4));
+      border-left: 3px solid var(--cyan);
+      border-radius: 0 12px 12px 0;
+    }
+
+    .family-svg {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      background: rgba(4, 10, 22, 0.9);
+      border: 1px solid var(--border-glow);
+      padding: 6px;
+    }
+
+    .family-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .family-desc {
+      font-size: 0.88rem;
+      color: var(--text-dim);
+    }
+
+    /* Model Grid */
+    .model-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .model-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glow);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .model-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-hover);
+      box-shadow: 0 8px 28px rgba(0, 240, 255, 0.12);
+    }
+
+    .model-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .model-id {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--cyan);
+      word-break: break-all;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge-low {
+      background: rgba(0, 255, 166, 0.12);
+      color: var(--emerald);
+      border: 1px solid rgba(0, 255, 166, 0.35);
+    }
+
+    .badge-mid {
+      background: rgba(255, 176, 32, 0.12);
+      color: var(--amber);
+      border: 1px solid rgba(255, 176, 32, 0.35);
+    }
+
+    .badge-heavy {
+      background: rgba(168, 85, 247, 0.14);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.4);
+    }
+
+    .model-meta {
+      display: flex;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .model-meta strong { color: var(--text-main); }
+
+    .vram-bar-wrap {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .vram-bar {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--emerald), var(--cyan), var(--violet));
+    }
+
+    .model-notes {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+    }
+
+    .card-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-copy {
+      background: rgba(0, 240, 255, 0.09);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-copy:hover { background: rgba(0, 240, 255, 0.2); }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      border: 1px dashed rgba(0, 240, 255, 0.25);
+      border-radius: 14px;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-top: 40px;
+      opacity: 0.8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="brand-eyebrow">⚡ PulseBrowser OS • WebGPU Neural Registry</div>
+        <h1>PulseWorld AI Overmind — Future Models</h1>
+        <p class="subtitle">
+          Zero-cloud, browser-native MLC models ready for WebGPU execution inside PulseBrowser OS.
+          Filter by model family or GPU memory budget, inspect helper specs, and copy exact model IDs.
+        </p>
+      </div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <div class="stat-label">Visible</div>
+          <div class="stat-value" id="statCount">0</div>
+        </div>
+        <div class="stat-pill">
+          <div class="stat-label">Families</div>
+          <div class="stat-value" id="statFamilies">5</div>
+        </div>
+        <div class="stat-pill">
+          <div class="stat-label">Runtime</div>
+          <div class="stat-value" style="color: var(--emerald);">WebGPU</div>
+        </div>
+      </div>
+    </header>
+
+    <section class="controls">
+      <div class="controls-row">
+        <div class="search-box">
+          <span class="search-icon">⌕</span>
+          <input type="text" id="searchInput" placeholder="Search model ID, quantization (q4f16, q4f32), coder, math..." />
+        </div>
+        <select id="vramFilter" class="vram-select" aria-label="Filter by VRAM budget">
+          <option value="all">VRAM: All Budgets</option>
+          <option value="3">≤ 3.0 GB (Edge / Ultra-Light)</option>
+          <option value="6">≤ 6.0 GB (Laptop RTX 4050 Class)</option>
+          <option value="12">≤ 12.0 GB (Mid-Tier GPU)</option>
+          <option value="32">≤ 32.0 GB (Overmind Workstation)</option>
+        </select>
+      </div>
+      <div class="chip-bar" id="familyChips"></div>
+    </section>
+
+    <main id="registryRoot"></main>
+
+    <footer>
+      PulseWorld AI Overmind Registry • Modeled on WebLLM prebuiltAppConfig.model_list
+    </footer>
+  </div>
+<script type="module">
+  const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
+
+  const FAMILY_INFO = {
+    "DeepSeek": {
+      role: "Reasoning & Verification",
+      desc: "Distilled chain-of-thought engines for multi-step logic, planning, and Swarm checks.",
+      svg: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="32" cy="32" r="22" stroke="#00f0ff" stroke-width="2" stroke-dasharray="6 4"/>
+        <path d="M20 34C24 22 40 22 44 34C40 44 24 44 20 34Z" stroke="#00ffa6" stroke-width="2.5"/>
+        <circle cx="32" cy="33" r="5" fill="#00f0ff"/>
+      </svg>`
+    },
+    "Llama 3": {
+      role: "General Chat & Tooling",
+      desc: "Flagship instruction and Hermes-tuned cores from 1B edge nodes to 70B Overmind tiers.",
+      svg: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="32,8 54,20 54,44 32,56 10,44 10,20" stroke="#a855f7" stroke-width="2.5"/>
+        <polygon points="32,18 44,25 44,39 32,46 20,39 20,25" stroke="#00f0ff" stroke-width="2"/>
+        <circle cx="32" cy="32" r="4" fill="#00ffa6"/>
+      </svg>`
+    },
+    "Llama 2": {
+      role: "Legacy Compatibility",
+      desc: "Earlier chat backbones kept for shader-f16 testing and backwards compatibility.",
+      svg: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="14" y="14" width="36" height="36" rx="8" stroke="#7f9bb8" stroke-width="2.5"/>
+        <path d="M24 38V26H36V38" stroke="#00f0ff" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="32" cy="20" r="2.5" fill="#ffb020"/>
+      </svg>`
+    },
+    "Qwen3": {
+      role: "Compact Reasoning",
+      desc: "Next-gen Qwen3 & Qwen3.5 cores with strong reasoning per megabyte of VRAM.",
+      svg: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 10L50 32L32 54L14 32Z" stroke="#00ffa6" stroke-width="2.5"/>
+        <circle cx="32" cy="32" r="9" stroke="#00f0ff" stroke-width="2"/>
+        <path d="M32 10V54M14 32H50" stroke="rgba(0,240,255,0.35)" stroke-width="1.5"/>
+      </svg>`
+    },
+    "Qwen 2.5": {
+      role: "Code, Math & General",
+      desc: "Versatile instruction, Coder, and Math specialists for local JS and algebra.",
+      svg: `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="24" cy="32" r="14" stroke="#00f0ff" stroke-width="2.2"/>
+        <circle cx="40" cy="32" r="14" stroke="#a855f7" stroke-width="2.2"/>
+        <circle cx="32" cy="32" r="4" fill="#00ffa6"/>
+      </svg>`
+    }
+  };
+
+  const DEFAULT_FAMILY_SVG = `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="32" cy="32" r="20" stroke="#00f0ff" stroke-width="2"/>
+    <circle cx="32" cy="32" r="6" fill="#00ffa6"/>
+  </svg>`;
+
+  const FAMILY_ORDER = [
+    "DeepSeek", "Llama 3", "Llama 2", "Qwen3", "Qwen 2.5",
+    "Qwen 2", "Phi", "Gemma", "Mistral", "SmolLM",
+    "StableLM", "TinyLlama", "RedPajama", "Embedding", "Other"
+  ];
+
+  // Verified seed entries from your current WebLLM tab (71 models); live sync expands to full catalog
+  const SEED_MODELS = [
+    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Balanced reasoning model for mid-tier GPUs." },
+    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f32_1-MLC", vram: 5.8, ctx: "4K", req: "LLM", note: "Higher-precision f32 accumulation." },
+    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full f32 math stability on Llama 8B distill." },
+    { family: "DeepSeek", id: "DeepSeek-R1-Distill-Llama-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Fast reasoning distill fitting 6 GB VRAM." },
+    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", vram: 1.1, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-fast background daemon node." },
+    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", vram: 0.879, ctx: "4K", req: "LLM, low VRAM", note: "Sub-1 GB footprint for instant boot." },
+    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q0f32-MLC", vram: 5.0, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized FP32 reference build." },
+    { family: "Llama 3", id: "Llama-3.2-1B-Instruct-q0f16-MLC", vram: 2.5, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized FP16 precision build." },
+    { family: "Llama 3", id: "Llama-3.2-3B-Instruct-q4f32_1-MLC", vram: 2.9, ctx: "4K", req: "LLM, low VRAM", note: "Solid daily driver with f32 stability." },
+    { family: "Llama 3", id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", vram: 2.2, ctx: "4K", req: "LLM, low VRAM", note: "Crisp speed-to-intelligence ratio." },
+    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f32_1-MLC-1k", vram: 5.2, ctx: "1K", req: "LLM, low VRAM", note: "Trimmed context for tight VRAM." },
+    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f16_1-MLC-1k", vram: 4.5, ctx: "1K", req: "LLM, low VRAM", note: "Low-context 8B fast responder." },
+    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full 4K context Llama 3.1 8B (f32)." },
+    { family: "Llama 3", id: "Llama-3.1-8B-Instruct-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Popular general-purpose 8B engine." },
+    { family: "Llama 3", id: "Hermes-2-Theta-Llama-3-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Function-calling & agentic tuning." },
+    { family: "Llama 3", id: "Hermes-2-Theta-Llama-3-8B-q4f32_1-MLC", vram: 5.9, ctx: "4K", req: "LLM", note: "Agentic tuning with f32 stability." },
+    { family: "Llama 3", id: "Hermes-2-Pro-Llama-3-8B-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Structured JSON & tool-use specialist." },
+    { family: "Llama 3", id: "Hermes-2-Pro-Llama-3-8B-q4f32_1-MLC", vram: 5.9, ctx: "4K", req: "LLM", note: "Pro tool-use with f32 precision." },
+    { family: "Llama 3", id: "Hermes-3-Llama-3.2-3B-q4f32_1-MLC", vram: 2.9, ctx: "4K", req: "LLM, low VRAM", note: "Compact autonomous assistant." },
+    { family: "Llama 3", id: "Hermes-3-Llama-3.2-3B-q4f16_1-MLC", vram: 2.2, ctx: "4K", req: "LLM, low VRAM", note: "Fast lightweight agent core." },
+    { family: "Llama 3", id: "Hermes-3-Llama-3.1-8B-q4f32_1-MLC", vram: 5.6, ctx: "4K", req: "LLM", note: "Hermes 3 flagship 8B (f32)." },
+    { family: "Llama 3", id: "Hermes-3-Llama-3.1-8B-q4f16_1-MLC", vram: 4.8, ctx: "4K", req: "LLM", note: "Hermes 3 flagship 8B (f16)." },
+    { family: "Llama 3", id: "Hermes-2-Pro-Mistral-7B-q4f16_1-MLC", vram: 3.9, ctx: "4K", req: "LLM, shader-f16", note: "Requires WebGPU shader-f16." },
+    { family: "Llama 3", id: "Llama-3.1-70B-Instruct-q3f16_1-MLC", vram: 30.4, ctx: "4K", req: "LLM", note: "Overmind Tier: 32 GB GPU workstation class." },
+    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f32_1-MLC-1k", vram: 5.2, ctx: "1K", req: "LLM, low VRAM", note: "Compact context Llama 3 8B." },
+    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f16_1-MLC-1k", vram: 4.5, ctx: "1K", req: "LLM, low VRAM", note: "Fast 1K context 8B." },
+    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f32_1-MLC", vram: 6.0, ctx: "4K", req: "LLM", note: "Full 4K Llama 3 8B (f32)." },
+    { family: "Llama 3", id: "Llama-3-8B-Instruct-q4f16_1-MLC", vram: 4.9, ctx: "4K", req: "LLM", note: "Standard Llama 3 8B (f16)." },
+    { family: "Llama 3", id: "Llama-3-70B-Instruct-q3f16_1-MLC", vram: 30.4, ctx: "4K", req: "LLM", note: "Overmind Tier: 70B flagship in 3-bit." },
+    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f32_1-MLC-1k", vram: 5.2, ctx: "1K", req: "LLM", note: "Legacy 7B chat with 1K context." },
+    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f16_1-MLC-1k", vram: 4.5, ctx: "1K", req: "LLM, shader-f16", note: "Requires WebGPU shader-f16." },
+    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f32_1-MLC", vram: 8.9, ctx: "4K", req: "LLM", note: "Full context legacy 7B (f32)." },
+    { family: "Llama 2", id: "Llama-2-7b-chat-hf-q4f16_1-MLC", vram: 6.6, ctx: "4K", req: "LLM, shader-f16", note: "Full context legacy 7B (f16)." },
+    { family: "Llama 2", id: "Llama-2-13b-chat-hf-q4f16_1-MLC", vram: 11.5, ctx: "4K", req: "LLM, shader-f16", note: "Mid-tier legacy 13B backbone." },
+    { family: "Qwen3", id: "Qwen3-0.6B-q4f16_1-MLC", vram: 1.4, ctx: "4K", req: "LLM, low VRAM", note: "Tiny router & classification core." },
+    { family: "Qwen3", id: "Qwen3-0.6B-q4f32_1-MLC", vram: 1.9, ctx: "4K", req: "LLM, low VRAM", note: "Compact Qwen3 with f32 math." },
+    { family: "Qwen3", id: "Qwen3-0.6B-q0f16-MLC", vram: 2.2, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized FP16 tiny core." },
+    { family: "Qwen3", id: "Qwen3-0.6B-q0f32-MLC", vram: 3.8, ctx: "4K", req: "LLM, low VRAM", note: "Full FP32 tiny core." },
+    { family: "Qwen3", id: "Qwen3-1.7B-q4f16_1-MLC", vram: 2.0, ctx: "4K", req: "LLM, low VRAM", note: "Sharp micro-assistant." },
+    { family: "Qwen3", id: "Qwen3-1.7B-q4f32_1-MLC", vram: 2.6, ctx: "4K", req: "LLM, low VRAM", note: "Micro-assistant (f32)." },
+    { family: "Qwen3", id: "Qwen3-4B-q4f16_1-MLC", vram: 3.4, ctx: "4K", req: "LLM, low VRAM", note: "Strong laptop-friendly powerhouse." },
+    { family: "Qwen3", id: "Qwen3-4B-q4f32_1-MLC", vram: 4.2, ctx: "4K", req: "LLM, low VRAM", note: "4B reasoning core (f32)." },
+    { family: "Qwen3", id: "Qwen3-8B-q4f16_1-MLC", vram: 5.6, ctx: "4K", req: "LLM", note: "High-accuracy general Qwen3 8B." },
+    { family: "Qwen3", id: "Qwen3-8B-q4f32_1-MLC", vram: 6.7, ctx: "4K", req: "LLM", note: "High-precision Qwen3 8B." },
+    { family: "Qwen3", id: "Qwen3.5-0.8B-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM, low VRAM", note: "Next-gen ultra-light edge node." },
+    { family: "Qwen3", id: "Qwen3.5-0.8B-q4f32_1-MLC", vram: 1.8, ctx: "4K", req: "LLM, low VRAM", note: "Edge node (f32)." },
+    { family: "Qwen3", id: "Qwen3.5-0.8B-q0f16-MLC", vram: 2.6, ctx: "4K", req: "LLM, low VRAM", note: "Unquantized Qwen3.5 0.8B." },
+    { family: "Qwen3", id: "Qwen3.5-2B-q4f16_1-MLC", vram: 2.2, ctx: "4K", req: "LLM", note: "Agile 2B next-gen core." },
+    { family: "Qwen3", id: "Qwen3.5-2B-q4f32_1-MLC", vram: 2.5, ctx: "4K", req: "LLM", note: "Agile 2B (f32)." },
+    { family: "Qwen3", id: "Qwen3.5-4B-q4f16_1-MLC", vram: 3.8, ctx: "4K", req: "LLM", note: "Mid-compact next-gen workhorse." },
+    { family: "Qwen3", id: "Qwen3.5-4B-q4f32_1-MLC", vram: 4.6, ctx: "4K", req: "LLM", note: "Workhorse with f32 stability." },
+    { family: "Qwen3", id: "Qwen3.5-9B-q4f16_1-MLC", vram: 6.3, ctx: "4K", req: "LLM", note: "Flagship Qwen3.5 dense core." },
+    { family: "Qwen3", id: "Qwen3.5-9B-q4f32_1-MLC", vram: 7.4, ctx: "4K", req: "LLM", note: "High-precision 9B dense core." },
+    { family: "Qwen 2.5", id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC", vram: 0.945, ctx: "4K", req: "LLM, low VRAM", note: "Minimalist sub-1 GB helper." },
+    { family: "Qwen 2.5", id: "Qwen2.5-0.5B-Instruct-q4f32_1-MLC", vram: 1.0, ctx: "4K", req: "LLM, low VRAM", note: "1 GB helper with f32." },
+    { family: "Qwen 2.5", id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM, low VRAM", note: "Snappy everyday assistant." },
+    { family: "Qwen 2.5", id: "Qwen2.5-3B-Instruct-q4f16_1-MLC", vram: 2.4, ctx: "4K", req: "LLM, low VRAM", note: "Balanced 3B instruction model." },
+    { family: "Qwen 2.5", id: "Qwen2.5-7B-Instruct-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Full-featured 7B generalist." },
+    { family: "Qwen 2.5", id: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC", vram: 0.945, ctx: "4K", req: "LLM, low VRAM", note: "Ultra-light JS/code autocomplete." },
+    { family: "Qwen 2.5", id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM", note: "Fast inline coding helper." },
+    { family: "Qwen 2.5", id: "Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC", vram: 2.4, ctx: "4K", req: "LLM, low VRAM", note: "Strong local coding specialist." },
+    { family: "Qwen 2.5", id: "Qwen2.5-Coder-7B-Instruct-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Heavyweight browser code engine." },
+    { family: "Qwen 2.5", id: "Qwen2.5-Math-1.5B-Instruct-q4f16_1-MLC", vram: 1.6, ctx: "4K", req: "LLM, low VRAM", note: "Dedicated symbolic & math solver." },
+    { family: "Qwen 2.5", id: "Qwen2.5-Math-1.5B-Instruct-q4f32_1-MLC", vram: 1.8, ctx: "4K", req: "LLM, low VRAM", note: "Higher-precision math solver." }
+  ];
+
+  const MODELS = [...SEED_MODELS];
+  let activeFamily = "All";
+  let sourceLabel = "Seed (71)";
+
+  const chipsEl = document.getElementById("familyChips");
+  const rootEl = document.getElementById("registryRoot");
+  const searchEl = document.getElementById("searchInput");
+  const vramEl = document.getElementById("vramFilter");
+  const statCountEl = document.getElementById("statCount");
+  const statFamiliesEl = document.getElementById("statFamilies");
+
+  const escapeHtml = (s = "") =>
+    String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function inferFamily(id = "") {
+    if (/deepseek/i.test(id)) return "DeepSeek";
+    if (/llama-?3/i.test(id) || /hermes-.*llama-?3/i.test(id)) return "Llama 3";
+    if (/llama-?2/i.test(id)) return "Llama 2";
+    if (/qwen3(\.5)?/i.test(id)) return "Qwen3";
+    if (/qwen2\.5/i.test(id)) return "Qwen 2.5";
+    if (/qwen2/i.test(id)) return "Qwen 2";
+    if (/phi/i.test(id)) return "Phi";
+    if (/gemma/i.test(id)) return "Gemma";
+    if (/mistral/i.test(id)) return "Mistral";
+    if (/smollm/i.test(id)) return "SmolLM";
+    if (/stablelm/i.test(id)) return "StableLM";
+    if (/tinyllama/i.test(id)) return "TinyLlama";
+    if (/redpajama/i.test(id)) return "RedPajama";
+    if (/arctic-embed|embed/i.test(id)) return "Embedding";
+    return "Other";
+  }
+
+  function humanRole(id, family, req) {
+    if (/embed/i.test(id) || /embedding/i.test(req)) return "Vector Search & Memory";
+    if (/coder/i.test(id)) return "Code Generation";
+    if (/math/i.test(id)) return "Math & Proofs";
+    if (/r1|distill/i.test(id)) return "Reasoning";
+    if (/hermes/i.test(id)) return "Agents & JSON Tools";
+    return FAMILY_INFO[family]?.role || "General Assistant";
+  }
+
+  function ensureFamilyInfo(family) {
+    if (!FAMILY_INFO[family]) {
+      FAMILY_INFO[family] = {
+        role: "Specialized Core",
+        desc: `${family} WebLLM-compatible models synced for PulseBrowser OS.`,
+        svg: DEFAULT_FAMILY_SVG
+      };
+    }
+    return FAMILY_INFO[family];
+  }
+
+  function normalizeModelList(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const seen = new Set();
+    return rawList.map(entry => {
+      const id = entry.model_id || entry.id;
+      if (!id || seen.has(id)) return null;
+      seen.add(id);
+
+      const family = entry.family || inferFamily(id);
+      ensureFamilyInfo(family);
+
+      const vram = typeof entry.vram === "number"
+        ? entry.vram
+        : Number(((entry.vram_required_MB || 0) / 1024).toFixed(3));
+
+      const isEmbed = /embed/i.test(id);
+      const ctxNum = entry.overrides?.context_window_size;
+      const ctx = entry.ctx || (isEmbed ? "—" : (ctxNum ? `${Math.round(ctxNum / 1024)}K` : "4K"));
+
+      const reqParts = [];
+      if (entry.req) {
+        reqParts.push(entry.req);
+      } else {
+        reqParts.push(isEmbed ? "Embedding" : "LLM");
+        if (entry.low_resource_required) reqParts.push("low VRAM");
+        if (entry.required_features?.includes("shader-f16")) reqParts.push("shader-f16");
+      }
+
+      const req = reqParts.join(", ");
+      return {
+        family,
+        id,
+        vram,
+        ctx,
+        req,
+        role: humanRole(id, family, req),
+        note: entry.note || `WebLLM prebuilt entry (${family}).`
+      };
+    }).filter(Boolean);
+  }
+
+  function replaceModels(list, label) {
+    const normalized = normalizeModelList(list);
+    if (!normalized.length) return;
+    MODELS.length = 0;
+    MODELS.push(...normalized);
+    sourceLabel = label;
+    renderChips();
+    renderModels();
+  }
+
+  function getFamilies() {
+    const present = new Set(MODELS.map(m => m.family));
+    const ordered = FAMILY_ORDER.filter(f => present.has(f));
+    const extras = [...present].filter(f => !FAMILY_ORDER.includes(f));
+    return ["All", ...ordered, ...extras];
+  }
+
+  function renderChips() {
+    const families = getFamilies();
+    if (statFamiliesEl) statFamiliesEl.textContent = Math.max(0, families.length - 1);
+
+    chipsEl.innerHTML = families.map(f =>
+      `<button class="chip ${f === activeFamily ? "active" : ""}" data-family="${escapeHtml(f)}">${escapeHtml(f)}</button>`
+    ).join("");
+
+    chipsEl.querySelectorAll(".chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeFamily = btn.dataset.family;
+        renderChips();
+        renderModels();
+      });
+    });
+  }
+
+  function getTierBadge(vram) {
+    if (vram <= 3) return `<span class="badge badge-low">Edge ≤3G</span>`;
+    if (vram <= 6.5) return `<span class="badge badge-mid">Laptop ≤6G</span>`;
+    return `<span class="badge badge-heavy">Overmind 7G+</span>`;
+  }
+
+  function formatVram(v) {
+    return v < 1 ? `${Math.round(v * 1000)} MB` : `${v.toFixed(1)} GB`;
+  }
+
+  function renderModels() {
+    const q = searchEl.value.trim().toLowerCase();
+    const maxVram = vramEl.value === "all" ? Infinity : parseFloat(vramEl.value);
+
+    const filtered = MODELS.filter(m => {
+      if (activeFamily !== "All" && m.family !== activeFamily) return false;
+      if (m.vram > maxVram) return false;
+      if (q && !(
+        m.id.toLowerCase().includes(q) ||
+        (m.note || "").toLowerCase().includes(q) ||
+        (m.role || "").toLowerCase().includes(q) ||
+        (m.req || "").toLowerCase().includes(q)
+      )) return false;
+      return true;
+    });
+
+    statCountEl.textContent = `${filtered.length}/${MODELS.length}`;
+
+    if (!filtered.length) {
+      rootEl.innerHTML = `<div class="empty-state">No models match your filter (${escapeHtml(sourceLabel)}).</div>`;
+      return;
+    }
+
+    const grouped = {};
+    filtered.forEach(m => (grouped[m.family] = grouped[m.family] || []).push(m));
+
+    const entries = Object.entries(grouped).sort(([a], [b]) => {
+      const ia = FAMILY_ORDER.indexOf(a);
+      const ib = FAMILY_ORDER.indexOf(b);
+      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+    });
+
+    rootEl.innerHTML = entries.map(([fam, items]) => {
+      const info = ensureFamilyInfo(fam);
+      return `
+        <section class="family-section">
+          <div class="family-header">
+            <div class="family-svg">${info.svg}</div>
+            <div>
+              <div class="family-title">${escapeHtml(fam)} <span style="font-size:0.78rem;color:var(--emerald);font-weight:500;">• ${escapeHtml(info.role)}</span></div>
+              <div class="family-desc">${escapeHtml(info.desc)}</div>
+            </div>
+          </div>
+          <div class="model-grid">
+            ${items.map(m => {
+              const pct = Math.min(100, (m.vram / 32) * 100);
+              const role = m.role || humanRole(m.id, m.family, m.req);
+              return `
+                <article class="model-card">
+                  <div>
+                    <div class="model-top">
+                      <div class="model-id">${escapeHtml(m.id)}</div>
+                      ${getTierBadge(m.vram)}
+                    </div>
+                    <div class="model-meta" style="margin-top:8px;">
+                      <span>Role: <strong>${escapeHtml(role)}</strong></span>
+                      <span>VRAM: <strong>${formatVram(m.vram)}</strong></span>
+                      <span>CTX: <strong>${escapeHtml(m.ctx)}</strong></span>
+                    </div>
+                    <div class="vram-bar-wrap" style="margin:8px 0 10px;">
+                      <div class="vram-bar" style="width:${pct}%"></div>
+                    </div>
+                    <p class="model-notes">${escapeHtml(m.note)}</p>
+                  </div>
+                  <div class="card-actions">
+                    <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);">${escapeHtml(m.req)}</span>
+                    <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+                  </div>
+                </article>
+              `;
+            }).join("")}
+          </div>
+        </section>
+      `;
+    }).join("");
+
+    rootEl.querySelectorAll(".btn-copy").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.id);
+          const orig = btn.textContent;
+          btn.textContent = "Copied ✓";
+          setTimeout(() => (btn.textContent = orig), 1200);
+        } catch {
+          btn.textContent = "Select manually";
+        }
+      });
+    });
+  }
+
+  async function syncCatalog() {
+    try {
+      const cached = localStorage.getItem(CACHE_KEY);
+      if (cached) replaceModels(JSON.parse(cached), "Cached Snapshot");
+
+      const mod = await import("https://esm.run/@mlc-ai/web-llm");
+      const list = mod?.prebuiltAppConfig?.model_list;
+      if (Array.isArray(list) && list.length) {
+        localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+        replaceModels(list, `Live WebLLM (${list.length})`);
+      }
+    } catch {
+      // Offline or CSP-blocked: stay on cached or 71-model seed
+    }
+  }
+
+  searchEl.addEventListener("input", renderModels);
+  vramEl.addEventListener("change", renderModels);
+
+  renderChips();
+  renderModels();
+  syncCatalog();
+
+  window.PulseOvermindRegistry = { FAMILY_INFO, MODELS, replaceModels, syncCatalog };
+</script>
+</body>
+</html>

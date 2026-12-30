@@ -3,9 +3,9 @@
 > Browser-native workspace combining local WebGPU/WebNN/WASM runtimes, nano routing, and WebMCP client tools.
 
 ## Architecture & Discovery
-- [Model Catalog (JSON)](https://www.pulseworld.net/catalog/models.json): Paginated manifest of 300+ models, quantization, and VRAM/RAM hints.
-- [Nano Router Spec](https://www.pulseworld.net/docs/nano-routers): Routing rules for the 9 nano/local selector models.
-- [WebMCP Tools Reference](https://www.pulseworld.net/docs/webmcp-tools): Schemas, scopes, and confirmation rules for the 20 registered tools.
+- [Model Catalog](https://www.pulseworld.net/Pulse-Engine/OvermindModels/FutureCatalog.html): Paginated manifest of 300+ models, quantization, and VRAM/RAM hints.
+- [Nano Router Spec](https://www.pulseworld.net/Pulse-Engine/OvermindModels/NanoRouters.html): Routing rules for the 9 nano/local selector models. *Coming Soon*
+- [WebMCP Tools Reference](https://www.pulseworld.net/Pulse-Engine/OvermindModels/WebMCPTools.html): Schemas, scopes, and confirmation rules for the 20 registered tools.  *Available in Devtools/Coming Soon*
 
 ## Operational Notes
 - Client-side execution only; treat external/iframe contexts as untrusted.
