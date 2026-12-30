@@ -36,7 +36,6 @@
       overflow-x: hidden;
     }
 
-    /* Subtle cyber grid overlay */
     body::before {
       content: "";
       position: fixed;
@@ -55,7 +54,6 @@
       padding: 28px 20px 64px;
     }
 
-    /* Header HUD */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -125,6 +123,90 @@
       color: var(--cyan);
     }
 
+    /* Default Buildouts */
+    .buildouts-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-glow);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 24px;
+      backdrop-filter: blur(12px);
+    }
+
+    .buildouts-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .buildouts-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .buildouts-sub {
+      font-size: 0.84rem;
+      color: var(--text-dim);
+    }
+
+    .buildouts-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .buildout-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .buildout-card {
+      background: rgba(6, 13, 25, 0.78);
+      border: 1px solid rgba(127, 155, 184, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .buildout-card:hover {
+      border-color: var(--cyan);
+      transform: translateY(-2px);
+    }
+
+    .buildout-card.active {
+      border-color: var(--emerald);
+      box-shadow: 0 0 18px rgba(0, 255, 166, 0.16);
+      background: rgba(0, 255, 166, 0.06);
+    }
+
+    .buildout-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--text-main);
+    }
+
+    .buildout-budget {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--emerald);
+      margin-top: 2px;
+    }
+
+    .buildout-roles {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
     /* Controls */
     .controls {
       display: flex;
@@ -191,16 +273,10 @@
       cursor: pointer;
     }
 
-    .vram-select {
-      padding: 11px 14px;
-      background: rgba(4, 10, 20, 0.85);
-      border: 1px solid rgba(0, 255, 166, 0.3);
-      border-radius: 10px;
-      color: var(--emerald);
+    #precision-hint {
+      color: var(--text-dim);
       font-family: var(--font-mono);
-      font-size: 0.84rem;
-      outline: none;
-      cursor: pointer;
+      font-size: 0.78rem;
     }
 
     .chip-bar {
@@ -233,10 +309,7 @@
       box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
     }
 
-    /* Family Banner Cards */
-    .family-section {
-      margin-bottom: 34px;
-    }
+    .family-section { margin-bottom: 34px; }
 
     .family-header {
       display: flex;
@@ -259,18 +332,9 @@
       padding: 6px;
     }
 
-    .family-title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: #fff;
-    }
+    .family-title { font-size: 1.25rem; font-weight: 700; color: #fff; }
+    .family-desc { font-size: 0.88rem; color: var(--text-dim); }
 
-    .family-desc {
-      font-size: 0.88rem;
-      color: var(--text-dim);
-    }
-
-    /* Model Grid */
     .model-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
@@ -320,23 +384,9 @@
       letter-spacing: 0.05em;
     }
 
-    .badge-low {
-      background: rgba(0, 255, 166, 0.12);
-      color: var(--emerald);
-      border: 1px solid rgba(0, 255, 166, 0.35);
-    }
-
-    .badge-mid {
-      background: rgba(255, 176, 32, 0.12);
-      color: var(--amber);
-      border: 1px solid rgba(255, 176, 32, 0.35);
-    }
-
-    .badge-heavy {
-      background: rgba(168, 85, 247, 0.14);
-      color: #d8b4fe;
-      border: 1px solid rgba(168, 85, 247, 0.4);
-    }
+    .badge-low { background: rgba(0, 255, 166, 0.12); color: var(--emerald); border: 1px solid rgba(0, 255, 166, 0.35); }
+    .badge-mid { background: rgba(255, 176, 32, 0.12); color: var(--amber); border: 1px solid rgba(255, 176, 32, 0.35); }
+    .badge-heavy { background: rgba(168, 85, 247, 0.14); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.4); }
 
     .model-meta {
       display: flex;
@@ -361,10 +411,7 @@
       background: linear-gradient(90deg, var(--emerald), var(--cyan), var(--violet));
     }
 
-    .model-notes {
-      font-size: 0.82rem;
-      color: var(--text-dim);
-    }
+    .model-notes { font-size: 0.82rem; color: var(--text-dim); }
 
     .card-actions {
       display: flex;
@@ -414,8 +461,8 @@
         <div class="brand-eyebrow">⚡ PulseBrowser OS • WebGPU Neural Registry</div>
         <h1>PulseWorld AI Overmind — Future Models</h1>
         <p class="subtitle">
-          Zero-cloud, browser-native MLC models ready for WebGPU execution inside PulseBrowser OS.
-          Filter by model family or GPU memory budget, inspect helper specs, and copy exact model IDs.
+          Zero-cloud, browser-native MLC &amp; ONNX models ready for WebGPU execution inside PulseBrowser OS.
+          Pick a default buildout or filter by capability, VRAM budget, GPU tier, and precision.
         </p>
       </div>
       <div class="hud-stats">
@@ -434,12 +481,32 @@
       </div>
     </header>
 
+    <section class="buildouts-panel" aria-label="Recommended default buildouts">
+      <div class="buildouts-header">
+        <div>
+          <div class="buildouts-title">Recommended Default Buildouts (6 Starter Stacks)</div>
+          <div class="buildouts-sub" id="buildoutSummary">Click a stack to preview its models, or keep browsing all capabilities below.</div>
+        </div>
+        <div class="buildouts-actions">
+          <button type="button" class="btn-copy" id="clearBuildoutBtn">Show All</button>
+          <button type="button" class="btn-copy" id="copyBuildoutJsonBtn">Copy Stack JSON</button>
+        </div>
+      </div>
+      <div class="buildout-grid" id="buildoutGrid"></div>
+    </section>
+
     <section class="controls">
       <div class="controls-row">
         <div class="search-box">
           <span class="search-icon">⌕</span>
           <input type="text" id="searchInput" placeholder="Search model ID, quantization (q4f16, q4f32), coder, math..." />
         </div>
+      </div>
+      <small id="precision-hint"></small>
+      <div class="controls-row">
+        <select id="categoryFilter" class="vram-select" aria-label="Filter by model category">
+          <option value="all">Category: All Capabilities</option>
+        </select>
         <select id="vramFilter" class="vram-select" aria-label="Filter by VRAM budget">
           <option value="all">VRAM: All Budgets</option>
           <option value="3">≤ 3.0 GB (Edge / Ultra-Light)</option>
@@ -453,14 +520,12 @@
           <option value="laptop">Laptop (3.0–6.5 GB)</option>
           <option value="overmind">Overmind (7.0+ GB)</option>
         </select>
-        <label for="precision-select">Model Precision</label>
         <select id="precision-select" class="vram-select">
           <option value="fp16">Loading...</option>
           <option value="fp32">Loading...</option>
         </select>
       </div>
       <div class="chip-bar" id="familyChips"></div>
-      <small id="precision-hint"></small>
     </section>
 
     <main id="registryRoot"></main>

@@ -3,6 +3,7 @@ import { prebuiltAppConfig } from "./OvermindPrimes.js";
 const HF_CACHE_KEY = "pulse_overmind_hf_models_v2";
 const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
 const PRECISION_STORAGE_KEY = "pulse_overmind_precision_v1";
+const CATEGORY_STORAGE_KEY = "pulse_overmind_category_v1";
 
 export const PB_TRANSFORMERS_CATALOG = {
   // --- Neural Embeddings & Re-ranking (Replaces Hash Vectors when loaded) ---
@@ -204,6 +205,7 @@ export function normalizeTransformersModels(rawList = []) {
       const paramSuffix = params ? ` • ${params}` : "";
       const stepsSuffix = item.steps ? ` • ${item.steps} steps` : "";
       const reqLabel = item.req || `${task}, ${dtype}`;
+      const family = item.family || inferTransformersFamily(id, task);
 
       return {
         runtime: "transformers",
@@ -211,7 +213,7 @@ export function normalizeTransformersModels(rawList = []) {
         dtype,
         precision: inferPrecisionFamily({ id, dtype, req: reqLabel }),
         key: item.catalogKey || id,
-        family: item.family || inferTransformersFamily(id, task),
+        family,
         id,
         vram,
         vramEstimated,
@@ -220,6 +222,7 @@ export function normalizeTransformersModels(rawList = []) {
         ctx: item.ctx || "—",
         req: reqLabel,
         role: item.role || roleLabel,
+        category: item.category || getModelCategory({ id, family, role: item.role || roleLabel, req: reqLabel }),
         source: item.source || (item.fromCatalog ? "pb_catalog" : "hf_api"),
         note:
           item.note ||
@@ -300,7 +303,7 @@ function filterModels(models, search = "") {
   const q = search.trim().toLowerCase();
   if (!q) return models;
   return models.filter(m =>
-    [m.id, m.family, m.role, m.req, m.key, m.note, m.runtime, m.format, m.dtype]
+    [m.id, m.family, m.category, m.role, m.req, m.key, m.note, m.runtime, m.format, m.dtype]
       .filter(Boolean)
       .some(val => String(val).toLowerCase().includes(q))
   );
@@ -457,6 +460,67 @@ const FAMILY_ORDER = [
   "Reranker", "NLP & Safety", "Other HF", "Other"
 ];
 
+const CATEGORY_ORDER = [
+  "Reasoning & Verification",
+  "Compact Reasoning",
+  "Code, Math & General",
+  "General Chat & Tooling",
+  "Vector Search & Memory",
+  "Search Relevance",
+  "Vision-Language & Masking",
+  "Browser Image Synthesis",
+  "Voice & Transcription",
+  "Moderation & Routing",
+  "Legacy Compatibility",
+  "Hugging Face Hub",
+  "Specialized Core"
+];
+
+const DEFAULT_BUILDOUTS = [
+  {
+    id: "edge_pocket",
+    name: "1. Edge Pocket",
+    budgetLabel: "~1.2 GB combined",
+    roles: "Fast router + embeddings + light chat",
+    matchIds: ["Qwen3-0.6B-q4f16_1-MLC", "Xenova/all-MiniLM-L6-v2", "HuggingFaceTB/SmolLM2-360M-Instruct"]
+  },
+  {
+    id: "laptop_balanced",
+    name: "2. Laptop Balanced",
+    budgetLabel: "~4.5 GB combined",
+    roles: "6 GB GPU daily chat, search & rerank",
+    matchIds: ["onnx-community/Llama-3.2-3B-Instruct-ONNX", "onnx-community/bge-small-en-v1.5", "onnx-community/bge-reranker-base"]
+  },
+  {
+    id: "reasoning_rag",
+    name: "3. Reasoning & RAG",
+    budgetLabel: "~6.2 GB combined",
+    roles: "Chain-of-thought juror + doc retrieval",
+    matchIds: ["DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", "Snowflake/snowflake-arctic-embed-m-long", "Xenova/ms-marco-MiniLM-L-6-v2"]
+  },
+  {
+    id: "creator_vision",
+    name: "4. Creator / Vision",
+    budgetLabel: "~5.5 GB combined",
+    roles: "UI parser + cutouts + fast image gen",
+    matchIds: ["onnx-community/Qwen2.5-VL-3B-Instruct-ONNX", "briaai/RMBG-2.0", "onnx-community/sd-turbo-ONNX"]
+  },
+  {
+    id: "voice_agent",
+    name: "5. Voice & Agent OS",
+    budgetLabel: "~4.8 GB combined",
+    roles: "Dictation + TTS + tool-calling agent",
+    matchIds: ["onnx-community/whisper-large-v3-turbo", "onnx-community/Kokoro-82M-ONNX", "onnx-community/Qwen3-4B-ONNX"]
+  },
+  {
+    id: "overmind_workstation",
+    name: "6. Overmind Workstation",
+    budgetLabel: "24–32 GB GPU stack",
+    roles: "Coding + reasoning + multimodal flagship",
+    matchIds: ["onnx-community/Qwen2.5-Coder-32B-Instruct-ONNX", "onnx-community/Qwen3-32B-ONNX", "onnx-community/gemma-3-27b-it-ONNX"]
+  }
+];
+
 const SEED_MODELS = [
   { runtime: "webllm", format: "MLC", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", vram: 5.0, ctx: "4K", req: "LLM", note: "Balanced reasoning model for mid-tier GPUs." },
   { runtime: "webllm", format: "MLC", family: "DeepSeek", id: "DeepSeek-R1-Distill-Qwen-7B-q4f32_1-MLC", vram: 5.8, ctx: "4K", req: "LLM", note: "Higher-precision f32 accumulation." },
@@ -472,7 +536,9 @@ const CATALOG_SEED = normalizeTransformersModels(resolveCatalogSource(null));
 const MODELS = mergeRegistryModels(SEED_MODELS, CATALOG_SEED);
 
 let activeFamily = "All";
+let activeCategory = "all";
 let activePrecision = "all"; // "all" | "fp16" | "fp32"
+let activeBuildout = null;
 let hardwareSupportsF16 = false;
 let recommendedPrecision = "fp32";
 let sourceLabel = `Seed + PB Catalog (${MODELS.length})`;
@@ -484,14 +550,46 @@ const vramEl = document.getElementById("vramFilter");
 const statCountEl = document.getElementById("statCount");
 const statFamiliesEl = document.getElementById("statFamilies");
 const tierEl = document.getElementById("tierFilter");
+const categoryEl = document.getElementById("categoryFilter");
 const precisionEl = document.getElementById("precision-select");
 const precisionHintEl = document.getElementById("precision-hint");
+const buildoutGridEl = document.getElementById("buildoutGrid");
+const buildoutSummaryEl = document.getElementById("buildoutSummary");
+const clearBuildoutBtn = document.getElementById("clearBuildoutBtn");
+const copyBuildoutJsonBtn = document.getElementById("copyBuildoutJsonBtn");
 
 function getModelTier(m) {
   if (!m.vram || m.vram <= 0) return "unknown";
   if (m.vram <= 3) return "edge";
   if (m.vram <= 6.5) return "laptop";
   return "overmind";
+}
+
+function getModelCategory(m) {
+  const rawRole = String(m?.role || "").trim();
+  const famRole = String(FAMILY_INFO[m?.family]?.role || "").trim();
+  const hay = `${rawRole} ${famRole} ${m?.id || ""} ${m?.req || ""}`.toLowerCase();
+
+  if (/reasoning|verification|chain of thought|juror|foreperson|verifier|r1|qwq/.test(hay)) {
+    return famRole === "Compact Reasoning" && /qwen3/i.test(m?.id || "")
+      ? "Compact Reasoning"
+      : "Reasoning & Verification";
+  }
+  if (/code|coder|math|logic|proof|synthesis/.test(hay)) return "Code, Math & General";
+  if (/embed|vector|rag|memory|retrieval|semantic|tab index/.test(hay)) return "Vector Search & Memory";
+  if (/rerank|relevance/.test(hay)) return "Search Relevance";
+  if (/vision|vl|caption|ocr|mask|depth|segmentation|cutout|visual qa|image-to-text|image-text-to-text/.test(hay)) {
+    return "Vision-Language & Masking";
+  }
+  if (/image gen|diffusion|sd-turbo|sdxl|dreamshaper|janus|text-to-image/.test(hay)) return "Browser Image Synthesis";
+  if (/voice|speech|whisper|moonshine|vad|tts|audio|dictation|alignment/.test(hay)) return "Voice & Transcription";
+  if (/moderation|guard|safety|ner|pii|routing|classification|translation|summarization|tag/.test(hay)) {
+    return "Moderation & Routing";
+  }
+  if (/legacy|compatibility|llama-?2/.test(hay)) return "Legacy Compatibility";
+  if (rawRole) return formatCatalogRole(rawRole);
+  if (famRole) return famRole;
+  return "Specialized Core";
 }
 
 const escapeHtml = (s = "") =>
@@ -582,6 +680,7 @@ function normalizeModelList(rawList) {
 
     const req = reqParts.join(", ");
     const precision = entry.precision || inferPrecisionFamily({ id, req, note: entry.note });
+    const role = entry.role || humanRole(id, family, req);
 
     return {
       runtime,
@@ -596,11 +695,73 @@ function normalizeModelList(rawList) {
       vramEstimated: Boolean(entry.vramEstimated),
       ctx,
       req,
-      role: entry.role || humanRole(id, family, req),
+      role,
+      category: entry.category || getModelCategory({ id, family, role, req }),
       source: entry.source || "webllm_prebuilt",
       note: entry.note || `WebLLM prebuilt entry (${family}).`
     };
   }).filter(Boolean);
+}
+
+function populateCategoryDropdown() {
+  if (!categoryEl) return;
+
+  const counts = new Map();
+  for (const m of MODELS) {
+    const cat = m.category || getModelCategory(m);
+    m.category = cat;
+    counts.set(cat, (counts.get(cat) || 0) + 1);
+  }
+
+  const ordered = [
+    ...CATEGORY_ORDER.filter(c => counts.has(c)),
+    ...[...counts.keys()].filter(c => !CATEGORY_ORDER.includes(c)).sort((a, b) => a.localeCompare(b))
+  ];
+
+  let saved = null;
+  try {
+    saved = localStorage.getItem(CATEGORY_STORAGE_KEY);
+  } catch {
+    saved = null;
+  }
+
+  const current =
+    activeCategory !== "all"
+      ? activeCategory
+      : (saved && (saved === "all" || counts.has(saved)) ? saved : "all");
+
+  activeCategory = current;
+
+  categoryEl.innerHTML = [
+    `<option value="all"${current === "all" ? " selected" : ""}>Category: All (${MODELS.length})</option>`,
+    ...ordered.map(cat =>
+      `<option value="${escapeHtml(cat)}"${current === cat ? " selected" : ""}>${escapeHtml(cat)} (${counts.get(cat)})</option>`
+    )
+  ].join("");
+}
+
+function resolveBuildoutModels(preset) {
+  return preset.matchIds
+    .map(id => MODELS.find(m => m.id === id))
+    .filter(Boolean);
+}
+
+function renderBuildouts() {
+  if (!buildoutGridEl) return;
+  buildoutGridEl.innerHTML = DEFAULT_BUILDOUTS.map(preset => {
+    const matched = resolveBuildoutModels(preset);
+    const totalGb = matched.reduce((sum, m) => sum + (m.vram || 0), 0);
+    const isActive = activeBuildout?.id === preset.id;
+    return `
+      <div class="buildout-card ${isActive ? "active" : ""}" data-buildout="${escapeHtml(preset.id)}">
+        <div>
+          <div class="buildout-name">${escapeHtml(preset.name)}</div>
+          <div class="buildout-budget">${totalGb > 0 ? `~${totalGb.toFixed(1)} GB live` : escapeHtml(preset.budgetLabel)} • ${matched.length}/${preset.matchIds.length} ready</div>
+        </div>
+        <div class="buildout-roles">${escapeHtml(preset.roles)}</div>
+      </div>
+    `;
+  }).join("");
 }
 
 function replaceModels(list, label) {
@@ -610,6 +771,8 @@ function replaceModels(list, label) {
   MODELS.push(...normalized);
   sourceLabel = label;
   renderChips();
+  populateCategoryDropdown();
+  renderBuildouts();
   renderModels();
 }
 
@@ -667,11 +830,12 @@ function renderModels() {
   const activeTier = tierEl?.value || "all";
 
   const filtered = MODELS.filter(m => {
+    if (activeBuildout && !activeBuildout.matchIds.includes(m.id)) return false;
     if (activeTier !== "all" && getModelTier(m) !== activeTier) return false;
     if (activeFamily !== "All" && m.family !== activeFamily) return false;
+    if (activeCategory !== "all" && (m.category || getModelCategory(m)) !== activeCategory) return false;
     if (activePrecision !== "all") {
       const p = m.precision || inferPrecisionFamily(m);
-      // Keep non-fp16/fp32 quantized/audio models visible unless user explicitly wants strict match
       if (p !== "other" && p !== activePrecision) return false;
     }
     if (Number.isFinite(maxVram) && (m.vram <= 0 || m.vram > maxVram)) return false;
@@ -680,6 +844,7 @@ function renderModels() {
       (m.runtime || "").toLowerCase().includes(q) ||
       (m.format || "").toLowerCase().includes(q) ||
       (m.dtype || "").toLowerCase().includes(q) ||
+      (m.category || "").toLowerCase().includes(q) ||
       (m.note || "").toLowerCase().includes(q) ||
       (m.role || "").toLowerCase().includes(q) ||
       (m.req || "").toLowerCase().includes(q)
@@ -718,6 +883,7 @@ function renderModels() {
           ${items.map(m => {
             const pct = m.vram > 0 ? Math.min(100, (m.vram / 32) * 100) : 0;
             const role = m.role || humanRole(m.id, m.family, m.req);
+            const category = m.category || getModelCategory(m);
             const isMatch = (m.precision || inferPrecisionFamily(m)) === recommendedPrecision;
             return `
               <article class="model-card" style="${isMatch ? "outline:1px solid rgba(0,255,166,0.35);" : ""}">
@@ -730,6 +896,7 @@ function renderModels() {
                     </div>
                   </div>
                   <div class="model-meta" style="margin-top:8px;flex-wrap:wrap;">
+                    <span>Category: <strong>${escapeHtml(category)}</strong></span>
                     <span>Runtime: <strong>${escapeHtml(m.runtime || "webllm")}</strong></span>
                     <span>Fmt: <strong>${escapeHtml(m.format || "HF")}</strong></span>
                     <span>Prec: <strong>${escapeHtml((m.precision || "other").toUpperCase())}</strong></span>
@@ -834,17 +1001,17 @@ async function initPrecisionDropdown() {
   const selectedValue =
     savedPrecision && ["all", "fp16", "fp32"].includes(savedPrecision)
       ? savedPrecision
-      : "all"; // Default to All so non-f16/f32 quantized models aren't hidden on first load
+      : "all";
 
   const orderedPrecisions = supportsF16 ? ["fp16", "fp32"] : ["fp32", "fp16"];
   const options = [
-    { value: "all", label: `All Precisions (Highlight ${recommendedPrecision.toUpperCase()})` },
+    { value: "all", label: `All Precisions (Yours: ${recommendedPrecision.toUpperCase()})` },
     ...orderedPrecisions.map(val => ({
       value: val,
       label:
         val === recommendedPrecision
-          ? `${val.toUpperCase()} — Recommended (${val === "fp16" ? "Fast, half memory" : "Compatibility"})`
-          : `${val.toUpperCase()} — ${val === "fp16" ? "Half memory" : "2× memory, rarely needed"}`
+          ? `${val.toUpperCase()} — Recommended (${val === "fp16" ? "New & Fast" : "Compatibility"})`
+          : `${val.toUpperCase()} — Compatibility (${val === "fp16" ? "New & Fast" : "Rarely Used"})`
     }))
   ];
 
@@ -876,6 +1043,57 @@ async function initPrecisionDropdown() {
   });
 }
 
+buildoutGridEl?.addEventListener("click", e => {
+  const card = e.target.closest(".buildout-card");
+  if (!card) return;
+  const preset = DEFAULT_BUILDOUTS.find(p => p.id === card.dataset.buildout);
+  if (!preset) return;
+  activeBuildout = activeBuildout?.id === preset.id ? null : preset;
+  if (buildoutSummaryEl) {
+    buildoutSummaryEl.textContent = activeBuildout
+      ? `Active stack: ${activeBuildout.name} — ${activeBuildout.roles}.`
+      : "Click a stack to preview its models, or keep browsing all capabilities below.";
+  }
+  renderBuildouts();
+  renderModels();
+});
+
+clearBuildoutBtn?.addEventListener("click", () => {
+  activeBuildout = null;
+  if (buildoutSummaryEl) {
+    buildoutSummaryEl.textContent = "Click a stack to preview its models, or keep browsing all capabilities below.";
+  }
+  renderBuildouts();
+  renderModels();
+});
+
+copyBuildoutJsonBtn?.addEventListener("click", async () => {
+  const target = activeBuildout || DEFAULT_BUILDOUTS[1];
+  const models = resolveBuildoutModels(target);
+  const payload = JSON.stringify({
+    buildout: target.id,
+    recommendedPrecision,
+    models: models.map(m => ({ id: m.id, runtime: m.runtime, category: m.category, vramGB: m.vram }))
+  }, null, 2);
+  try {
+    await navigator.clipboard.writeText(payload);
+    copyBuildoutJsonBtn.textContent = "Copied JSON ✓";
+    setTimeout(() => (copyBuildoutJsonBtn.textContent = "Copy Stack JSON"), 1400);
+  } catch {
+    copyBuildoutJsonBtn.textContent = "Copy failed";
+  }
+});
+
+categoryEl?.addEventListener("change", () => {
+  activeCategory = categoryEl.value || "all";
+  try {
+    localStorage.setItem(CATEGORY_STORAGE_KEY, activeCategory);
+  } catch {
+    // Ignore storage errors
+  }
+  renderModels();
+});
+
 tierEl?.addEventListener("change", renderModels);
 searchEl?.addEventListener("input", renderModels);
 vramEl?.addEventListener("change", renderModels);
@@ -902,15 +1120,19 @@ rootEl?.addEventListener("click", async event => {
 });
 
 renderChips();
+populateCategoryDropdown();
+renderBuildouts();
 renderModels();
 initPrecisionDropdown().then(() => renderModels());
 syncCatalog();
 
 window.PulseOvermindRegistry = {
+  DEFAULT_BUILDOUTS,
   FAMILY_INFO,
   MODELS,
   PB_TRANSFORMERS_CATALOG,
   getHardwarePrecision: () => ({ supportsF16: hardwareSupportsF16, recommended: recommendedPrecision }),
+  getModelCategory,
   replaceModels,
   syncCatalog,
   syncTransformersCatalog
