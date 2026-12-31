@@ -106,6 +106,48 @@ function zipExtensionFolder() {
   }
 }
 
+function zipTier3BridgeFolder() {
+  const sourceDir = resolve(__dirname, "PULSE-ENGINE/PulseDesktopBridge");
+  const outZipPath = resolve(__dirname, "PULSE-ENGINE/pulse-tier3-flashcua-bridge.zip");
+  if (!existsSync(sourceDir)) return;
+
+  let zippedFresh = false;
+  const tmpZipPath = resolve(__dirname, "PULSE-ENGINE/.pulse-tier3-bridge.tmp.zip");
+  rmSync(tmpZipPath, { force: true });
+
+  if (process.platform === "win32") {
+    try {
+      execSync(
+        `powershell -NoProfile -Command "Compress-Archive -Path '${sourceDir}\\*' -DestinationPath '${tmpZipPath}' -Force"`,
+        { stdio: "pipe" }
+      );
+      zippedFresh = existsSync(tmpZipPath);
+    } catch (_) {}
+  } else {
+    try {
+      execSync(`zip -rq "${tmpZipPath}" . -x "*.DS_Store"`, { cwd: sourceDir, stdio: "pipe" });
+      zippedFresh = existsSync(tmpZipPath);
+    } catch (_) {
+      try {
+        execSync(
+          `python3 -c "import os, zipfile; src=os.path.abspath('${sourceDir.replace(/'/g, "\\'")}'); dst=os.path.abspath('${tmpZipPath.replace(/'/g, "\\'")}'); z=zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED);\nfor r,ds,fs in os.walk(src):\n for f in fs:\n  if f=='.DS_Store': continue\n  p=os.path.join(r,f); z.write(p, os.path.relpath(p,src))\nz.close()"`,
+          { stdio: "pipe" }
+        );
+        zippedFresh = existsSync(tmpZipPath);
+      } catch (_) {}
+    }
+  }
+
+  if (zippedFresh) {
+    rmSync(outZipPath, { force: true });
+    copyFileSync(tmpZipPath, outZipPath);
+    rmSync(tmpZipPath, { force: true });
+  }
+  if (existsSync(outZipPath)) {
+    console.log(`🖥️ Tier 3 FlashCUA Bridge Zipped (${zippedFresh ? "fresh" : "cached"}): ${outZipPath}`);
+  }
+}
+
 
 // ============================================================================
 // PLUGIN: Node/esbuild stub — intercepts Node-only packages in browser bundles
@@ -362,6 +404,7 @@ Promise.all([
   .then(() => {
      // Runs AFTER PulseOSWorld.js has been copied into PULSE-ENGINE/PULSE-BROWSER/
     zipExtensionFolder();
+    zipTier3BridgeFolder();
     const endTime = Date.now();
     console.log("\n✅ PULSE-WORLD BUILD COMPLETE");
     console.log("   PULSE-PORT/PulseOSSpeed.js    → port.serviceworker.net (speed)");

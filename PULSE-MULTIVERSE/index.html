@@ -452,7 +452,10 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
       <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
         <img src="./AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
         <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
+        <input id="higherVisionCameraFallbackInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         <button id="higherVisionAttachBtn" type="button" title="Attach or Paste Image for PW ReVision (Reverse-Vision Avatar / Analysis)" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📷</button>
+        <button id="higherVisionCameraBtn" type="button" title="Live Camera Capture for Vision &amp; ReVision Cartoon Mode" style="display:none;cursor:pointer;background:#0f2e3d;border:1px solid #00ffc8;color:#5dff9e;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">🎥</button>
+        <button id="pwTier3BridgeBtn" type="button" title="PulseEngine Tier 3 FlashCUA Local Windows Bridge (/tier3 or /desktop <goal>) — Click to Pair, Test, or Install" style="cursor:pointer;background:#0d2036;border:1px solid #f59e0b;color:#fde68a;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">🖥️</button>
         <button id="voiceRecog" class="voiceRecog" type="button" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">🗣️</button>
         <input id="CompanionConsoleInput" class="CompanionConsoleInput" type="text" placeholder="Ask AI Overmind Prime or Do a Bunker Scan..." />
         <button id="consoleOvermindCompanionSend" class="consoleOvermindCompanionSend">Send</button><span class="HigherAuthority" id="HigherAuthority">🧠</span>
@@ -2360,6 +2363,7 @@ let CompanionConsoleSend = document.getElementById("consoleOvermindCompanionSend
 let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
 const PBBunker = document.getElementById("PBBunker");
 const higherVisionAttachBtn = document.getElementById("higherVisionAttachBtn");
+const higherVisionCameraBtn = document.getElementById("higherVisionCameraBtn");
 const aiOverlay = document.getElementById("ai-overlay");
 let pulsepaltalk = document.getElementById("pulsepal-talk");
 let consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
@@ -2368,9 +2372,19 @@ let CompanionMessages = document.getElementById("CompanionMessage");
 let CompanionDetailsMessage = document.getElementById("consoleOvermindCompanion");
 const earnerhelperpanel = document.getElementById("earner-helper-panel");
 const earnerinnerhelperpanel = document.getElementById("earner-inner-helper-panel");
+let BubbleSize = "0.72rem";
+let HigherPanelShown = true;
 let higherHistoryHydrated = false;
 let higherAIEnabled = false;   // tracks local state
 let higherLastStatus = null;   // latest status payload from backend
+let higherCurrentModelKey = null;
+let higherAIBytes = 0;
+let gpuCapabilitySize = 0;
+let SmarterChecks = false;
+let gpuDescription = "";
+let gpuText = "";
+let gpuMsg = "";
+let MyLowerIntellect = "";
 let higherThinkingWatchTimer = null;
 let higherThinkingStartedAt = 0;
 let higherThinkingDetailsOpen = false;
@@ -10635,22 +10649,43 @@ async function initializeExoskeleton() {
 
 async function PulsesafeStorageSet(name, payload) {
   try {
+    const entries =
+      name && typeof name === "object" && !Array.isArray(name) && payload === undefined
+        ? Object.entries(name)
+        : [[String(name), payload]];
+
     if (typeof chrome !== "undefined" && chrome.storage?.local) {
-      await chrome.storage.local.set({ [name]: payload });
+      const obj = Object.fromEntries(entries);
+      await chrome.storage.local.set(obj);
       return true;
     }
 
-    const serialized = JSON.stringify(payload);
-    localStorage.setItem(name, serialized);
+    for (const [k, v] of entries) {
+      localStorage.setItem(k, JSON.stringify(v));
+    }
     return true;
   } catch (error) {
-    console.error(`Failed to save "${name}" to storage:`, error);
+    console.error(`Failed to save "${typeof name === "string" ? name : "object"}" to storage:`, error);
     return false;
   }
 }
 
 async function PulsesafeStorageGet(name, defaultValue = null) {
   try {
+    if (Array.isArray(name)) {
+      const out = {};
+      if (typeof chrome !== "undefined" && chrome.storage?.local) {
+        return await chrome.storage.local.get(name);
+      }
+      for (const k of name) {
+        const raw = localStorage.getItem(k);
+        if (raw !== null) {
+          try { out[k] = JSON.parse(raw); } catch (_) { out[k] = raw; }
+        }
+      }
+      return out;
+    }
+
     if (typeof chrome !== "undefined" && chrome.storage?.local) {
       const res = await chrome.storage.local.get([name]);
       if (res && Object.prototype.hasOwnProperty.call(res, name) && res[name] !== undefined) {
@@ -11111,14 +11146,16 @@ async function hydrateHigherHistoryOnce() {
   const { area, history } = ensureHigherConsoleContainers();
   if (!history) return;
   try {
-    const HigherSessionAI = await chrome.storage.local.get(["PulseCogMemoryAIBuffer"]);
-    const rawSaved = Array.isArray(HigherSessionAI.PulseCogMemoryAIBuffer) ? HigherSessionAI.PulseCogMemoryAIBuffer : [];
+    const HigherSessionAI = await PulsesafeStorageGet(["PulseCogMemoryAIBuffer"]);
+    const rawSaved = Array.isArray(HigherSessionAI?.PulseCogMemoryAIBuffer) ? HigherSessionAI.PulseCogMemoryAIBuffer : [];
     // Only restore if the user has actually started chatting (ignore old greeting/status-only buffers)
     const hasUserChat = hasRealUserChat(rawSaved);
     const saved = hasUserChat ? rawSaved : [];
     if (!hasUserChat && rawSaved.length > 0) {
       PulsesafeStorageSet({ PulseCogMemoryAIBuffer: [] });
-      chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearCog: true }, () => { void chrome.runtime.lastError; });
+      if (isPulseExtHigherRuntime()) {
+        chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearCog: true }, () => { void chrome.runtime.lastError; });
+      }
     }
     if (saved.length > 0 && PulseCogMemoryAIBuffer.length === 0) {
       PulseCogMemoryAIBuffer = saved;
@@ -11141,13 +11178,15 @@ async function hydrateCompanionHistoryOnce() {
   if (companionHydratePromise) return companionHydratePromise;
   companionHydratePromise = (async () => {
     try {
-      const SessionAI = await chrome.storage.local.get(["PulsePalMemoryAIBuffer"]);
-      const rawPalSaved = Array.isArray(SessionAI.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
+      const SessionAI = await PulsesafeStorageGet(["PulsePalMemoryAIBuffer"]);
+      const rawPalSaved = Array.isArray(SessionAI?.PulsePalMemoryAIBuffer) ? SessionAI.PulsePalMemoryAIBuffer : [];
       const palHasUserChat = hasRealUserChat(rawPalSaved);
       const saved = palHasUserChat ? rawPalSaved : [];
       if (!palHasUserChat && rawPalSaved.length > 0) {
         PulsesafeStorageSet({ PulsePalMemoryAIBuffer: [] });
-        chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearPal: true }, () => { void chrome.runtime.lastError; });
+        if (isPulseExtHigherRuntime()) {
+          chrome.runtime.sendMessage({ type: "PBAI_SESSION", forceClearPal: true }, () => { void chrome.runtime.lastError; });
+        }
       }
       if (saved.length > 0 && saved.length > PulsePalMemoryAIBuffer.length) {
         PulsePalMemoryAIBuffer = saved.slice(-100);
@@ -11175,51 +11214,67 @@ async function hydrateCompanionHistoryOnce() {
   return companionHydratePromise;
 }
 
-// Run on every tab start (and when switching to Higher AI) — works even when SW is already running.
-// Respects user's Off state and hand-picked model choice (never forces an unsolicited download).
+// Run on every tab start (and when switching to Higher AI) — works on BOTH website (Local Transformers.js v4 / Desktop Bunker) AND extension!
 let higherInitInFlight = null;
 async function initHigherAIConsoleOnTabStart(autoEnableIfSupported = false) {
   if (higherInitInFlight) return higherInitInFlight;
   higherInitInFlight = (async () => {
     await hydrateHigherHistoryOnce();
     await hydrateCompanionHistoryOnce();
-    renderHigherStatusPanel(null, "Checking AI status…");
+    renderHigherStatusPanel(null, "Checking GPU & Higher AI status…");
 
-    // Deliver any reply that finished while the tab was reloading/closed
-    try {
-      const store = await chrome.storage.local.get(["higherLastReply", "higherLastDeliveredReplyId", "higherPendingRequest"]);
-      const last = store.higherLastReply;
-      if (last && last.id != null && last.prompt && last.id !== store.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
-        showHigherReply({
-          id: last.id,
-          text: last.text,
-          prompt: last.prompt,
-        });
-      } else if (store.higherPendingRequest && store.higherPendingRequest.startedAt && (Date.now() - store.higherPendingRequest.startedAt) < 10 * 60 * 1000) {
-        higherThinkingStartedAt = store.higherPendingRequest.startedAt;
-        showHigherThinking("🧠 AI Overmind is finishing your previous request…");
-      }
-    } catch (_) {}
+    // Deliver any reply that finished while the tab was reloading/closed (extension mode)
+    if (isPulseExtHigherRuntime()) {
+      try {
+        const store = await PulsesafeStorageGet(["higherLastReply", "higherLastDeliveredReplyId", "higherPendingRequest"]);
+        const last = store?.higherLastReply;
+        if (last && last.id != null && last.prompt && last.id !== store.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
+          showHigherReply({
+            id: last.id,
+            text: last.text,
+            prompt: last.prompt,
+          });
+        } else if (store?.higherPendingRequest && store.higherPendingRequest.startedAt && (Date.now() - store.higherPendingRequest.startedAt) < 10 * 60 * 1000) {
+          higherThinkingStartedAt = store.higherPendingRequest.startedAt;
+          showHigherThinking("🧠 AI Overmind is finishing your previous request…");
+        }
+      } catch (_) {}
+    }
 
     let status = await checkHigherAIStatus(true);
-    if (!status) {
+    if (!status && isPulseExtHigherRuntime()) {
       renderHigherStatusPanel(null, "Waking PulseCompanion service worker & checking GPU…");
       await new Promise((r) => setTimeout(r, 500));
       status = await checkHigherAIStatus(true);
     }
     if (!status) {
-      renderHigherStatusPanel(null, "PulseCompanion service worker unavailable — click 🧠 to retry.");
+      renderHigherStatusPanel(null, "Higher AI engine initializing — click 🧠 to retry.");
       return;
     }
 
     renderHigherStatusPanel(status);
 
-    // Auto-resume ONLY when the user explicitly locked their own chosen model (e.g. OLMo 7B) and did NOT turn AI Off,
-    // or when caller explicitly opted in. Never auto-load an unchosen random recommended model!
-    const shouldResumeUserChoice = Boolean(status.userChosen && status.modelKey && status.enabled && !status.userDisabled && !status.ready && !status.loading);
-    if ((shouldResumeUserChoice || (!status.enabled && !status.userDisabled && autoEnableIfSupported)) && status.gpuInfo?.supported) {
-      await enableHigherAI(status.modelKey || status.recommendedKey);
-      return;
+    // Check if FutureAICatalog.html queued a model selection recently (within 10 minutes)
+    try {
+      const rawPick = localStorage.getItem("pwSelectedCatalogModel");
+      if (rawPick) {
+        const parsedPick = JSON.parse(rawPick);
+        if (parsedPick?.modelKey && (!parsedPick.ts || Date.now() - parsedPick.ts < 10 * 60 * 1000)) {
+          localStorage.removeItem("pwSelectedCatalogModel");
+          if (window.PulseWebsiteHigherAI?.applyCatalogModelSelection) {
+            window.PulseWebsiteHigherAI.applyCatalogModelSelection(parsedPick, { autoLoad: false });
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Never auto-download heavy weights on website page load unless explicitly chosen by user in extension mode
+    if (isPulseExtHigherRuntime()) {
+      const shouldResumeUserChoice = Boolean(status.userChosen && status.modelKey && status.enabled && !status.userDisabled && !status.ready && !status.loading);
+      if ((shouldResumeUserChoice || (!status.enabled && !status.userDisabled && autoEnableIfSupported)) && status.gpuInfo?.supported) {
+        await enableHigherAI(status.modelKey || status.recommendedKey);
+        return;
+      }
     }
 
     // If actively downloading in background (and not disabled), restore progress bar immediately
@@ -11275,19 +11330,21 @@ async function CheckEarnDetailsState() {
       CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
       HigherAuthority.textContent = "🧠";
       higherVisionAttachBtn.style.display = "inline-flex";
+      if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
       PBBunker.style.display = "none";
       pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
       consoleOvermindCognition.style.display = "block";
       CognitionTitle.style.display = "block";
       aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
       CompanionDetailsMessage.style.display = "none";
-      // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-      initHigherAIConsoleOnTabStart(true);
+      // Initialize Higher AI status panel (never auto-downloads heavy weights until clicked)
+      initHigherAIConsoleOnTabStart(false);
     } else {
       pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";        
       CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
       HigherAuthority.textContent = "🌐";
       higherVisionAttachBtn.style.display = "none";
+      if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "none";
       PBBunker.style.display = "inline-flex";
       pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
       consoleOvermindCognition.style.display = "none";
@@ -11301,42 +11358,37 @@ async function CheckEarnDetailsState() {
     } else {
       HigherPanelSwitch.style.opacity = "1";
     }
-    // [Phase 2+] Always check GPU, enable/resume right model, and show bigger-model switcher on tab start
-    initHigherAIConsoleOnTabStart(true);
+    // Pre-populate Higher AI panel status lazily (zero heavy download until Load/Enable)
+    initHigherAIConsoleOnTabStart(false);
   }
 
   consoleOvermindCognition = document.getElementById("consoleOvermindCognition");
   HigherPanelSwitch = document.getElementById("SwitchPanel");
-  HigherStatusPanel = document.getElementById("higherStatusPanel");
+  HigherStatusPanel = ensureHigherConsoleContainers().statusPanel;
   const Panel = await PulsesafeStorageGet(["HigherPanelShown"]);
-  let HigherPanelShown = false;
+  HigherPanelShown = Panel?.HigherPanelShown !== undefined ? Boolean(Panel.HigherPanelShown) : true;
   const status = await checkHigherAIStatus(false);
   CognitionTitle = document.getElementById("CognitionTitle");
   if (CognitionTitle && status) {
-    const showUS = `[${status.modelLabel}]`;
-    CognitionTitle.innerHTML = "🌐 AI Overmind " + showUS;
+    syncHigherTitle(status);
   }
 
   if (HigherAuthorityShown) {
-    HigherStatusPanel = document.getElementById("higherStatusPanel");
-    HigherPanelSwitch.style.display = "block";
+    HigherStatusPanel = ensureHigherConsoleContainers().statusPanel;
+    if (HigherPanelSwitch) HigherPanelSwitch.style.display = "block";
     if (HigherStatusPanel) {
       if (HigherPanelShown) {
         pbPulseDetailsEarn.style.pointerEvents = "none";
-        HigherPanelSwitch.style.opacity = "0.3";
+        if (HigherPanelSwitch) HigherPanelSwitch.style.opacity = "0.3";
         HigherStatusPanel.style.display = "block";
       } else {
         pbPulseDetailsEarn.style.pointerEvents = "auto";
-        HigherPanelSwitch.style.opacity = "1";
+        if (HigherPanelSwitch) HigherPanelSwitch.style.opacity = "1";
         HigherStatusPanel.style.display = "none";
       }
-    } else {
-      pbPulseDetailsEarn.style.pointerEvents = "auto";
-      HigherPanelSwitch.style.opacity = "1";
-      HigherStatusPanel.style.display = "none";
     }
   } else {
-    HigherPanelSwitch.style.display = "none";
+    if (HigherPanelSwitch) HigherPanelSwitch.style.display = "none";
   }
   pbPulseDetails = document.getElementById("pbPulseDetails");
 
@@ -11514,13 +11566,15 @@ async function CheckEarnDetailsState() {
   
   if (HigherAuthority) {
     HigherAuthority.onclick = async () => {
+      HigherPanelSwitch = document.getElementById("SwitchPanel");
       if (!HigherAuthorityShown) {
         HigherAuthorityShown = true;
         CompanionConsoleInput.placeholder = "Ask AI Overmind or use [PW ReVision 1.0]...";
-        HigherPanelSwitch.style.display = "block"
+        if (HigherPanelSwitch) HigherPanelSwitch.style.display = "block";
         pbPulseDetailsEarn.src = "./PulseOvermindPrime.mp4";
         HigherAuthority.textContent = "🧠";
         higherVisionAttachBtn.style.display = "inline-flex";
+        if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
@@ -11528,15 +11582,21 @@ async function CheckEarnDetailsState() {
         aiOverlay.innerHTML = "Pulse Pal - 🌐 AI Overmind (🧬 Future)";
         CompanionDetailsMessage.style.display = "none";
         pbPulseDetailsEarn.style.pointerEvents = "auto";
-        // // Check GPU, enable/resume right model, and display switcher
-        // initHigherAIConsoleOnTabStart(true);
+        // Ensure Higher AI status panel exists and is populated immediately!
+        const { statusPanel } = ensureHigherConsoleContainers();
+        HigherStatusPanel = statusPanel;
+        HigherPanelShown = true;
+        if (HigherStatusPanel) HigherStatusPanel.style.display = "block";
+        if (HigherPanelSwitch) HigherPanelSwitch.style.opacity = "0.3";
+        await initHigherAIConsoleOnTabStart(false);
       } else {
         HigherAuthorityShown = false;
         CompanionConsoleInput.placeholder = "Ask AI Overmind Prime or Do a Bunker Scan...";
-        HigherPanelSwitch.style.display = "none"
+        if (HigherPanelSwitch) HigherPanelSwitch.style.display = "none";
         pbPulseDetailsEarn.src = "./PulsePalDetails.mp4";
         HigherAuthority.textContent = "🌐";
         higherVisionAttachBtn.style.display = "none";
+        if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "none";
         PBBunker.style.display = "inline-flex";
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
         consoleOvermindCognition.style.display = "none";
@@ -11544,25 +11604,26 @@ async function CheckEarnDetailsState() {
         aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime";
         CompanionDetailsMessage.style.display = "block";
       }
-      HigherPanelSwitch = document.getElementById("SwitchPanel");
-      if (HigherStatusPanel) {
-        HigherPanelSwitch.style.opacity = "0.3";
-      } else {
-        HigherPanelSwitch.style.opacity = "1";
+      if (HigherPanelSwitch) {
+        HigherPanelSwitch.style.opacity = HigherStatusPanel && HigherStatusPanel.style.display !== "none" ? "0.3" : "1";
       }
       PulsesafeStorageSet({ HigherAuthorityShown });
-      // loadOrders();
     };
   }
 
   if (HigherPanelSwitch) {
     HigherPanelSwitch.onclick = async () => {
-      HigherStatusPanel = document.getElementById("higherStatusPanel");
-      if (!HigherPanelShown) {
+      const { statusPanel } = ensureHigherConsoleContainers();
+      HigherStatusPanel = statusPanel;
+      if (!HigherStatusPanel) return;
+      if (!HigherPanelShown || HigherStatusPanel.style.display === "none") {
         HigherPanelShown = true;
         pbPulseDetailsEarn.style.pointerEvents = "none";
         HigherPanelSwitch.style.opacity = "0.3";
         HigherStatusPanel.style.display = "block";
+        if (!HigherStatusPanel.querySelector("#higherModelSelect")) {
+          await initHigherAIConsoleOnTabStart(false);
+        }
       } else {
         HigherPanelShown = false;
         pbPulseDetailsEarn.style.pointerEvents = "auto";
@@ -11822,10 +11883,494 @@ if (navigator.gpu) {
   await CheckEarnDetailsState();
 })();
 
-// Check AI status from background
+// Helper: true ONLY when running inside the Chrome Extension context (NOT normal website)
+function isPulseExtHigherRuntime() {
+  try {
+    return (
+      typeof location !== "undefined" &&
+      location.protocol === "chrome-extension:" &&
+      typeof chrome !== "undefined" &&
+      Boolean(chrome.runtime && typeof chrome.runtime.sendMessage === "function")
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+// ============================================================================
+//  WEBSITE HIGHER AI ENGINE (Transformers.js v4.4.0 WebGPU/WebNN + Bunker Mode)
+//  Powers Higher AI directly on pulseworld.net with zero extension dependency!
+// ============================================================================
+const PulseWebsiteHigherAI = (() => {
+  const STORAGE_MODEL_KEY = "pwWebsiteHigherModelKey";
+  const STORAGE_ENGINE_MODE = "pwWebsiteHigherEngineMode"; // "local" | "bunker"
+
+  const state = {
+    tfMod: null,
+    tfLoadPromise: null,
+    gpuInfo: null,
+    engineMode: (() => {
+      try { return localStorage.getItem(STORAGE_ENGINE_MODE) || "local"; } catch (_) { return "local"; }
+    })(),
+    modelKey: (() => {
+      try { return localStorage.getItem(STORAGE_MODEL_KEY) || "llm_qwen3_0_6b"; } catch (_) { return "llm_qwen3_0_6b"; }
+    })(),
+    modelLabel: "Qwen3 0.6B (Transformers ONNX)",
+    recommendedKey: "llm_qwen3_0_6b",
+    recommendedLabel: "Qwen3 0.6B (Transformers ONNX)",
+    enabled: false,
+    userDisabled: true,
+    userChosen: false,
+    loading: false,
+    ready: false,
+    generating: false,
+    phase: "idle",
+    error: null,
+    lastProgress: null,
+    cachedModels: [],
+    customModels: [],
+  };
+
+  async function ensureTfModule() {
+    if (state.tfMod) return state.tfMod;
+    if (state.tfLoadPromise) return state.tfLoadPromise;
+    state.tfLoadPromise = (async () => {
+      const mod = await import("./PULSE-ENGINE/PULSE-BROWSER/PBTransformers.js");
+      state.tfMod = mod;
+      return mod;
+    })().catch((err) => {
+      state.tfLoadPromise = null;
+      throw err;
+    });
+    return state.tfLoadPromise;
+  }
+
+  async function probeGpu() {
+    if (state.gpuInfo) return state.gpuInfo;
+    const info = {
+      supported: false,
+      hasF16: false,
+      webnn: Boolean(typeof navigator !== "undefined" && navigator.ml),
+      vramMB: 0,
+      vendor: "",
+      description: "",
+      tier: "light",
+      reason: "Checking WebGPU...",
+    };
+    try {
+      if (typeof navigator !== "undefined" && navigator.gpu) {
+        const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+        if (adapter) {
+          info.supported = true;
+          info.hasF16 = Boolean(adapter.features && adapter.features.has("shader-f16"));
+          const maxBuf = Number(adapter.limits?.maxBufferSize || 0);
+          const estFromBuf = maxBuf > 0 ? Math.round((maxBuf / (1024 * 1024)) * 2) : 2048;
+          const devMemMB = Number(navigator.deviceMemory || 0) * 1024;
+          info.vramMB = Math.max(estFromBuf, devMemMB >= 8192 ? 4096 : 2048);
+          const aInfo = adapter.info || (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo().catch(() => ({})) : {});
+          info.vendor = aInfo?.vendor || "WebGPU";
+          info.description = aInfo?.description || aInfo?.architecture || aInfo?.vendor || "WebGPU Adapter";
+          info.tier = info.vramMB >= 7000 ? "powerhouse" : info.vramMB >= 3200 ? "standard" : "light";
+          info.reason = "";
+          if (!gpuDescription && info.description) gpuDescription = info.description;
+          if (!gpuCapabilitySize && info.vramMB) gpuCapabilitySize = info.vramMB;
+        } else {
+          info.reason = "No WebGPU adapter — WASM/WebNN fallback active";
+        }
+      } else {
+        info.reason = "WebGPU unavailable — WASM/WebNN fallback active";
+      }
+    } catch (err) {
+      info.reason = err?.message || "WebGPU probe failed — WASM fallback";
+    }
+    state.gpuInfo = info;
+    return info;
+  }
+
+  function buildModelsList(tfMod) {
+    const catalog = tfMod?.PB_TRANSFORMERS_CATALOG || {};
+    const list = [];
+    for (const [key, entry] of Object.entries(catalog)) {
+      const task = entry.task || "text-generation";
+      const isVision = /image|vision/i.test(task) || /^vlm_|^vision_/i.test(key);
+      const isChat = task === "text-generation" || task === "image-text-to-text";
+      const label = tfMod?.formatTransformersLabel ? tfMod.formatTransformersLabel(key) : key;
+      const vramMinMB = Number(entry.vramMB || 512);
+      list.push({
+        key,
+        id: entry.modelId || key,
+        label,
+        vramMinMB,
+        highRam: vramMinMB >= 4000,
+        extremeRam: vramMinMB >= 18000,
+        vision: isVision,
+        task,
+        role: isVision ? "Vision" : isChat ? "Transformers LLM" : (entry.role || task),
+        why: `Transformers.js v4 (${entry.dtype || "q4f16"}) • ${entry.modelId || key}`,
+        group: isVision ? "vision" : isChat ? "featured" : "all",
+        engine: "transformers",
+      });
+    }
+    for (const custom of state.customModels) {
+      if (!list.some((m) => m.key === custom.key || m.id === custom.id)) {
+        list.unshift(custom);
+      }
+    }
+    return list;
+  }
+
+  function resolveModelLabel(models, key) {
+    const found = models.find((m) => m.key === key || m.id === key);
+    if (found) return found.label;
+    if (state.tfMod?.formatTransformersLabel) return state.tfMod.formatTransformersLabel(key);
+    return String(key || "Qwen3 0.6B");
+  }
+
+  async function refreshCached() {
+    try {
+      const tfMod = await ensureTfModule();
+      if (typeof tfMod.detectCachedTransformersModels === "function") {
+        state.cachedModels = await tfMod.detectCachedTransformersModels();
+      }
+    } catch (_) {}
+    return state.cachedModels;
+  }
+
+  async function getStatus() {
+    const [gpuInfo, tfMod] = await Promise.all([probeGpu(), ensureTfModule().catch(() => null)]);
+    const models = buildModelsList(tfMod);
+    await refreshCached().catch(() => {});
+
+    const recommendedKey = gpuInfo.vramMB >= 6000 ? "llm_qwen3_1_7b" : "llm_qwen3_0_6b";
+    state.recommendedKey = recommendedKey;
+    state.recommendedLabel = resolveModelLabel(models, recommendedKey);
+    if (!state.modelKey || (!models.some((m) => m.key === state.modelKey) && !state.modelKey.includes("/"))) {
+      state.modelKey = recommendedKey;
+    }
+    state.modelLabel = resolveModelLabel(models, state.modelKey);
+    higherCurrentModelKey = state.modelKey;
+    higherAIEnabled = state.enabled;
+
+    return {
+      ok: true,
+      source: "website",
+      engineMode: state.engineMode,
+      enabled: state.enabled,
+      userDisabled: state.userDisabled,
+      userChosen: state.userChosen,
+      loading: state.loading,
+      ready: state.ready,
+      generating: state.generating,
+      phase: state.phase,
+      error: state.error,
+      modelKey: state.modelKey,
+      modelLabel: state.modelLabel,
+      recommendedKey: state.recommendedKey,
+      recommendedLabel: state.recommendedLabel,
+      lastProgress: state.lastProgress,
+      gpuInfo,
+      models,
+      cachedModels: state.cachedModels,
+      transformersStatus: tfMod?.getTransformersStatus ? tfMod.getTransformersStatus() : null,
+    };
+  }
+
+  function setEngineMode(mode) {
+    state.engineMode = mode === "bunker" ? "bunker" : "local";
+    try { localStorage.setItem(STORAGE_ENGINE_MODE, state.engineMode); } catch (_) {}
+    return state.engineMode;
+  }
+
+  function selectModel(modelKey) {
+    if (!modelKey) return;
+    state.modelKey = modelKey;
+    state.userChosen = true;
+    higherCurrentModelKey = modelKey;
+    try { localStorage.setItem(STORAGE_MODEL_KEY, modelKey); } catch (_) {}
+    if (state.tfMod) {
+      state.modelLabel = state.tfMod.formatTransformersLabel(modelKey);
+    }
+  }
+
+  async function enable(modelKey = null) {
+    const tfMod = await ensureTfModule();
+    const gpuInfo = await probeGpu();
+    const models = buildModelsList(tfMod);
+    const chosenKey = modelKey || state.modelKey || state.recommendedKey;
+
+    if (state.ready && state.modelKey === chosenKey && !state.loading) {
+      return { ok: true, modelKey: chosenKey, modelLabel: state.modelLabel, gpuInfo };
+    }
+
+    // Free previous ONNX VRAM before switching models
+    if (state.modelKey && state.modelKey !== chosenKey && typeof tfMod.unloadAllPipelines === "function") {
+      try { await tfMod.unloadAllPipelines(); } catch (_) {}
+    }
+
+    selectModel(chosenKey);
+    state.modelLabel = resolveModelLabel(models, chosenKey);
+    state.enabled = true;
+    state.userDisabled = false;
+    state.loading = true;
+    state.ready = false;
+    state.error = null;
+    state.phase = "loading";
+    higherAIEnabled = true;
+
+    const initialProg = {
+      stage: "loading",
+      progress: 0.02,
+      text: `Loading ${state.modelLabel} via Transformers.js v4…`,
+      modelKey: chosenKey,
+      modelLabel: state.modelLabel,
+    };
+    state.lastProgress = initialProg;
+    showHigherProgress(initialProg);
+
+    try {
+      await tfMod.initTransformersWebNN();
+      const vramCapMB = Math.max(gpuInfo.vramMB || 4096, gpuCapabilitySize || 4096);
+      const res = await tfMod.loadPipeline(
+        chosenKey,
+        (evt) => {
+          const pct = typeof evt?.progress === "number"
+            ? (evt.progress > 1 ? evt.progress / 100 : evt.progress)
+            : 0;
+          const fileHint = evt?.file ? ` ${String(evt.file).split("/").pop()}` : "";
+          const prog = {
+            stage: "loading",
+            progress: Math.max(0.03, Math.min(0.99, pct || 0.05)),
+            text: `Downloading${fileHint}…`,
+            modelKey: chosenKey,
+            modelLabel: state.modelLabel,
+          };
+          state.lastProgress = prog;
+          showHigherProgress(prog);
+        },
+        vramCapMB
+      );
+
+      if (!res?.ok) {
+        throw new Error(res?.error || "Model pipeline failed to initialize");
+      }
+
+      state.loading = false;
+      state.ready = true;
+      state.phase = "ready";
+      state.error = null;
+      await refreshCached().catch(() => {});
+      const readyProg = {
+        stage: "ready",
+        progress: 1,
+        text: `${state.modelLabel} ready!`,
+        modelKey: chosenKey,
+        modelLabel: state.modelLabel,
+      };
+      state.lastProgress = readyProg;
+      showHigherProgress(readyProg);
+      return { ok: true, modelKey: chosenKey, modelLabel: state.modelLabel, gpuInfo };
+    } catch (err) {
+      const msg = err?.message || String(err);
+      state.loading = false;
+      state.ready = false;
+      state.enabled = false;
+      state.phase = "error";
+      state.error = msg;
+      higherAIEnabled = false;
+      showHigherProgress({ stage: "error", text: msg, modelKey: chosenKey, modelLabel: state.modelLabel });
+      return { ok: false, error: msg, gpuInfo };
+    }
+  }
+
+  async function disable() {
+    state.enabled = false;
+    state.userDisabled = true;
+    state.loading = false;
+    state.ready = false;
+    state.generating = false;
+    state.phase = "idle";
+    state.error = null;
+    higherAIEnabled = false;
+    if (state.tfMod && typeof state.tfMod.unloadAllPipelines === "function") {
+      try { await state.tfMod.unloadAllPipelines(); } catch (_) {}
+    }
+    showHigherProgress({ stage: "disabled", modelKey: state.modelKey, modelLabel: state.modelLabel });
+    return { ok: true };
+  }
+
+  async function ask(promptOrContent, opts = {}) {
+    const area = document.getElementById("consoleOvermindCognition");
+    const visionPayload = opts.visionPayload || { hasImage: false };
+
+    // Route to paired Desktop Bunker if user toggled Bunker Mode in Higher AI panel
+    if (state.engineMode === "bunker") {
+      const pairedPid = typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "";
+      if (!pairedPid) {
+        hideHigherThinking();
+        appendHigherMessage(area, "🌐 Overmind", "⚠️ No Desktop Bunker is paired yet. Tap **🔐 Link Bunker** in the top bar or switch Higher AI back to **🧩 Local Browser AI** above!", { persist: false });
+        return;
+      }
+      if (visionPayload.hasImage) {
+        appendHigherMessage(area, "🌐 Overmind", "💡 Image Vision runs locally in your browser! Switching this Vision turn to Local Transformers.js Vision…", { persist: false });
+      } else {
+        hideHigherThinking();
+        await relayCommandToDesktopBunker(typeof promptOrContent === "string" ? promptOrContent : opts.userDisplayPrompt || "", { pulseId: pairedPid });
+        return;
+      }
+    }
+
+    const tfMod = await ensureTfModule();
+    let targetKey = state.modelKey || state.recommendedKey;
+    if (visionPayload.hasImage && !/^vlm_|^vision_|vision/i.test(targetKey)) {
+      targetKey = "vlm_smolvlm2_2b";
+      appendHigherMessage(area, "🌐 Overmind", "👁️ Auto-selecting **SmolVLM2 2.2B Vision (ONNX)** for live Vision / ReVision analysis…", { persist: false });
+    }
+
+    if (!state.ready || state.modelKey !== targetKey) {
+      const started = await enable(targetKey);
+      if (!started?.ok) {
+        hideHigherThinking();
+        return;
+      }
+    }
+
+    state.generating = true;
+    state.phase = "prefill";
+    showHigherThinking(
+      visionPayload.hasImage
+        ? `👁️ ${state.modelLabel} is analyzing your image…`
+        : `🧠 ${state.modelLabel} is thinking…`
+    );
+
+    try {
+      let promptText = "";
+      let imageDataUrl = visionPayload.imageUrl || null;
+      if (Array.isArray(promptOrContent)) {
+        const textPart = promptOrContent.find((p) => p && p.type === "text");
+        const imgPart = promptOrContent.find((p) => p && p.type === "image_url");
+        promptText = textPart?.text || "";
+        imageDataUrl = imageDataUrl || imgPart?.image_url?.url || null;
+      } else {
+        promptText = String(promptOrContent || "");
+      }
+
+      const messages = imageDataUrl
+        ? promptOrContent
+        : [
+            { role: "system", content: "You are PulseWorld AI Overmind running locally in the browser via Transformers.js v4. Be accurate, clear, and helpful." },
+            { role: "user", content: promptText },
+          ];
+
+      const res = await tfMod.runTransformersInference(targetKey, messages, {
+        imageDataUrl,
+        maxNewTokens: 768,
+        onToken: (partial) => {
+          state.phase = "generating";
+          updateHigherStream({ text: partial, modelLabel: state.modelLabel, phase: "generating" });
+        },
+      });
+
+      state.generating = false;
+      state.phase = "ready";
+
+      if (!res?.ok) {
+        throw new Error(res?.error || "Inference failed");
+      }
+
+      showHigherReply({
+        id: "web-higher-" + Date.now(),
+        text: res.text || "✅ Done.",
+        prompt: promptText || opts.userDisplayPrompt || "vision",
+      });
+    } catch (err) {
+      state.generating = false;
+      state.phase = "ready";
+      hideHigherThinking();
+      appendHigherMessage(area, "🌐 Overmind", `❌ Higher AI error: ${err?.message || String(err)}`, { persist: false });
+    }
+  }
+
+  async function applyCatalogModelSelection(payload, { autoLoad = true } = {}) {
+    if (!payload) return;
+    const key = String(payload.modelKey || payload.modelId || "").trim();
+    if (!key) return;
+    const label = state.tfMod?.formatTransformersLabel ? state.tfMod.formatTransformersLabel(key) : key;
+    if (!state.customModels.some((m) => m.key === key)) {
+      state.customModels.unshift({
+        key,
+        id: payload.modelId || key,
+        label: `🧩 ${label} (Catalog)`,
+        vramMinMB: 2048,
+        highRam: false,
+        extremeRam: false,
+        vision: /vl|vision|florence|moondream|trocr/i.test(key),
+        role: "Catalog ONNX",
+        why: `Selected from FutureAICatalog: ${payload.modelId || key}`,
+        group: "featured",
+        engine: "transformers",
+      });
+    }
+    setEngineMode("local");
+    selectModel(key);
+
+    // Open Higher AI Console visually if currently closed
+    if (!HigherAuthorityShown && HigherAuthority && typeof HigherAuthority.click === "function") {
+      await HigherAuthority.click();
+    }
+    const status = await getStatus();
+    renderHigherStatusPanel(status);
+    const { statusPanel } = ensureHigherConsoleContainers();
+    if (statusPanel) statusPanel.style.display = "block";
+    HigherPanelShown = true;
+
+    const area = document.getElementById("consoleOvermindCognition");
+    if (area) {
+      appendHigherMessage(
+        area,
+        "🧩 FutureAICatalog",
+        autoLoad
+          ? `Selected **${label}** from FutureAICatalog — loading via local Transformers.js v4…`
+          : `Selected **${label}** from FutureAICatalog! Press **Load** or **Enable** above to download & run it locally.`,
+        { persist: false }
+      );
+    }
+    if (autoLoad) {
+      await enable(key);
+    }
+  }
+
+  // Listen for 1-click "⚡ Load in AI" messages from FutureAICatalog.html iframe or cross-tab localStorage
+  window.addEventListener("message", (ev) => {
+    if (ev?.data?.type === "PW_SELECT_CATALOG_MODEL") {
+      applyCatalogModelSelection(ev.data, { autoLoad: true }).catch(() => {});
+    }
+  });
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === "pwSelectedCatalogModel" && ev.newValue) {
+      try {
+        const parsed = JSON.parse(ev.newValue);
+        if (parsed?.modelKey) applyCatalogModelSelection(parsed, { autoLoad: false }).catch(() => {});
+      } catch (_) {}
+    }
+  });
+
+  return {
+    getStatus,
+    enable,
+    disable,
+    selectModel,
+    setEngineMode,
+    ask,
+    applyCatalogModelSelection,
+    ensureTfModule,
+  };
+})();
+window.PulseWebsiteHigherAI = PulseWebsiteHigherAI;
+
+// Check AI status — extension service worker OR Website Local Transformers.js v4 engine
 async function checkHigherAIStatus(autoResume = true) {
-  if (typeof chrome === "undefined" || !chrome.runtime || typeof chrome.runtime.sendMessage !== "function") {
-    return null;
+  if (!isPulseExtHigherRuntime()) {
+    return await PulseWebsiteHigherAI.getStatus();
   }
   return new Promise((resolve) => {
     try {
@@ -11833,6 +12378,7 @@ async function checkHigherAIStatus(autoResume = true) {
         if (chrome.runtime.lastError) { resolve(null); return; }
         if (res && res.ok) {
           higherAIEnabled = res.enabled;
+          higherCurrentModelKey = res.modelKey || higherCurrentModelKey;
           resolve(res);
         } else {
           resolve(null);
@@ -12081,22 +12627,24 @@ function startHigherThinkingWatch() {
       return;
     }
 
-    // 1. Check durable reply mailbox in case PB_HIGHER_REPLY push arrived while hidden/reloading
-    try {
-      const reply = PulsesafeStorageGet(["higherLastReply"]);
-      const deliver = PulsesafeStorageGet(["higherLastDeliveredReplyId"]);
-      const last = reply.higherLastReply;
-      if (last && last.id != null && last.id !== deliver.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
-        if (!last.ts || last.ts >= higherThinkingStartedAt - 5000) {
-          showHigherReply({
-            id: last.id,
-            text: last.text,
-            prompt: last.prompt || null,
-          });
-          return;
+    // 1. Check durable reply mailbox in case PB_HIGHER_REPLY push arrived while hidden/reloading (extension mode)
+    if (isPulseExtHigherRuntime()) {
+      try {
+        const reply = await PulsesafeStorageGet(["higherLastReply"]);
+        const deliver = await PulsesafeStorageGet(["higherLastDeliveredReplyId"]);
+        const last = reply?.higherLastReply;
+        if (last && last.id != null && last.id !== deliver?.higherLastDeliveredReplyId && !shownHigherReplyIds.has(last.id)) {
+          if (!last.ts || last.ts >= higherThinkingStartedAt - 5000) {
+            showHigherReply({
+              id: last.id,
+              text: last.text,
+              prompt: last.prompt || null,
+            });
+            return;
+          }
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
 
     // 2. Check live backend status and reflect loading progress or failures
     const status = await checkHigherAIStatus(false);
@@ -12175,8 +12723,8 @@ function showHigherReply({ id, text, prompt }) {
     }
     presentFallbackOrderText = "";
   }
-  // Only sync to PBAI_SESSION for real conversation turns (not boot greetings)
-  if (!isStartupGreeting) {
+  // Only sync to PBAI_SESSION for real conversation turns (extension mode)
+  if (!isStartupGreeting && isPulseExtHigherRuntime()) {
     chrome.runtime.sendMessage({ type: "PBAI_SESSION", PulsePalMemoryAIBuffer, PulseCogMemoryAIBuffer, OvermindOrders, assumedValue }, () => { void chrome.runtime.lastError; });
   }
 }
@@ -12518,6 +13066,9 @@ function getNextBiggerModelKey(currentKey) {
   const ladder = ["qwen-0.5b", "qwen-1.5b", "qwen-3b", "qwen-7b", "qwen3-8b", "qwen3.5-9b", "llama-13b"];
   const idx = ladder.indexOf(currentKey);
   if (idx >= 0 && idx < ladder.length - 1) return ladder[idx + 1];
+  const tfLadder = ["llm_smollm2_360m", "llm_qwen3_0_6b", "llm_qwen3_1_7b", "llm_qwen3_4b", "llm_qwen25_coder_7b", "llm_qwen3_14b", "llm_qwen3_32b"];
+  const tfIdx = tfLadder.indexOf(currentKey);
+  if (tfIdx >= 0 && tfIdx < tfLadder.length - 1) return tfLadder[tfIdx + 1];
   if (currentKey === "llama-1b") return "llama-3b";
   if (currentKey === "llama-3b") return "llama-8b";
   if (currentKey === "llama-8b") return "llama-13b";
@@ -12704,8 +13255,11 @@ function renderHigherStatusPanel(status, checkingText) {
 
   const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
 
+  const visionModels = visibleModels.filter(
+    (m) => m.group === "vision" && !bestFitKeys.has(m.key)
+  );
   const featuredModels = visibleModels.filter(
-    (m) => m.group !== "all" && !bestFitKeys.has(m.key)
+    (m) => m.group !== "all" && m.group !== "vision" && !bestFitKeys.has(m.key)
   );
   const allOtherModels = visibleModels.filter(
     (m) => m.group === "all" && !bestFitKeys.has(m.key)
@@ -12713,19 +13267,22 @@ function renderHigherStatusPanel(status, checkingText) {
 
   let optionsHtml = "";
   if (bestFitModels.length > 0) {
-    optionsHtml += `<optgroup label="✅ Best Fit For Your GPU (~${
+    optionsHtml += `<optgroup label="✅ Best Fit For Your ${status.source === "website" ? "Browser" : "GPU"} (~${
       gpuCapabilitySize || "?"
     }MB)">${bestFitModels.map(renderOpt).join("")}</optgroup>`;
   }
+  if (visionModels.length > 0) {
+    optionsHtml += `<optgroup label="👁️ Vision &amp; ReVision Models">${visionModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
+  }
   if (featuredModels.length > 0) {
-    optionsHtml += `<optgroup label="⭐ Curated Tiers">${featuredModels
+    optionsHtml += `<optgroup label="${status.source === "website" ? "🧠 Chat, Coding &amp; Reasoning (Transformers.js v4)" : "⭐ Curated Tiers"}">${featuredModels
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
   if (allOtherModels.length > 0) {
-    optionsHtml += `<optgroup label="📦 All WebLLM Models (${
-      visibleModels.length
-    })">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
+    optionsHtml += `<optgroup label="${status.source === "website" ? `⚡ Audio, Image Gen &amp; Utilities (${allOtherModels.length})` : `📦 All WebLLM Models (${visibleModels.length})`}">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
   }
   if (!optionsHtml) {
     optionsHtml = visibleModels.map(renderOpt).join("");
@@ -12787,9 +13344,30 @@ function renderHigherStatusPanel(status, checkingText) {
     : "cursor:pointer;white-space:nowrap;flex-shrink:0;background:#0f3a2e;border:1px solid #00ffc8;color:#5dff9e;border-radius:4px;padding:2px 6px;font-size:0.55rem;";
 
   const existingBar = document.getElementById("higherProgressBar");
+  const isWebsiteEngine = status.source === "website";
+  const engineMode = status.engineMode || "local";
+  const cachedList = Array.isArray(status.cachedModels) ? status.cachedModels : [];
+  const pairedBunkerPid = typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "";
+  const engineModeBarHtml = isWebsiteEngine
+    ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px;">
+        <button id="higherModeLocalBtn" type="button" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "local" ? "#00ffc8" : "rgba(0,200,255,0.35)"};background:${engineMode === "local" ? "rgba(0,255,200,0.2)" : "rgba(8,20,38,0.8)"};color:${engineMode === "local" ? "#5dff9e" : "#9bd2eb"};">🧩 Local Browser AI (Transformers v4)</button>
+        <button id="higherModeBunkerBtn" type="button" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "bunker" ? "#fbbf24" : "rgba(251,191,36,0.35)"};background:${engineMode === "bunker" ? "rgba(251,191,36,0.22)" : "rgba(8,20,38,0.8)"};color:${engineMode === "bunker" ? "#fde68a" : "#cbd5e1"};">🏠 Desktop Bunker${pairedBunkerPid ? " ✓" : ""}</button>
+        <button id="higherOpenCatalogBtn" type="button" title="Browse &amp; load models from FutureAICatalog" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid rgba(168,85,247,0.55);background:rgba(168,85,247,0.16);color:#e9d5ff;">📚 Catalog</button>
+      </div>`
+    : "";
+  const cachedPillsHtml = cachedList.length
+    ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px;font-size:0.52rem;color:#6ee7b7;"><span>💾 Cache-Ready:</span>${cachedList
+        .slice(0, 6)
+        .map(
+          (cm) =>
+            `<button type="button" data-cached-higher-key="${escapeHTML(cm.key)}" style="cursor:pointer;font-size:0.51rem;padding:1px 5px;border-radius:4px;border:1px solid rgba(52,211,153,0.55);background:rgba(16,185,129,0.16);color:#a7f3d0;">⚡ ${escapeHTML(cm.label || cm.key)}</button>`
+        )
+        .join("")}</div>`
+    : "";
 
   statusPanel.innerHTML = `
     <div id="higherGpuLine" style="margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${gpuText}</div>
+    ${engineModeBarHtml}
     <div id="higherStateLine" style="margin-bottom:4px;color:${stateColor};word-break:normal;overflow-wrap:break-word;">${stateText}</div>
     <div style="display:flex;flex-wrap:nowrap;gap:4px;align-items:center;width:100%;box-sizing:border-box;">
       <select id="higherModelSelect" style="flex:1;min-width:0;max-width:100%;background:#081426;color:#e6f7ff;border:1px solid #24486b;border-radius:4px;padding:2px 4px;font-size:0.55rem;overflow:hidden;text-overflow:ellipsis;">
@@ -12799,6 +13377,7 @@ function renderHigherStatusPanel(status, checkingText) {
       ${biggerBtnHtml}
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
+    ${cachedPillsHtml}
     <div id="higherModelRoleTip" style="display:${
       initialTip ? "block" : "none"
     };margin-top:3px;font-size:0.53rem;line-height:1.3;word-break:normal;overflow-wrap:break-word;color:#9be7ff;">${escapeHTML(
@@ -12826,6 +13405,53 @@ function renderHigherStatusPanel(status, checkingText) {
   const toggleBtn = document.getElementById("higherToggleEnableBtn");
   const tipEl = document.getElementById("higherModelRoleTip");
   const warnEl = document.getElementById("higherRamWarning");
+  const localModeBtn = document.getElementById("higherModeLocalBtn");
+  const bunkerModeBtn = document.getElementById("higherModeBunkerBtn");
+  const catalogBtn = document.getElementById("higherOpenCatalogBtn");
+
+  if (localModeBtn) {
+    localModeBtn.onclick = async () => {
+      PulseWebsiteHigherAI.setEngineMode("local");
+      const refreshed = await checkHigherAIStatus(false);
+      if (refreshed) renderHigherStatusPanel(refreshed);
+    };
+  }
+  if (bunkerModeBtn) {
+    bunkerModeBtn.onclick = async () => {
+      PulseWebsiteHigherAI.setEngineMode("bunker");
+      const refreshed = await checkHigherAIStatus(false);
+      if (refreshed) renderHigherStatusPanel(refreshed);
+      const area = document.getElementById("consoleOvermindCognition");
+      if (area) {
+        const pid = typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "";
+        appendHigherMessage(
+          area,
+          "🏠 Desktop Bunker Mode",
+          pid
+            ? `Higher AI text prompts will now relay securely to your paired Desktop Bunker (**${pid}**). Vision images still run locally in your browser!`
+            : `No Desktop Bunker paired yet — click **🔐 Link Bunker** in the top bar to pair your PC with its secret code.`,
+          { persist: false }
+        );
+      }
+    };
+  }
+  if (catalogBtn) {
+    catalogBtn.onclick = () => {
+      if (typeof openWebIntegratedHalfFrame === "function") {
+        openWebIntegratedHalfFrame("📚 Future AI Overmind Catalog", "./FutureAICatalog.html");
+      } else {
+        window.open("./FutureAICatalog.html", "_blank", "noopener");
+      }
+    };
+  }
+  statusPanel.querySelectorAll("button[data-cached-higher-key]").forEach((btn) => {
+    btn.onclick = async () => {
+      const cKey = btn.getAttribute("data-cached-higher-key");
+      if (!cKey) return;
+      if (selectEl) selectEl.value = cKey;
+      await enableHigherAI(cKey);
+    };
+  });
 
   if (selectEl) {
     if (status.modelKey && selectEl.value !== status.modelKey) {
@@ -12846,11 +13472,16 @@ function renderHigherStatusPanel(status, checkingText) {
         warnEl.style.color = isExtreme ? "#ff6b81" : "#ffbe76";
         warnEl.style.display = warnMsg ? "block" : "none";
       }
-      // Remember user's preferred dropdown choice without triggering any background download
-      if (picked && !higherAIEnabled) {
-        chrome.runtime.sendMessage({ type: "PB_HIGHER_SELECT_MODEL", modelKey: picked.key }, () => {
-          void chrome.runtime.lastError;
-        });
+      if (picked) {
+        if (isPulseExtHigherRuntime()) {
+          if (!higherAIEnabled) {
+            chrome.runtime.sendMessage({ type: "PB_HIGHER_SELECT_MODEL", modelKey: picked.key }, () => {
+              void chrome.runtime.lastError;
+            });
+          }
+        } else {
+          PulseWebsiteHigherAI.selectModel(picked.key);
+        }
       }
     };
   }
@@ -13006,7 +13637,7 @@ function showHigherProgress(info) {
 }
 
 
-// Enable AI — sends message to background to detect GPU and load chosen model
+// Enable AI — runs locally in browser via Transformers.js v4 on website, or via background SW in extension
 async function enableHigherAI(modelKey) {
   const area = document.getElementById("consoleOvermindCognition");
   const existingStateEl = document.getElementById("higherStateLine");
@@ -13024,8 +13655,16 @@ async function enableHigherAI(modelKey) {
     renderHigherStatusPanel(null, "Checking your GPU and preparing your chosen model…");
   }
   if (area) {
-    appendHigherMessage(area, "🌐 Overmind", "🔍 Checking your GPU and preparing AI…", { persist: false });
+    appendHigherMessage(area, "🌐 Overmind", `🔍 Preparing **${chosenLabel}**…`, { persist: false });
   }
+
+  if (!isPulseExtHigherRuntime()) {
+    const res = await PulseWebsiteHigherAI.enable(modelKey || null);
+    const status = await checkHigherAIStatus(false);
+    if (status) renderHigherStatusPanel(status);
+    return Boolean(res?.ok);
+  }
+
   return new Promise((resolve) => {
     chrome.runtime.sendMessage({ type: "PB_HIGHER_ENABLE", modelKey: modelKey || null }, async (res) => {
       if (chrome.runtime.lastError) {
@@ -13035,6 +13674,7 @@ async function enableHigherAI(modelKey) {
       }
       if (res && res.ok) {
         higherAIEnabled = true;
+        higherCurrentModelKey = res.modelKey || modelKey || higherCurrentModelKey;
         const gpu = res.gpuInfo || {};
         if (area) {
           gpuMsg = gpu.supported
@@ -13056,7 +13696,34 @@ async function enableHigherAI(modelKey) {
   });
 }
 
-// Disable AI — await background unload & persistent Off state so it NEVER re-enables on its own
+// Switch active Higher AI model (works on BOTH website Transformers.js v4 AND extension!)
+async function switchHigherModel(modelKey) {
+  if (!modelKey) return false;
+  if (!isPulseExtHigherRuntime()) {
+    const res = await PulseWebsiteHigherAI.enable(modelKey);
+    const status = await checkHigherAIStatus(false);
+    if (status) renderHigherStatusPanel(status);
+    return Boolean(res?.ok);
+  }
+  const area = document.getElementById("consoleOvermindCognition");
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage({ type: "PB_HIGHER_SWITCH_MODEL", modelKey }, async (res) => {
+      if (chrome.runtime.lastError || !res?.ok) {
+        const msg = chrome.runtime.lastError?.message || res?.error || "Model switch failed";
+        if (area) appendHigherMessage(area, "🌐 Overmind", "❌ " + msg, { persist: false });
+        resolve(false);
+        return;
+      }
+      higherAIEnabled = true;
+      higherCurrentModelKey = res.modelKey || modelKey;
+      const status = await checkHigherAIStatus(false);
+      if (status) renderHigherStatusPanel(status);
+      resolve(true);
+    });
+  });
+}
+
+// Disable AI — unload pipelines & free VRAM cleanly on BOTH website AND extension
 async function disableHigherAI() {
   higherAIEnabled = false;
   if (higherLastStatus) {
@@ -13068,15 +13735,463 @@ async function disableHigherAI() {
   const bar = document.getElementById("higherProgressBar");
   if (bar) bar.remove();
   hideHigherThinking();
-  await new Promise((resolve) => {
-    chrome.runtime.sendMessage({ type: "PB_HIGHER_DISABLE" }, () => {
-      void chrome.runtime.lastError;
-      resolve();
+  if (!isPulseExtHigherRuntime()) {
+    await PulseWebsiteHigherAI.disable();
+  } else {
+    await new Promise((resolve) => {
+      chrome.runtime.sendMessage({ type: "PB_HIGHER_DISABLE" }, () => {
+        void chrome.runtime.lastError;
+        resolve();
+      });
     });
-  });
+  }
   const area = document.getElementById("consoleOvermindCognition");
   if (area) appendHigherMessage(area, "🌐 Overmind", "Higher AI's Falling Asleep. Model Unloaded to Free Memory!", { persist: false });
 }
+
+// ============================================================================
+//  WEBSITE VISION INPUT + LIVE CAMERA CAPTURE MODAL (Vision & ReVision Cartoon)
+// ============================================================================
+(function initWebsitePulseVisionInput() {
+  const fileInput = document.getElementById("higherVisionImageInput");
+  const cameraFallbackInput = document.getElementById("higherVisionCameraFallbackInput");
+  const attachBtn = document.getElementById("higherVisionAttachBtn");
+  const cameraBtn = document.getElementById("higherVisionCameraBtn");
+  const previewStrip = document.getElementById("higherVisionPreviewStrip");
+  const thumbEl = document.getElementById("higherVisionThumb");
+  const metaEl = document.getElementById("higherVisionMeta");
+  const clearBtn = document.getElementById("higherVisionClearBtn");
+  const textInput = document.getElementById("CompanionConsoleInput");
+  const inputRow = document.getElementById("CompanionConsoleInputRow");
+  if (!fileInput || !attachBtn || !textInput) return;
+
+  let pendingVisionDataUrl = null;
+  let visionMode = "ask"; // 'ask' | 'analyze' | 'recreate' | 'receipt'
+  let pendingVisionName = "vision-reference.jpg";
+  let pendingVisionDims = { width: 0, height: 0 };
+  let activeWebCameraStream = null;
+  let activeWebCameraFacing = "user";
+
+  function stopWebCameraStream() {
+    if (activeWebCameraStream) {
+      try {
+        activeWebCameraStream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} });
+      } catch (_) {}
+      activeWebCameraStream = null;
+    }
+  }
+  window.addEventListener("pagehide", stopWebCameraStream);
+  window.addEventListener("beforeunload", stopWebCameraStream);
+
+  function compressImageForWebsite(file, maxDim = 1280) {
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+          URL.revokeObjectURL(objectUrl);
+          resolve({ dataUrl, width: w, height: h, name: file.name || "vision-photo.jpg" });
+        } catch (err) {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        }
+      };
+      img.onerror = (err) => {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      };
+      img.src = objectUrl;
+    });
+  }
+
+  function renderWebVisionStrip() {
+    if (!metaEl || !pendingVisionDataUrl) return;
+    const pillStyle = (active, color) =>
+      `cursor:pointer;font-size:10.5px;padding:2px 6px;border-radius:4px;border:1px solid ${color};background:${active ? color : "transparent"};color:${active ? "#02131d" : color};font-weight:${active ? "800" : "600"};`;
+    metaEl.innerHTML =
+      `<span>👁️ ${escapeHTML(pendingVisionName)} (${pendingVisionDims.width}×${pendingVisionDims.height})</span>` +
+      `<span style="margin-left:6px;display:inline-flex;flex-wrap:wrap;gap:4px;">` +
+      `<button type="button" id="pwWebVisReceipt" style="${pillStyle(visionMode === "receipt", "#5dff9e")}">🧾 Receipt</button>` +
+      `<button type="button" id="pwWebVisAnalyze" style="${pillStyle(visionMode === "analyze", "#00c8ff")}">📋 Vision</button>` +
+      `<button type="button" id="pwWebVisRecreate" style="${pillStyle(visionMode === "recreate", "#00ffc8")}">🎨 ReVision Cartoon SVG</button>` +
+      `</span>`;
+    const bRec = document.getElementById("pwWebVisReceipt");
+    const bAna = document.getElementById("pwWebVisAnalyze");
+    const bCar = document.getElementById("pwWebVisRecreate");
+    if (bRec) bRec.onclick = () => { visionMode = "receipt"; renderWebVisionStrip(); textInput.placeholder = "Press Send to read this receipt..."; textInput.focus(); };
+    if (bAna) bAna.onclick = () => { visionMode = "analyze"; renderWebVisionStrip(); textInput.placeholder = "Ask anything about this image and press Send..."; textInput.focus(); };
+    if (bCar) bCar.onclick = () => { visionMode = "recreate"; renderWebVisionStrip(); textInput.placeholder = "Optional style notes, or press Send to build a ReVision Cartoon SVG..."; textInput.focus(); };
+  }
+
+  async function handleWebVisionFile(file, presetMode = "ask") {
+    if (!file || !file.type.startsWith("image/")) return;
+    try {
+      const res = await compressImageForWebsite(file, 1280);
+      pendingVisionDataUrl = res.dataUrl;
+      pendingVisionName = res.name;
+      pendingVisionDims = { width: res.width, height: res.height };
+      visionMode = presetMode;
+      if (thumbEl) thumbEl.src = res.dataUrl;
+      if (previewStrip) previewStrip.style.display = "flex";
+      attachBtn.style.borderColor = "#5dff9e";
+      attachBtn.style.color = "#5dff9e";
+      renderWebVisionStrip();
+      if (presetMode === "recreate") {
+        textInput.placeholder = "Optional style notes (e.g. neon anime), or press Send to create ReVision Cartoon SVG...";
+      } else if (presetMode === "receipt") {
+        textInput.placeholder = "Press Send to read & total this receipt...";
+      } else if (!textInput.value.trim()) {
+        textInput.placeholder = "Photo ready! Ask a question or pick Vision / ReVision Cartoon SVG above...";
+      }
+      textInput.focus();
+    } catch (err) {
+      console.warn("Website vision image load failed:", err);
+    }
+  }
+
+  function clearWebVision() {
+    pendingVisionDataUrl = null;
+    visionMode = "ask";
+    fileInput.value = "";
+    if (thumbEl) thumbEl.src = "";
+    if (metaEl) metaEl.innerHTML = "";
+    if (previewStrip) previewStrip.style.display = "none";
+    attachBtn.style.borderColor = "#00c8ff";
+    attachBtn.style.color = "#0FF";
+    textInput.placeholder = HigherAuthorityShown
+      ? "Ask AI Overmind or use [PW ReVision 1.0]..."
+      : "Ask AI Overmind Prime or Do a Bunker Scan...";
+  }
+
+  attachBtn.onclick = () => fileInput.click();
+  fileInput.onchange = (e) => handleWebVisionFile(e.target.files?.[0], "ask");
+  if (clearBtn) clearBtn.onclick = clearWebVision;
+
+  if (cameraFallbackInput) {
+    cameraFallbackInput.onchange = (e) => {
+      const f = e.target.files?.[0];
+      cameraFallbackInput.value = "";
+      if (f) handleWebVisionFile(f, cameraFallbackInput.dataset.presetMode || "analyze");
+    };
+  }
+
+  textInput.addEventListener("paste", (e) => {
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        e.preventDefault();
+        handleWebVisionFile(item.getAsFile(), "ask");
+        break;
+      }
+    }
+  });
+
+  if (inputRow) {
+    inputRow.addEventListener("dragover", (e) => { e.preventDefault(); inputRow.style.outline = "1px dashed #00ffc8"; });
+    inputRow.addEventListener("dragleave", () => { inputRow.style.outline = "none"; });
+    inputRow.addEventListener("drop", (e) => {
+      e.preventDefault();
+      inputRow.style.outline = "none";
+      const f = e.dataTransfer?.files?.[0];
+      if (f && f.type.startsWith("image/")) handleWebVisionFile(f, "ask");
+    });
+  }
+
+  function openWebsiteCameraModal(opts = {}) {
+    const defaultPreset = opts.presetMode || "analyze";
+    const existing = document.getElementById("pwVisionCameraModal");
+    if (existing) {
+      stopWebCameraStream();
+      existing.remove();
+    }
+    const canStream = Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+    if (!canStream && cameraFallbackInput) {
+      cameraFallbackInput.dataset.presetMode = defaultPreset;
+      cameraFallbackInput.click();
+      return;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.id = "pwVisionCameraModal";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:2147483647;background:rgba(2,10,22,0.88);backdrop-filter:blur(8px);" +
+      "display:flex;align-items:center;justify-content:center;padding:14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
+    overlay.innerHTML = `
+      <div style="width:min(680px,96vw);max-height:94vh;display:flex;flex-direction:column;background:#07172a;border:1.5px solid #00ffc8;border-radius:14px;box-shadow:0 0 32px rgba(0,255,200,0.28);overflow:hidden;color:#e6f7ff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(5,20,38,0.96);border-bottom:1px solid rgba(0,255,200,0.3);">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <strong style="font-size:13.5px;color:#5dff9e;white-space:nowrap;">🎥 Live Vision &amp; ReVision Camera</strong>
+            <span id="pwCamStatusBadge" style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(0,200,255,0.16);border:1px solid rgba(0,200,255,0.45);color:#bfefff;">Starting camera…</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="pwCamFlipBtn" type="button" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:4px 9px;font-size:11.5px;font-weight:700;">🔄 Flip</button>
+            <button id="pwCamCloseBtn" type="button" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:700;">✕ Close</button>
+          </div>
+        </div>
+        <div style="position:relative;background:#020812;display:flex;align-items:center;justify-content:center;min-height:260px;max-height:58vh;overflow:hidden;">
+          <video id="pwCamVideo" autoplay playsinline muted style="width:100%;height:100%;max-height:58vh;object-fit:contain;display:block;background:#000;"></video>
+          <div id="pwCamFlash" style="pointer-events:none;position:absolute;inset:0;background:#fff;opacity:0;transition:opacity 0.18s ease;"></div>
+          <div id="pwCamErrorBox" style="display:none;position:absolute;inset:0;padding:18px;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;background:rgba(4,12,24,0.92);color:#ffd5dc;font-size:12.5px;"></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(5,18,34,0.96);border-top:1px solid rgba(0,200,255,0.24);">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button id="pwCamSnapVision" type="button" disabled style="cursor:pointer;background:linear-gradient(90deg,#0284c7,#06b6d4);border:1px solid #38bdf8;color:#fff;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;">📸 Snap for Vision</button>
+            <button id="pwCamSnapCartoon" type="button" disabled style="cursor:pointer;background:linear-gradient(90deg,#059669,#10b981);border:1px solid #34d399;color:#022c22;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;">🎨 Snap ReVision Cartoon</button>
+            <button id="pwCamSnapReceipt" type="button" disabled style="cursor:pointer;background:rgba(192,132,252,0.22);border:1px solid #c084fc;color:#f3e8ff;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;">🧾 Snap Receipt</button>
+          </div>
+          <button id="pwCamFallbackBtn" type="button" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);color:#d7eeff;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;">📁 Mobile / File Fallback</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const videoEl = document.getElementById("pwCamVideo");
+    const statusBadge = document.getElementById("pwCamStatusBadge");
+    const errorBox = document.getElementById("pwCamErrorBox");
+    const flashEl = document.getElementById("pwCamFlash");
+    const snapVisionBtn = document.getElementById("pwCamSnapVision");
+    const snapCartoonBtn = document.getElementById("pwCamSnapCartoon");
+    const snapReceiptBtn = document.getElementById("pwCamSnapReceipt");
+    const flipBtn = document.getElementById("pwCamFlipBtn");
+    const closeBtn = document.getElementById("pwCamCloseBtn");
+    const fallbackBtn = document.getElementById("pwCamFallbackBtn");
+
+    const setButtons = (en) => {
+      [snapVisionBtn, snapCartoonBtn, snapReceiptBtn].forEach((b) => {
+        if (!b) return;
+        b.disabled = !en;
+        b.style.opacity = en ? "1" : "0.5";
+      });
+    };
+
+    const closeModal = () => {
+      stopWebCameraStream();
+      document.removeEventListener("keydown", onEsc);
+      if (overlay.parentElement) overlay.remove();
+    };
+    const onEsc = (e) => { if (e.key === "Escape") closeModal(); };
+    document.addEventListener("keydown", onEsc);
+    if (closeBtn) closeBtn.onclick = closeModal;
+    overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
+
+    if (fallbackBtn) {
+      fallbackBtn.onclick = () => {
+        closeModal();
+        if (cameraFallbackInput) {
+          cameraFallbackInput.dataset.presetMode = defaultPreset;
+          cameraFallbackInput.click();
+        } else {
+          fileInput.click();
+        }
+      };
+    }
+
+    async function startStream(facing) {
+      stopWebCameraStream();
+      setButtons(false);
+      if (errorBox) errorBox.style.display = "none";
+      if (statusBadge) { statusBadge.textContent = "Starting camera…"; statusBadge.style.color = "#ffd166"; }
+      try {
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          });
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        activeWebCameraStream = stream;
+        if (!overlay.isConnected) { stopWebCameraStream(); return; }
+        videoEl.srcObject = stream;
+        videoEl.style.transform = facing === "user" ? "scaleX(-1)" : "none";
+        await videoEl.play().catch(() => {});
+        const ts = stream.getVideoTracks()[0]?.getSettings?.() || {};
+        if (statusBadge) {
+          statusBadge.textContent = `🟢 Live (${ts.width && ts.height ? `${ts.width}×${ts.height}` : "LIVE"})`;
+          statusBadge.style.color = "#5dff9e";
+        }
+        setButtons(true);
+      } catch (err) {
+        if (statusBadge) { statusBadge.textContent = "⚠️ Camera Unavailable"; statusBadge.style.color = "#ff9aa2"; }
+        if (errorBox) {
+          errorBox.style.display = "flex";
+          errorBox.innerHTML =
+            `<div style="font-weight:700;font-size:13.5px;color:#ff9aa2;">📷 Could not access live camera</div>` +
+            `<div style="max-width:440px;color:#cde7f7;">${escapeHTML(err?.message || "Camera permission was denied or no webcam was detected.")}</div>` +
+            `<div style="font-size:11.5px;color:#93c5fd;">Tap Mobile / File Fallback below to snap with your device camera or pick an image.</div>`;
+        }
+      }
+    }
+
+    async function captureFrame(presetMode) {
+      if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return;
+      if (flashEl) {
+        flashEl.style.opacity = "0.75";
+        setTimeout(() => { if (flashEl) flashEl.style.opacity = "0"; }, 140);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      canvas.getContext("2d").drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      closeModal();
+      if (!blob) return;
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const name = presetMode === "recreate" ? `camera-cartoon-${stamp}.jpg` : presetMode === "receipt" ? `camera-receipt-${stamp}.jpg` : `camera-vision-${stamp}.jpg`;
+      await handleWebVisionFile(new File([blob], name, { type: "image/jpeg" }), presetMode);
+    }
+
+    if (flipBtn) flipBtn.onclick = () => { activeWebCameraFacing = activeWebCameraFacing === "user" ? "environment" : "user"; startStream(activeWebCameraFacing); };
+    if (snapVisionBtn) snapVisionBtn.onclick = () => captureFrame("analyze");
+    if (snapCartoonBtn) snapCartoonBtn.onclick = () => captureFrame("recreate");
+    if (snapReceiptBtn) snapReceiptBtn.onclick = () => captureFrame("receipt");
+    startStream(activeWebCameraFacing);
+  }
+
+  if (cameraBtn) cameraBtn.onclick = () => openWebsiteCameraModal();
+  window.openPulseVisionCameraModal = openWebsiteCameraModal;
+
+  // =========================================================================
+  //  TIER 1 WEBSITE <-> TIER 3 FLASHCUA BRIDGE INTEGRATION (Shared Protocol!)
+  // =========================================================================
+  let webTier3Promise = null;
+  async function getWebsiteTier3Controller() {
+    if (webTier3Promise) return webTier3Promise;
+    webTier3Promise = (async () => {
+      const mod = await import("./PULSE-ENGINE/PULSE-BROWSER/PBTier3Bridge.js");
+      const ctrl = mod.createTier3Controller({
+        postMessage: (sender, md) => {
+          const higherArea = document.getElementById("consoleOvermindCognition");
+          const compArea = document.getElementById("consoleOvermindCompanion");
+          if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+            appendHigherMessage(higherArea, sender, md, { persist: false });
+          } else if (compArea && typeof appendCompanionMessage === "function") {
+            appendCompanionMessage(compArea, sender, typeof renderAIMarkdown === "function" ? renderAIMarkdown(md) : md, { persist: false });
+          }
+        },
+        askPlannerModel: async (plannerPrompt, screenshotDataUrl) => {
+          // 1. Use Website Local Browser Transformers.js v4 model if ready
+          try {
+            const st = await PulseWebsiteHigherAI.getStatus();
+            if (st?.ready && st.modelKey) {
+              const tfMod = await PulseWebsiteHigherAI.ensureTfModule();
+              const isVis = /(?:vision|^vlm_|vl)/i.test(st.modelKey);
+              const input = isVis && screenshotDataUrl
+                ? [{ type: "text", text: plannerPrompt }, { type: "image_url", image_url: { url: screenshotDataUrl } }]
+                : [{ role: "user", content: plannerPrompt }];
+              const r = await tfMod.runTransformersInference(st.modelKey, input, { imageDataUrl: isVis ? screenshotDataUrl : null, maxNewTokens: 320 });
+              if (r?.ok && r.text) return { text: r.text, planner: `🧠 ${st.modelLabel}` };
+            }
+          } catch (_) {}
+          // 2. Fallback to Chrome Gemini Nano if active in website tab
+          try {
+            if (typeof aiSession !== "undefined" && aiSession && typeof aiSession.clone === "function") {
+              const s = await aiSession.clone();
+              try {
+                const txt = await s.prompt(plannerPrompt);
+                if (txt) return { text: txt, planner: "⚡ Gemini Nano Prime" };
+              } finally {
+                try { s.destroy(); } catch (_) {}
+              }
+            }
+          } catch (_) {}
+          return null;
+        },
+        openInstallPage: () => {
+          if (typeof loadInternalPage === "function") loadInternalPage("PulseWorldDeviceInstall");
+        },
+      });
+      window.PulseTier3FlashCUA = ctrl;
+      return ctrl;
+    })();
+    return webTier3Promise;
+  }
+  window.getPulseWebsiteTier3 = getWebsiteTier3Controller;
+
+  const webTier3Btn = document.getElementById("pwTier3BridgeBtn");
+  if (webTier3Btn) {
+    webTier3Btn.onclick = async () => {
+      const ctrl = await getWebsiteTier3Controller();
+      if (ctrl.isRunning()) {
+        await ctrl.emergencyStop();
+        return;
+      }
+      const typed = textInput.value.trim();
+      if (/^\/?(?:desktop|cua|flashcua)\s+/i.test(typed)) {
+        textInput.value = "";
+        await ctrl.runDesktopGoal(typed.replace(/^\/?(?:desktop|cua|flashcua)\s+/i, "").trim());
+      } else {
+        await ctrl.openConnectionDrawer();
+      }
+    };
+    // Silent check so button lights up emerald green automatically whenever Tier 3 Bridge is running on this PC
+    setTimeout(async () => {
+      try {
+        const ctrl = await getWebsiteTier3Controller();
+        const h = await ctrl.checkHealth();
+        if (h?.ok) {
+          webTier3Btn.style.borderColor = "#00ff9c";
+          webTier3Btn.style.color = "#5dff9e";
+          webTier3Btn.style.background = "#0a2e25";
+          webTier3Btn.title = "PulseEngine Tier 3 FlashCUA Bridge ONLINE (127.0.0.1:47821) — Click to manage or type /desktop <goal>";
+        }
+      } catch (_) {}
+    }, 2600);
+  }
+
+  window.getPulseVisionPayload = function (userText, { consume = true } = {}) {
+    const rawText = String(userText || "").trim();
+    if (!pendingVisionDataUrl) return { hasImage: false, mode: "text", content: rawText };
+    const imageUrl = pendingVisionDataUrl;
+    let resolvedMode = visionMode;
+    if (resolvedMode === "ask") {
+      if (!rawText) {
+        return {
+          hasImage: true,
+          needsClarification: true,
+          mode: "ask",
+          promptUserMessage: "I see your image! Tap **🧾 Receipt**, **📋 Vision**, or **🎨 ReVision Cartoon SVG** above — or type what you want me to do.",
+          imageUrl,
+          content: null,
+        };
+      }
+      resolvedMode = /\b(recreate|re-create|redraw|vectorize|svg|cartoon|avatar|remix|illustrate)\b/i.test(rawText)
+        ? "recreate"
+        : /\b(receipt|invoice|bill|subtotal|total|prices|transcribe)\b/i.test(rawText)
+          ? "receipt"
+          : "analyze";
+    }
+    let finalPrompt = rawText;
+    if (resolvedMode === "recreate") {
+      finalPrompt = `Analyze this image and construct a stylized cartoon identity avatar or recreated illustration as a self-contained <svg>.${rawText ? ` Additional instructions: ${rawText}` : ""}`;
+    } else if (resolvedMode === "receipt") {
+      finalPrompt = `Read this receipt carefully from top to bottom. List the store name, date, every readable line item with price, subtotal, tax, and final total in clean markdown.${rawText ? ` User note: ${rawText}` : ""}`;
+    } else {
+      finalPrompt = rawText || "Describe what you see in this image in detail.";
+    }
+    if (consume) clearWebVision();
+    return {
+      hasImage: true,
+      needsClarification: false,
+      mode: resolvedMode,
+      imageUrl,
+      content: [
+        { type: "text", text: finalPrompt },
+        { type: "image_url", image_url: { url: imageUrl } },
+      ],
+    };
+  };
+})();
 
 function openWebIntegratedHalfFrame(title, url) {
   let wrap = document.getElementById("pwWebHalfFrameOverlay");
@@ -14088,15 +15203,68 @@ if (CompanionConsoleSend) {
 
     if (!text && !hasPendingVisionImage) return;
 
-    // Auto-route image attachments directly to Higher Authority (Phi-3.5 Vision)
-    if (hasPendingVisionImage && !HigherAuthorityShown) {
-      HigherAuthorityShown = true;
-      const switchPanelEl = document.getElementById("SwitchPanel");
-      if (switchPanelEl && typeof switchPanelEl.click === "function") {
-        // Keeps your UI toggle indicator synced if SwitchPanel toggles HigherAuthorityShown
-        HigherAuthorityShown = false;
-        switchPanelEl.click();
+    // Slash shortcuts (/camera, /tier3, /desktop, /cua, /stop, /transformers, /webnn) work cleanly on BOTH consoles!
+    if (/^\/stop\b/i.test(text) && text.length <= 12) {
+      CompanionConsoleInput.value = "";
+      if (window.PulseTier3FlashCUA?.isRunning?.()) {
+        await window.PulseTier3FlashCUA.emergencyStop("Stopped via /stop command.");
       }
+      return;
+    }
+
+    if (/^\/tier3\b/i.test(text) && text.length <= 20) {
+      CompanionConsoleInput.value = "";
+      if (typeof window.getPulseWebsiteTier3 === "function") {
+        const ctrl = await window.getPulseWebsiteTier3();
+        await ctrl.openConnectionDrawer();
+      }
+      return;
+    }
+
+    const webDesktopMatch = text.match(/^\/(?:desktop|cua|flashcua)(?:\s+([\s\S]+))?$/i);
+    if (webDesktopMatch) {
+      CompanionConsoleInput.value = "";
+      if (typeof window.getPulseWebsiteTier3 === "function") {
+        const ctrl = await window.getPulseWebsiteTier3();
+        await ctrl.runDesktopGoal((webDesktopMatch[1] || "").trim());
+      }
+      return;
+    }
+
+    if (/^\/?(?:camera|snap|webcam)\b/i.test(text) && text.length <= 24) {
+      CompanionConsoleInput.value = "";
+      if (!HigherAuthorityShown && HigherAuthority && typeof HigherAuthority.click === "function") {
+        await HigherAuthority.click();
+      }
+      if (typeof window.openPulseVisionCameraModal === "function") {
+        window.openPulseVisionCameraModal();
+      }
+      return;
+    }
+
+    if (/^\/?(?:webnn|transformers|npu)\b/i.test(text) && text.length <= 28) {
+      CompanionConsoleInput.value = "";
+      const st = await checkHigherAIStatus(false);
+      const tf = st?.transformersStatus || {};
+      const cached = Array.isArray(st?.cachedModels) ? st.cachedModels : [];
+      const report = [
+        `**⚡ Website Transformers.js v4 + WebGPU/WebNN Status**`,
+        `- **ONNX Runtime:** \`${tf.transformersRuntimeDetected ? `LIVE (@huggingface/transformers v${tf.transformersVersion || "4.4.0"})` : "Ready (local vendor/transformers bundle)"}\``,
+        `- **GPU / WebGPU:** \`${st?.gpuInfo?.supported ? `${st.gpuInfo.description || "WebGPU"} (~${st.gpuInfo.vramMB || "?"} MB)` : "WASM/WebNN fallback"}\``,
+        `- **Selected Model:** \`${st?.modelLabel || st?.modelKey || "Qwen3 0.6B"}\` (${st?.ready ? "Loaded & Ready" : "On Demand"})`,
+        `- **Cached Instant Models (${cached.length}):** ${cached.length ? cached.map((m) => `\`${m.key}\``).join(", ") : "None yet"}`,
+      ].join("\n");
+      if (HigherAuthorityShown && consoleOvermindCognition) {
+        appendHigherMessage(consoleOvermindCognition, "⚡ Transformers / WebNN", report, { persist: false });
+      } else if (CompanionDetailsMessage) {
+        appendCompanionMessage(CompanionDetailsMessage, "⚡ Transformers / WebNN", renderAIMarkdown(report), { persist: false });
+      }
+      return;
+    }
+
+    // Auto-route image attachments directly to Higher Authority (Vision / ReVision)
+    if (hasPendingVisionImage && !HigherAuthorityShown && HigherAuthority && typeof HigherAuthority.click === "function") {
+      await HigherAuthority.click();
     }
 
     let order = text;
@@ -14240,11 +15408,9 @@ if (CompanionConsoleSend) {
           : { hasImage: false, content: originalText };
 
       if (visionPayload.needsClarification) {
-        // Display the assistant's question in your chat UI without sending to WebLLM yet
-        appendAssistantMessage(visionPayload.promptUserMessage);
+        appendHigherMessage(consoleOvermindCognition, "🌐 Overmind", visionPayload.promptUserMessage, { persist: false });
         return; // Keeps pendingVisionDataUrl alive for your next reply!
       }
-      // Otherwise, send visionPayload.content straight to Phi-3.5 Vision!
 
       const userDisplayPrompt =
         (originalText && originalText.trim()) ||
@@ -14253,78 +15419,74 @@ if (CompanionConsoleSend) {
           : "");
 
       const selectedKey =
-        document.getElementById("higherModelSelect")?.value || null;
+        document.getElementById("higherModelSelect")?.value || higherCurrentModelKey || null;
       const isVisionSelected =
-        selectedKey && /vision/i.test(selectedKey);
+        selectedKey && /(?:vision|^vlm_|vl)/i.test(selectedKey);
+      const defaultVisionKey = isPulseExtHigherRuntime() ? "phi-3.5-vision" : "vlm_smolvlm2_2b";
 
-      // Auto-select Phi-3.5 Vision when an image is attached
+      // Auto-select Vision model when an image is attached
       const targetModelKey =
         visionPayload.hasImage && !isVisionSelected
-          ? "phi-3.5-vision"
+          ? defaultVisionKey
           : selectedKey;
 
-      // Higher Intellect: show what the user typed/attached, then prepare or switch model
+      appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
+      if (visionPayload.hasImage && visionPayload.imageUrl) {
+        appendHigherMessage(
+          consoleOvermindCognition,
+          "👁️ Vision Input",
+          `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
+          { persist: false }
+        );
+      }
+
+      // Website mode: execute directly through PulseWebsiteHigherAI (Transformers.js v4 WebGPU/WebNN or Desktop Bunker!)
+      if (!isPulseExtHigherRuntime()) {
+        if (targetModelKey) PulseWebsiteHigherAI.selectModel(targetModelKey);
+        await PulseWebsiteHigherAI.ask(
+          visionPayload.hasImage ? visionPayload.content : originalText,
+          { visionPayload, userDisplayPrompt }
+        );
+        return;
+      }
+
+      // Extension fallback mode
       if (!higherAIEnabled) {
-        appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
-        if (visionPayload.hasImage && visionPayload.imageUrl) {
-          appendHigherMessage(
-            consoleOvermindCognition,
-            "👁️ Vision Input",
-            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
-            { persist: false }
-          );
-        }
         appendHigherMessage(
           consoleOvermindCognition,
           "🌐 Overmind",
           visionPayload.hasImage
-            ? "Starting Phi-3.5 Vision — checking GPU and preparing Reverse-Vision engine…"
+            ? "Starting Vision AI — checking GPU and preparing Reverse-Vision engine…"
             : "Starting AI for the first time — checking GPU and preparing model…",
           { persist: false }
         );
         const started = await enableHigherAI(targetModelKey);
         if (!started) return;
-      } else {
-        appendHigherMessage(consoleOvermindCognition, "user", userDisplayPrompt);
-        if (visionPayload.hasImage && visionPayload.imageUrl) {
-          appendHigherMessage(
-            consoleOvermindCognition,
-            "👁️ Vision Input",
-            `<img src="${visionPayload.imageUrl}" alt="Vision Reference" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid #00c8ff;display:block;margin:4px auto;" />`,
-            { persist: false }
-          );
-        }
-        // Switch automatically to Phi-3.5 Vision if an image was attached while another model was loaded
-        if (
-          visionPayload.hasImage &&
-          typeof switchHigherModel === "function" &&
-          typeof higherCurrentModelKey !== "undefined" &&
-          !/vision/i.test(higherCurrentModelKey || "")
-        ) {
-          appendHigherMessage(
-            consoleOvermindCognition,
-            "🌐 Overmind",
-            "Switching active engine to Phi-3.5 Vision for image analysis…",
-            { persist: false }
-          );
-          const switched = await switchHigherModel("phi-3.5-vision");
-          if (!switched) return;
-        }
+      } else if (
+        visionPayload.hasImage &&
+        typeof switchHigherModel === "function" &&
+        !/(?:vision|^vlm_|vl)/i.test(higherCurrentModelKey || "")
+      ) {
+        appendHigherMessage(
+          consoleOvermindCognition,
+          "🌐 Overmind",
+          "Switching active engine to Vision AI for image analysis…",
+          { persist: false }
+        );
+        const switched = await switchHigherModel(defaultVisionKey);
+        if (!switched) return;
       }
 
       showHigherThinking(
         visionPayload.hasImage
-          ? "👁️ Phi-3.5 Vision is analyzing image & synthesizing vector graphics…"
+          ? "👁️ Vision AI is analyzing image & synthesizing vector graphics…"
           : "🧠 AI Overmind is thinking…"
       );
 
-      // Pass multimodal array when an image is attached, or plain text otherwise
       MyLowerIntellect = visionPayload.hasImage
         ? visionPayload.content
         : originalText;
       window.lastPulseVisionPayload = visionPayload;
-
-      // loadOrders();
     }
   }
 };

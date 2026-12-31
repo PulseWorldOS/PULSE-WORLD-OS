@@ -3779,3 +3779,282 @@ function saveCache() {
   const identitySQL = document.getElementById("identitySQL");
   if (identitySQL) identitySQL.innerHTML = JSON.stringify(PulseIdentityStore.readJSON("PulseIdentity"));
 })();
+
+// ============================================================================
+//  TIER 2 IN-BROWSER QWEN / NANO ACTION AGENT — SAFE DOM INSPECTOR & EXECUTOR
+//  Top-frame only, password-redacted, visual highlight ring, Emergency Stop safe
+// ============================================================================
+(function initPulseBrowserActionAgentContent() {
+  if (window !== window.top) return;
+  if (window.__PW_ACTION_AGENT_CONTENT_READY__) return;
+  window.__PW_ACTION_AGENT_CONTENT_READY__ = true;
+
+  const SENSITIVE_RE = /\b(pay|payment|checkout|purchase|buy\s+now|place\s+order|confirm\s+order|delete|remove\s+account|wire|transfer|send\s+money|password|passcode|credit\s*card|cvv|ssn|social\s+security|sign\s+out|log\s*out)\b/i;
+
+  function clearAgentHighlight() {
+    const oldBox = document.getElementById("pw-agent-highlight-ring");
+    if (oldBox) oldBox.remove();
+  }
+
+  function highlightAgentElement(el, labelText = "") {
+    clearAgentHighlight();
+    if (!el || typeof el.getBoundingClientRect !== "function") return false;
+    try {
+      el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    } catch (_) {}
+    const rect = el.getBoundingClientRect();
+    const box = document.createElement("div");
+    box.id = "pw-agent-highlight-ring";
+    box.style.cssText =
+      `position:fixed;left:${Math.max(2, rect.left - 4)}px;top:${Math.max(2, rect.top - 4)}px;` +
+      `width:${Math.max(18, rect.width + 8)}px;height:${Math.max(18, rect.height + 8)}px;` +
+      `border:3px solid #00ffc8;border-radius:8px;background:rgba(0,255,200,0.12);` +
+      `box-shadow:0 0 0 2px rgba(2,14,34,0.85),0 0 22px rgba(0,255,200,0.75);` +
+      `pointer-events:none;z-index:2147483647;transition:all 0.2s ease;`;
+    if (labelText) {
+      const tag = document.createElement("div");
+      tag.textContent = `🤖 Pulse Agent: ${String(labelText).slice(0, 48)}`;
+      tag.style.cssText =
+        "position:absolute;top:-24px;left:0;background:#031526;color:#5dff9e;border:1px solid #00ffc8;" +
+        "border-radius:6px;padding:2px 7px;font-size:11px;font-weight:800;white-space:nowrap;" +
+        "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.5);";
+      box.appendChild(tag);
+    }
+    document.documentElement.appendChild(box);
+    return true;
+  }
+
+  function isElementVisible(el) {
+    if (!el || el.nodeType !== 1) return false;
+    const style = window.getComputedStyle(el);
+    if (!style || style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity || "1") <= 0.02) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width >= 4 && r.height >= 4;
+  }
+
+  function extractAccessibleLabel(el) {
+    const aria = el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("placeholder") || el.getAttribute("alt") || "";
+    if (aria.trim()) return aria.trim().slice(0, 80);
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (lbl && lbl.textContent?.trim()) return lbl.textContent.trim().slice(0, 80);
+    }
+    const txt = (el.innerText || el.textContent || el.value || "").replace(/\s+/g, " ").trim();
+    return txt.slice(0, 80);
+  }
+
+  function collectDomSnapshot(maxElements = 65) {
+    const selector = [
+      "a[href]",
+      "button",
+      "input:not([type='hidden'])",
+      "textarea",
+      "select",
+      "[role='button']",
+      "[role='link']",
+      "[role='tab']",
+      "[role='menuitem']",
+      "[contenteditable='true']"
+    ].join(",");
+
+    const candidates = Array.from(document.querySelectorAll(selector));
+    const vh = window.innerHeight || 800;
+    const vw = window.innerWidth || 1280;
+    const scored = [];
+
+    for (const el of candidates) {
+      if (!isElementVisible(el)) continue;
+      if (el.closest("#pw-agent-highlight-ring")) continue;
+      const r = el.getBoundingClientRect();
+      const inViewport = r.bottom >= 0 && r.top <= vh && r.right >= 0 && r.left <= vw;
+      const label = extractAccessibleLabel(el);
+      const tag = el.tagName.toLowerCase();
+      if (!label && tag !== "input" && tag !== "textarea" && tag !== "select") continue;
+      scored.push({ el, r, inViewport, label, tag });
+    }
+
+    // Prioritize in-viewport elements first, then top-to-bottom document order
+    scored.sort((a, b) => {
+      if (a.inViewport !== b.inViewport) return a.inViewport ? -1 : 1;
+      return a.r.top - b.r.top;
+    });
+
+    const elements = [];
+    let counter = 1;
+    for (const item of scored.slice(0, maxElements)) {
+      const id = `pw-el-${counter++}`;
+      item.el.setAttribute("data-pw-agent-id", id);
+      const inputType = item.tag === "input" ? (item.el.getAttribute("type") || "text").toLowerCase() : "";
+      const isPassword = inputType === "password" || /password|passcode|cvv/i.test(item.el.name || item.el.id || "");
+      const rawValue = (item.tag === "input" || item.tag === "textarea" || item.tag === "select")
+        ? (isPassword ? "[REDACTED]" : String(item.el.value || "").slice(0, 60))
+        : "";
+      const href = item.tag === "a" ? String(item.el.getAttribute("href") || "").slice(0, 120) : "";
+      const sensitive = isPassword || SENSITIVE_RE.test(`${item.label} ${item.el.name || ""} ${item.el.id || ""} ${href}`);
+
+      elements.push({
+        id,
+        tag: item.tag,
+        type: inputType || undefined,
+        role: item.el.getAttribute("role") || undefined,
+        label: item.label || item.el.name || item.el.placeholder || item.tag,
+        placeholder: item.el.getAttribute("placeholder") || undefined,
+        value: rawValue || undefined,
+        href: href || undefined,
+        inViewport: item.inViewport,
+        sensitive,
+      });
+    }
+
+    const bodyClone = document.body ? document.body.cloneNode(true) : null;
+    let visibleText = "";
+    if (bodyClone) {
+      bodyClone.querySelectorAll("script, style, noscript, svg, iframe, [hidden]").forEach((n) => n.remove());
+      visibleText = (bodyClone.textContent || "").replace(/\s+/g, " ").trim().slice(0, 2200);
+    }
+
+    return {
+      ok: true,
+      url: location.href,
+      title: document.title || location.hostname,
+      scrollY: Math.round(window.scrollY || 0),
+      scrollHeight: Math.round(document.documentElement?.scrollHeight || document.body?.scrollHeight || 0),
+      viewportHeight: vh,
+      visibleText,
+      elements,
+    };
+  }
+
+  function setNativeInputValue(el, value) {
+    const tag = el.tagName.toLowerCase();
+    const proto = tag === "textarea" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const desc = Object.getOwnPropertyDescriptor(proto, "value");
+    if (desc && typeof desc.set === "function") {
+      desc.set.call(el, value);
+    } else {
+      el.value = value;
+    }
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function execAgentAction(msg) {
+    const action = String(msg.action || "").toLowerCase();
+    const targetId = msg.targetId ? String(msg.targetId) : "";
+    const el = targetId ? document.querySelector(`[data-pw-agent-id="${CSS.escape(targetId)}"]`) : null;
+
+    if (action === "scroll") {
+      const dir = String(msg.direction || "down").toLowerCase();
+      const step = Math.round((window.innerHeight || 720) * 0.72);
+      if (dir === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+      else if (dir === "bottom") window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
+      else if (dir === "up") window.scrollBy({ top: -step, behavior: "smooth" });
+      else window.scrollBy({ top: step, behavior: "smooth" });
+      clearAgentHighlight();
+      return { ok: true, action: "scroll", direction: dir, scrollY: Math.round(window.scrollY || 0), url: location.href };
+    }
+
+    if (action === "extract") {
+      clearAgentHighlight();
+      const textSource = el ? (el.innerText || el.textContent || "") : (document.body?.innerText || document.body?.textContent || "");
+      return {
+        ok: true,
+        action: "extract",
+        url: location.href,
+        title: document.title,
+        extractedText: textSource.replace(/\s+/g, " ").trim().slice(0, 3500),
+      };
+    }
+
+    if (!el) {
+      return { ok: false, error: `Target element "${targetId}" is no longer visible on the page.` };
+    }
+
+    const label = extractAccessibleLabel(el) || targetId;
+
+    if (action === "click") {
+      highlightAgentElement(el, `Clicking ${label}`);
+      try { el.focus(); } catch (_) {}
+      ["mouseover", "mousedown", "mouseup"].forEach((evt) => {
+        try { el.dispatchEvent(new MouseEvent(evt, { bubbles: true, cancelable: true, view: window })); } catch (_) {}
+      });
+      el.click();
+      setTimeout(clearAgentHighlight, 900);
+      return { ok: true, action: "click", targetId, label, url: location.href };
+    }
+
+    if (action === "type") {
+      const val = String(msg.value ?? "");
+      highlightAgentElement(el, `Typing into ${label}`);
+      try { el.focus(); } catch (_) {}
+      if (el.isContentEditable) {
+        el.textContent = val;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      } else {
+        setNativeInputValue(el, val);
+      }
+      if (msg.pressEnter) {
+        ["keydown", "keypress", "keyup"].forEach((evt) => {
+          try {
+            el.dispatchEvent(new KeyboardEvent(evt, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+          } catch (_) {}
+        });
+        if (el.form && typeof el.form.requestSubmit === "function") {
+          try { el.form.requestSubmit(); } catch (_) {}
+        }
+      }
+      setTimeout(clearAgentHighlight, 900);
+      return { ok: true, action: "type", targetId, label, typedChars: val.length, pressEnter: Boolean(msg.pressEnter), url: location.href };
+    }
+
+    if (action === "select") {
+      if (el.tagName.toLowerCase() !== "select") {
+        return { ok: false, error: `Element "${label}" is not a <select> dropdown.` };
+      }
+      const wanted = String(msg.value ?? "").toLowerCase();
+      const opt = Array.from(el.options).find(
+        (o) => o.value.toLowerCase() === wanted || (o.textContent || "").trim().toLowerCase().includes(wanted)
+      );
+      if (!opt) return { ok: false, error: `Option "${msg.value}" not found in "${label}".` };
+      highlightAgentElement(el, `Selecting ${opt.textContent}`);
+      el.value = opt.value;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      setTimeout(clearAgentHighlight, 900);
+      return { ok: true, action: "select", targetId, label, selected: opt.textContent, url: location.href };
+    }
+
+    return { ok: false, error: `Unsupported browser action: ${action}` };
+  }
+
+  if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (!msg || typeof msg.type !== "string" || !msg.type.startsWith("PB_AGENT_")) return;
+      try {
+        if (msg.type === "PB_AGENT_DOM_SNAPSHOT") {
+          sendResponse(collectDomSnapshot(msg.maxElements || 65));
+          return true;
+        }
+        if (msg.type === "PB_AGENT_HIGHLIGHT_ELEMENT") {
+          const el = msg.targetId ? document.querySelector(`[data-pw-agent-id="${CSS.escape(String(msg.targetId))}"]`) : null;
+          const highlighted = highlightAgentElement(el, msg.label || "");
+          sendResponse({ ok: highlighted });
+          return true;
+        }
+        if (msg.type === "PB_AGENT_CLEAR_HIGHLIGHT") {
+          clearAgentHighlight();
+          sendResponse({ ok: true });
+          return true;
+        }
+        if (msg.type === "PB_AGENT_EXEC_ACTION") {
+          sendResponse(execAgentAction(msg));
+          return true;
+        }
+      } catch (err) {
+        sendResponse({ ok: false, error: err?.message || String(err) });
+        return true;
+      }
+    });
+  }
+})();

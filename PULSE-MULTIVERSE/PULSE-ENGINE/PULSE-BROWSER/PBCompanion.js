@@ -4818,6 +4818,206 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return true;
     }
 
+    // ========================================================================
+    //  TIER 2 IN-BROWSER QWEN / NANO ACTION AGENT — TAB ORCHESTRATION ROUTES
+    // ========================================================================
+    case "PB_AGENT_LIST_TABS": {
+      (async () => {
+        try {
+          const allTabs = await chrome.tabs.query({});
+          const webTabs = allTabs
+            .filter((t) => t && t.id && /^https?:\/\//i.test(t.url || ""))
+            .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))
+            .map((t) => ({
+              id: t.id,
+              windowId: t.windowId,
+              active: Boolean(t.active),
+              title: t.title || t.url,
+              url: t.url,
+              lastAccessed: t.lastAccessed || 0,
+            }));
+          sendResponse({ ok: true, tabs: webTabs });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err), tabs: [] });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_AGENT_OPEN_OR_NAVIGATE": {
+      (async () => {
+        try {
+          let rawUrl = String(msg.url || "").trim();
+          if (!rawUrl) { sendResponse({ ok: false, error: "Missing target URL" }); return; }
+          if (!/^https?:\/\//i.test(rawUrl)) {
+            if (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.test(rawUrl)) rawUrl = "https://" + rawUrl;
+            else { sendResponse({ ok: false, error: "Blocked unsafe URL scheme — only http(s) allowed." }); return; }
+          }
+          const parsed = new URL(rawUrl);
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            sendResponse({ ok: false, error: "Only http:// and https:// URLs are permitted." });
+            return;
+          }
+
+          let tab = null;
+          if (msg.tabId) {
+            try {
+              tab = await chrome.tabs.update(msg.tabId, { url: parsed.href, active: Boolean(msg.focus) });
+            } catch (_) {
+              tab = null;
+            }
+          }
+          if (!tab) {
+            tab = await chrome.tabs.create({ url: parsed.href, active: Boolean(msg.focus) });
+          }
+
+          // Wait up to 6.5s for tab load completion so DOM snapshot sees real page content
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = () => {
+              if (done) return;
+              done = true;
+              chrome.tabs.onUpdated.removeListener(onUpd);
+              resolve();
+            };
+            const onUpd = (tid, info) => {
+              if (tid === tab.id && info.status === "complete") finish();
+            };
+            chrome.tabs.onUpdated.addListener(onUpd);
+            setTimeout(finish, 6500);
+          });
+
+          const latest = await chrome.tabs.get(tab.id).catch(() => tab);
+          sendResponse({ ok: true, tabId: latest.id, url: latest.url || parsed.href, title: latest.title || parsed.hostname });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_AGENT_SNAPSHOT_TAB": {
+      (async () => {
+        try {
+          let targetTabId = msg.tabId || null;
+          if (!targetTabId) {
+            const tabs = await chrome.tabs.query({});
+            const webTabs = tabs
+              .filter((t) => t && t.id && /^https?:\/\//i.test(t.url || ""))
+              .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
+            targetTabId = webTabs[0]?.id || null;
+          }
+          if (!targetTabId) {
+            sendResponse({ ok: false, error: "No open web tab found. Include a website URL (e.g. /act open wikipedia.org and search ...) to launch one!" });
+            return;
+          }
+
+          const sendSnap = () =>
+            new Promise((resolve) => {
+              chrome.tabs.sendMessage(targetTabId, { type: "PB_AGENT_DOM_SNAPSHOT", maxElements: msg.maxElements || 65 }, (res) => {
+                if (chrome.runtime.lastError || !res?.ok) resolve(null);
+                else resolve(res);
+              });
+            });
+
+          let snap = await sendSnap();
+          if (!snap && chrome.scripting?.executeScript) {
+            try {
+              await chrome.scripting.executeScript({ target: { tabId: targetTabId }, files: ["PBContent.js"] });
+              await new Promise((r) => setTimeout(r, 250));
+              snap = await sendSnap();
+            } catch (_) {}
+          }
+          if (!snap) {
+            sendResponse({ ok: false, error: "Could not inspect this tab (it may be a restricted chrome:// page or still loading)." });
+            return;
+          }
+          sendResponse({ ok: true, tabId: targetTabId, snapshot: snap });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_AGENT_HIGHLIGHT": {
+      (async () => {
+        try {
+          if (!msg.tabId) { sendResponse({ ok: false }); return; }
+          const type = msg.clear ? "PB_AGENT_CLEAR_HIGHLIGHT" : "PB_AGENT_HIGHLIGHT_ELEMENT";
+          chrome.tabs.sendMessage(msg.tabId, { type, targetId: msg.targetId, label: msg.label || "" }, (res) => {
+            if (chrome.runtime.lastError) sendResponse({ ok: false });
+            else sendResponse(res || { ok: true });
+          });
+        } catch (_) {
+          sendResponse({ ok: false });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_AGENT_EXECUTE": {
+      (async () => {
+        try {
+          if (!msg.tabId) { sendResponse({ ok: false, error: "Missing target tabId" }); return; }
+          chrome.tabs.sendMessage(
+            msg.tabId,
+            {
+              type: "PB_AGENT_EXEC_ACTION",
+              action: msg.action,
+              targetId: msg.targetId,
+              value: msg.value,
+              direction: msg.direction,
+              pressEnter: Boolean(msg.pressEnter),
+            },
+            (res) => {
+              if (chrome.runtime.lastError) {
+                sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+              } else {
+                sendResponse(res || { ok: false, error: "No response from page content script" });
+              }
+            }
+          );
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
+    case "PB_AGENT_PLAN_STEP": {
+      (async () => {
+        try {
+          await higherInitStoragePromise;
+          if (!higherEnabled || higherUserDisabled) {
+            sendResponse({ ok: false, needsHigherAI: true, error: "Higher AI is currently off" });
+            return;
+          }
+          const planPrompt = String(msg.prompt || "");
+          const promptId = "agent-plan-" + Date.now();
+          const offRes = await sendToOffscreenAI("ask", {
+            prompt: planPrompt,
+            modelKey: msg.modelKey || higherActiveModelKey || null,
+            promptId,
+            silentBroadcast: true,
+            hydrateState: {
+              enabled: higherEnabled,
+              userDisabled: higherUserDisabled,
+              modelKey: higherActiveModelKey,
+            },
+          });
+          if (!offRes || !offRes.ok) {
+            sendResponse({ ok: false, error: offRes?.error || "Higher AI planner unavailable" });
+            return;
+          }
+          sendResponse({ ok: true, text: offRes.text || offRes.reply || "", modelLabel: offRes.modelLabel || higherActiveModelKey });
+        } catch (err) {
+          sendResponse({ ok: false, error: err?.message || String(err) });
+        }
+      })();
+      return true;
+    }
+
     case "PB_SHARED_CONTEXT_APPEND": {
       (async () => {
         await sharedAIContextInitPromise;

@@ -853,7 +853,7 @@
             </div>
 
             <div class="cta-row">
-              <button class="btn-primary">Install Tier 3 Engine</button>
+              <button class="btn-primary">Install Tier 3 FlashCUA Bridge</button>
               <button class="btn-secondary">Compare 4 Tiers</button>
             </div>
           </div>
@@ -947,7 +947,7 @@
     </footer>
 
     <div class="footer-banner">
-      🚧 PulseEngine OS — Tier 3 • In Active Development 🚧
+      ⚡ PulseEngine OS — Tier 3 FlashCUA Bridge Ready • Windows • 100% AMD/WebGPU/WebNN • Zero CUDA ⚡
     </div>
   </div>
 

@@ -523,7 +523,8 @@ export const PB_TRANSFORMERS_CATALOG = {
 // ----------------------------------------------------------------------------
 export function resolveVendorTransformersBase() {
   try {
-    if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.getURL === "function") {
+    const isExtOrigin = typeof location !== "undefined" && location.protocol === "chrome-extension:";
+    if (isExtOrigin && typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.getURL === "function") {
       return chrome.runtime.getURL("vendor/transformers/");
     }
   } catch (_) {}

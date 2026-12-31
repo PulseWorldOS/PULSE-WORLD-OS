@@ -803,6 +803,7 @@ const messengerBootVideo = document.getElementById("PulseMessengerVideo");
 const HigherAuthority = document.getElementById("HigherAuthority");
 const PBBunker = document.getElementById("PBBunker");
 const higherVisionAttachBtn = document.getElementById("higherVisionAttachBtn");
+const higherVisionCameraBtn = document.getElementById("higherVisionCameraBtn");
 const ReCogWipe = document.getElementById("MemoryWipe");
 let securityinnerpanel = document.getElementById("security-inner-panel");
 let securitypanel = document.getElementById("security-panel");
@@ -940,7 +941,9 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   PulseFrameA = document.getElementById("PulseEarner2Frame");
   PulseFrameB = document.getElementById("PulseEarner3Frame");
   const fileInput = document.getElementById("higherVisionImageInput");
+  const cameraFallbackInput = document.getElementById("higherVisionCameraFallbackInput");
   const attachBtn = document.getElementById("higherVisionAttachBtn");
+  const cameraBtn = document.getElementById("higherVisionCameraBtn");
   const previewStrip = document.getElementById("higherVisionPreviewStrip");
   const thumbEl = document.getElementById("higherVisionThumb");
   const metaEl = document.getElementById("higherVisionMeta");
@@ -1662,6 +1665,841 @@ if (BrowserHeartbeat) BrowserHeartbeat.muted = false;
   attachBtn.onclick = () => fileInput.click();
   fileInput.onchange = (e) => handleImageFile(e.target.files?.[0]);
   if (clearBtn) clearBtn.onclick = clearVisionAttachment;
+
+  // =========================================================================
+  //  LIVE CAMERA CAPTURE MODAL (Vision Analysis + ReVision Cartoon + Receipt)
+  // =========================================================================
+  let activeCameraStream = null;
+  let activeCameraFacing = "user";
+
+  function stopLiveCameraStream() {
+    if (activeCameraStream) {
+      try {
+        activeCameraStream.getTracks().forEach((track) => {
+          try { track.stop(); } catch (_) {}
+        });
+      } catch (_) {}
+      activeCameraStream = null;
+    }
+  }
+  window.addEventListener("pagehide", stopLiveCameraStream);
+  window.addEventListener("beforeunload", stopLiveCameraStream);
+
+  async function applyCapturedCameraFile(file, presetMode = "analyze") {
+    if (!file) return;
+    await handleImageFile(file);
+    if (presetMode === "recreate") {
+      visionMode = "recreate";
+      if (pendingVisionDataUrl) {
+        updateVisionPreviewMeta({
+          dataUrl: pendingVisionDataUrl,
+          name: pendingVisionMeta.name || "camera-cartoon.jpg",
+          width: pendingVisionSourceImg?.naturalWidth || 1280,
+          height: pendingVisionSourceImg?.naturalHeight || 720,
+          originalBytes: pendingVisionMeta.originalBytes || file.size,
+          compressedBytes: Math.round((pendingVisionDataUrl.length * 3) / 4),
+          savedPct: 0,
+          ocrBoost: false,
+        });
+      }
+      if (textInput) {
+        textInput.placeholder = "Optional style notes (e.g. cyberpunk neon), or press Send to create ReVision Cartoon SVG...";
+        textInput.focus();
+      }
+    } else if (presetMode === "receipt") {
+      visionMode = "receipt";
+      if (pendingVisionSourceImg) {
+        try {
+          const boosted = await renderImageForVision(pendingVisionSourceImg, {
+            maxDim: 1344,
+            originalBytes: pendingVisionMeta.originalBytes || file.size,
+            name: pendingVisionMeta.name || "camera-receipt.jpg",
+            ocrBoost: true,
+          });
+          pendingVisionDataUrl = boosted.dataUrl;
+          pendingVisionMeta.ocrBoost = true;
+          updateVisionPreviewMeta(boosted);
+        } catch (_) {}
+      }
+      if (textInput) {
+        textInput.placeholder = "Press Send to read this receipt (or click 🐝 Scan + Nano Math above)...";
+        textInput.focus();
+      }
+    } else {
+      visionMode = "analyze";
+      if (pendingVisionDataUrl) {
+        updateVisionPreviewMeta({
+          dataUrl: pendingVisionDataUrl,
+          name: pendingVisionMeta.name || "camera-vision.jpg",
+          width: pendingVisionSourceImg?.naturalWidth || 1280,
+          height: pendingVisionSourceImg?.naturalHeight || 720,
+          originalBytes: pendingVisionMeta.originalBytes || file.size,
+          compressedBytes: Math.round((pendingVisionDataUrl.length * 3) / 4),
+          savedPct: 0,
+          ocrBoost: false,
+        });
+      }
+      if (textInput) {
+        textInput.placeholder = "Photo captured! Ask anything about it or press Send...";
+        textInput.focus();
+      }
+    }
+    if (cameraBtn) {
+      cameraBtn.style.borderColor = "#5dff9e";
+      cameraBtn.style.boxShadow = "0 0 8px rgba(93,255,158,0.45)";
+      setTimeout(() => {
+        if (cameraBtn) cameraBtn.style.boxShadow = "none";
+      }, 1600);
+    }
+  }
+
+  if (cameraFallbackInput) {
+    cameraFallbackInput.onchange = async (e) => {
+      const file = e.target.files?.[0];
+      cameraFallbackInput.value = "";
+      if (file) await applyCapturedCameraFile(file, cameraFallbackInput.dataset.presetMode || "analyze");
+    };
+  }
+
+  function openLiveCameraCaptureModal(opts = {}) {
+    const defaultPreset = opts.presetMode || "analyze";
+    const existing = document.getElementById("pwVisionCameraModal");
+    if (existing) {
+      stopLiveCameraStream();
+      existing.remove();
+    }
+
+    const canStream = Boolean(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+    if (!canStream && cameraFallbackInput) {
+      cameraFallbackInput.dataset.presetMode = defaultPreset;
+      cameraFallbackInput.click();
+      return;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.id = "pwVisionCameraModal";
+    overlay.style.cssText =
+      "position:fixed;inset:0;z-index:2147483647;background:rgba(2,10,22,0.88);backdrop-filter:blur(8px);" +
+      "display:flex;align-items:center;justify-content:center;padding:14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;";
+    overlay.innerHTML = `
+      <div style="width:min(680px,96vw);max-height:94vh;display:flex;flex-direction:column;background:#07172a;border:1.5px solid #00ffc8;border-radius:14px;box-shadow:0 0 32px rgba(0,255,200,0.28);overflow:hidden;color:#e6f7ff;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(5,20,38,0.96);border-bottom:1px solid rgba(0,255,200,0.3);">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <strong style="font-size:13.5px;color:#5dff9e;white-space:nowrap;">🎥 Live Vision &amp; ReVision Camera</strong>
+            <span id="pwCamStatusBadge" style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(0,200,255,0.16);border:1px solid rgba(0,200,255,0.45);color:#bfefff;">Starting camera…</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="pwCamFlipBtn" type="button" title="Switch Front / Rear Camera" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:4px 9px;font-size:11.5px;font-weight:700;">🔄 Flip</button>
+            <button id="pwCamCloseBtn" type="button" title="Close Camera" style="cursor:pointer;background:#2a1420;border:1px solid #ff6b81;color:#ff9aa2;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:700;">✕ Close</button>
+          </div>
+        </div>
+        <div style="position:relative;background:#020812;display:flex;align-items:center;justify-content:center;min-height:260px;max-height:58vh;overflow:hidden;">
+          <video id="pwCamVideo" autoplay playsinline muted style="width:100%;height:100%;max-height:58vh;object-fit:contain;display:block;background:#000;"></video>
+          <div id="pwCamFlash" style="pointer-events:none;position:absolute;inset:0;background:#fff;opacity:0;transition:opacity 0.18s ease;"></div>
+          <div id="pwCamErrorBox" style="display:none;position:absolute;inset:0;padding:18px;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;background:rgba(4,12,24,0.92);color:#ffd5dc;font-size:12.5px;"></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(5,18,34,0.96);border-top:1px solid rgba(0,200,255,0.24);">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button id="pwCamSnapVision" type="button" disabled style="cursor:pointer;background:linear-gradient(90deg,#0284c7,#06b6d4);border:1px solid #38bdf8;color:#fff;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;">📸 Snap for Vision</button>
+            <button id="pwCamSnapCartoon" type="button" disabled style="cursor:pointer;background:linear-gradient(90deg,#059669,#10b981);border:1px solid #34d399;color:#022c22;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;">🎨 Snap ReVision Cartoon</button>
+            <button id="pwCamSnapReceipt" type="button" disabled style="cursor:pointer;background:rgba(192,132,252,0.22);border:1px solid #c084fc;color:#f3e8ff;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;">🧾 Snap Receipt</button>
+          </div>
+          <button id="pwCamFallbackBtn" type="button" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);color:#d7eeff;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:700;">📁 Mobile / File Fallback</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const videoEl = document.getElementById("pwCamVideo");
+    const statusBadge = document.getElementById("pwCamStatusBadge");
+    const errorBox = document.getElementById("pwCamErrorBox");
+    const flashEl = document.getElementById("pwCamFlash");
+    const snapVisionBtn = document.getElementById("pwCamSnapVision");
+    const snapCartoonBtn = document.getElementById("pwCamSnapCartoon");
+    const snapReceiptBtn = document.getElementById("pwCamSnapReceipt");
+    const flipBtn = document.getElementById("pwCamFlipBtn");
+    const closeBtn = document.getElementById("pwCamCloseBtn");
+    const fallbackBtn = document.getElementById("pwCamFallbackBtn");
+
+    const setSnapButtonsEnabled = (enabled) => {
+      [snapVisionBtn, snapCartoonBtn, snapReceiptBtn].forEach((b) => {
+        if (!b) return;
+        b.disabled = !enabled;
+        b.style.opacity = enabled ? "1" : "0.5";
+      });
+    };
+
+    const closeModal = () => {
+      stopLiveCameraStream();
+      document.removeEventListener("keydown", onKeyDown);
+      if (overlay.parentElement) overlay.remove();
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") closeModal();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    if (closeBtn) closeBtn.onclick = closeModal;
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeModal();
+    });
+
+    if (fallbackBtn) {
+      fallbackBtn.onclick = () => {
+        closeModal();
+        if (cameraFallbackInput) {
+          cameraFallbackInput.dataset.presetMode = defaultPreset;
+          cameraFallbackInput.click();
+        } else {
+          fileInput.click();
+        }
+      };
+    }
+
+    async function startStream(facing) {
+      stopLiveCameraStream();
+      setSnapButtonsEnabled(false);
+      if (errorBox) errorBox.style.display = "none";
+      if (statusBadge) {
+        statusBadge.textContent = "Starting camera…";
+        statusBadge.style.color = "#ffd166";
+      }
+      try {
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false,
+          });
+        } catch (_) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        activeCameraStream = stream;
+        if (!overlay.isConnected) {
+          stopLiveCameraStream();
+          return;
+        }
+        videoEl.srcObject = stream;
+        videoEl.style.transform = facing === "user" ? "scaleX(-1)" : "none";
+        await videoEl.play().catch(() => {});
+        const trackSettings = stream.getVideoTracks()[0]?.getSettings?.() || {};
+        const dims = trackSettings.width && trackSettings.height ? `${trackSettings.width}×${trackSettings.height}` : "LIVE";
+        if (statusBadge) {
+          statusBadge.textContent = `🟢 Live (${dims})`;
+          statusBadge.style.color = "#5dff9e";
+        }
+        setSnapButtonsEnabled(true);
+      } catch (err) {
+        if (statusBadge) {
+          statusBadge.textContent = "⚠️ Camera Unavailable";
+          statusBadge.style.color = "#ff9aa2";
+        }
+        if (errorBox) {
+          errorBox.style.display = "flex";
+          errorBox.innerHTML =
+            `<div style="font-weight:700;font-size:13.5px;color:#ff9aa2;">📷 Could not access live camera</div>` +
+            `<div style="max-width:440px;color:#cde7f7;">${escapeHTML(err?.message || "Camera permission was denied or no webcam was detected.")}</div>` +
+            `<div style="font-size:11.5px;color:#93c5fd;">You can still snap or choose a photo using the Mobile / File Fallback button below.</div>`;
+        }
+      }
+    }
+
+    async function captureFrame(presetMode) {
+      if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return;
+      if (flashEl) {
+        flashEl.style.opacity = "0.75";
+        setTimeout(() => { if (flashEl) flashEl.style.opacity = "0"; }, 140);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      const ctx = canvas.getContext("2d");
+      // Always capture un-mirrored natural pixels so signs/receipts/text remain readable
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+      closeModal();
+      if (!blob) return;
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+      const fileName = presetMode === "recreate"
+        ? `camera-cartoon-${stamp}.jpg`
+        : presetMode === "receipt"
+          ? `camera-receipt-${stamp}.jpg`
+          : `camera-vision-${stamp}.jpg`;
+      const capturedFile = new File([blob], fileName, { type: "image/jpeg" });
+      await applyCapturedCameraFile(capturedFile, presetMode);
+    }
+
+    if (flipBtn) {
+      flipBtn.onclick = () => {
+        activeCameraFacing = activeCameraFacing === "user" ? "environment" : "user";
+        startStream(activeCameraFacing);
+      };
+    }
+    if (snapVisionBtn) snapVisionBtn.onclick = () => captureFrame("analyze");
+    if (snapCartoonBtn) snapCartoonBtn.onclick = () => captureFrame("recreate");
+    if (snapReceiptBtn) snapReceiptBtn.onclick = () => captureFrame("receipt");
+
+    startStream(activeCameraFacing);
+  }
+
+  if (cameraBtn) {
+    cameraBtn.onclick = () => openLiveCameraCaptureModal();
+  }
+  window.openPulseVisionCameraModal = openLiveCameraCaptureModal;
+
+  // =========================================================================
+  //  TIER 2 IN-BROWSER QWEN / NANO ACTION AGENT (Click, Type, Scroll, Tabs)
+  //  Step-by-step confirmation + Visual Element Highlight + 🛑 Emergency Stop
+  // =========================================================================
+  const PulseBrowserActionAgent = (() => {
+    let running = false;
+    let aborted = false;
+    let activeTabId = null;
+    let pendingApprovalResolver = null;
+    let autoApproveSafe = false;
+
+    const sendBg = (payload) =>
+      new Promise((resolve) => {
+        if (typeof chrome === "undefined" || !chrome.runtime?.sendMessage) {
+          resolve({ ok: false, error: "Chrome Extension runtime required for browser tab actions." });
+          return;
+        }
+        chrome.runtime.sendMessage(payload, (res) => {
+          if (chrome.runtime.lastError) resolve({ ok: false, error: chrome.runtime.lastError.message });
+          else resolve(res || { ok: false, error: "No response" });
+        });
+      });
+
+    function postLog(sender, markdownText) {
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const compArea = document.getElementById("consoleOvermindCompanion");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, sender, markdownText, { persist: false, skipGravity: true });
+      } else if (compArea && typeof appendCompanionMessage === "function") {
+        appendCompanionMessage(compArea, sender, typeof renderAIMarkdown === "function" ? renderAIMarkdown(markdownText) : markdownText, { persist: false });
+      }
+    }
+
+    function updateEmergencyBar(statusText) {
+      let bar = document.getElementById("pwAgentEmergencyStopBar");
+      if (!running) {
+        if (bar) bar.remove();
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "pwAgentEmergencyStopBar";
+        bar.style.cssText =
+          "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;" +
+          "display:flex;align-items:center;gap:10px;padding:7px 14px;border-radius:999px;" +
+          "background:rgba(12,6,26,0.96);border:2px solid #ff4d6d;box-shadow:0 0 24px rgba(255,77,109,0.55);" +
+          "color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;font-size:12px;";
+        bar.innerHTML =
+          `<span id="pwAgentEmergencyStatus" style="font-weight:700;color:#e9d5ff;max-width:440px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>` +
+          `<button id="pwAgentEmergencyStopBtn" type="button" style="cursor:pointer;background:#dc2626;border:1.5px solid #fca5a5;color:#fff;border-radius:999px;padding:4px 12px;font-size:11.5px;font-weight:900;letter-spacing:0.3px;">🛑 EMERGENCY STOP</button>`;
+        document.body.appendChild(bar);
+        document.getElementById("pwAgentEmergencyStopBtn").onclick = () => emergencyStop();
+      }
+      const stEl = document.getElementById("pwAgentEmergencyStatus");
+      if (stEl) stEl.textContent = statusText || "🤖 Pulse Action Agent active…";
+    }
+
+    function removeApprovalCard() {
+      const card = document.getElementById("pwAgentApprovalCard");
+      if (card) card.remove();
+    }
+
+    async function emergencyStop(reason = "Emergency Stop pressed by user.") {
+      aborted = true;
+      autoApproveSafe = false;
+      if (pendingApprovalResolver) {
+        const res = pendingApprovalResolver;
+        pendingApprovalResolver = null;
+        res({ decision: "stop" });
+      }
+      removeApprovalCard();
+      if (activeTabId) {
+        await sendBg({ type: "PB_AGENT_HIGHLIGHT", tabId: activeTabId, clear: true }).catch(() => {});
+      }
+      const wasRunning = running;
+      running = false;
+      updateEmergencyBar("");
+      const btn = document.getElementById("pwActionAgentBtn");
+      if (btn) {
+        btn.style.borderColor = "#a855f7";
+        btn.style.background = "#13233f";
+        btn.textContent = "🤖";
+      }
+      if (wasRunning) {
+        postLog("🛑 Action Agent", `**Emergency Stop triggered.** ${reason} All browser actions halted and highlights cleared.`);
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (running && e.key === "Escape") {
+        emergencyStop("Escape key pressed.");
+      }
+    });
+
+    function parseJsonPlan(rawText) {
+      const str = String(rawText || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+      const fenced = str.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const candidate = fenced ? fenced[1].trim() : str;
+      const firstBrace = candidate.indexOf("{");
+      const lastBrace = candidate.lastIndexOf("}");
+      if (firstBrace >= 0 && lastBrace > firstBrace) {
+        try {
+          return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function buildPlannerPrompt(goal, snapshot, history) {
+      const elemLines = (snapshot?.elements || []).slice(0, 48).map((el) => {
+        const bits = [`id="${el.id}"`, `<${el.tag}${el.type ? ` type=${el.type}` : ""}>`, `label="${String(el.label || "").replace(/"/g, "'")}"`];
+        if (el.placeholder) bits.push(`placeholder="${String(el.placeholder).replace(/"/g, "'")}"`);
+        if (el.value) bits.push(`val="${String(el.value).replace(/"/g, "'")}"`);
+        if (el.href) bits.push(`href="${String(el.href).slice(0, 70)}"`);
+        if (el.sensitive) bits.push("SENSITIVE");
+        return "- " + bits.join(" ");
+      }).join("\n");
+
+      const histLines = history.length
+        ? history.map((h, i) => `${i + 1}. ${h.action.toUpperCase()} ${h.detail} -> ${h.result}`).join("\n")
+        : "(none yet)";
+
+      return [
+        "You are PulseBrowser Tier-2 In-Browser Action Agent (Qwen/Nano).",
+        "Return ONLY ONE valid JSON object describing the single next browser action to achieve the user's goal.",
+        'Schema: {"thought":"short reason","action":"navigate|click|type|select|scroll|extract|done","targetId":"pw-el-X or null","value":"text to type or select","url":"https://...","direction":"down|up|top|bottom","pressEnter":false,"summary":"final answer when done"}',
+        "Rules:",
+        "- Pick targetId ONLY from the provided elements list.",
+        "- If the user asks to go to a website not currently open, use action=\"navigate\" with full https:// url.",
+        "- If you need to read/summarize the page, use action=\"extract\" or return action=\"done\" with summary using Visible Text.",
+        "- Once the goal is satisfied, return action=\"done\" with a concise helpful summary.",
+        `User Goal: ${goal}`,
+        `Current Page: ${snapshot ? `${snapshot.title} (${snapshot.url})` : "No web tab opened yet"}`,
+        `Scroll: y=${snapshot?.scrollY || 0}/${snapshot?.scrollHeight || 0}`,
+        `Previous Steps:\n${histLines}`,
+        `Interactive Elements:\n${elemLines || "(none)"}`,
+        `Visible Page Text Excerpt:\n${(snapshot?.visibleText || "").slice(0, 1200)}`,
+        "Respond with ONLY raw JSON, no extra commentary:"
+      ].join("\n\n");
+    }
+
+    function deterministicFallbackPlan(goal, snapshot, history) {
+      const g = goal.trim();
+      const urlMatch = g.match(/\b((?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z]{2,})+(?:\/[^\s]*)?)\b/i);
+      const alreadyNavigated = history.some((h) => h.action === "navigate");
+      if (urlMatch && !alreadyNavigated && (!snapshot || !snapshot.url?.toLowerCase().includes(urlMatch[1].replace(/^https?:\/\//i, "").split("/")[0].toLowerCase()))) {
+        const targetUrl = /^https?:\/\//i.test(urlMatch[1]) ? urlMatch[1] : `https://${urlMatch[1]}`;
+        return { thought: `Open ${targetUrl} as requested`, action: "navigate", url: targetUrl, planner: "🧭 Direct Router" };
+      }
+      if (/\bscroll\s+(down|up|top|bottom)\b/i.test(g) && !history.some((h) => h.action === "scroll")) {
+        const dir = g.match(/\bscroll\s+(down|up|top|bottom)\b/i)[1].toLowerCase();
+        return { thought: `Scroll page ${dir}`, action: "scroll", direction: dir, planner: "🧭 Direct Router" };
+      }
+      const searchMatch = g.match(/\b(?:search(?:\s+for)?|type|enter)\s+["']?([^"']+?)["']?(?:\s+in(?:to)?\s+.+)?$/i);
+      if (searchMatch && snapshot?.elements?.length && !history.some((h) => h.action === "type")) {
+        const searchBox = snapshot.elements.find((e) => (e.tag === "input" || e.tag === "textarea") && /search|query|find|q\b|ask/i.test(`${e.type || ""} ${e.label || ""} ${e.placeholder || ""}`))
+          || snapshot.elements.find((e) => e.tag === "input" && (!e.type || e.type === "text" || e.type === "search"));
+        if (searchBox) {
+          return {
+            thought: `Type "${searchMatch[1].trim()}" into "${searchBox.label}"`,
+            action: "type",
+            targetId: searchBox.id,
+            value: searchMatch[1].trim(),
+            pressEnter: true,
+            planner: "🧭 Direct Router",
+          };
+        }
+      }
+      const clickMatch = g.match(/\bclick(?:\s+on)?(?:\s+the)?\s+["']?([^"']+?)["']?$/i);
+      if (clickMatch && snapshot?.elements?.length && !history.some((h) => h.action === "click")) {
+        const wanted = clickMatch[1].trim().toLowerCase();
+        const hit = snapshot.elements.find((e) => (e.label || "").toLowerCase().includes(wanted));
+        if (hit) {
+          return { thought: `Click "${hit.label}"`, action: "click", targetId: hit.id, planner: "🧭 Direct Router" };
+        }
+      }
+      if (/\b(read|summarize|extract|inspect|check|what(?:'s| is) on)\b/i.test(g) && snapshot && !history.some((h) => h.action === "extract")) {
+        return { thought: "Extract visible page content to answer your request", action: "extract", planner: "🧭 Direct Router" };
+      }
+      if (history.length > 0) {
+        return { thought: "Requested step completed", action: "done", summary: `Completed ${history.length} browser step(s) on ${snapshot?.title || "target tab"}.`, planner: "🧭 Direct Router" };
+      }
+      return null;
+    }
+
+    async function planNextStep(goal, snapshot, history) {
+      const prompt = buildPlannerPrompt(goal, snapshot, history);
+
+      // 1. Prefer active Higher AI (Qwen / Transformers / WebLLM)
+      if (higherAIEnabled) {
+        const res = await sendBg({ type: "PB_AGENT_PLAN_STEP", prompt });
+        if (res?.ok && res.text) {
+          const parsed = parseJsonPlan(res.text);
+          if (parsed && parsed.action) {
+            return { ...parsed, planner: `🧠 ${res.modelLabel || "Higher AI Qwen"}` };
+          }
+        }
+      }
+
+      // 2. Fast-path Chrome Gemini Nano integration (seamless zero-download browser planning!)
+      try {
+        if (!aiSession && typeof LanguageModel !== "undefined" && typeof ensureNanoSessionHealthy === "function") {
+          await ensureNanoSessionHealthy().catch(() => {});
+        }
+        if (aiSession && typeof aiSession.clone === "function") {
+          const tempNano = await aiSession.clone();
+          try {
+            const rawNano = await tempNano.prompt(prompt);
+            const parsed = parseJsonPlan(rawNano);
+            if (parsed && parsed.action) {
+              return { ...parsed, planner: "⚡ Gemini Nano Prime" };
+            }
+          } finally {
+            try { tempNano.destroy(); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+
+      // 3. Deterministic fallback for direct commands
+      return deterministicFallbackPlan(goal, snapshot, history);
+    }
+
+    function requestStepApproval(stepNum, maxSteps, plan, snapshot) {
+      return new Promise((resolve) => {
+        if (aborted) { resolve({ decision: "stop" }); return; }
+        const targetEl = plan.targetId && snapshot?.elements ? snapshot.elements.find((e) => e.id === plan.targetId) : null;
+        const isSensitive = Boolean(targetEl?.sensitive) || /password|checkout|pay|delete|purchase|wire|transfer/i.test(`${plan.value || ""} ${plan.url || ""} ${targetEl?.label || ""}`);
+
+        // Auto-approve safe non-sensitive steps ONLY if user opted in for this goal
+        if (autoApproveSafe && !isSensitive) {
+          resolve({ decision: "approve" });
+          return;
+        }
+
+        removeApprovalCard();
+        pendingApprovalResolver = resolve;
+
+        const actionBadge = String(plan.action || "").toUpperCase();
+        const detailText =
+          plan.action === "navigate" ? `Open URL: ${plan.url}` :
+          plan.action === "click" ? `Click "${targetEl?.label || plan.targetId}"` :
+          plan.action === "type" ? `Type "${String(plan.value || "").slice(0, 80)}" into "${targetEl?.label || plan.targetId}"${plan.pressEnter ? " + Enter" : ""}` :
+          plan.action === "select" ? `Select "${plan.value}" in "${targetEl?.label || plan.targetId}"` :
+          plan.action === "scroll" ? `Scroll ${plan.direction || "down"}` :
+          plan.action === "extract" ? `Read visible page text` : actionBadge;
+
+        const card = document.createElement("div");
+        card.id = "pwAgentApprovalCard";
+        card.style.cssText =
+          "position:fixed;bottom:20px;right:20px;z-index:2147483647;width:min(420px,94vw);" +
+          "background:rgba(6,16,34,0.98);border:2px solid " + (isSensitive ? "#f59e0b" : "#a855f7") + ";" +
+          "border-radius:14px;padding:12px 14px;color:#eaf6ff;box-shadow:0 12px 38px rgba(0,0,0,0.8),0 0 22px rgba(168,85,247,0.38);" +
+          "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif;font-size:12px;";
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <strong style="color:#e9d5ff;font-size:13px;">🤖 Approve Step ${stepNum}/${maxSteps}</strong>
+            <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(0,200,255,0.16);border:1px solid rgba(0,200,255,0.4);color:#bae6fd;">${escapeHTML(plan.planner || "Action Agent")}</span>
+          </div>
+          <div style="font-size:11px;color:#93c5fd;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🌐 Tab: ${escapeHTML(snapshot?.title || plan.url || "New Tab")}</div>
+          <div style="background:rgba(15,23,42,0.9);border:1px solid rgba(168,85,247,0.4);border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+            <div style="font-weight:800;color:#5dff9e;margin-bottom:3px;">${escapeHTML(actionBadge)} — ${escapeHTML(detailText)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">💭 ${escapeHTML(plan.thought || "Next step toward your goal")}</div>
+            ${isSensitive ? `<div style="margin-top:5px;font-size:11px;font-weight:800;color:#fbbf24;">🔒 Sensitive element detected — explicit confirmation required</div>` : ""}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button id="pwAgentApproveBtn" type="button" style="cursor:pointer;flex:1;background:linear-gradient(90deg,#059669,#10b981);border:1px solid #34d399;color:#022c22;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;">✅ Approve Step</button>
+            ${!isSensitive ? `<button id="pwAgentAutoSafeBtn" type="button" title="Auto-approve non-sensitive steps for this goal only (always stops on passwords/checkout/delete)" style="cursor:pointer;background:rgba(0,200,255,0.18);border:1px solid #00c8ff;color:#bae6fd;border-radius:8px;padding:6px 9px;font-size:11px;font-weight:700;">⚡ Auto Safe</button>` : ""}
+            <button id="pwAgentSkipBtn" type="button" style="cursor:pointer;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);color:#d7eeff;border-radius:8px;padding:6px 9px;font-size:11px;font-weight:700;">⏭️ Skip</button>
+            <button id="pwAgentCardStopBtn" type="button" style="cursor:pointer;background:#dc2626;border:1px solid #fca5a5;color:#fff;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:900;">🛑 Stop</button>
+          </div>
+        `;
+        document.body.appendChild(card);
+
+        const settle = (decision) => {
+          pendingApprovalResolver = null;
+          removeApprovalCard();
+          resolve({ decision });
+        };
+        document.getElementById("pwAgentApproveBtn").onclick = () => settle("approve");
+        const autoBtn = document.getElementById("pwAgentAutoSafeBtn");
+        if (autoBtn) autoBtn.onclick = () => { autoApproveSafe = true; settle("approve"); };
+        document.getElementById("pwAgentSkipBtn").onclick = () => settle("skip");
+        document.getElementById("pwAgentCardStopBtn").onclick = () => emergencyStop();
+      });
+    }
+
+    async function runGoal(goalText) {
+      const goal = String(goalText || "").trim();
+      if (!goal) {
+        postLog("🤖 Action Agent", "Usage: `/act <goal>` — e.g. `/act open wikipedia.org and search WebGPU` or `/act read this page and summarize key points`.");
+        return;
+      }
+      if (running) {
+        postLog("🤖 Action Agent", "⚠️ An Action Agent run is already active! Click **🛑 EMERGENCY STOP** or type `/stop` first.");
+        return;
+      }
+
+      running = true;
+      aborted = false;
+      autoApproveSafe = false;
+      activeTabId = null;
+      const maxSteps = 8;
+      const history = [];
+      let lastExtractedText = "";
+
+      const btn = document.getElementById("pwActionAgentBtn");
+      if (btn) {
+        btn.style.borderColor = "#ff4d6d";
+        btn.style.background = "#3f1323";
+        btn.textContent = "🛑";
+      }
+
+      updateEmergencyBar(`🤖 Action Agent starting: ${goal.slice(0, 60)}`);
+      postLog("🤖 Action Agent", `Starting Tier-2 In-Browser Action Agent for: **${goal}**\n*(Step-by-step confirmation active — press **🛑 EMERGENCY STOP** or **Esc** anytime.)*`);
+
+      try {
+        // Check if goal mentions a direct starting URL and no tab exists yet
+        const initTabsRes = await sendBg({ type: "PB_AGENT_LIST_TABS" });
+        let snapshot = null;
+        if (initTabsRes?.ok && initTabsRes.tabs?.length) {
+          activeTabId = initTabsRes.tabs[0].id;
+        }
+
+        for (let step = 1; step <= maxSteps; step++) {
+          if (aborted) break;
+
+          if (activeTabId) {
+            updateEmergencyBar(`🤖 Step ${step}/${maxSteps} • Inspecting active browser tab…`);
+            const snapRes = await sendBg({ type: "PB_AGENT_SNAPSHOT_TAB", tabId: activeTabId });
+            if (snapRes?.ok && snapRes.snapshot) {
+              activeTabId = snapRes.tabId;
+              snapshot = snapRes.snapshot;
+            }
+          }
+          if (aborted) break;
+
+          updateEmergencyBar(`🤖 Step ${step}/${maxSteps} • Planning with ${higherAIEnabled ? "Qwen Higher AI" : "Nano / Router"}…`);
+          const plan = await planNextStep(goal, snapshot, history);
+          if (aborted) break;
+
+          if (!plan || !plan.action) {
+            postLog("🤖 Action Agent", "⚠️ Could not determine the next browser action. Enable a Higher AI model (e.g. **Qwen3 4B** or **Qwen2.5 Coder 7B**) or Chrome Gemini Nano, or include a direct URL like `/act open example.com`.");
+            break;
+          }
+
+          if (plan.action === "done") {
+            const finalSummary = plan.summary || (lastExtractedText ? `Extracted page content:\n\n${lastExtractedText.slice(0, 1200)}` : `Finished in ${history.length} step(s).`);
+            postLog("🤖 Action Agent", `✅ **Goal Complete** (${plan.planner || "Agent"}):\n\n${finalSummary}`);
+            break;
+          }
+
+          // Visually highlight target element on tab BEFORE asking user approval
+          if (activeTabId && plan.targetId) {
+            const tgt = snapshot?.elements?.find((e) => e.id === plan.targetId);
+            await sendBg({ type: "PB_AGENT_HIGHLIGHT", tabId: activeTabId, targetId: plan.targetId, label: tgt?.label || plan.action });
+          }
+
+          updateEmergencyBar(`🤖 Step ${step}/${maxSteps} • Waiting for your approval (${plan.action.toUpperCase()})…`);
+          const { decision } = await requestStepApproval(step, maxSteps, plan, snapshot);
+          if (aborted || decision === "stop") break;
+          if (decision === "skip") {
+            if (activeTabId) await sendBg({ type: "PB_AGENT_HIGHLIGHT", tabId: activeTabId, clear: true });
+            history.push({ action: plan.action, detail: plan.targetId || plan.url || "", result: "Skipped by user" });
+            postLog("🤖 Action Agent", `⏭️ Skipped Step ${step}: \`${plan.action}\``);
+            continue;
+          }
+
+          updateEmergencyBar(`🤖 Step ${step}/${maxSteps} • Executing ${plan.action.toUpperCase()}…`);
+          let execRes = null;
+          if (plan.action === "navigate") {
+            execRes = await sendBg({ type: "PB_AGENT_OPEN_OR_NAVIGATE", tabId: activeTabId, url: plan.url, focus: false });
+            if (execRes?.ok && execRes.tabId) activeTabId = execRes.tabId;
+          } else {
+            if (!activeTabId) {
+              postLog("🤖 Action Agent", "⚠️ No active web tab is open yet. Include a website URL in your `/act` goal first!");
+              break;
+            }
+            execRes = await sendBg({
+              type: "PB_AGENT_EXECUTE",
+              tabId: activeTabId,
+              action: plan.action,
+              targetId: plan.targetId,
+              value: plan.value,
+              direction: plan.direction,
+              pressEnter: Boolean(plan.pressEnter),
+            });
+          }
+
+          if (execRes?.ok) {
+            if (execRes.extractedText) lastExtractedText = execRes.extractedText;
+            const summaryLine =
+              plan.action === "navigate" ? `Opened **${execRes.title || execRes.url}** (\`${execRes.url}\`)` :
+              plan.action === "click" ? `Clicked **${execRes.label || plan.targetId}**` :
+              plan.action === "type" ? `Typed into **${execRes.label || plan.targetId}**${execRes.pressEnter ? " & pressed Enter" : ""}` :
+              plan.action === "select" ? `Selected **${execRes.selected || plan.value}**` :
+              plan.action === "scroll" ? `Scrolled **${execRes.direction}** (y=${execRes.scrollY}px)` :
+              plan.action === "extract" ? `Extracted ${execRes.extractedText?.length || 0} chars from **${execRes.title || "page"}**` :
+              `Completed ${plan.action}`;
+            history.push({ action: plan.action, detail: execRes.label || execRes.url || plan.direction || "", result: "OK" });
+            postLog("🤖 Action Agent", `✅ **Step ${step}:** ${summaryLine}`);
+            if (plan.action === "extract" && execRes.extractedText) {
+              // If user simply wanted to read/summarize, show excerpt cleanly or let next step summarize
+              if (!higherAIEnabled && !aiSession) {
+                postLog("📄 Page Extract", execRes.extractedText.slice(0, 1400));
+                break;
+              }
+            }
+            // Brief settle pause so navigation/DOM updates finish before next snapshot
+            await new Promise((r) => setTimeout(r, plan.action === "navigate" || plan.pressEnter ? 1200 : 700));
+          } else {
+            history.push({ action: plan.action, detail: plan.targetId || plan.url || "", result: `Error: ${execRes?.error || "failed"}` });
+            postLog("🤖 Action Agent", `⚠️ **Step ${step} failed:** ${execRes?.error || "Unknown error"}`);
+            if (step >= maxSteps) break;
+          }
+        }
+      } finally {
+        removeApprovalCard();
+        if (activeTabId) {
+          await sendBg({ type: "PB_AGENT_HIGHLIGHT", tabId: activeTabId, clear: true }).catch(() => {});
+        }
+        running = false;
+        updateEmergencyBar("");
+        if (btn) {
+          btn.style.borderColor = "#a855f7";
+          btn.style.background = "#13233f";
+          btn.textContent = "🤖";
+        }
+      }
+    }
+
+    return {
+      runGoal,
+      emergencyStop,
+      isRunning: () => running,
+    };
+  })();
+  window.PulseBrowserActionAgent = PulseBrowserActionAgent;
+
+  const actionAgentBtn = document.getElementById("pwActionAgentBtn");
+  if (actionAgentBtn) {
+    actionAgentBtn.onclick = () => {
+      if (PulseBrowserActionAgent.isRunning()) {
+        PulseBrowserActionAgent.emergencyStop();
+        return;
+      }
+      const typed = textInput.value.trim();
+      if (typed) {
+        const cleanGoal = typed.replace(/^\/?(?:act|agent|browse)\s+/i, "").trim();
+        textInput.value = "";
+        PulseBrowserActionAgent.runGoal(cleanGoal);
+      } else {
+        textInput.value = "/act ";
+        textInput.placeholder = "Type a browser goal (e.g. /act open wikipedia.org and search WebGPU) and press Send...";
+        textInput.focus();
+      }
+    };
+  }
+
+  // =========================================================================
+  //  TIER 3 FLASHCUA LOCAL WINDOWS BRIDGE INTEGRATION (Shared with Website!)
+  // =========================================================================
+  let tier3ControllerPromise = null;
+  async function getExtensionTier3Controller() {
+    if (tier3ControllerPromise) return tier3ControllerPromise;
+    tier3ControllerPromise = (async () => {
+      const modUrl = typeof chrome !== "undefined" && chrome.runtime?.getURL
+        ? chrome.runtime.getURL("PBTier3Bridge.js")
+        : "./PBTier3Bridge.js";
+      const mod = await import(modUrl);
+      const ctrl = mod.createTier3Controller({
+        postMessage: (sender, md) => {
+          const higherArea = document.getElementById("consoleOvermindCognition");
+          const compArea = document.getElementById("consoleOvermindCompanion");
+          if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+            appendHigherMessage(higherArea, sender, md, { persist: false, skipGravity: true });
+          } else if (compArea && typeof appendCompanionMessage === "function") {
+            appendCompanionMessage(compArea, sender, typeof renderAIMarkdown === "function" ? renderAIMarkdown(md) : md, { persist: false });
+          }
+        },
+        askPlannerModel: async (plannerPrompt, screenshotDataUrl) => {
+          // 1. Prefer active Higher AI (Qwen / Vision / Transformers / WebLLM)
+          if (higherAIEnabled && typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+            const isVision = /(?:vision|^vlm_|vl)/i.test(higherLastStatus?.modelKey || "");
+            const payloadPrompt = isVision && screenshotDataUrl
+              ? [{ type: "text", text: plannerPrompt }, { type: "image_url", image_url: { url: screenshotDataUrl } }]
+              : plannerPrompt;
+            const res = await new Promise((resolve) => {
+              chrome.runtime.sendMessage({ type: "PB_AGENT_PLAN_STEP", prompt: payloadPrompt }, (r) => {
+                if (chrome.runtime.lastError) resolve(null);
+                else resolve(r || null);
+              });
+            });
+            if (res?.ok && res.text) {
+              return { text: res.text, planner: `🧠 ${res.modelLabel || "Higher AI FlashCUA"}` };
+            }
+          }
+          // 2. Fast-path Chrome Gemini Nano planner
+          try {
+            if (!aiSession && typeof LanguageModel !== "undefined" && typeof ensureNanoSessionHealthy === "function") {
+              await ensureNanoSessionHealthy().catch(() => {});
+            }
+            if (aiSession && typeof aiSession.clone === "function") {
+              const s = await aiSession.clone();
+              try {
+                const txt = await s.prompt(plannerPrompt);
+                if (txt) return { text: txt, planner: "⚡ Gemini Nano Prime" };
+              } finally {
+                try { s.destroy(); } catch (_) {}
+              }
+            }
+          } catch (_) {}
+          return null;
+        },
+        openInstallPage: () => {
+          window.open("https://www.pulseworld.net/?Impulse=PulseWorldDeviceInstall", "_blank", "noopener");
+        },
+      });
+      window.PulseTier3FlashCUA = ctrl;
+      return ctrl;
+    })();
+    return tier3ControllerPromise;
+  }
+
+  const tier3Btn = document.getElementById("pwTier3BridgeBtn");
+  if (tier3Btn) {
+    tier3Btn.onclick = async () => {
+      const ctrl = await getExtensionTier3Controller();
+      if (ctrl.isRunning()) {
+        await ctrl.emergencyStop();
+        return;
+      }
+      const typed = textInput.value.trim();
+      if (/^\/?(?:desktop|cua)\s+/i.test(typed)) {
+        textInput.value = "";
+        await ctrl.runDesktopGoal(typed.replace(/^\/?(?:desktop|cua)\s+/i, "").trim());
+      } else {
+        await ctrl.openConnectionDrawer();
+      }
+    };
+    // Silent background health ping so button lights up green automatically when Tier 3 Bridge is running
+    setTimeout(async () => {
+      try {
+        const ctrl = await getExtensionTier3Controller();
+        const h = await ctrl.checkHealth();
+        if (h?.ok) {
+          tier3Btn.style.borderColor = "#00ff9c";
+          tier3Btn.style.color = "#5dff9e";
+          tier3Btn.style.background = "#0a2e25";
+          tier3Btn.title = "PulseEngine Tier 3 FlashCUA Bridge ONLINE (127.0.0.1:47821) — Click to manage or type /desktop <goal>";
+        }
+      } catch (_) {}
+    }, 2200);
+  }
+  window.getPulseExtensionTier3 = getExtensionTier3Controller;
 
   // Support Ctrl+V image paste straight into the console input
   textInput.addEventListener("paste", (e) => {
@@ -3206,7 +4044,7 @@ function getCleanPageText(maxLength = 6000) {
     const clone = document.body.cloneNode(true);
     clone.querySelectorAll(
       'nav, footer, aside, script, style, noscript, iframe, svg, select, option, button, input, textarea, [hidden], [aria-hidden="true"], ' +
-      '#higherStatusPanel, #higherChatHistory, #consoleOvermindCompanion, #consoleOvermindCognition, #higherVisionPreviewStrip, #pwVisionZoomModal, ' +
+      '#higherStatusPanel, #higherChatHistory, #consoleOvermindCompanion, #consoleOvermindCognition, #higherVisionPreviewStrip, #pwVisionZoomModal, #pwVisionCameraModal, ' +
       '#security-panel, #cache-panel, #earner-panel, #pb-hud-kernel, #pb-hud-warm, #pb-hud-performance, #pb-hud-accelerator, #pb-hud-navigator, #pb-hud-router, #pb-hud-settings, #pb-hud-experimental, #pb-hud-flags'
     ).forEach((el) => el.remove());
     const extra = (clone.textContent || "").replace(/\s+/g, " ").trim();
@@ -3217,7 +4055,7 @@ function getCleanPageText(maxLength = 6000) {
   const clone = document.body.cloneNode(true);
   clone.querySelectorAll(
     'nav, footer, aside, script, style, noscript, iframe, svg, select, option, button, input, textarea, [hidden], [aria-hidden="true"], ' +
-    '#higherStatusPanel, #higherChatHistory, #consoleOvermindCompanion, #consoleOvermindCognition, #higherVisionPreviewStrip, #pwVisionZoomModal'
+    '#higherStatusPanel, #higherChatHistory, #consoleOvermindCompanion, #consoleOvermindCognition, #higherVisionPreviewStrip, #pwVisionZoomModal, #pwVisionCameraModal'
   ).forEach((el) => el.remove());
   return (clone.textContent || "").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
@@ -8782,6 +9620,51 @@ if (CompanionConsoleSend) {
 
     CompanionConsoleInput.value = "";
 
+    // 0. Live Camera Capture shortcut (/camera or /snap)
+    if (/^\/?(?:camera|snap|webcam)\b/i.test(text) && text.length <= 24) {
+      if (!HigherAuthorityShown && HigherAuthority && typeof HigherAuthority.click === "function") {
+        HigherAuthority.click();
+      }
+      if (typeof window.openPulseVisionCameraModal === "function") {
+        window.openPulseVisionCameraModal();
+      }
+      return;
+    }
+
+    // 0-act. Tier-2 In-Browser Qwen / Nano Action Agent (/act <goal>, /agent <goal>, /stop) & Tier-3 FlashCUA (/tier3, /desktop, /cua)
+    if (/^\/stop\b/i.test(text) && text.length <= 12) {
+      if (window.PulseBrowserActionAgent?.isRunning?.()) {
+        window.PulseBrowserActionAgent.emergencyStop("Stopped via /stop command.");
+      }
+      if (window.PulseTier3FlashCUA?.isRunning?.()) {
+        window.PulseTier3FlashCUA.emergencyStop("Stopped via /stop command.");
+      }
+      return;
+    }
+    if (/^\/tier3\b/i.test(text) && text.length <= 20) {
+      if (typeof window.getPulseExtensionTier3 === "function") {
+        const ctrl = await window.getPulseExtensionTier3();
+        await ctrl.openConnectionDrawer();
+      }
+      return;
+    }
+    const desktopMatch = text.match(/^\/(?:desktop|cua|flashcua)(?:\s+([\s\S]+))?$/i);
+    if (desktopMatch) {
+      if (typeof window.getPulseExtensionTier3 === "function") {
+        const ctrl = await window.getPulseExtensionTier3();
+        await ctrl.runDesktopGoal((desktopMatch[1] || "").trim());
+      }
+      return;
+    }
+    const actMatch = text.match(/^\/(?:act|agent|browse)(?:\s+([\s\S]+))?$/i);
+    if (actMatch) {
+      const goalText = (actMatch[1] || "").trim();
+      if (window.PulseBrowserActionAgent?.runGoal) {
+        window.PulseBrowserActionAgent.runGoal(goalText);
+      }
+      return;
+    }
+
     // 0a. Live Transformers.js + WebNN NPU / Cached Experts diagnostic shortcut (/webnn or /transformers)
     if (/^\/?(?:webnn|transformers|npu)\b/i.test(text) && text.length <= 28) {
       const higherArea = document.getElementById("consoleOvermindCognition");
@@ -10390,6 +11273,7 @@ let socketsRunOnce = false;
         HigherAuthority.textContent = "🧠";
         pbPulseDetailsEarn.style.pointerEvents = "auto";
         higherVisionAttachBtn.style.display = "inline-flex";
+        if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
         pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
@@ -10405,6 +11289,7 @@ let socketsRunOnce = false;
         HigherAuthority.textContent = "🌐";
         pbPulseDetailsEarn.style.pointerEvents = "auto";
         higherVisionAttachBtn.style.display = "none";
+        if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "none";
         PBBunker.style.display = "inline-flex";
         pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
         consoleOvermindCognition.style.display = "none";
@@ -10645,6 +11530,7 @@ let socketsRunOnce = false;
           pbPulseDetailsEarn.src = "PulseOvermindPrime.mp4";
           HigherAuthority.textContent = "🧠";
           higherVisionAttachBtn.style.display = "inline-flex";
+        if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
           PBBunker.style.display = "none";
           pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
           consoleOvermindCognition.style.display = "block";
@@ -10661,6 +11547,7 @@ let socketsRunOnce = false;
           pbPulseDetailsEarn.src = "PulsePalDetails.mp4";
           HigherAuthority.textContent = "🌐";
           higherVisionAttachBtn.style.display = "none";
+        if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "none";
           PBBunker.style.display = "inline-flex";
           pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
           consoleOvermindCognition.style.display = "none";

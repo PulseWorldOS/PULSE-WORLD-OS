@@ -1,0 +1,14 @@
+{
+  "name": "pulse-engine-tier3-flashcua-bridge",
+  "version": "1.0.0",
+  "description": "PulseEngine OS Tier 3 Localhost Windows Desktop Control Bridge (FlashCUA — 100% AMD/WebGPU/WebNN compatible, zero CUDA, zero external dependencies)",
+  "type": "module",
+  "main": "pulse-bridge-server.mjs",
+  "scripts": {
+    "start": "node pulse-bridge-server.mjs",
+    "dry-run": "node pulse-bridge-server.mjs --dry-run"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

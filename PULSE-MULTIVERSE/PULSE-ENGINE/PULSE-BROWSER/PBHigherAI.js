@@ -1146,6 +1146,8 @@ function resolveHigherWorkerUrl() {
   return new URL("./PBHigherAIWorker.js", import.meta.url).href;
 }
 
+const silentBroadcastPromptIds = new Set();
+
 function createWorker() {
   const w = new Worker(resolveHigherWorkerUrl(), { type: "module" });
 
@@ -1194,6 +1196,7 @@ function createWorker() {
 
     if (msg.kind === "stream") {
       if (hostState.userDisabled) return;
+      if (msg.id && silentBroadcastPromptIds.has(msg.id)) return;
       broadcastRuntime({
         type: "PB_HIGHER_STREAM",
         id: msg.id,
@@ -1206,6 +1209,10 @@ function createWorker() {
     }
 
     if (msg.kind === "reply") {
+      if (msg.id && silentBroadcastPromptIds.has(msg.id)) {
+        silentBroadcastPromptIds.delete(msg.id);
+        return;
+      }
       broadcastRuntime({
         type: "PB_HIGHER_REPLY",
         id: msg.id,
@@ -8413,6 +8420,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               });
             },
             onToken: (_chunk, fullSoFar) => {
+              if (msg.silentBroadcast) return;
               const now = Date.now();
               if (now - lastEmitAt < 120) return;
               lastEmitAt = now;
@@ -8436,20 +8444,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const { think, cleanedText } = extractThinkAndText(rawReply);
           const finalReply = cleanedText || rawReply || "(Empty response)";
 
-          broadcastRuntime({
-            type: "PB_HIGHER_REPLY",
-            id: msg.promptId,
-            prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
-            text: finalReply,
-            think: think || "",
-            image: tfInfRes.dataUrl || tfInfRes.imageUrl || null,
-            modelKey: activeTfKey,
-            modelLabel: tfInfRes.modelLabel || tfLabel,
-            engine: "transformers",
-            device: tfInfRes.device || "webgpu",
-            error: !tfInfRes.ok,
-            ts: Date.now(),
-          });
+          if (!msg.silentBroadcast) {
+            broadcastRuntime({
+              type: "PB_HIGHER_REPLY",
+              id: msg.promptId,
+              prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+              text: finalReply,
+              think: think || "",
+              image: tfInfRes.dataUrl || tfInfRes.imageUrl || null,
+              modelKey: activeTfKey,
+              modelLabel: tfInfRes.modelLabel || tfLabel,
+              engine: "transformers",
+              device: tfInfRes.device || "webgpu",
+              error: !tfInfRes.ok,
+              ts: Date.now(),
+            });
+          }
           sendResponse({
             ok: tfInfRes.ok,
             id: msg.promptId,
@@ -8463,6 +8473,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           return;
         }
 
+        if (msg.silentBroadcast && msg.promptId) {
+          silentBroadcastPromptIds.add(msg.promptId);
+        }
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
@@ -8470,6 +8483,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           sharedContext: enrichedSharedContext,
           recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
         });
+        if (msg.silentBroadcast && msg.promptId) {
+          silentBroadcastPromptIds.delete(msg.promptId);
+        }
         sendResponse(res);
         return;
       }

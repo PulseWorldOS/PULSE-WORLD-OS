@@ -140,6 +140,7 @@
         "vendor/transformers/ort-wasm-simd-threaded.asyncify.wasm",
         "vendor/transformers/transformers-manifest.json",
         "PBTransformers.js",
+        "PBTier3Bridge.js",
         "FutureAICatalog.html",
         "FutureAICatalog.js",
         "PulseOSWorld.js",
