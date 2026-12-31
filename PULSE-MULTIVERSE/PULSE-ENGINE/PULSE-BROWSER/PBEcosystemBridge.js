@@ -936,7 +936,7 @@
             const pRes = await fetch(SQL_API, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "getHigherResponse", ...idFields }),
+              body: JSON.stringify({ action: "getHigherResponse", ...idFields, ...(desktopKey ? { bunkerKey: desktopKey } : {}) }),
             }).then((r) => r.json()).catch(() => null);
             const matched = Array.isArray(pRes?.commandHistory)
               ? pRes.commandHistory.find((c) => c && c.id === res.commandId && c.response)

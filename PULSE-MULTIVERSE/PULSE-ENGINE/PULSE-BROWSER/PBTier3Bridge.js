@@ -119,6 +119,18 @@ export async function readAllowedDesktopFile(filePath) {
   return await bridgeFetch("/fs/read", { method: "POST", body: { filePath }, timeoutMs: 8000 });
 }
 
+export async function listTier3NativeAIModels() {
+  return await bridgeFetch("/ai/models", { method: "GET", timeoutMs: 5000 });
+}
+
+export async function askTier3NativeAI({ model = "", backend = "", prompt = "", messages = null, imageDataUrl = null, maxTokens = 1024 } = {}) {
+  return await bridgeFetch("/ai/chat", {
+    method: "POST",
+    body: { model, backend, prompt, messages, imageDataUrl, maxTokens },
+    timeoutMs: 120000,
+  });
+}
+
 function parseActionJson(rawText) {
   const cleaned = String(rawText || "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -353,6 +365,7 @@ export function createTier3Controller({ postMessage, askPlannerModel, openInstal
           <div id="pwT3DrawerMsg" style="font-size:11.5px;color:#bae6fd;margin-bottom:10px;min-height:16px;"></div>
 
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+            <button id="pwT3ScanNativeAiBtn" type="button" style="cursor:pointer;background:rgba(168,85,247,0.22);border:1px solid #c084fc;color:#f3e8ff;border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:800;">🧠 Scan Native 32GB AI (Ollama / LM Studio)</button>
             <button id="pwT3TestShotBtn" type="button" style="cursor:pointer;background:#0f2e3d;border:1px solid #00ffc8;color:#5dff9e;border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:700;">📸 Test Screen Capture</button>
             <button id="pwT3ListFolderBtn" type="button" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#bae6fd;border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:700;">📂 List Allowed Folder</button>
             ${online && health.emergencyStopped
@@ -362,7 +375,7 @@ export function createTier3Controller({ postMessage, askPlannerModel, openInstal
           </div>
 
           <div style="font-size:11px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.1);padding-top:8px;">
-            💡 Tip: Once paired, type <code>/desktop open notepad and type Hello PulseWorld</code> or <code>/cua &lt;goal&gt;</code> in either PulseWorld Website (Tier 1) or PulseBrowser Extension (Tier 2). Every action asks your approval first!
+            💡 <b>Both Ways:</b> Use browser WebGPU/WebNN/Nano for smaller cards (4GB–8GB), OR run <b>Ollama / LM Studio</b> on Windows to unleash your full <b>32GB AMD GPU</b> outside Chrome's tab cap via <code>/nativeai &lt;prompt&gt;</code> &amp; <code>/desktop &lt;goal&gt;</code>!
           </div>
         </div>
       </div>
@@ -384,6 +397,22 @@ export function createTier3Controller({ postMessage, askPlannerModel, openInstal
       } else {
         msgEl.style.color = "#ff9aa2";
         msgEl.textContent = `❌ ${res?.error || "Could not verify token. Make sure START-PULSE-TIER3.bat is running."}`;
+      }
+    };
+
+    document.getElementById("pwT3ScanNativeAiBtn").onclick = async () => {
+      msgEl.style.color = "#bae6fd";
+      msgEl.textContent = "🧠 Scanning native Windows AI runtimes (Ollama :11434, LM Studio :1234, llama.cpp :8080)…";
+      const aiRes = await listTier3NativeAIModels();
+      if (aiRes?.ok && Array.isArray(aiRes.models) && aiRes.models.length > 0) {
+        msgEl.style.color = "#5dff9e";
+        msgEl.innerHTML = `✅ Found <b>${aiRes.models.length}</b> standalone native model(s) outside Chrome's 4GB cap: ${aiRes.models.slice(0, 6).map((m) => `<code>${escHtml(m.id)}</code>`).join(", ")}`;
+      } else if (aiRes?.ok) {
+        msgEl.style.color = "#fde68a";
+        msgEl.textContent = "ℹ️ Tier 3 Bridge is connected! To unleash 14B–32B+ models outside Chrome, start Ollama (free, AMD ROCm/Vulkan) or LM Studio on Windows and re-scan.";
+      } else {
+        msgEl.style.color = "#ff9aa2";
+        msgEl.textContent = `❌ ${aiRes?.error || "Pair your Tier 3 token first."}`;
       }
     };
 
@@ -575,6 +604,8 @@ export function createTier3Controller({ postMessage, askPlannerModel, openInstal
     openConnectionDrawer,
     runDesktopGoal,
     emergencyStop,
+    listNativeModels: listTier3NativeAIModels,
+    askNativeAI: askTier3NativeAI,
     isRunning: () => running,
     getLastHealth: () => lastHealth,
   };

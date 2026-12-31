@@ -234,6 +234,7 @@
         </div>
 
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <button id="t3ScanNativeAiBtn" class="t3-mini-btn" type="button" style="border-color:#c084fc;background:rgba(168,85,247,0.2);color:#f3e8ff;">🧠 Scan Native 32GB AI</button>
           <button id="t3TestShotBtn" class="t3-mini-btn" type="button">📸 Test Desktop Screenshot</button>
           <button id="t3TestFolderBtn" class="t3-mini-btn" type="button">📂 Test Allowed Folder</button>
           <button id="t3KillSwitchBtn" class="t3-mini-btn danger" type="button">🛑 Emergency Stop</button>
@@ -263,19 +264,19 @@
     </div>
 
     <div class="t3-card">
-      <h3>🌐 Unified 3-Tier PulseWorld Architecture</h3>
+      <h3>⚡ Runs BOTH Ways: Smaller Cards (NPU/WebNN) + Full 32GB Standalone Device AI</h3>
       <div class="t3-tiers-strip">
         <div class="t3-tier-item">
-          <strong>Tier 1 — PulseWorld Website</strong>
-          <p style="margin:0;">Instant web OS + Local Browser Transformers.js v4 Higher AI + Camera Vision + connects seamlessly to Tier 3 once installed.</p>
+          <strong>Smaller Cards &amp; Laptops (4GB–8GB + NPU)</strong>
+          <p style="margin:0;">Inside Chrome (Tier 1 &amp; Tier 2), PulseWorld pairs <code>WebNN / DirectML NPU</code>, Chrome <code>Gemini Nano</code>, and <code>q4f16</code> quantized experts (SmolLM2 360M, Qwen3 0.6B–4B, SmolVLM2 2.2B) so browser tabs stay fast and light.</p>
         </div>
         <div class="t3-tier-item">
-          <strong>Tier 2 — PulseBrowser Extension</strong>
-          <p style="margin:0;">Persistent Offscreen WebLLM/Transformers v4 + Gemini Nano + In-Browser Qwen Action Agent (<code>/act &lt;goal&gt;</code>) + connects seamlessly to Tier 3.</p>
+          <strong>Workstation 32GB AMD GPU (Standalone Tier 3)</strong>
+          <p style="margin:0;">Chrome caps any single tab (~4GB WASM). Start free <strong>Ollama</strong> or <strong>LM Studio</strong> (native AMD ROCm/Vulkan) alongside <code>START-PULSE-TIER3.bat</code> to unleash 14B–32B+ models with zero browser tab cap — connected seamlessly into Website &amp; Extension via <code>/nativeai</code>!</p>
         </div>
         <div class="t3-tier-item">
-          <strong>Tier 3 — FlashCUA Device Bridge</strong>
-          <p style="margin:0;">Private Windows localhost helper (<code>127.0.0.1:47821</code>) for live screen capture, mouse/keyboard control, and allowlisted folders — 100% AMD GPU compatible.</p>
+          <strong>Tier 3 FlashCUA Desktop Control</strong>
+          <p style="margin:0;">Private Windows localhost helper (<code>127.0.0.1:47821</code>) for live screen capture, mouse/keyboard control, allowlisted folders, and native AI proxy — 100% AMD compatible, zero CUDA.</p>
         </div>
       </div>
     </div>
@@ -288,6 +289,7 @@
       verifyTier3Token,
       captureDesktopScreenshot,
       listAllowedDesktopFolder,
+      listTier3NativeAIModels,
       triggerTier3EmergencyStop,
       resumeTier3Bridge,
     } from "./PULSE-ENGINE/PULSE-BROWSER/PBTier3Bridge.js";
@@ -348,6 +350,23 @@
       } else {
         outBox.style.color = "#ff9aa2";
         outBox.textContent = `❌ ${res?.error || "Verification failed — make sure START-PULSE-TIER3.bat is running."}`;
+      }
+    });
+
+    document.getElementById("t3ScanNativeAiBtn")?.addEventListener("click", async () => {
+      outBox.style.color = "#bae6fd";
+      outBox.textContent = "🧠 Scanning native AMD local AI runtimes (Ollama :11434, LM Studio :1234, llama.cpp :8080)…";
+      const aiRes = await listTier3NativeAIModels();
+      if (aiRes?.ok && Array.isArray(aiRes.models) && aiRes.models.length > 0) {
+        outBox.style.color = "#5dff9e";
+        outBox.innerHTML = `✅ Detected <strong>${aiRes.models.length}</strong> native standalone model(s) outside Chrome's 4GB cap: ` +
+          aiRes.models.slice(0, 8).map((m) => `<code>${m.label || m.id}</code>`).join(" • ");
+      } else if (aiRes?.ok) {
+        outBox.style.color = "#fde68a";
+        outBox.textContent = "ℹ️ Tier 3 Bridge is online! Install/start free Ollama (AMD ROCm/Vulkan) or LM Studio on Windows to run 14B–32B+ models outside Chrome's tab cap, then click Scan again.";
+      } else {
+        outBox.style.color = "#ff9aa2";
+        outBox.textContent = `❌ ${aiRes?.error || "Pair your secret token first."}`;
       }
     });
 

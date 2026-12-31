@@ -55,6 +55,9 @@ function ensureConfig() {
   if (!Array.isArray(cfg.allowedFolders) || cfg.allowedFolders.length === 0) {
     cfg.allowedFolders = [DEFAULT_WORKSPACE];
   }
+  if (typeof cfg.nativeAiUrl !== "string") {
+    cfg.nativeAiUrl = "";
+  }
   cfg.allowedFolders = Array.from(new Set(cfg.allowedFolders.map((p) => path.resolve(String(p)))));
   cfg.updatedAt = new Date().toISOString();
   fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2), "utf8");
@@ -306,6 +309,186 @@ Get-Process | Where-Object { $_.MainWindowTitle -and $_.MainWindowTitle.Trim().L
   return arr.map((x) => ({ process: x.ProcessName, title: x.MainWindowTitle }));
 }
 
+// ============================================================================
+//  NATIVE STANDALONE LOCAL AI RUNTIME BRIDGE (Outside Chrome's 4GB Tab Cap!)
+//  Auto-detects Ollama (11434), LM Studio (1234), llama.cpp (8080) or custom
+//  100% AMD ROCm / Vulkan / DirectML compatible — unleashes full 32GB+ VRAM!
+// ============================================================================
+async function fetchLocalJson(url, opts = {}, timeoutMs = 2500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...opts, signal: ctrl.signal });
+    if (!res.ok) return { ok: false, status: res.status };
+    const data = await res.json();
+    return { ok: true, status: res.status, data };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function discoverNativeLocalAI() {
+  if (DRY_RUN) {
+    return {
+      ok: true,
+      dryRun: true,
+      backends: [{ id: "ollama", name: "Ollama (Dry-Run 32GB AMD Preview)", url: "http://127.0.0.1:11434", online: true, modelCount: 1 }],
+      models: [{ id: "qwen3:32b", label: "qwen3:32b (Ollama Native)", backend: "ollama", endpoint: "http://127.0.0.1:11434" }],
+    };
+  }
+
+  const probes = [
+    { id: "ollama", name: "Ollama (Native AMD ROCm/Vulkan)", base: "http://127.0.0.1:11434", kind: "ollama" },
+    { id: "lmstudio", name: "LM Studio (Native AMD Vulkan/ROCm)", base: "http://127.0.0.1:1234", kind: "openai" },
+    { id: "llamacpp", name: "llama.cpp / Local OpenAI Server", base: "http://127.0.0.1:8080", kind: "openai" },
+  ];
+  if (config.nativeAiUrl && /^http:\/\/(?:127\.0\.0\.1|localhost):\d+/i.test(config.nativeAiUrl)) {
+    probes.unshift({ id: "custom", name: "Custom Local AI Server", base: config.nativeAiUrl.replace(/\/+$/, ""), kind: "openai" });
+  }
+
+  const backends = [];
+  const models = [];
+
+  await Promise.all(
+    probes.map(async (p) => {
+      if (p.kind === "ollama") {
+        const res = await fetchLocalJson(`${p.base}/api/tags`, {}, 1800);
+        if (res.ok && Array.isArray(res.data?.models)) {
+          backends.push({ id: p.id, name: p.name, url: p.base, online: true, modelCount: res.data.models.length });
+          for (const m of res.data.models) {
+            const name = m.name || m.model;
+            if (!name) continue;
+            const sizeGB = m.size ? (m.size / (1024 * 1024 * 1024)).toFixed(1) : null;
+            models.push({
+              id: name,
+              label: `${name}${sizeGB ? ` (${sizeGB} GB)` : ""} [Ollama Native]`,
+              backend: "ollama",
+              endpoint: p.base,
+              sizeGB: sizeGB ? Number(sizeGB) : null,
+            });
+          }
+        }
+      } else {
+        const res = await fetchLocalJson(`${p.base}/v1/models`, {}, 1800);
+        const list = Array.isArray(res.data?.data) ? res.data.data : [];
+        if (res.ok && list.length > 0) {
+          backends.push({ id: p.id, name: p.name, url: p.base, online: true, modelCount: list.length });
+          for (const m of list) {
+            if (!m?.id) continue;
+            models.push({
+              id: m.id,
+              label: `${m.id} [${p.id === "lmstudio" ? "LM Studio" : "Local Native"}]`,
+              backend: p.id,
+              endpoint: p.base,
+              sizeGB: null,
+            });
+          }
+        }
+      }
+    })
+  );
+
+  return { ok: true, backends, models };
+}
+
+async function runNativeLocalAIChat(body) {
+  const discovered = await discoverNativeLocalAI();
+  if (DRY_RUN) {
+    return {
+      ok: true,
+      dryRun: true,
+      backend: "ollama",
+      model: body?.model || "qwen3:32b",
+      text: "[Dry-Run] PulseEngine Tier 3 Native Device AI proxy is wired and ready (zero Chrome 4GB tab limit).",
+    };
+  }
+  if (!discovered.models.length) {
+    return {
+      ok: false,
+      error: "No native local AI runtime detected on 127.0.0.1 (checked Ollama :11434, LM Studio :1234, llama.cpp :8080). Launch Ollama or LM Studio on Windows to unlock your full 32GB AMD GPU outside Chrome!",
+    };
+  }
+
+  const chosen =
+    discovered.models.find((m) => m.id === body?.model && (!body?.backend || m.backend === body.backend)) ||
+    discovered.models.find((m) => m.id === body?.model) ||
+    discovered.models[0];
+
+  const rawMsgs = Array.isArray(body?.messages) && body.messages.length
+    ? body.messages
+    : [{ role: "user", content: String(body?.prompt || "").trim() || "Hello" }];
+
+  const imageDataUrl = typeof body?.imageDataUrl === "string" && body.imageDataUrl.startsWith("data:image/")
+    ? body.imageDataUrl
+    : null;
+
+  if (chosen.backend === "ollama") {
+    const base64Img = imageDataUrl ? imageDataUrl.replace(/^data:image\/[^;]+;base64,/i, "") : null;
+    const ollamaMsgs = rawMsgs.map((m, idx) => {
+      const contentStr = typeof m.content === "string"
+        ? m.content
+        : Array.isArray(m.content)
+          ? m.content.filter((p) => p?.type === "text").map((p) => p.text).join("\n")
+          : String(m.content || "");
+      const out = { role: m.role || "user", content: contentStr };
+      if (base64Img && idx === rawMsgs.length - 1 && out.role === "user") {
+        out.images = [base64Img];
+      }
+      return out;
+    });
+
+    const res = await fetchLocalJson(
+      `${chosen.endpoint}/api/chat`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: chosen.id, messages: ollamaMsgs, stream: false }),
+      },
+      120000
+    );
+    if (!res.ok) return { ok: false, error: res.error || `Ollama error HTTP ${res.status}` };
+    const text = res.data?.message?.content || res.data?.response || "";
+    appendAudit("native_ai_chat", { backend: "ollama", model: chosen.id, chars: text.length });
+    return { ok: true, backend: "ollama", model: chosen.id, text };
+  }
+
+  // OpenAI-compatible native local runtime (LM Studio / llama.cpp)
+  const openaiMsgs = rawMsgs.map((m, idx) => {
+    if (imageDataUrl && idx === rawMsgs.length - 1 && (m.role || "user") === "user" && typeof m.content === "string") {
+      return {
+        role: "user",
+        content: [
+          { type: "text", text: m.content },
+          { type: "image_url", image_url: { url: imageDataUrl } },
+        ],
+      };
+    }
+    return { role: m.role || "user", content: m.content };
+  });
+
+  const res = await fetchLocalJson(
+    `${chosen.endpoint}/v1/chat/completions`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: chosen.id,
+        messages: openaiMsgs,
+        temperature: typeof body?.temperature === "number" ? body.temperature : 0.7,
+        max_tokens: Number(body?.maxTokens || 1024),
+        stream: false,
+      }),
+    },
+    120000
+  );
+  if (!res.ok) return { ok: false, error: res.error || `Local AI server error HTTP ${res.status}` };
+  const text = res.data?.choices?.[0]?.message?.content || "";
+  appendAudit("native_ai_chat", { backend: chosen.backend, model: chosen.id, chars: text.length });
+  return { ok: true, backend: chosen.backend, model: chosen.id, text };
+}
+
 async function executeDesktopAction(body) {
   const action = String(body?.action || "").toLowerCase().trim();
   if (!action) throw new Error("Missing action");
@@ -512,6 +695,18 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && route === "/folders") {
       return sendJson(req, res, 200, { ok: true, allowedFolders: config.allowedFolders });
+    }
+
+    // Native Standalone Local AI Runtime discovery & chat (Ollama / LM Studio / llama.cpp — outside Chrome's 4GB cap!)
+    if (req.method === "GET" && (route === "/ai/models" || route === "/ai/backends")) {
+      const info = await discoverNativeLocalAI();
+      return sendJson(req, res, 200, info);
+    }
+
+    if (req.method === "POST" && route === "/ai/chat") {
+      const body = await readJsonBody(req, 8 * 1024 * 1024);
+      const chatRes = await runNativeLocalAIChat(body);
+      return sendJson(req, res, chatRes.ok ? 200 : 503, chatRes);
     }
 
     if (req.method === "POST" && route === "/fs/list") {

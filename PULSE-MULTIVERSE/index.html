@@ -5368,24 +5368,43 @@ PulseRealm.pullIdentityByStripeId = async function(stripeID) {
   return res.json();
 };
 
+let __pwWebHigherPollBackoffUntil = 0;
 PulseRealm.CheckForHigherUpMessages = async function(stripeID, localId) {
-  const sid = stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "";
-  const lid = localId || PulseRealm.PulseIdentity?.id || "";
-  const nameHint = PulseRealm.PulseIdentity?.name || "";
-  if (!sid && !lid && !nameHint) return null;
+  // Never spam SQL from background iframes or while backed off after a 401/403/404
+  if (window !== window.top || Date.now() < __pwWebHigherPollBackoffUntil) return null;
+  const sid = String(stripeID || PulseRealm.PulseBankID || PulseRealm.PulseIdentity?.stripeID || PulseRealm.PulseIdentity?.tokenID || "").trim();
+  const hasValidStripe = /^acct_[A-Za-z0-9]+$/.test(sid);
+  const bunkerKey = typeof getActiveWebsiteBunkerKey === "function" ? String(getActiveWebsiteBunkerKey() || "").trim() : "";
+  // Skip passive background polling unless authorized via bunkerKey or valid Stripe ID (eliminates overnight 403/400 spam!)
+  if (!bunkerKey && !hasValidStripe) return null;
+  const lid = String(localId || (typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "") || PulseRealm.PulseIdentity?.id || "").trim();
+  const nameHint = String(PulseRealm.PulseIdentity?.name || "").trim();
+  if (!hasValidStripe && !lid && !nameHint) return null;
   try {
     const res = await fetch("https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-pulse-mode": "higherResponse" },
-      body: JSON.stringify({ action: "getHigherResponse", stripeID: sid || undefined, localId: lid || undefined, name: nameHint || undefined })
+      body: JSON.stringify({
+        action: "getHigherResponse",
+        stripeID: hasValidStripe ? sid : undefined,
+        localId: lid || undefined,
+        name: nameHint || undefined,
+        bunkerKey: bunkerKey || undefined,
+      })
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (res.status === 400 || res.status === 403 || res.status === 404) {
+        __pwWebHigherPollBackoffUntil = Date.now() + 90_000;
+      }
+      return null;
+    }
     const data = await res.json();
     if (Array.isArray(data?.commandHistory)) {
       PulseRealm.HigherCommandHistory = data.commandHistory;
     }
     return data?.HigherResponse ?? data?.HigherMessage ?? null;
   } catch {
+    __pwWebHigherPollBackoffUntil = Date.now() + 30_000;
     return null;
   }
 };
@@ -12081,7 +12100,7 @@ const PulseWebsiteHigherAI = (() => {
   }
 
   function setEngineMode(mode) {
-    state.engineMode = mode === "bunker" ? "bunker" : "local";
+    state.engineMode = mode === "bunker" ? "bunker" : mode === "native" ? "native" : "local";
     try { localStorage.setItem(STORAGE_ENGINE_MODE, state.engineMode); } catch (_) {}
     return state.engineMode;
   }
@@ -12206,6 +12225,41 @@ const PulseWebsiteHigherAI = (() => {
   async function ask(promptOrContent, opts = {}) {
     const area = document.getElementById("consoleOvermindCognition");
     const visionPayload = opts.visionPayload || { hasImage: false };
+
+    // Route to Standalone Tier 3 Device AI (Ollama / LM Studio / llama.cpp — outside Chrome's 4GB cap!)
+    if (state.engineMode === "native") {
+      showHigherThinking("⚡ Standalone 32GB Device AI (Tier 3 Bridge) is generating…");
+      try {
+        const ctrl = typeof window.getPulseWebsiteTier3 === "function" ? await window.getPulseWebsiteTier3() : null;
+        if (!ctrl) throw new Error("Tier 3 Bridge client unavailable.");
+        const promptText = Array.isArray(promptOrContent)
+          ? (promptOrContent.find((p) => p?.type === "text")?.text || opts.userDisplayPrompt || "Describe this image")
+          : String(promptOrContent || "");
+        const res = await ctrl.askNativeAI({
+          prompt: promptText,
+          imageDataUrl: visionPayload.hasImage ? visionPayload.imageUrl : null,
+        });
+        hideHigherThinking();
+        if (res?.ok) {
+          showHigherReply({
+            id: "web-native-" + Date.now(),
+            text: `**[⚡ Standalone Device AI • ${res.model || res.backend}]**\n\n${res.text || "✅ Done."}`,
+            prompt: promptText,
+          });
+        } else {
+          appendHigherMessage(
+            area,
+            "⚡ Standalone Device AI",
+            `⚠️ ${res?.error || "Make sure START-PULSE-TIER3.bat and Ollama/LM Studio are running on Windows, or switch back to Local Browser AI above."}`,
+            { persist: false }
+          );
+        }
+      } catch (err) {
+        hideHigherThinking();
+        appendHigherMessage(area, "⚡ Standalone Device AI", `❌ ${err?.message || String(err)}`, { persist: false });
+      }
+      return;
+    }
 
     // Route to paired Desktop Bunker if user toggled Bunker Mode in Higher AI panel
     if (state.engineMode === "bunker") {
@@ -13355,9 +13409,10 @@ function renderHigherStatusPanel(status, checkingText) {
   const pairedBunkerPid = typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "";
   const engineModeBarHtml = isWebsiteEngine
     ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:4px;">
-        <button id="higherModeLocalBtn" type="button" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "local" ? "#00ffc8" : "rgba(0,200,255,0.35)"};background:${engineMode === "local" ? "rgba(0,255,200,0.2)" : "rgba(8,20,38,0.8)"};color:${engineMode === "local" ? "#5dff9e" : "#9bd2eb"};">🧩 Local Browser AI (Transformers v4)</button>
-        <button id="higherModeBunkerBtn" type="button" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "bunker" ? "#fbbf24" : "rgba(251,191,36,0.35)"};background:${engineMode === "bunker" ? "rgba(251,191,36,0.22)" : "rgba(8,20,38,0.8)"};color:${engineMode === "bunker" ? "#fde68a" : "#cbd5e1"};">🏠 Desktop Bunker${pairedBunkerPid ? " ✓" : ""}</button>
-        <button id="higherOpenCatalogBtn" type="button" title="Browse &amp; load models from FutureAICatalog" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid rgba(168,85,247,0.55);background:rgba(168,85,247,0.16);color:#e9d5ff;">📚 Catalog</button>
+        <button id="higherModeLocalBtn" type="button" title="In-browser Transformers.js v4 + WebNN/NPU — ideal for smaller 4GB–8GB cards &amp; laptops" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "local" ? "#00ffc8" : "rgba(0,200,255,0.35)"};background:${engineMode === "local" ? "rgba(0,255,200,0.2)" : "rgba(8,20,38,0.8)"};color:${engineMode === "local" ? "#5dff9e" : "#9bd2eb"};">🧩 Browser (WebGPU/NPU)</button>
+        <button id="higherModeNativeBtn" type="button" title="Standalone Device AI via Tier 3 Bridge (Ollama / LM Studio) — unlocks full 32GB AMD GPU outside Chrome's 4GB tab cap!" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "native" ? "#c084fc" : "rgba(192,132,252,0.4)"};background:${engineMode === "native" ? "rgba(192,132,252,0.24)" : "rgba(8,20,38,0.8)"};color:${engineMode === "native" ? "#f3e8ff" : "#d8b4fe"};">⚡ Standalone 32GB (Tier 3)</button>
+        <button id="higherModeBunkerBtn" type="button" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "bunker" ? "#fbbf24" : "rgba(251,191,36,0.35)"};background:${engineMode === "bunker" ? "rgba(251,191,36,0.22)" : "rgba(8,20,38,0.8)"};color:${engineMode === "bunker" ? "#fde68a" : "#cbd5e1"};">🏠 Bunker${pairedBunkerPid ? " ✓" : ""}</button>
+        <button id="higherOpenCatalogBtn" type="button" title="Browse &amp; load models from FutureAICatalog" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,0.55);background:rgba(56,189,248,0.14);color:#bae6fd;">📚 Catalog</button>
       </div>`
     : "";
   const cachedPillsHtml = cachedList.length
@@ -13411,6 +13466,7 @@ function renderHigherStatusPanel(status, checkingText) {
   const tipEl = document.getElementById("higherModelRoleTip");
   const warnEl = document.getElementById("higherRamWarning");
   const localModeBtn = document.getElementById("higherModeLocalBtn");
+  const nativeModeBtn = document.getElementById("higherModeNativeBtn");
   const bunkerModeBtn = document.getElementById("higherModeBunkerBtn");
   const catalogBtn = document.getElementById("higherOpenCatalogBtn");
 
@@ -13419,6 +13475,33 @@ function renderHigherStatusPanel(status, checkingText) {
       PulseWebsiteHigherAI.setEngineMode("local");
       const refreshed = await checkHigherAIStatus(false);
       if (refreshed) renderHigherStatusPanel(refreshed);
+    };
+  }
+  if (nativeModeBtn) {
+    nativeModeBtn.onclick = async () => {
+      PulseWebsiteHigherAI.setEngineMode("native");
+      const refreshed = await checkHigherAIStatus(false);
+      if (refreshed) renderHigherStatusPanel(refreshed);
+      const area = document.getElementById("consoleOvermindCognition");
+      if (area && typeof window.getPulseWebsiteTier3 === "function") {
+        const ctrl = await window.getPulseWebsiteTier3();
+        const modelsRes = await ctrl.listNativeModels().catch(() => null);
+        if (modelsRes?.ok && modelsRes.models?.length) {
+          appendHigherMessage(
+            area,
+            "⚡ Standalone 32GB Device AI",
+            `Connected outside Chrome's 4GB cap! Active standalone model: **${modelsRes.models[0].label || modelsRes.models[0].id}** (${modelsRes.models.length} local model(s) ready). Ask anything below!`,
+            { persist: false }
+          );
+        } else {
+          appendHigherMessage(
+            area,
+            "⚡ Standalone 32GB Device AI",
+            `Standalone Tier 3 mode selected! Start **START-PULSE-TIER3.bat** plus **Ollama** or **LM Studio** (AMD ROCm/Vulkan) on Windows to run 14B–32B+ models with zero browser tab memory limits. Tap **🖥️** to pair/test.`,
+            { persist: false }
+          );
+        }
+      }
     };
   }
   if (bunkerModeBtn) {
@@ -14139,9 +14222,12 @@ async function disableHigherAI() {
         await ctrl.openConnectionDrawer();
       }
     };
-    // Silent check so button lights up emerald green automatically whenever Tier 3 Bridge is running on this PC
+    // Only background-ping Tier 3 localhost bridge on load if already paired (zero console error noise before setup!)
     setTimeout(async () => {
       try {
+        let hasTok = false;
+        try { hasTok = Boolean(localStorage.getItem("pwTier3BridgeToken")); } catch (_) {}
+        if (!hasTok) return;
         const ctrl = await getWebsiteTier3Controller();
         const h = await ctrl.checkHealth();
         if (h?.ok) {
@@ -15232,6 +15318,39 @@ if (CompanionConsoleSend) {
       if (typeof window.getPulseWebsiteTier3 === "function") {
         const ctrl = await window.getPulseWebsiteTier3();
         await ctrl.runDesktopGoal((webDesktopMatch[1] || "").trim());
+      }
+      return;
+    }
+
+    const webNativeAiMatch = text.match(/^\/(?:nativeai|ollama|lmstudio|32gb)(?:\s+([\s\S]+))?$/i);
+    if (webNativeAiMatch) {
+      CompanionConsoleInput.value = "";
+      const promptStr = (webNativeAiMatch[1] || "").trim();
+      const postOut = (sender, md) => {
+        if (HigherAuthorityShown && consoleOvermindCognition) {
+          appendHigherMessage(consoleOvermindCognition, sender, md, { persist: false });
+        } else if (CompanionDetailsMessage) {
+          appendCompanionMessage(CompanionDetailsMessage, sender, renderAIMarkdown(md), { persist: false });
+        }
+      };
+      if (typeof window.getPulseWebsiteTier3 === "function") {
+        const ctrl = await window.getPulseWebsiteTier3();
+        if (!promptStr) {
+          const modelsRes = await ctrl.listNativeModels();
+          if (modelsRes?.ok && modelsRes.models?.length) {
+            postOut("⚡ Standalone 32GB Device AI", `**Detected Native Models (outside Chrome 4GB cap):**\n${modelsRes.models.map((m) => `- \`${m.id}\` (${m.backend})`).join("\n")}\n\nType \`/nativeai <question>\` or click **⚡ Standalone 32GB (Tier 3)** in Higher AI!`);
+          } else {
+            await ctrl.openConnectionDrawer();
+          }
+          return;
+        }
+        postOut("user", `/nativeai ${promptStr}`);
+        const ans = await ctrl.askNativeAI({ prompt: promptStr });
+        if (ans?.ok) {
+          postOut(`⚡ Native Device AI (${ans.model || ans.backend})`, ans.text || "✅ Done.");
+        } else {
+          postOut("⚡ Native Device AI", `⚠️ ${ans?.error || "Start START-PULSE-TIER3.bat + Ollama/LM Studio on Windows to use Standalone 32GB AI."}`);
+        }
       }
       return;
     }
