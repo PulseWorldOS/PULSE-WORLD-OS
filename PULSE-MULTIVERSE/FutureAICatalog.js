@@ -309,25 +309,39 @@ function filterModels(models, search = "") {
   );
 }
 
+// Canonical ID normalization so duplicates never collide across runtimes/sources.
+function normalizeModelId(entry) {
+  if (!entry) return "";
+  if (typeof entry === "string") return entry.trim().toLowerCase();
+  return String(entry.model_id || entry.modelId || entry.id || entry.repo_id || "")
+    .trim()
+    .toLowerCase();
+}
+
+function sourcePriority(source = "") {
+  if (source === "webllm_prebuilt") return 3;
+  if (source === "pb_catalog") return 2;
+  return 1;
+}
+
 function mergeRegistryModels(primaryList = [], secondaryList = []) {
-  const byKey = new Map();
-  for (const model of primaryList) {
-    if (!model?.id) continue;
-    const runtime = model.runtime || "webllm";
-    byKey.set(`${runtime}:${model.id.toLowerCase()}`, { ...model, runtime });
-  }
-  for (const model of secondaryList) {
-    if (!model?.id) continue;
-    const runtime = model.runtime || "webllm";
-    const key = `${runtime}:${model.id.toLowerCase()}`;
-    const existing = byKey.get(key);
-    if (!existing) {
-      byKey.set(key, { ...model, runtime });
-    } else if (existing.source !== "pb_catalog" && model.source === "pb_catalog") {
-      byKey.set(key, { ...existing, ...model, runtime });
+  const byId = new Map();
+  const ingest = list => {
+    for (const model of Array.isArray(list) ? list : []) {
+      const key = normalizeModelId(model);
+      if (!key) continue;
+      const candidate = { ...model, runtime: model.runtime || "webllm" };
+      const existing = byId.get(key);
+      if (!existing) {
+        byId.set(key, candidate);
+      } else if (sourcePriority(candidate.source) >= sourcePriority(existing.source)) {
+        byId.set(key, { ...existing, ...candidate });
+      }
     }
-  }
-  return Array.from(byKey.values());
+  };
+  ingest(primaryList);
+  ingest(secondaryList);
+  return Array.from(byId.values());
 }
 
 function mergeCatalogAndRemote(catalogModels, remoteModels) {
@@ -714,16 +728,16 @@ function normalizeModelList(rawList) {
     if (runtime === "transformers" && !entry.model_id && !entry.vram_required_MB) {
       const [norm] = normalizeTransformersModels([entry]);
       if (!norm) return null;
-      const key = `transformers:${norm.id.toLowerCase()}`;
-      if (seen.has(key)) return null;
+      const key = normalizeModelId(norm);
+      if (!key || seen.has(key)) return null;
       seen.add(key);
       ensureFamilyInfo(norm.family);
       return norm;
     }
 
     const id = entry.model_id || entry.id;
-    const key = `${runtime}:${String(id || "").toLowerCase()}`;
-    if (!id || seen.has(key)) return null;
+    const key = normalizeModelId(id);
+    if (!id || !key || seen.has(key)) return null;
     seen.add(key);
 
     const family = entry.family || inferFamily(id);
@@ -991,17 +1005,9 @@ function renderModels() {
   }).join("");
 }
 
-// --- New Models (Not Yet Local) Section + Diff Engine ---
-function normalizeModelId(entry) {
-  if (!entry) return "";
-  if (typeof entry === "string") return entry.trim().toLowerCase();
-  return String(entry.model_id || entry.modelId || entry.id || entry.repo_id || "")
-    .trim()
-    .toLowerCase();
-}
-
+// --- New Models (DIFF ONLY) Section + Diff Engine ---
 export function getLocalModelIds(options = {}) {
-  const { includeCatalogIds = false } = options;
+  const { includeCatalogIds = false, includeCache = true } = options;
   const ids = new Set();
 
   const primeList = prebuiltAppConfig?.model_list;
@@ -1009,6 +1015,20 @@ export function getLocalModelIds(options = {}) {
     for (const entry of primeList) {
       const norm = normalizeModelId(entry);
       if (norm) ids.add(norm);
+    }
+  }
+
+  if (includeCache) {
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
+      if (Array.isArray(cached)) {
+        for (const entry of cached) {
+          const norm = normalizeModelId(entry);
+          if (norm) ids.add(norm);
+        }
+      }
+    } catch {
+      // Ignore malformed cache
     }
   }
 
@@ -1024,21 +1044,15 @@ export function getLocalModelIds(options = {}) {
 
 export function computeMissingModels(websiteModels = MODELS, options = {}) {
   const localIds = getLocalModelIds(options);
-  const seen = new Set();
-  const missing = [];
-
-  for (const model of Array.isArray(websiteModels) ? websiteModels : []) {
+  const deduped = mergeRegistryModels(Array.isArray(websiteModels) ? websiteModels : [], []);
+  const missing = deduped.filter(model => {
     const norm = normalizeModelId(model);
-    if (!norm || seen.has(norm)) continue;
-    seen.add(norm);
-    if (!localIds.has(norm)) {
-      missing.push(model);
-    }
-  }
+    return norm && !localIds.has(norm);
+  });
 
   return {
     localCount: localIds.size,
-    catalogCount: seen.size,
+    catalogCount: deduped.length,
     missing
   };
 }
@@ -1049,7 +1063,7 @@ function ensureNewModelsSection() {
     section = document.createElement("section");
     section.id = "newModelsSection";
     section.className = "new-models-panel";
-    section.setAttribute("aria-label", "New models not yet local");
+    section.setAttribute("aria-label", "New models difference only");
     section.style.cssText = [
       "margin-top:32px",
       "background:var(--bg-panel)",
@@ -1062,12 +1076,12 @@ function ensureNewModelsSection() {
     section.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-          <h2 style="font-size:1.15rem;font-weight:700;color:#fff;">New Models (Not Yet Local)</h2>
-          <span id="newModelsCount" style="font-family:var(--font-mono);font-size:0.72rem;padding:3px 9px;border-radius:999px;color:var(--emerald);background:rgba(0,255,166,0.12);border:1px solid rgba(0,255,166,0.35);">0 new</span>
+          <h2 style="font-size:1.15rem;font-weight:700;color:#fff;">New Models (Diff Only)</h2>
+          <span id="newModelsCount" style="font-family:var(--font-mono);font-size:0.72rem;padding:3px 9px;border-radius:999px;color:var(--emerald);background:rgba(0,255,166,0.12);border:1px solid rgba(0,255,166,0.35);">0 diff</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn-copy" id="refreshNewModelsBtn">Check Delta</button>
-          <button type="button" class="btn-copy" id="copyNewModelsBtn">Copy Missing IDs</button>
+          <button type="button" class="btn-copy" id="copyNewModelsBtn">Copy Diff IDs</button>
         </div>
       </div>
       <p id="newModelsStatus" style="font-size:0.85rem;color:var(--text-dim);margin-bottom:14px;"></p>
@@ -1091,9 +1105,16 @@ export function renderNewModelsDelta(options = {}) {
   window.PulseWorldNewModels = {
     missingIds,
     setDelta(nextMissing = missing, meta = {}) {
-      this.missingIds = nextMissing.map(m => (typeof m === "string" ? m : m.id)).filter(Boolean);
+      const localSet = getLocalModelIds(options);
+      const rawItems = (Array.isArray(nextMissing) ? nextMissing : []).map(m =>
+        typeof m === "string" ? { id: m } : m
+      );
+      const filtered = mergeRegistryModels(rawItems, []).filter(
+        m => !localSet.has(normalizeModelId(m))
+      );
+      this.missingIds = filtered.map(m => m.id).filter(Boolean);
       if (badgeEl) {
-        badgeEl.textContent = `${this.missingIds.length} new • ${meta.localCount ?? localCount} local / ${meta.catalogCount ?? catalogCount} catalog`;
+        badgeEl.textContent = `${this.missingIds.length} diff • ${meta.localCount ?? localCount} local / ${meta.catalogCount ?? catalogCount} unique`;
       }
       if (statusEl && meta.statusText) {
         statusEl.textContent = meta.statusText;
@@ -1102,10 +1123,10 @@ export function renderNewModelsDelta(options = {}) {
   };
 
   if (badgeEl) {
-    badgeEl.textContent = `${missing.length} new • ${localCount} local / ${catalogCount} catalog`;
+    badgeEl.textContent = `${missing.length} diff • ${localCount} local / ${catalogCount} unique`;
   }
   if (statusEl) {
-    statusEl.innerHTML = `Baseline: <code>OvermindPrimes.js</code> (${localCount} local models) vs. registry (${catalogCount} models). <strong>${missing.length}</strong> not yet local.`;
+    statusEl.innerHTML = `Strict diff only: <code>OvermindPrimes.js</code> + cache (<strong>${localCount}</strong>) minus <strong>${catalogCount}</strong> unique models = <strong>${missing.length}</strong> diff.`;
   }
 
   if (copyBtn && !copyBtn.dataset.bound) {
@@ -1137,7 +1158,7 @@ export function renderNewModelsDelta(options = {}) {
   if (!listEl || !section) return missing;
 
   if (!missing.length) {
-    listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">All ${catalogCount} catalog models are already in OvermindPrimes.js.</div>`;
+    listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">0 difference — all ${catalogCount} unique models are already local.</div>`;
     return missing;
   }
 
@@ -1153,10 +1174,10 @@ export function renderNewModelsDelta(options = {}) {
           <span>Runtime: <strong>${escapeHtml(m.runtime || "webllm")}</strong></span>
           <span>VRAM: <strong>${formatVram(m)}</strong></span>
         </div>
-        <p class="model-notes" style="margin-top:8px;">${escapeHtml(m.note || m.role || "New catalog entry")}</p>
+        <p class="model-notes" style="margin-top:8px;">${escapeHtml(m.note || m.role || "Diff-only catalog entry")}</p>
       </div>
       <div class="card-actions">
-        <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--emerald);">NOT LOCAL</span>
+        <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--emerald);">DIFF ONLY</span>
         <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
       </div>
     </article>
