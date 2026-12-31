@@ -1,4 +1,4 @@
-import { prebuiltAppConfig } from "./OvermindPrimes.js";
+import { prebuiltAppConfig } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/OVERMIND-PRIMES/OvermindPrimes.js";
 
 const HF_CACHE_KEY = "pulse_overmind_hf_models_v2";
 const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
