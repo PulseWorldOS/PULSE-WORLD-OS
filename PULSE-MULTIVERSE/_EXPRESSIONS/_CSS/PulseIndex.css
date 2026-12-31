@@ -427,16 +427,28 @@ img {
   font-size: 15px;
 }
 
+
 .SwitchPanel {
-  width: 20px;      /* adjust size here */
-  height: 20px;
-  display: inline-flex;
-  flex-shrink: 0;
+  position: absolute;
+  top: 0px;
+  left: 75px;
+  margin: 4px 4px;
+  color: #0FF;
   font-weight: bold;
   cursor: pointer;
-  margin-left: 2px;
-  font-size: 0.7rem;
-}
+  margin-bottom: 25px;
+  height: 30px;
+  width: clamp(30px, 12vw, 30px);
+  display: block;
+  justify-content: center;
+  align-items: center;
+  font-size: 0.8rem;
+  
+  z-index: 5;
+  /* 3. Enable 3D space for child elements & smooth tilt */
+  transform-style: preserve-3d;
+  transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+} 
 
 .PBBunker {
   width: 30px;      /* adjust size here */

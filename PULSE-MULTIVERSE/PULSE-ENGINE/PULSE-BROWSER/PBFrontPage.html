@@ -2474,15 +2474,26 @@
     }
 
     .SwitchPanel {
-      width: 20px;      /* adjust size here */
-      height: 20px;
-      display: inline-flex;
-      flex-shrink: 0;
+      position: absolute;
+      top: 0px;
+      left: 75px;
+      margin: 4px 4px;
+      color: #0FF;
       font-weight: bold;
       cursor: pointer;
-      margin-left: 2px;
-      font-size: 0.7rem;
-    }
+      margin-bottom: 25px;
+      height: 30px;
+      width: clamp(30px, 12vw, 30px);
+      display: block;
+      justify-content: center;
+      align-items: center;
+      font-size: 0.8rem;
+      
+      z-index: 5;
+      /* 3. Enable 3D space for child elements & smooth tilt */
+      transform-style: preserve-3d;
+      transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
+    } 
 
     .shimmer {
       position: absolute;
@@ -4206,6 +4217,7 @@
     <video id="pbPulseDetailsEarn" class="pbPulseDetailsEarn" src="PulsePalDetails.mp4" autoplay muted playsinline aria-label="pbPulseDetailsEarn"></video>
     <div class="pulsepal-talk" id="pulsepal-talk">Welcome, 🧑 Fellow Multiversal Drifter, to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in the Multiverse, Check me out!</div>
     <div class="earner-inner-helper-panel" id="earner-inner-helper-panel">
+      <img src="AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
       <svg class="pbPulseDetails" id="pbPulseDetails" xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
       </svg>
@@ -4248,7 +4260,6 @@
       </div>
 
       <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
-        <img src="AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
         <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
         <input id="higherVisionCameraFallbackInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         <button id="higherVisionAttachBtn" type="button" title="Attach or Paste Image for PW ReVision (Reverse-Vision Avatar / Analysis)" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📷</button>

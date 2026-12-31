@@ -407,6 +407,7 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
     <video id="pbPulseDetailsEarn" class="pbPulseDetailsEarn" src="./PulsePalDetails.mp4" autoplay muted playsinline aria-label="pbPulseDetailsEarn"></video>
     <div class="pulsepal-talk" id="pulsepal-talk">Welcome, 🧑 Fellow Multiversal Drifter, to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in the Multiverse, Check me out!</div>
     <div class="earner-inner-helper-panel" id="earner-inner-helper-panel">      
+      <img src="./AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
       <svg class="pbPulseDetails" id="pbPulseDetails" xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
       </svg>
@@ -450,7 +451,6 @@ fetch(`https://${PulseRealm.CurrentHost}`, { cache: "force-cache" });
       </details>
 
       <div class="CompanionConsoleInputRow" id="CompanionConsoleInputRow">
-        <img src="./AIPanel.webp" class="SwitchPanel" id="SwitchPanel">
         <input id="higherVisionImageInput" type="file" accept="image/*" style="display:none;" />
         <input id="higherVisionCameraFallbackInput" type="file" accept="image/*" capture="environment" style="display:none;" />
         <button id="higherVisionAttachBtn" type="button" title="Attach or Paste Image for PW ReVision (Reverse-Vision Avatar / Analysis)" style="cursor:pointer;background:#0c2a3a;border:1px solid #00c8ff;color:#0FF;border-radius:6px;padding:3px 6px;font-size:12px;flex-shrink:0;">📷</button>
@@ -2362,6 +2362,7 @@ let pbPulseDetailsEarn = document.getElementById("pbPulseDetailsEarn");
 let CompanionConsoleSend = document.getElementById("consoleOvermindCompanionSend");
 let CompanionConsoleInput = document.getElementById("CompanionConsoleInput");
 const PBBunker = document.getElementById("PBBunker");
+const SwitchPanel = document.getElementById("SwitchPanel");
 const higherVisionAttachBtn = document.getElementById("higherVisionAttachBtn");
 const higherVisionCameraBtn = document.getElementById("higherVisionCameraBtn");
 const aiOverlay = document.getElementById("ai-overlay");
@@ -11332,6 +11333,8 @@ async function CheckEarnDetailsState() {
       higherVisionAttachBtn.style.display = "inline-flex";
       if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
       PBBunker.style.display = "none";
+      PBBunker.style.pointerEvents = "none";
+      SwitchPanel.style.display = "block";
       pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
       consoleOvermindCognition.style.display = "block";
       CognitionTitle.style.display = "block";
@@ -11576,6 +11579,8 @@ async function CheckEarnDetailsState() {
         higherVisionAttachBtn.style.display = "inline-flex";
         if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
+        PBBunker.style.pointerEvents = "none";
+        SwitchPanel.style.display = "block";
         pulsepaltalk.innerHTML = `Welcome, ${MyPulseIdentity.name ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
         CognitionTitle.style.display = "block";

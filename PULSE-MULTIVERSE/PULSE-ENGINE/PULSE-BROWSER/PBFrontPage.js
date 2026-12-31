@@ -802,6 +802,7 @@ const bootVideo = document.getElementById("pbBootEntrance");
 const messengerBootVideo = document.getElementById("PulseMessengerVideo");
 const HigherAuthority = document.getElementById("HigherAuthority");
 const PBBunker = document.getElementById("PBBunker");
+const SwitchPanel = document.getElementById("SwitchPanel");
 const higherVisionAttachBtn = document.getElementById("higherVisionAttachBtn");
 const higherVisionCameraBtn = document.getElementById("higherVisionCameraBtn");
 const ReCogWipe = document.getElementById("MemoryWipe");
@@ -4094,7 +4095,7 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
         hour12: true
       });
       timeProof = `[<font color=${avgJobColor}>Avg: ${avgJobMs} ms</font>] (Jobs: ${totalJobsString} | ${totalUnit}${totalUnits})`;
-      appendEarnerMessage(CompanionMessages, "🧠", `WASM IdentityGuard ${nowAllTime}.. Identity Shadow`);
+      appendEarnerMessage(CompanionMessages, "🧠", `WASM IdentityGuard ${nowAllTime}.. [<font color=${avgJobColor}>Avg: ${avgJobMs} ms</font>] Identity Shadowed`);
       console.log(`[SOAK STATUS] Jobs: ${totalJobs.toLocaleString()} | Avg/Job: ${avgJobMs} ms | ${totalUnit}${totalUnits}`);
     }
 
@@ -11480,6 +11481,8 @@ let socketsRunOnce = false;
         higherVisionAttachBtn.style.display = "inline-flex";
         if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
         PBBunker.style.display = "none";
+        PBBunker.style.pointerEvents = "none";
+        SwitchPanel.style.display = "block";
         pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
         consoleOvermindCognition.style.display = "block";
         CognitionTitle.style.display = "block";
@@ -11737,6 +11740,8 @@ let socketsRunOnce = false;
           higherVisionAttachBtn.style.display = "inline-flex";
         if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "inline-flex";
           PBBunker.style.display = "none";
+          PBBunker.style.pointerEvents = "none";
+          SwitchPanel.style.display = "block";
           pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  We, your AI Overminds, can/will/did help you in Many Ways and Many Forms!`;
           consoleOvermindCognition.style.display = "block";
           CognitionTitle.style.display = "block";
