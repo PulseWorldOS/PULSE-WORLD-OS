@@ -482,42 +482,110 @@ const DEFAULT_BUILDOUTS = [
     name: "1. Edge Pocket",
     budgetLabel: "~1.2 GB combined",
     roles: "Fast router + embeddings + light chat",
-    matchIds: ["Qwen3-0.6B-q4f16_1-MLC", "Xenova/all-MiniLM-L6-v2", "HuggingFaceTB/SmolLM2-360M-Instruct"]
+    matchIds: [
+      "Qwen3-0.6B-q4f16_1-MLC",
+      "Xenova/all-MiniLM-L6-v2",
+      "HuggingFaceTB/SmolLM2-360M-Instruct"
+    ]
   },
   {
     id: "laptop_balanced",
     name: "2. Laptop Balanced",
     budgetLabel: "~4.5 GB combined",
     roles: "6 GB GPU daily chat, search & rerank",
-    matchIds: ["onnx-community/Llama-3.2-3B-Instruct-ONNX", "onnx-community/bge-small-en-v1.5", "onnx-community/bge-reranker-base"]
+    matchIds: [
+      "onnx-community/Llama-3.2-3B-Instruct-ONNX",
+      "onnx-community/bge-small-en-v1.5",
+      "onnx-community/bge-reranker-base"
+    ]
   },
   {
     id: "reasoning_rag",
     name: "3. Reasoning & RAG",
     budgetLabel: "~6.2 GB combined",
     roles: "Chain-of-thought juror + doc retrieval",
-    matchIds: ["DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC", "Snowflake/snowflake-arctic-embed-m-long", "Xenova/ms-marco-MiniLM-L-6-v2"]
+    matchIds: [
+      "DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC",
+      "Snowflake/snowflake-arctic-embed-m-long",
+      "Xenova/ms-marco-MiniLM-L-6-v2"
+    ]
   },
   {
     id: "creator_vision",
     name: "4. Creator / Vision",
     budgetLabel: "~5.5 GB combined",
     roles: "UI parser + cutouts + fast image gen",
-    matchIds: ["onnx-community/Qwen2.5-VL-3B-Instruct-ONNX", "briaai/RMBG-2.0", "onnx-community/sd-turbo-ONNX"]
+    matchIds: [
+      "onnx-community/Qwen2.5-VL-3B-Instruct-ONNX",
+      "briaai/RMBG-2.0",
+      "onnx-community/sd-turbo-ONNX"
+    ]
   },
   {
     id: "voice_agent",
     name: "5. Voice & Agent OS",
     budgetLabel: "~4.8 GB combined",
     roles: "Dictation + TTS + tool-calling agent",
-    matchIds: ["onnx-community/whisper-large-v3-turbo", "onnx-community/Kokoro-82M-ONNX", "onnx-community/Qwen3-4B-ONNX"]
+    matchIds: [
+      "onnx-community/whisper-large-v3-turbo",
+      "onnx-community/Kokoro-82M-ONNX",
+      "onnx-community/Qwen3-4B-ONNX"
+    ]
   },
   {
     id: "overmind_workstation",
     name: "6. Overmind Workstation",
     budgetLabel: "24–32 GB GPU stack",
     roles: "Coding + reasoning + multimodal flagship",
-    matchIds: ["onnx-community/Qwen2.5-Coder-32B-Instruct-ONNX", "onnx-community/Qwen3-32B-ONNX", "onnx-community/gemma-3-27b-it-ONNX"]
+    matchIds: [
+      "onnx-community/Qwen2.5-Coder-32B-Instruct-ONNX",
+      "onnx-community/Qwen3-32B-ONNX",
+      "onnx-community/gemma-3-27b-it-ONNX"
+    ]
+  },
+  {
+    id: "coding_copilot",
+    name: "7. Coding Copilot",
+    budgetLabel: "~6.5 GB combined",
+    roles: "Code gen + inline completion + code search",
+    matchIds: [
+      "onnx-community/Qwen2.5-Coder-7B-Instruct-ONNX",
+      "onnx-community/Qwen2.5-Coder-1.5B-Instruct-ONNX",
+      "Xenova/bge-base-en-v1.5"
+    ]
+  },
+  {
+    id: "multilingual_translate",
+    name: "8. Multilingual & Translate",
+    budgetLabel: "~3.8 GB combined",
+    roles: "Cross-language translation + global chat",
+    matchIds: [
+      "Xenova/nllb-200-distilled-600M",
+      "onnx-community/Qwen3-1.7B-ONNX",
+      "Xenova/multilingual-e5-small"
+    ]
+  },
+  {
+    id: "browser_guard",
+    name: "9. Browser Guard & Classifier",
+    budgetLabel: "~900 MB combined",
+    roles: "Zero-shot routing + toxicity filter + PII/NER",
+    matchIds: [
+      "Xenova/mobilebert-uncased-mnli",
+      "Xenova/toxic-bert",
+      "Xenova/bert-base-NER"
+    ]
+  },
+  {
+    id: "research_synth",
+    name: "10. Research & Deep Synth",
+    budgetLabel: "~10.5 GB combined",
+    roles: "Long-context summaries + dense rerank + QA",
+    matchIds: [
+      "onnx-community/Qwen3-8B-ONNX",
+      "onnx-community/bge-reranker-large",
+      "Xenova/distilbart-cnn-12-6"
+    ]
   }
 ];
 
@@ -827,9 +895,9 @@ function renderModels() {
   if (!rootEl) return;
   const q = (searchEl?.value || "").trim().toLowerCase();
   const maxVram = !vramEl || vramEl.value === "all" ? Infinity : parseFloat(vramEl.value);
-  const activeTier = tierEl?.value || "all";
 
   const filtered = MODELS.filter(m => {
+    const activeTier = tierEl?.value || "all";
     if (activeBuildout && !activeBuildout.matchIds.includes(m.id)) return false;
     if (activeTier !== "all" && getModelTier(m) !== activeTier) return false;
     if (activeFamily !== "All" && m.family !== activeFamily) return false;

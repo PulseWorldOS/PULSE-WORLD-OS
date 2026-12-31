@@ -72,8 +72,8 @@ let pulseEngineLink = "https://www.pulseworld.net?Impulse=PULSE-ENGINE-BLOCK";
 let WasmSuccess = false;
 let timeProof = null;
 let authoritylink = chrome.runtime.getURL("PulseWorldAuthority.html");
-// let authoritytestlink = chrome.runtime.getURL("PBNewTab.html");
-let authoritytestlink = chrome.runtime.getURL("FutureAICatalog.html");
+// let authoritytestlink = chrome.runtime.getURL("FutureAICatalog.html");
+let authoritytestlink = "https://www.pulseworld.net/FutureAICatalog";
 let searchEngineActiveLink = null;
 let bootVideoRun1 = false;
 let CompanionMessage = null;
@@ -4386,6 +4386,7 @@ function getDeepAgentToolbarHTML() {
       <button id="higherSwarmFilesBtn" type="button" title="Inspect, copy, or download saved virtual files like /swarm_report.md or /receipt_analysis.md" style="cursor:pointer;background:rgba(56,189,248,0.14);border:1px solid #38bdf8;color:#d6f2ff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📄 Files</button>
       <button id="higherSwarmReportBtn" type="button" title="View Which AI Did What execution report and Swarm Tasks" style="cursor:pointer;background:rgba(167,139,250,0.14);border:1px solid #a78bfa;color:#e7ddff;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">📊 AI Report</button>
       <button id="higherSwarmComposeBtn" type="button" title="Prefill /swarm command in chat box" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #fbbf24;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">⚡ /swarm</button>
+      <button id="higherBuildBtn" type="button" title="Pick your Build for your AI" style="cursor:pointer;background:rgba(251,191,36,0.12);border:1px solid #00ffc8;color:#fef0c7;border-radius:4px;padding:1px 6px;font-size:${BubbleSize};">🤖 Build</button>
     </div>
   `;
 }
@@ -4509,6 +4510,7 @@ function wireDeepAgentToolbarButtons() {
   const filesBtn = document.getElementById("higherSwarmFilesBtn");
   const reportBtn = document.getElementById("higherSwarmReportBtn");
   const composeBtn = document.getElementById("higherSwarmComposeBtn");
+  const higherBuildBtn = document.getElementById("higherBuildBtn");
 
   if (demoBtn && demoMenu) {
     demoBtn.onclick = (ev) => {
@@ -4602,6 +4604,12 @@ function wireDeepAgentToolbarButtons() {
         input.focus();
         input.setSelectionRange(input.value.length, input.value.length);
       }
+    };
+  }
+  if (higherBuildBtn) {
+    higherBuildBtn.onclick = async () => {
+      openNamedTab("PulseAIOvermind", authoritytestlink)
+      await PBUniversalBoost.warmOrigin(authoritytestlink);
     };
   }
 }
@@ -16158,14 +16166,6 @@ if (aboutBtn) {
     pbPreconnect([link]);
     openNamedTab("PulseBrowserOS", link);
     await PBUniversalBoost.warmOrigin(link);
-  });
-}
-
-if (authorityBtn) {
-  // Click logic stays the same
-  authorityBtn.addEventListener("click", async () => {
-    openNamedTab("PulseWorldAuthority", authoritylink);
-    await PBUniversalBoost.warmOrigin(authoritylink);
   });
 }
 
