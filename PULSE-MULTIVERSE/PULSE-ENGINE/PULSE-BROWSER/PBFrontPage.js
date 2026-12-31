@@ -4094,7 +4094,7 @@ async function start24HourSoakTest({ batchSize = 250, intervalMs = 250 } = {}) {
         hour12: true
       });
       timeProof = `[<font color=${avgJobColor}>Avg: ${avgJobMs} ms</font>] (Jobs: ${totalJobsString} | ${totalUnit}${totalUnits})`;
-      appendEarnerMessage(CompanionMessages, "🧠", `WASM Batch ${nowAllTime}.. ` + timeProof);
+      appendEarnerMessage(CompanionMessages, "🧠", `WASM IdentityGuard ${nowAllTime}.. ` + timeProof);
       console.log(`[SOAK STATUS] Jobs: ${totalJobs.toLocaleString()} | Avg/Job: ${avgJobMs} ms | ${totalUnit}${totalUnits}`);
     }
 
