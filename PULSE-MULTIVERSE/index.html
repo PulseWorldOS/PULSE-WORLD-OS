@@ -1220,6 +1220,100 @@ if (typeof PB_LOG3 !== "undefined") {
   });
 }
 
+const IDENTITY_IDS = [
+  "identitySQL",
+  "identitySQLBiz",
+  "identitySQLMoney",
+  "identitySQLMe",
+];
+
+class IdentityDomGuard {
+  #engine;
+  #secrets = new WeakMap(); // el -> { raw: string, digest: string, revealed: boolean }
+  #timers = new WeakMap();  // el -> timeoutId
+
+  constructor(wasmEngine) {
+    this.#engine = wasmEngine;
+  }
+
+  async register(el, rawValue, { maskChar = "•", revealMs = 15000 } = {}) {
+    if (!el) return;
+    const { sha256 } = await this.#engine.prepareSafePayload(String(rawValue));
+    this.#secrets.set(el, { raw: String(rawValue), digest: sha256, revealed: false });
+    this.mask(el, maskChar);
+    el.dataset.identityDigest = sha256.slice(0, 12); // non-sensitive tag for UI/audit
+
+    // Auto-re-mask if left open
+    if (revealMs > 0) {
+      el.addEventListener("identity:revealed", () => {
+        clearTimeout(this.#timers.get(el));
+        const id = setTimeout(() => this.mask(el, maskChar), revealMs);
+        this.#timers.set(el, id);
+      });
+    }
+  }
+
+  mask(el, maskChar = "•") {
+    const entry = this.#secrets.get(el);
+    if (!entry) {
+      el.textContent = "[REDACTED]";
+      return;
+    }
+    entry.revealed = false;
+    const len = Math.min(Math.max(entry.raw.length, 6), 16);
+    el.textContent = maskChar.repeat(len);
+    el.setAttribute("aria-label", "Masked identity field");
+  }
+
+  // Only call after explicit edit/reveal intent (e.g., click or re-auth)
+  revealForEdit(el) {
+    const entry = this.#secrets.get(el);
+    if (!entry) return null;
+    entry.revealed = true;
+    el.textContent = entry.raw;
+    el.dispatchEvent(new CustomEvent("identity:revealed"));
+    return entry.raw;
+  }
+
+  async commitEdit(el, nextRawValue, maskChar = "•") {
+    const scrubbed = this.#engine.scrubText(String(nextRawValue));
+    const { sha256 } = await this.#engine.prepareSafePayload(scrubbed);
+    this.#secrets.set(el, { raw: scrubbed, digest: sha256, revealed: false });
+    el.dataset.identityDigest = sha256.slice(0, 12);
+    this.mask(el, maskChar);
+    return sha256;
+  }
+
+  async maskAll(ids = IDENTITY_IDS) {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      if (this.#secrets.has(el)) {
+        this.mask(el);
+      } else {
+        // Fallback: scrub whatever is currently sitting in the div
+        el.textContent = this.#engine.scrubText(el.textContent || "");
+      }
+    }
+  }
+}
+
+const identityGuard = new IdentityDomGuard(pulseWasmCompute);
+
+setTimeout(async () => {
+  for (const id of IDENTITY_IDS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+
+    const value = (el.textContent || "").trim();
+    if (value) {
+      await identityGuard.register(el, value);
+    } else {
+      identityGuard.mask(el);
+    }
+  }
+}, 2000);
+
 async function pulseGPUInspector(adapter, device) {
   // Acquire adapter
   if (!adapter) adapter = await navigator.gpu?.requestAdapter();
