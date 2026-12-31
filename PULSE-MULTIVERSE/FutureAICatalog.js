@@ -7,9 +7,7 @@ const PRECISION_STORAGE_KEY = "pulse_overmind_precision_v1";
 const CATEGORY_STORAGE_KEY = "pulse_overmind_category_v1";
 
 const MLC_AI_SOURCES = [
-  "https://esm.run/@mlc-ai/web-llm",
-  "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm/+esm",
-  "https://raw.githubusercontent.com/mlc-ai/web-llm/main/src/config.ts"
+  "https://esm.run/@mlc-ai/web-llm"
 ];
 
 export const PB_TRANSFORMERS_CATALOG = {
@@ -680,16 +678,14 @@ const MODELS = mergeRegistryModels(SEED_MODELS, CATALOG_SEED);
 
 let activeFamily = "All";
 let activeCategory = "all";
-let activePrecision = "all"; // "all" | "fp16" | "fp32"
+let activePrecision = "all";
 let activeBuildout = null;
 let hardwareSupportsF16 = false;
 let recommendedPrecision = "fp32";
 let sourceLabel = `Seed + PB Catalog (${MODELS.length})`;
-let latestMlcBaselineIds = new Set(
-  (Array.isArray(prebuiltAppConfig?.model_list) ? prebuiltAppConfig.model_list : [])
-    .map(normalizeModelId)
-    .filter(Boolean)
-);
+let syncInFlight = null;
+let baselineLocked = false;
+let latestBaselineIds = new Set();
 
 const chipsEl = document.getElementById("familyChips");
 const rootEl = document.getElementById("registryRoot");
@@ -705,6 +701,29 @@ const buildoutGridEl = document.getElementById("buildoutGrid");
 const buildoutSummaryEl = document.getElementById("buildoutSummary");
 const clearBuildoutBtn = document.getElementById("clearBuildoutBtn");
 const copyBuildoutJsonBtn = document.getElementById("copyBuildoutJsonBtn");
+
+function addIdsToSet(set, list) {
+  for (const entry of Array.isArray(list) ? list : []) {
+    const id = normalizeModelId(entry);
+    if (id) set.add(id);
+  }
+}
+
+function readJsonStorage(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function lockBaselineOnce(lists = []) {
+  if (baselineLocked) return latestBaselineIds;
+  for (const list of lists) addIdsToSet(latestBaselineIds, list);
+  baselineLocked = true;
+  return latestBaselineIds;
+}
 
 function getModelTier(m) {
   if (!m.vram || m.vram <= 0) return "unknown";
@@ -890,7 +909,7 @@ function populateCategoryDropdown() {
 
 function resolveBuildoutModels(preset) {
   return preset.matchIds
-    .map(id => MODELS.find(m => m.id === id))
+    .map(id => MODELS.find(m => normalizeModelId(m.id) === normalizeModelId(id)))
     .filter(Boolean);
 }
 
@@ -918,7 +937,7 @@ function ensureNewModelsSection() {
     section = document.createElement("section");
     section.id = "newModelsSection";
     section.className = "new-models-panel";
-    section.setAttribute("aria-label", "New models diff against MLC-AI");
+    section.setAttribute("aria-label", "New models diff against MLC-AI and Transformers baseline");
     section.style.cssText = [
       "margin-top:32px",
       "background:var(--bg-panel)",
@@ -931,7 +950,7 @@ function ensureNewModelsSection() {
     section.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-          <h2 style="font-size:1.15rem;font-weight:700;color:#fff;">New Models (MLC-AI Delta Only)</h2>
+          <h2 style="font-size:1.15rem;font-weight:700;color:#fff;">New Models (Diff Only)</h2>
           <span id="newModelsCount" style="font-family:var(--font-mono);font-size:0.72rem;padding:3px 9px;border-radius:999px;color:var(--emerald);background:rgba(0,255,166,0.12);border:1px solid rgba(0,255,166,0.35);">0 diff</span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -947,7 +966,7 @@ function ensureNewModelsSection() {
   return section;
 }
 
-export function computeMlcDelta(models = MODELS, baselineIds = latestMlcBaselineIds) {
+export function computeMlcDelta(models = MODELS, baselineIds = latestBaselineIds) {
   const deduped = mergeRegistryModels(Array.isArray(models) ? models : [], []);
   const missing = deduped.filter(m => !baselineIds.has(normalizeModelId(m)));
   return {
@@ -957,8 +976,8 @@ export function computeMlcDelta(models = MODELS, baselineIds = latestMlcBaseline
   };
 }
 
-export function renderNewModelsDelta(baselineIds = latestMlcBaselineIds) {
-  latestMlcBaselineIds = baselineIds instanceof Set ? baselineIds : new Set(baselineIds);
+export function renderNewModelsDelta(baselineIds = latestBaselineIds) {
+  latestBaselineIds = baselineIds instanceof Set ? baselineIds : new Set(baselineIds);
   const section = ensureNewModelsSection();
   const listEl = document.getElementById("newModelsList");
   const badgeEl = document.getElementById("newModelsCount");
@@ -966,7 +985,7 @@ export function renderNewModelsDelta(baselineIds = latestMlcBaselineIds) {
   const copyBtn = document.getElementById("copyNewModelsBtn");
   const refreshBtn = document.getElementById("refreshNewModelsBtn");
 
-  const { baselineCount, catalogCount, missing } = computeMlcDelta(MODELS, latestMlcBaselineIds);
+  const { baselineCount, catalogCount, missing } = computeMlcDelta(MODELS, latestBaselineIds);
   const missingIds = missing.map(m => m.id).filter(Boolean);
 
   window.PulseWorldNewModels = { missingIds, baselineCount, catalogCount };
@@ -976,7 +995,7 @@ export function renderNewModelsDelta(baselineIds = latestMlcBaselineIds) {
   }
   if (statusEl) {
     statusEl.innerHTML =
-      `Diff only: unique registry (<strong>${catalogCount}</strong>) minus <code>OvermindPrimes.js</code> + MLC-AI baseline (<strong>${baselineCount}</strong>) = <strong>${missing.length}</strong> new.`;
+      `Diff only: unique registry (<strong>${catalogCount}</strong>) minus locked MLC-AI + Transformers baseline (<strong>${baselineCount}</strong>) = <strong>${missing.length}</strong> new.`;
   }
 
   if (copyBtn && !copyBtn.dataset.bound) {
@@ -998,14 +1017,14 @@ export function renderNewModelsDelta(baselineIds = latestMlcBaselineIds) {
   if (refreshBtn && !refreshBtn.dataset.bound) {
     refreshBtn.dataset.bound = "1";
     refreshBtn.addEventListener("click", () => {
-      syncCatalog({ forceRefresh: true });
+      syncCatalog({ forceRefresh: true, resetBaseline: true });
     });
   }
 
   if (!listEl || !section) return missing;
 
   if (!missing.length) {
-    listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">0 diff — all ${catalogCount} unique models are in the MLC-AI baseline.</div>`;
+    listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">0 diff — all ${catalogCount} unique models are in the locked baseline.</div>`;
     return missing;
   }
 
@@ -1033,7 +1052,7 @@ export function renderNewModelsDelta(baselineIds = latestMlcBaselineIds) {
   return missing;
 }
 
-function replaceModels(list, label, baselineIds = latestMlcBaselineIds) {
+function replaceModels(list, label, baselineIds = latestBaselineIds) {
   const normalized = normalizeModelList(list);
   if (!normalized.length) return;
   MODELS.length = 0;
@@ -1100,7 +1119,7 @@ function renderModels() {
 
   const filtered = MODELS.filter(m => {
     const activeTier = tierEl?.value || "all";
-    if (activeBuildout && !activeBuildout.matchIds.includes(m.id)) return false;
+    if (activeBuildout && !activeBuildout.matchIds.some(id => normalizeModelId(id) === normalizeModelId(m.id))) return false;
     if (activeTier !== "all" && getModelTier(m) !== activeTier) return false;
     if (activeFamily !== "All" && m.family !== activeFamily) return false;
     if (activeCategory !== "all" && (m.category || getModelCategory(m)) !== activeCategory) return false;
@@ -1193,78 +1212,79 @@ function renderModels() {
 }
 
 async function syncCatalog(options = {}) {
-  const { includeRemoteHF = true, forceRefresh = false } = options;
+  const { includeRemoteHF = true, forceRefresh = false, resetBaseline = false } = options;
 
-  let webllmModels = [];
-  const baselineIds = new Set();
-  for (const entry of Array.isArray(prebuiltAppConfig?.model_list) ? prebuiltAppConfig.model_list : []) {
-    const id = normalizeModelId(entry);
-    if (id) baselineIds.add(id);
+  if (syncInFlight && !forceRefresh && !resetBaseline) {
+    return syncInFlight;
   }
 
-  try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      for (const entry of Array.isArray(parsed) ? parsed : []) {
-        const id = normalizeModelId(entry);
-        if (id) baselineIds.add(id);
-      }
-      webllmModels = normalizeModelList(parsed);
-      if (webllmModels.length) {
-        replaceModels(
-          mergeRegistryModels(mergeRegistryModels(SEED_MODELS, webllmModels), CATALOG_SEED),
-          "Cached Snapshot + PB Catalog",
-          baselineIds
-        );
-      }
+  syncInFlight = (async () => {
+    if (resetBaseline) {
+      latestBaselineIds.clear();
+      baselineLocked = false;
     }
-  } catch {
-    // Ignore malformed cache
-  }
 
-  const [webllmRes, mlcRes, hfRes] = await Promise.allSettled([
-    (async () => {
-      const list = prebuiltAppConfig?.model_list;
-      if (!Array.isArray(list) || !list.length) return webllmModels;
-      try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify(list));
-      } catch {
-        // Ignore quota errors
-      }
-      return normalizeModelList(list);
-    })(),
-    loadMlcAiPrebuiltModels({ forceRefresh }),
-    syncTransformersCatalog("", 120, { includeRemoteHF, forceRefresh, catalog: PB_TRANSFORMERS_CATALOG })
-  ]);
+    const primeList = Array.isArray(prebuiltAppConfig?.model_list) ? prebuiltAppConfig.model_list : [];
+    const catalogList = catalogMapToList(resolveCatalogSource(null));
+    const cachedWebllmRaw = readJsonStorage(CACHE_KEY);
+    const cachedMlcRaw = readJsonStorage(MLC_CACHE_KEY);
+    const cachedHfRaw = readJsonStorage(HF_CACHE_KEY);
 
-  const liveWebllm = webllmRes.status === "fulfilled" && webllmRes.value?.length
-    ? webllmRes.value
-    : webllmModels;
-  const mlcAiList = mlcRes.status === "fulfilled" && Array.isArray(mlcRes.value)
-    ? mlcRes.value
-    : [];
-  for (const entry of mlcAiList) {
-    const id = normalizeModelId(entry);
-    if (id) baselineIds.add(id);
-  }
+    const baselineIds = lockBaselineOnce([
+      SEED_MODELS,
+      primeList,
+      cachedWebllmRaw,
+      cachedMlcRaw,
+      catalogList,
+      cachedHfRaw
+    ]);
 
-  const hfModels = hfRes.status === "fulfilled" && Array.isArray(hfRes.value)
-    ? hfRes.value
-    : CATALOG_SEED;
+    const cachedWebllmModels = normalizeModelList(cachedWebllmRaw);
+    if (cachedWebllmModels.length) {
+      replaceModels(
+        mergeRegistryModels(mergeRegistryModels(SEED_MODELS, cachedWebllmModels), CATALOG_SEED),
+        "Cached Snapshot + PB Catalog",
+        baselineIds
+      );
+    }
 
-  const combined = mergeRegistryModels(
-    mergeRegistryModels(SEED_MODELS, liveWebllm),
-    mergeRegistryModels(CATALOG_SEED, hfModels)
-  );
+    const [webllmRes, mlcRes, hfRes] = await Promise.allSettled([
+      (async () => {
+        if (!primeList.length) return cachedWebllmModels;
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(primeList)); } catch {}
+        return normalizeModelList(primeList);
+      })(),
+      loadMlcAiPrebuiltModels({ forceRefresh }),
+      syncTransformersCatalog("", 120, { includeRemoteHF, forceRefresh, catalog: PB_TRANSFORMERS_CATALOG })
+    ]);
 
-  const labels = [];
-  if (liveWebllm.length) labels.push(`WebLLM (${liveWebllm.length})`);
-  if (mlcAiList.length) labels.push(`MLC-AI (${mlcAiList.length})`);
-  if (hfModels.length) labels.push(`HF/Catalog (${hfModels.length})`);
-  const finalLabel = labels.length ? labels.join(" + ") : sourceLabel;
+    const liveWebllm = webllmRes.status === "fulfilled" && webllmRes.value?.length
+      ? webllmRes.value
+      : cachedWebllmModels;
+    const mlcAiModels = mlcRes.status === "fulfilled" && Array.isArray(mlcRes.value)
+      ? normalizeModelList(mlcRes.value)
+      : [];
+    const hfModels = hfRes.status === "fulfilled" && Array.isArray(hfRes.value)
+      ? hfRes.value
+      : CATALOG_SEED;
 
-  replaceModels(combined, finalLabel, baselineIds);
+    const combined = mergeRegistryModels(
+      mergeRegistryModels(SEED_MODELS, liveWebllm),
+      mergeRegistryModels(mergeRegistryModels(CATALOG_SEED, mlcAiModels), hfModels)
+    );
+
+    const labels = [];
+    if (liveWebllm.length) labels.push(`WebLLM (${liveWebllm.length})`);
+    if (mlcAiModels.length) labels.push(`MLC-AI (${mlcAiModels.length})`);
+    if (hfModels.length) labels.push(`HF/Catalog (${hfModels.length})`);
+    const finalLabel = labels.length ? labels.join(" + ") : sourceLabel;
+
+    replaceModels(combined, finalLabel, baselineIds);
+  })().finally(() => {
+    syncInFlight = null;
+  });
+
+  return syncInFlight;
 }
 
 async function initPrecisionDropdown() {
@@ -1417,7 +1437,7 @@ document.addEventListener("click", event => {
 });
 
 window.addEventListener("pulseworld:check-new-models", () => {
-  syncCatalog({ forceRefresh: true });
+  syncCatalog({ forceRefresh: true, resetBaseline: true });
 });
 
 renderChips();
