@@ -435,6 +435,88 @@
 
     .btn-copy:hover { background: rgba(0, 240, 255, 0.2); }
 
+    /* New Models Not Yet Local */
+    .new-models-panel {
+      margin-top: 32px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(0, 255, 166, 0.34);
+      border-left: 4px solid var(--emerald);
+      border-radius: 14px;
+      padding: 20px 22px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 28px rgba(0, 255, 166, 0.06);
+    }
+
+    .new-models-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .new-models-title-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .new-models-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .new-models-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      color: var(--emerald);
+      background: rgba(0, 255, 166, 0.12);
+      border: 1px solid rgba(0, 255, 166, 0.35);
+    }
+
+    .new-models-sub {
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
+    .new-models-sub code {
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      background: rgba(4, 10, 20, 0.85);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .new-models-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .new-models-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 12px;
+    }
+
+    .new-models-placeholder {
+      grid-column: 1 / -1;
+      padding: 22px 18px;
+      border-radius: 12px;
+      border: 1px dashed rgba(0, 255, 166, 0.3);
+      background: rgba(4, 10, 20, 0.65);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
     .empty-state {
       text-align: center;
       padding: 48px 20px;
@@ -484,7 +566,7 @@
     <section class="buildouts-panel" aria-label="Recommended default buildouts">
       <div class="buildouts-header">
         <div>
-          <div class="buildouts-title">Recommended Default Buildouts (6 Starter Stacks)</div>
+          <div class="buildouts-title">Recommended Default Buildouts (10 Starter Stacks)</div>
           <div class="buildouts-sub" id="buildoutSummary">Click a stack to preview its models, or keep browsing all capabilities below.</div>
         </div>
         <div class="buildouts-actions">
@@ -530,11 +612,71 @@
 
     <main id="registryRoot"></main>
 
+    <section class="new-models-panel" id="newModelsSection" aria-label="New models not yet local">
+      <div class="new-models-header">
+        <div class="new-models-title-wrap">
+          <h2 class="new-models-title">New Models (Not Yet Local)</h2>
+          <span class="new-models-badge" id="newModelsCount">0 new • 345 local / 355 catalog</span>
+        </div>
+        <div class="new-models-actions">
+          <button type="button" class="btn-copy" id="refreshNewModelsBtn">Check Delta</button>
+          <button type="button" class="btn-copy" id="copyNewModelsBtn">Copy Missing IDs</button>
+        </div>
+      </div>
+      <p class="new-models-sub" id="newModelsStatus">
+        Baseline: <code>OvermindPrimes.js</code> (345 models). Waiting for the diff script to filter out models already present locally.
+      </p>
+      <div class="new-models-list" id="newModelsList" data-local-manifest="OvermindPrimes.js">
+        <div class="new-models-placeholder">
+          No delta loaded yet — ready for the next script to compare the 355-model catalog against <code>OvermindPrimes.js</code>.
+        </div>
+      </div>
+    </section>
+
     <footer>
       PulseWorld AI Overmind Registry • Modeled on WebLLM prebuiltAppConfig.model_list
     </footer>
   </div>
 
   <script type="module" src="FutureAICatalog.js"></script>
+  <script>
+    (() => {
+      const refreshBtn = document.getElementById('refreshNewModelsBtn');
+      const copyBtn = document.getElementById('copyNewModelsBtn');
+      const listEl = document.getElementById('newModelsList');
+      const badgeEl = document.getElementById('newModelsCount');
+      const statusEl = document.getElementById('newModelsStatus');
+
+      window.PulseWorldNewModels = {
+        missingIds: [],
+        setDelta(missingModels = [], meta = {}) {
+          this.missingIds = missingModels.map((m) => (typeof m === 'string' ? m : m.id)).filter(Boolean);
+          const localCount = meta.localCount ?? 345;
+          const catalogCount = meta.catalogCount ?? 355;
+          badgeEl.textContent = `${this.missingIds.length} new • ${localCount} local / ${catalogCount} catalog`;
+          if (meta.statusText) statusEl.textContent = meta.statusText;
+          if (!missingModels.length) {
+            listEl.innerHTML = '<div class="new-models-placeholder">All catalog models are already present in OvermindPrimes.js.</div>';
+          }
+        }
+      };
+
+      refreshBtn?.addEventListener('click', () => {
+        window.dispatchEvent(new CustomEvent('pulseworld:check-new-models', {
+          detail: { localManifest: 'OvermindPrimes.js' }
+        }));
+      });
+
+      copyBtn?.addEventListener('click', async () => {
+        if (!window.PulseWorldNewModels.missingIds.length) return;
+        try {
+          await navigator.clipboard.writeText(JSON.stringify(window.PulseWorldNewModels.missingIds, null, 2));
+          const prev = copyBtn.textContent;
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = prev; }, 1200);
+        } catch (_) {}
+      });
+    })();
+  </script>
 </body>
 </html>

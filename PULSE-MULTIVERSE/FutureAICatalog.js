@@ -842,6 +842,7 @@ function replaceModels(list, label) {
   populateCategoryDropdown();
   renderBuildouts();
   renderModels();
+  renderNewModelsDelta();
 }
 
 function getFamilies() {
@@ -988,6 +989,180 @@ function renderModels() {
       </section>
     `;
   }).join("");
+}
+
+// --- New Models (Not Yet Local) Section + Diff Engine ---
+function normalizeModelId(entry) {
+  if (!entry) return "";
+  if (typeof entry === "string") return entry.trim().toLowerCase();
+  return String(entry.model_id || entry.modelId || entry.id || entry.repo_id || "")
+    .trim()
+    .toLowerCase();
+}
+
+export function getLocalModelIds(options = {}) {
+  const { includeCatalogIds = false } = options;
+  const ids = new Set();
+
+  const primeList = prebuiltAppConfig?.model_list;
+  if (Array.isArray(primeList)) {
+    for (const entry of primeList) {
+      const norm = normalizeModelId(entry);
+      if (norm) ids.add(norm);
+    }
+  }
+
+  if (includeCatalogIds) {
+    for (const entry of catalogMapToList(resolveCatalogSource(null))) {
+      const norm = normalizeModelId(entry);
+      if (norm) ids.add(norm);
+    }
+  }
+
+  return ids;
+}
+
+export function computeMissingModels(websiteModels = MODELS, options = {}) {
+  const localIds = getLocalModelIds(options);
+  const seen = new Set();
+  const missing = [];
+
+  for (const model of Array.isArray(websiteModels) ? websiteModels : []) {
+    const norm = normalizeModelId(model);
+    if (!norm || seen.has(norm)) continue;
+    seen.add(norm);
+    if (!localIds.has(norm)) {
+      missing.push(model);
+    }
+  }
+
+  return {
+    localCount: localIds.size,
+    catalogCount: seen.size,
+    missing
+  };
+}
+
+function ensureNewModelsSection() {
+  let section = document.getElementById("newModelsSection");
+  if (!section && rootEl?.parentNode) {
+    section = document.createElement("section");
+    section.id = "newModelsSection";
+    section.className = "new-models-panel";
+    section.setAttribute("aria-label", "New models not yet local");
+    section.style.cssText = [
+      "margin-top:32px",
+      "background:var(--bg-panel)",
+      "border:1px solid rgba(0,255,166,0.34)",
+      "border-left:4px solid var(--emerald)",
+      "border-radius:14px",
+      "padding:20px 22px",
+      "backdrop-filter:blur(12px)"
+    ].join(";");
+    section.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <h2 style="font-size:1.15rem;font-weight:700;color:#fff;">New Models (Not Yet Local)</h2>
+          <span id="newModelsCount" style="font-family:var(--font-mono);font-size:0.72rem;padding:3px 9px;border-radius:999px;color:var(--emerald);background:rgba(0,255,166,0.12);border:1px solid rgba(0,255,166,0.35);">0 new</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-copy" id="refreshNewModelsBtn">Check Delta</button>
+          <button type="button" class="btn-copy" id="copyNewModelsBtn">Copy Missing IDs</button>
+        </div>
+      </div>
+      <p id="newModelsStatus" style="font-size:0.85rem;color:var(--text-dim);margin-bottom:14px;"></p>
+      <div id="newModelsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;"></div>
+    `;
+    rootEl.insertAdjacentElement("afterend", section);
+  }
+  return section;
+}
+
+export function renderNewModelsDelta(options = {}) {
+  const section = ensureNewModelsSection();
+  const listEl = document.getElementById("newModelsList");
+  const badgeEl = document.getElementById("newModelsCount");
+  const statusEl = document.getElementById("newModelsStatus");
+  const copyBtn = document.getElementById("copyNewModelsBtn");
+
+  const { localCount, catalogCount, missing } = computeMissingModels(MODELS, options);
+  const missingIds = missing.map(m => m.id).filter(Boolean);
+
+  window.PulseWorldNewModels = {
+    missingIds,
+    setDelta(nextMissing = missing, meta = {}) {
+      this.missingIds = nextMissing.map(m => (typeof m === "string" ? m : m.id)).filter(Boolean);
+      if (badgeEl) {
+        badgeEl.textContent = `${this.missingIds.length} new • ${meta.localCount ?? localCount} local / ${meta.catalogCount ?? catalogCount} catalog`;
+      }
+      if (statusEl && meta.statusText) {
+        statusEl.textContent = meta.statusText;
+      }
+    }
+  };
+
+  if (badgeEl) {
+    badgeEl.textContent = `${missing.length} new • ${localCount} local / ${catalogCount} catalog`;
+  }
+  if (statusEl) {
+    statusEl.innerHTML = `Baseline: <code>OvermindPrimes.js</code> (${localCount} local models) vs. registry (${catalogCount} models). <strong>${missing.length}</strong> not yet local.`;
+  }
+
+  if (copyBtn && !copyBtn.dataset.bound) {
+    copyBtn.dataset.bound = "1";
+    copyBtn.addEventListener("click", async () => {
+      const ids = window.PulseWorldNewModels?.missingIds || [];
+      if (!ids.length) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(ids, null, 2));
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = "Copied ✓";
+        setTimeout(() => (copyBtn.textContent = prev), 1200);
+      } catch {
+        copyBtn.textContent = "Select manually";
+      }
+    });
+  }
+
+  const refreshBtn = document.getElementById("refreshNewModelsBtn");
+  if (refreshBtn && !refreshBtn.dataset.bound) {
+    refreshBtn.dataset.bound = "1";
+    refreshBtn.addEventListener("click", () => {
+      window.dispatchEvent(new CustomEvent("pulseworld:check-new-models", {
+        detail: { localManifest: "OvermindPrimes.js" }
+      }));
+    });
+  }
+
+  if (!listEl || !section) return missing;
+
+  if (!missing.length) {
+    listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">All ${catalogCount} catalog models are already in OvermindPrimes.js.</div>`;
+    return missing;
+  }
+
+  listEl.innerHTML = missing.map(m => `
+    <article class="model-card">
+      <div>
+        <div class="model-top">
+          <div class="model-id" style="overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(m.id)}</div>
+          ${getTierBadge(m)}
+        </div>
+        <div class="model-meta" style="margin-top:8px;flex-wrap:wrap;">
+          <span>Family: <strong>${escapeHtml(m.family || "Other")}</strong></span>
+          <span>Runtime: <strong>${escapeHtml(m.runtime || "webllm")}</strong></span>
+          <span>VRAM: <strong>${formatVram(m)}</strong></span>
+        </div>
+        <p class="model-notes" style="margin-top:8px;">${escapeHtml(m.note || m.role || "New catalog entry")}</p>
+      </div>
+      <div class="card-actions">
+        <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--emerald);">NOT LOCAL</span>
+        <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+      </div>
+    </article>
+  `).join("");
+
+  return missing;
 }
 
 async function syncCatalog(options = {}) {
@@ -1174,9 +1349,9 @@ chipsEl?.addEventListener("click", event => {
   renderModels();
 });
 
-rootEl?.addEventListener("click", async event => {
+const handleCopyClick = async event => {
   const btn = event.target.closest(".btn-copy");
-  if (!btn) return;
+  if (!btn || !btn.dataset.id) return;
   try {
     await navigator.clipboard.writeText(btn.dataset.id);
     const orig = btn.textContent;
@@ -1185,12 +1360,22 @@ rootEl?.addEventListener("click", async event => {
   } catch {
     btn.textContent = "Select manually";
   }
+};
+
+rootEl?.addEventListener("click", handleCopyClick);
+document.addEventListener("click", event => {
+  if (event.target.closest("#newModelsList")) handleCopyClick(event);
+});
+
+window.addEventListener("pulseworld:check-new-models", () => {
+  renderNewModelsDelta();
 });
 
 renderChips();
 populateCategoryDropdown();
 renderBuildouts();
 renderModels();
+renderNewModelsDelta();
 initPrecisionDropdown().then(() => renderModels());
 syncCatalog();
 
@@ -1201,6 +1386,9 @@ window.PulseOvermindRegistry = {
   PB_TRANSFORMERS_CATALOG,
   getHardwarePrecision: () => ({ supportsF16: hardwareSupportsF16, recommended: recommendedPrecision }),
   getModelCategory,
+  getLocalModelIds,
+  computeMissingModels,
+  renderNewModelsDelta,
   replaceModels,
   syncCatalog,
   syncTransformersCatalog
