@@ -33,7 +33,10 @@ const state = {
 let cachedWebNNContext = null;
 let cachedWebNNGraph = null;
 let cachedWebNNTensors = null;
+let transformersLoadPromise = null;
 const activePipelines = new Map();
+const activePipelineMeta = new Map();
+const loadingPipelines = new Map();
 
 // ----------------------------------------------------------------------------
 // 1. Model & Pipeline Catalog
@@ -516,10 +519,141 @@ export const PB_TRANSFORMERS_CATALOG = {
 };
 
 // ----------------------------------------------------------------------------
-// 2. Internal Utilities & Embedding Math
+// 2. Local MV3 Transformers.js v4 Runtime Loader & Catalog Resolution
 // ----------------------------------------------------------------------------
+export function resolveVendorTransformersBase() {
+  try {
+    if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.getURL === "function") {
+      return chrome.runtime.getURL("vendor/transformers/");
+    }
+  } catch (_) {}
+  try {
+    if (typeof import.meta !== "undefined" && import.meta.url) {
+      return new URL("./vendor/transformers/", import.meta.url).href;
+    }
+  } catch (_) {}
+  return "https://www.pulseworld.net/PULSE-ENGINE/PULSE-BROWSER/vendor/transformers/";
+}
+
 function getTransformersRuntime() {
   return globalThis.transformers || globalThis.HuggingFaceTransformers || null;
+}
+
+export async function ensureTransformersRuntime() {
+  const existing = getTransformersRuntime();
+  if (existing && typeof existing.pipeline === "function") {
+    state.transformersRuntimeDetected = true;
+    state.transformersVersion = existing.env?.version || state.transformersVersion || "4.4.0";
+    return existing;
+  }
+  if (transformersLoadPromise) return transformersLoadPromise;
+
+  transformersLoadPromise = (async () => {
+    const vendorBase = resolveVendorTransformersBase();
+    const entryUrl = `${vendorBase}transformers.web.min.js`;
+    try {
+      const mod = await import(entryUrl);
+      const tf = mod?.pipeline ? mod : mod?.default || mod;
+      if (!tf || typeof tf.pipeline !== "function") {
+        throw new Error("Loaded vendor/transformers/transformers.web.min.js did not export pipeline()");
+      }
+
+      // Configure Chrome MV3 CSP-safe ONNX Runtime Web paths (zero remote JS, zero blob: scripts)
+      if (tf.env) {
+        tf.env.allowLocalModels = false;
+        tf.env.allowRemoteModels = true;
+        tf.env.useBrowserCache = typeof caches !== "undefined";
+        // CRITICAL for Chrome MV3 CSP (`script-src 'self' 'wasm-unsafe-eval'`):
+        // Never rewrite .mjs factory into a blob: URL!
+        tf.env.useWasmCache = false;
+        const wasmEnv = tf.env.backends?.onnx?.wasm;
+        if (wasmEnv) {
+          wasmEnv.proxy = false;
+          wasmEnv.numThreads = 1;
+          wasmEnv.wasmPaths = {
+            mjs: `${vendorBase}ort-wasm-simd-threaded.asyncify.mjs`,
+            wasm: `${vendorBase}ort-wasm-simd-threaded.asyncify.wasm`,
+          };
+        }
+        if (tf.env.backends?.onnx?.webgpu) {
+          tf.env.backends.onnx.webgpu.powerPreference = "high-performance";
+        }
+      }
+
+      globalThis.transformers = tf;
+      state.transformersRuntimeDetected = true;
+      state.transformersVersion = tf.env?.version || "4.4.0";
+      state.error = null;
+      return tf;
+    } catch (err) {
+      state.error = err?.message || String(err);
+      transformersLoadPromise = null;
+      return null;
+    }
+  })();
+
+  return transformersLoadPromise;
+}
+
+export function isTransformersModelKey(key) {
+  if (!key || typeof key !== "string") return false;
+  if (PB_TRANSFORMERS_CATALOG[key]) return true;
+  if (/^tf:/i.test(key)) return true;
+  // Support direct HuggingFace ONNX repo IDs from FutureAICatalog (e.g. "onnx-community/Qwen3-4B-ONNX")
+  if (key.includes("/") && !/-MLC$/i.test(key)) return true;
+  return false;
+}
+
+export function resolveCatalogEntry(keyOrModelId, overrides = {}) {
+  const rawKey = String(keyOrModelId || "").trim().replace(/^tf:/i, "");
+  if (!rawKey) return null;
+  if (PB_TRANSFORMERS_CATALOG[rawKey]) {
+    return { catalogKey: rawKey, ...PB_TRANSFORMERS_CATALOG[rawKey], ...overrides };
+  }
+  for (const [k, entry] of Object.entries(PB_TRANSFORMERS_CATALOG)) {
+    if (String(entry.modelId || "").toLowerCase() === rawKey.toLowerCase()) {
+      return { catalogKey: k, ...entry, ...overrides };
+    }
+  }
+  // Dynamic HuggingFace model ID support (e.g. clicked straight from FutureAICatalog!)
+  if (rawKey.includes("/")) {
+    const low = rawKey.toLowerCase();
+    let task = overrides.task || "text-generation";
+    if (!overrides.task) {
+      if (/whisper|moonshine|wav2vec|asr/.test(low)) task = "automatic-speech-recognition";
+      else if (/kokoro|speecht5|tts|bark|musicgen|muse/.test(low)) task = "text-to-speech";
+      else if (/embed|minilm|bge-small|bge-base|gte-|arctic-embed|nomic-embed/.test(low)) task = "feature-extraction";
+      else if (/rerank|ms-marco|toxic|prompt-guard/.test(low)) task = "text-classification";
+      else if (/florence|trocr|ocr/.test(low)) task = "image-to-text";
+      else if (/vl|vision|smolvlm|moondream|paligemma/.test(low)) task = "image-text-to-text";
+      else if (/sd-turbo|sdxl|flux|dreamshaper/.test(low)) task = "text-to-image";
+      else if (/depth-anything/.test(low)) task = "depth-estimation";
+      else if (/detr/.test(low)) task = "object-detection";
+      else if (/nllb|opus-mt/.test(low)) task = "translation";
+      else if (/bart-large-mnli/.test(low)) task = "zero-shot-classification";
+      else if (/distilbart|pegasus/.test(low)) task = "summarization";
+    }
+    const dtype = overrides.dtype || (/q4|onnx|instruct|32b|27b|24b|14b|12b|8b|7b|4b|3b|1\.7b|1b|0\.6b/i.test(low) ? "q4f16" : "q8");
+    return {
+      catalogKey: rawKey,
+      task,
+      modelId: rawKey,
+      dtype,
+      vramMB: overrides.vramMB || 2048,
+      role: overrides.role || task,
+      dynamic: true,
+    };
+  }
+  return null;
+}
+
+export function formatTransformersLabel(keyOrModelId) {
+  const entry = resolveCatalogEntry(keyOrModelId);
+  if (!entry) return String(keyOrModelId || "Transformers Model");
+  const shortRepo = String(entry.modelId || entry.catalogKey).split("/").pop();
+  const sizeTag = entry.params ? ` ${entry.params}` : "";
+  const dtypeTag = entry.dtype ? ` • ${entry.dtype}` : "";
+  return `${shortRepo}${sizeTag} (Transformers${dtypeTag})`;
 }
 
 function tokenizeForEmbedding(text = "") {
@@ -599,12 +733,12 @@ export async function initTransformersWebNN() {
     state.webgpuSupported = false;
   }
 
-  // Probe optional Transformers.js v3/v4 global or locally bundled module (MV3 CSP safe)
+  // Auto-load locally bundled @huggingface/transformers v4 runtime (MV3 CSP safe)
   try {
-    const tfGlobal = getTransformersRuntime();
-    if (tfGlobal && typeof tfGlobal.pipeline === "function") {
+    const tfLoaded = await ensureTransformersRuntime();
+    if (tfLoaded && typeof tfLoaded.pipeline === "function") {
       state.transformersRuntimeDetected = true;
-      state.transformersVersion = tfGlobal.env?.version || "v3/v4";
+      state.transformersVersion = tfLoaded.env?.version || "4.4.0";
     }
   } catch (_) {}
 
@@ -745,7 +879,7 @@ export function resolveNumericVramCapMB(rawCap, fallbackMB = 4096) {
 }
 
 export function checkModelHardwareFit(catalogKey, maxVramMB = null) {
-  const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
+  const entry = resolveCatalogEntry(catalogKey);
   if (!entry) return { ok: false, reason: "Model not found in catalog." };
 
   const numericCapMB = resolveNumericVramCapMB(maxVramMB, 4096);
@@ -761,11 +895,87 @@ export function checkModelHardwareFit(catalogKey, maxVramMB = null) {
   };
 }
 
+function buildDeviceCandidates(entry, preferredOverride = null) {
+  const ordered = [];
+  const pushUnique = (d) => {
+    if (d && !ordered.includes(d)) ordered.push(d);
+  };
+  if (preferredOverride) pushUnique(preferredOverride);
+
+  const isLightweightNpuFriendly =
+    (entry.vramMB || 0) <= 650 &&
+    ["feature-extraction", "text-classification", "token-classification", "voice-activity-detection", "image-classification", "depth-estimation"].includes(entry.task);
+
+  if (isLightweightNpuFriendly && state.webnnBackend === "npu") {
+    pushUnique("webnn-npu");
+  }
+  if (state.webgpuSupported) pushUnique("webgpu");
+  if (state.webnnSupported) {
+    if (state.webnnBackend === "gpu") pushUnique("webnn-gpu");
+    if (state.webnnBackend === "npu") pushUnique("webnn-npu");
+    pushUnique("webnn");
+  }
+  pushUnique("wasm");
+  return ordered;
+}
+
+function buildDtypeCandidates(entry, device) {
+  const list = [];
+  const pushUnique = (v) => {
+    if (!list.includes(v)) list.push(v);
+  };
+  if (entry.dtype) {
+    // On pure WASM CPU, q4f16 may not be supported for some ops; prefer q4/q8 fallback if needed
+    if (device === "wasm" && entry.dtype === "q4f16") {
+      pushUnique("q4");
+      pushUnique("q8");
+    }
+    pushUnique(entry.dtype);
+  }
+  if (entry.task === "text-generation" || entry.task === "image-text-to-text") {
+    pushUnique("q4f16");
+    pushUnique("q4");
+    pushUnique("fp16");
+  } else {
+    pushUnique("q8");
+    pushUnique("fp16");
+    pushUnique("fp32");
+  }
+  pushUnique(undefined);
+  return list;
+}
+
+export async function unloadPipeline(catalogKey) {
+  const entry = resolveCatalogEntry(catalogKey);
+  const key = entry?.catalogKey || catalogKey;
+  const pipe = activePipelines.get(key);
+  activePipelines.delete(key);
+  activePipelineMeta.delete(key);
+  if (pipe) {
+    try {
+      if (typeof pipe.dispose === "function") await pipe.dispose();
+      else if (typeof pipe.model?.dispose === "function") await pipe.model.dispose();
+    } catch (_) {}
+  }
+  return { ok: true, unloaded: key };
+}
+
+export async function unloadAllPipelines() {
+  const keys = Array.from(activePipelines.keys());
+  for (const k of keys) {
+    await unloadPipeline(k);
+  }
+  return { ok: true, unloadedCount: keys.length };
+}
+
 export async function loadPipeline(catalogKey, optionsOrProgress = null, legacyMaxVramMB = null) {
   if (!state.initialized) await initTransformersWebNN();
-  const tf = getTransformersRuntime();
+  const tf = await ensureTransformersRuntime();
   if (!tf || typeof tf.pipeline !== "function") {
-    return { ok: false, error: "Transformers.js runtime not bundled or detected on globalThis." };
+    return {
+      ok: false,
+      error: `Transformers.js local runtime failed to load (${state.error || "check vendor/transformers/transformers.web.min.js"}).`,
+    };
   }
 
   const opts =
@@ -776,30 +986,450 @@ export async function loadPipeline(catalogKey, optionsOrProgress = null, legacyM
   const ignoreGuardrail = Boolean(opts.ignoreHeroGpuGuardrail || opts.ignoreGuardrail);
   const numericCapMB = resolveNumericVramCapMB(opts.maxVramMB ?? legacyMaxVramMB, 4096);
 
-  const fit = checkModelHardwareFit(catalogKey, numericCapMB);
+  const entry = resolveCatalogEntry(catalogKey, {
+    task: opts.task,
+    dtype: opts.dtype,
+    vramMB: opts.vramMB,
+  });
+  if (!entry) {
+    return { ok: false, error: `Unknown Transformers model key: ${catalogKey}` };
+  }
+  const canonicalKey = entry.catalogKey;
+
+  const fit = checkModelHardwareFit(canonicalKey, numericCapMB);
   if (!fit.ok && !ignoreGuardrail) return { ok: false, error: fit.recommendation, fit };
 
-  if (activePipelines.has(catalogKey)) {
-    return { ok: true, pipe: activePipelines.get(catalogKey), cached: true };
+  if (activePipelines.has(canonicalKey)) {
+    const meta = activePipelineMeta.get(canonicalKey) || {};
+    return {
+      ok: true,
+      pipe: activePipelines.get(canonicalKey),
+      cached: true,
+      device: meta.device || state.preferredDevice,
+      dtype: meta.dtype || entry.dtype,
+      modelId: entry.modelId,
+      catalogKey: canonicalKey,
+      label: formatTransformersLabel(canonicalKey),
+    };
   }
 
-  const entry = PB_TRANSFORMERS_CATALOG[catalogKey];
-  const device = state.webgpuSupported
-    ? "webgpu"
-    : state.webnnBackend === "npu"
-    ? "webnn-npu"
-    : "wasm";
+  if (loadingPipelines.has(canonicalKey)) {
+    return loadingPipelines.get(canonicalKey);
+  }
+
+  const loadPromise = (async () => {
+    // Free previous heavy generative pipelines (>1.5GB) before loading another heavy model so VRAM stays clean
+    if ((entry.vramMB || 0) >= 1500) {
+      for (const [existingKey, meta] of activePipelineMeta.entries()) {
+        if (existingKey !== canonicalKey && (meta?.entry?.vramMB || 0) >= 1500) {
+          await unloadPipeline(existingKey);
+        }
+      }
+    }
+
+    const deviceCandidates = buildDeviceCandidates(entry, opts.device || null);
+    let lastErr = null;
+    const fileProgressMap = new Map();
+
+    const wrappedProgress = (evt) => {
+      if (!onProgress || !evt) return;
+      try {
+        const fileName = evt.file || evt.name || "";
+        let pct = 0;
+        if (typeof evt.progress === "number" && Number.isFinite(evt.progress)) {
+          pct = evt.progress > 1 ? evt.progress : evt.progress * 100;
+        } else if (evt.status === "done" || evt.status === "ready") {
+          pct = 100;
+        }
+        if (fileName) {
+          fileProgressMap.set(fileName, {
+            loaded: Number(evt.loaded || 0),
+            total: Number(evt.total || 0),
+            pct: Math.max(0, Math.min(100, pct)),
+            done: evt.status === "done" || pct >= 100,
+          });
+        }
+        let sumLoaded = 0;
+        let sumTotal = 0;
+        let avgPct = pct;
+        if (fileProgressMap.size > 0) {
+          let pctTotal = 0;
+          for (const st of fileProgressMap.values()) {
+            sumLoaded += st.loaded;
+            sumTotal += st.total;
+            pctTotal += st.pct;
+          }
+          avgPct = sumTotal > 0 ? (sumLoaded / sumTotal) * 100 : pctTotal / fileProgressMap.size;
+        }
+        const normalized = Math.max(0, Math.min(1, avgPct / 100));
+        const shortFile = fileName ? fileName.split("/").pop() : entry.modelId;
+        const text =
+          evt.status === "ready"
+            ? `${formatTransformersLabel(canonicalKey)} Ready 🧠`
+            : `Loading ${shortFile} (${Math.round(normalized * 100)}%)…`;
+        onProgress({
+          ...evt,
+          stage: evt.status === "ready" ? "ready" : "loading",
+          progress: normalized,
+          pct: Math.round(normalized * 100),
+          file: fileName,
+          loaded: sumLoaded,
+          total: sumTotal,
+          text,
+        });
+      } catch (_) {}
+    };
+
+    for (const device of deviceCandidates) {
+      const dtypeCandidates = buildDtypeCandidates(entry, device);
+      // Try at most 2 precision variants per device so failed remote repos don't stall
+      for (const dtype of dtypeCandidates.slice(0, 2)) {
+        try {
+          const pipeOpts = {
+            device,
+            progress_callback: wrappedProgress,
+          };
+          if (dtype) pipeOpts.dtype = dtype;
+          const pipe = await tf.pipeline(entry.task, entry.modelId, pipeOpts);
+          activePipelines.set(canonicalKey, pipe);
+          activePipelineMeta.set(canonicalKey, {
+            entry,
+            device,
+            dtype: dtype || "auto",
+            modelId: entry.modelId,
+            loadedAt: Date.now(),
+          });
+          if (onProgress) {
+            onProgress({
+              stage: "ready",
+              progress: 1,
+              pct: 100,
+              text: `${formatTransformersLabel(canonicalKey)} Ready on ${device.toUpperCase()} 🧠`,
+            });
+          }
+          return {
+            ok: true,
+            pipe,
+            device,
+            dtype: dtype || "auto",
+            modelId: entry.modelId,
+            catalogKey: canonicalKey,
+            label: formatTransformersLabel(canonicalKey),
+          };
+        } catch (err) {
+          lastErr = err;
+          const errMsg = String(err?.message || err || "");
+          // If the HuggingFace repo doesn't exist or is gated (401/403/404), don't retry other backends
+          if (/\b(401|403|404|Unauthorized|not found)\b/i.test(errMsg)) {
+            break;
+          }
+        }
+      }
+      if (lastErr && /\b(401|403|404|Unauthorized|not found)\b/i.test(String(lastErr?.message || lastErr))) {
+        break;
+      }
+    }
+
+    return {
+      ok: false,
+      error: lastErr?.message || String(lastErr || "Failed to load Transformers.js pipeline"),
+      modelId: entry.modelId,
+      catalogKey: canonicalKey,
+    };
+  })().finally(() => {
+    loadingPipelines.delete(canonicalKey);
+  });
+
+  loadingPipelines.set(canonicalKey, loadPromise);
+  return loadPromise;
+}
+
+// ----------------------------------------------------------------------------
+// 4B. Unified Real Transformers.js Streaming Chat & Task Inference
+// ----------------------------------------------------------------------------
+function extractPromptTextAndImage(promptOrMessages) {
+  let text = "";
+  let imageUrl = null;
+  if (typeof promptOrMessages === "string") {
+    text = promptOrMessages;
+  } else if (Array.isArray(promptOrMessages)) {
+    const parts = [];
+    for (const part of promptOrMessages) {
+      if (!part) continue;
+      if (typeof part === "string") {
+        parts.push(part);
+      } else if (part.type === "text" && part.text) {
+        parts.push(String(part.text));
+      } else if (part.type === "image_url" && part.image_url?.url) {
+        imageUrl = part.image_url.url;
+      } else if (part.type === "image" && (part.image || part.url)) {
+        imageUrl = part.image || part.url;
+      } else if (part.role && part.content) {
+        parts.push(String(part.content));
+      }
+    }
+    text = parts.join("\n").trim();
+  } else if (promptOrMessages && typeof promptOrMessages === "object") {
+    text = String(promptOrMessages.prompt || promptOrMessages.text || "").trim();
+    imageUrl = promptOrMessages.imageDataUrl || promptOrMessages.imageUrl || promptOrMessages.image || null;
+  }
+  return { text: text.trim(), imageUrl };
+}
+
+export async function runTransformersInference(catalogKey, promptOrMessages, opts = {}) {
+  const t0 = performance.now();
+  const entry = resolveCatalogEntry(catalogKey);
+  if (!entry) {
+    return { ok: false, error: `Unknown Transformers model: ${catalogKey}` };
+  }
+
+  const loaded = await loadPipeline(entry.catalogKey, {
+    maxVramMB: opts.maxVramMB,
+    ignoreHeroGpuGuardrail: opts.ignoreHeroGpuGuardrail ?? true,
+    onProgress: opts.onProgress || null,
+    device: opts.device || null,
+  });
+  if (!loaded.ok) return loaded;
+
+  const pipe = loaded.pipe;
+  const tf = getTransformersRuntime();
+  const { text: userPrompt, imageUrl } = extractPromptTextAndImage(promptOrMessages);
+  const effectiveImage = opts.imageDataUrl || imageUrl || null;
+  const maxNewTokens = Math.max(32, Math.min(2048, Number(opts.maxTokens || opts.max_new_tokens || 512)));
+  const temperature = typeof opts.temperature === "number" ? opts.temperature : 0.6;
+  const onToken = typeof opts.onToken === "function" ? opts.onToken : null;
 
   try {
-    const pipe = await tf.pipeline(entry.task, entry.modelId, {
-      device,
-      dtype: entry.dtype,
-      progress_callback: onProgress || undefined,
-    });
-    activePipelines.set(catalogKey, pipe);
-    return { ok: true, pipe, device, modelId: entry.modelId };
+    // 1. Conversational & Reasoning Text Generation (Qwen3, Gemma 3, Phi-4, DeepSeek-R1, Llama 3.2, Mistral, SmolLM2)
+    if (entry.task === "text-generation") {
+      const systemPieces = [
+        opts.systemPrompt ||
+          "You are PulseBrowser OS Higher AI running locally on the user's device via Transformers.js ONNX WebGPU/WebNN. Be clear, direct, accurate, and helpful.",
+      ];
+      if (opts.sharedContext && typeof opts.sharedContext === "string" && opts.sharedContext.trim()) {
+        systemPieces.push(opts.sharedContext.trim().slice(0, 1800));
+      }
+      const messages = [{ role: "system", content: systemPieces.join("\n\n") }];
+      if (Array.isArray(opts.recentTurns)) {
+        for (const turn of opts.recentTurns.slice(-4)) {
+          if (turn && turn.role && turn.content) {
+            messages.push({ role: turn.role === "assistant" ? "assistant" : "user", content: String(turn.content).slice(0, 600) });
+          }
+        }
+      }
+      messages.push({ role: "user", content: userPrompt || "Hello!" });
+
+      let streamedText = "";
+      let streamer = undefined;
+      if (onToken && tf?.TextStreamer && pipe.tokenizer) {
+        try {
+          streamer = new tf.TextStreamer(pipe.tokenizer, {
+            skip_prompt: true,
+            skip_special_tokens: true,
+            callback_function: (chunk) => {
+              if (!chunk) return;
+              streamedText += chunk;
+              try { onToken(chunk, streamedText); } catch (_) {}
+            },
+          });
+        } catch (_) {
+          streamer = undefined;
+        }
+      }
+
+      const genOpts = {
+        max_new_tokens: maxNewTokens,
+        do_sample: temperature > 0.05,
+        ...(temperature > 0.05 ? { temperature, top_p: 0.9 } : {}),
+        return_full_text: false,
+        ...(streamer ? { streamer } : {}),
+      };
+
+      let rawOut;
+      try {
+        rawOut = await pipe(messages, genOpts);
+      } catch (chatFmtErr) {
+        // Fallback for older base models without a chat_template in tokenizer_config.json
+        const flatPrompt = `${systemPieces.join("\n")}\n\nUser: ${userPrompt}\nAssistant:`;
+        rawOut = await pipe(flatPrompt, genOpts);
+      }
+
+      let finalText = streamedText.trim();
+      if (!finalText) {
+        const first = Array.isArray(rawOut) ? rawOut[0] : rawOut;
+        const gt = first?.generated_text;
+        if (Array.isArray(gt)) {
+          const lastMsg = gt[gt.length - 1];
+          finalText = String(lastMsg?.content || "").trim();
+        } else if (typeof gt === "string") {
+          finalText = gt.trim();
+        } else {
+          finalText = String(first?.text || first || "").trim();
+        }
+      }
+
+      return {
+        ok: true,
+        text: finalText,
+        modelKey: entry.catalogKey,
+        modelId: entry.modelId,
+        modelLabel: loaded.label,
+        device: loaded.device,
+        dtype: loaded.dtype,
+        engine: "transformers",
+        durationMs: Number((performance.now() - t0).toFixed(1)),
+      };
+    }
+
+    // 2. Vision-Language & Image-to-Text / OCR (Qwen2.5-VL, SmolVLM2, Florence-2, TrOCR, Moondream2)
+    if (entry.task === "image-text-to-text" || entry.task === "image-to-text") {
+      if (!effectiveImage) {
+        return {
+          ok: false,
+          error: `Attach or capture an image first to run ${loaded.label}.`,
+          modelKey: entry.catalogKey,
+        };
+      }
+      const imgInput = tf?.RawImage?.fromURL ? await tf.RawImage.fromURL(effectiveImage) : effectiveImage;
+      let rawOut;
+      if (entry.task === "image-text-to-text") {
+        const vlmMessages = [
+          {
+            role: "user",
+            content: [
+              { type: "image", image: imgInput },
+              { type: "text", text: userPrompt || "Describe this image clearly and transcribe any visible text." },
+            ],
+          },
+        ];
+        try {
+          rawOut = await pipe(vlmMessages, { max_new_tokens: maxNewTokens });
+        } catch (_) {
+          rawOut = await pipe(imgInput, userPrompt || "Describe this image.", { max_new_tokens: maxNewTokens });
+        }
+      } else {
+        rawOut = await pipe(imgInput, { max_new_tokens: Math.min(maxNewTokens, 256) });
+      }
+      const first = Array.isArray(rawOut) ? rawOut[0] : rawOut;
+      const gt = first?.generated_text;
+      const finalText = Array.isArray(gt)
+        ? String(gt[gt.length - 1]?.content || "").trim()
+        : String(gt || first?.text || JSON.stringify(first)).trim();
+      return {
+        ok: true,
+        text: finalText,
+        modelKey: entry.catalogKey,
+        modelId: entry.modelId,
+        modelLabel: loaded.label,
+        device: loaded.device,
+        engine: "transformers",
+        durationMs: Number((performance.now() - t0).toFixed(1)),
+      };
+    }
+
+    // 3. Embeddings (MiniLM, BGE, GTE, Nomic, Snowflake)
+    if (entry.task === "feature-extraction") {
+      const out = await pipe(userPrompt || "PulseWorld OS", { pooling: "mean", normalize: true });
+      const vec = out?.data ? Array.from(out.data) : [];
+      const preview = vec.slice(0, 6).map((n) => Number(n).toFixed(4)).join(", ");
+      return {
+        ok: true,
+        text: `Computed ${vec.length}-dim semantic embedding via **${entry.modelId}** on **${loaded.device.toUpperCase()}** (${Math.round(performance.now() - t0)} ms).\nVector preview: \`[${preview}, ...]\``,
+        embedding: vec,
+        modelKey: entry.catalogKey,
+        modelId: entry.modelId,
+        modelLabel: loaded.label,
+        device: loaded.device,
+        engine: "transformers",
+        durationMs: Number((performance.now() - t0).toFixed(1)),
+      };
+    }
+
+    // 4. Classification / Rerank / NER / Zero-Shot / Summarization / Translation
+    if (
+      [
+        "text-classification",
+        "token-classification",
+        "zero-shot-classification",
+        "summarization",
+        "translation",
+      ].includes(entry.task)
+    ) {
+      let out;
+      if (entry.task === "zero-shot-classification") {
+        const labels = Array.isArray(opts.candidateLabels) && opts.candidateLabels.length
+          ? opts.candidateLabels
+          : ["urgent", "business", "security", "general", "creative"];
+        out = await pipe(userPrompt, labels);
+      } else {
+        out = await pipe(userPrompt);
+      }
+      let formatted = "";
+      if (entry.task === "summarization" && Array.isArray(out) && out[0]?.summary_text) {
+        formatted = out[0].summary_text;
+      } else if (entry.task === "translation" && Array.isArray(out) && out[0]?.translation_text) {
+        formatted = out[0].translation_text;
+      } else if (Array.isArray(out)) {
+        formatted = out
+          .slice(0, 8)
+          .map((item) =>
+            item.label
+              ? `- **${item.label}**: ${((item.score || 0) * 100).toFixed(1)}%${item.word ? ` (\`${item.word}\`)` : ""}`
+              : JSON.stringify(item)
+          )
+          .join("\n");
+      } else {
+        formatted = JSON.stringify(out, null, 2);
+      }
+      return {
+        ok: true,
+        text: formatted,
+        raw: out,
+        modelKey: entry.catalogKey,
+        modelId: entry.modelId,
+        modelLabel: loaded.label,
+        device: loaded.device,
+        engine: "transformers",
+        durationMs: Number((performance.now() - t0).toFixed(1)),
+      };
+    }
+
+    // 5. Image Generation
+    if (entry.task === "text-to-image" || entry.task === "multimodal-generation") {
+      return generateImageLocal(userPrompt, {
+        modelKey: entry.catalogKey,
+        maxVramMB: opts.maxVramMB || 16384,
+        onProgress: opts.onProgress || null,
+      });
+    }
+
+    // 6. Generic pipeline fallback (TTS, STT, Depth, Object Detection, etc.)
+    const genericInput = effectiveImage || opts.audioInput || userPrompt;
+    const out = await pipe(genericInput);
+    const outText =
+      typeof out === "string"
+        ? out
+        : out?.text || out?.generated_text || JSON.stringify(out, null, 2).slice(0, 2000);
+    return {
+      ok: true,
+      text: String(outText),
+      raw: out,
+      modelKey: entry.catalogKey,
+      modelId: entry.modelId,
+      modelLabel: loaded.label,
+      device: loaded.device,
+      engine: "transformers",
+      durationMs: Number((performance.now() - t0).toFixed(1)),
+    };
   } catch (err) {
-    return { ok: false, error: err?.message || String(err) };
+    return {
+      ok: false,
+      error: err?.message || String(err),
+      modelKey: entry.catalogKey,
+      modelId: entry.modelId,
+      device: loaded.device,
+      engine: "transformers",
+    };
   }
 }
 
@@ -891,25 +1521,45 @@ export async function rerankSnippetsWebNN(query, items = []) {
 // 6. Local Image Generation (SD-Turbo / Janus-Pro-1B) & Audio (Whisper STT)
 // ----------------------------------------------------------------------------
 export async function generateImageLocal(
-  prompt,
-  { modelKey = "img_sd_turbo", maxVramMB = 3072, onProgress = null } = {}
+  promptOrOpts,
+  { modelKey = "img_sd_turbo", maxVramMB = 16384, onProgress = null } = {}
 ) {
-  const loaded = await loadPipeline(modelKey, { maxVramMB, onProgress });
+  const isObj = promptOrOpts && typeof promptOrOpts === "object";
+  const prompt = isObj ? String(promptOrOpts.prompt || "").trim() : String(promptOrOpts || "").trim();
+  const resolvedKey = isObj ? (promptOrOpts.modelKey || promptOrOpts.key || modelKey) : modelKey;
+  const resolvedVram = isObj ? (promptOrOpts.maxVramMB ?? maxVramMB) : maxVramMB;
+  const resolvedProgress = isObj ? (promptOrOpts.onProgress ?? onProgress) : onProgress;
+
+  const entry = resolveCatalogEntry(resolvedKey) || PB_TRANSFORMERS_CATALOG.img_sd_turbo;
+  const loaded = await loadPipeline(entry.catalogKey, {
+    maxVramMB: resolvedVram,
+    ignoreHeroGpuGuardrail: true,
+    onProgress: resolvedProgress,
+  });
   if (!loaded.ok) return loaded;
 
   const t0 = performance.now();
   try {
-    const entry = PB_TRANSFORMERS_CATALOG[modelKey];
-    const result = await loaded.pipe(prompt, {
+    const result = await loaded.pipe(prompt || "Futuristic neon PulseWorld horizon", {
       num_inference_steps: entry.steps || 2,
       guidance_scale: 0.0,
     });
+    const rawImg = result?.image || result;
+    let dataUrl = null;
+    if (rawImg && typeof rawImg.toCanvas === "function") {
+      try {
+        const cvs = rawImg.toCanvas();
+        if (typeof cvs.toDataURL === "function") dataUrl = cvs.toDataURL("image/png");
+      } catch (_) {}
+    }
     return {
       ok: true,
       modelId: entry.modelId,
       device: loaded.device,
       durationMs: Number((performance.now() - t0).toFixed(1)),
-      image: result?.image || result,
+      image: rawImg,
+      dataUrl,
+      imageUrl: dataUrl,
     };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
@@ -1127,15 +1777,103 @@ export async function detectCachedWebLLMModels() {
 }
 
 // ----------------------------------------------------------------------------
+// 8B. Transformers.js CacheStorage Scanner ("transformers-cache")
+// ----------------------------------------------------------------------------
+export async function detectCachedTransformersModels() {
+  const cachedUrls = [];
+  try {
+    if (typeof caches !== "undefined" && typeof caches.keys === "function") {
+      const names = await caches.keys();
+      for (const name of names) {
+        if (!/transformers|huggingface|onnx/i.test(name)) continue;
+        try {
+          const cache = await caches.open(name);
+          const reqs = await cache.keys();
+          for (const req of reqs) {
+            if (req?.url) cachedUrls.push(req.url.toLowerCase());
+          }
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+
+  const combined = cachedUrls.join("\n");
+  const found = [];
+  const seen = new Set();
+
+  // 1. Match known PB_TRANSFORMERS_CATALOG entries
+  for (const [key, entry] of Object.entries(PB_TRANSFORMERS_CATALOG || {})) {
+    const repoLow = String(entry.modelId || "").toLowerCase();
+    const isActive = activePipelines.has(key);
+    const isCached = Boolean(repoLow && combined.includes(repoLow));
+    if (isActive || isCached) {
+      seen.add(repoLow);
+      found.push({
+        key,
+        label: formatTransformersLabel(key),
+        role: entry.role || entry.task || "transformers",
+        vramMB: entry.vramMB || 0,
+        vision: /image|vision|vlm|ocr/i.test(`${entry.task} ${key}`),
+        modelId: entry.modelId,
+        engine: "transformers",
+        cached: true,
+        active: isActive,
+      });
+    }
+  }
+
+  // 2. Discover any dynamic HF repos downloaded via FutureAICatalog
+  const repoMatches = combined.matchAll(/huggingface\.co\/([a-z0-9_.-]+\/[a-z0-9_.-]+)\/resolve\//gi);
+  for (const m of repoMatches) {
+    const repo = String(m[1] || "");
+    const low = repo.toLowerCase();
+    if (!repo || seen.has(low)) continue;
+    seen.add(low);
+    found.push({
+      key: repo,
+      label: formatTransformersLabel(repo),
+      role: "transformers",
+      vramMB: 0,
+      vision: /vision|vl|florence|moondream/i.test(low),
+      modelId: repo,
+      engine: "transformers",
+      cached: true,
+      active: activePipelines.has(repo),
+    });
+  }
+
+  return found;
+}
+
+export async function detectAllCachedModels() {
+  const [webllm, transformers] = await Promise.all([
+    detectCachedWebLLMModels().catch(() => []),
+    detectCachedTransformersModels().catch(() => []),
+  ]);
+  return [
+    ...webllm.map((m) => ({ ...m, engine: m.engine || "webllm" })),
+    ...transformers,
+  ];
+}
+
+// ----------------------------------------------------------------------------
 // 9. Global Export
 // ----------------------------------------------------------------------------
 if (typeof globalThis !== "undefined") {
   globalThis.PBTransformers = {
     PB_TRANSFORMERS_CATALOG,
+    resolveVendorTransformersBase,
+    ensureTransformersRuntime,
+    isTransformersModelKey,
+    resolveCatalogEntry,
+    formatTransformersLabel,
     initTransformersWebNN,
     getTransformersStatus,
     checkModelHardwareFit,
     loadPipeline,
+    unloadPipeline,
+    unloadAllPipelines,
+    runTransformersInference,
     scoreTextSimilarityWebNN,
     scoreTextSimilaritySmart,
     rerankSnippetsWebNN,
@@ -1143,6 +1881,8 @@ if (typeof globalThis !== "undefined") {
     transcribeAudioLocal,
     analyzeImageLocalVision,
     detectCachedWebLLMModels,
+    detectCachedTransformersModels,
+    detectAllCachedModels,
     isWebNNAvailable,
   };
 }

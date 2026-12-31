@@ -13565,7 +13565,7 @@ async function relayCommandToDesktopBunker(rawCmd, opts = {}) {
   if (!gotReply) {
     statusEl.style.borderColor = "rgba(255,209,102,0.75)";
     statusEl.style.color = "#ffd166";
-    statusEl.textContent = `⚠️ Home Desktop AI (${targetLabel}) did not answer within 45s. Make sure PulseBrowser New Tab is open on "${targetLabel}" or tap 🔗 Switch PC above to connect to your active PC.`;
+    statusEl.textContent = `⚠️ Home Desktop AI (${targetLabel}) did not answer within 90s. Make sure PulseBrowser New Tab is open on "${targetLabel}" or tap 🔐 Link Bunker above to switch bunkers.`;
   }
   return { ok: true, timedOut: true, commandId: cmdId };
 }
@@ -13774,17 +13774,32 @@ function mountMobileBunkerStripInAIChat(pulseId) {
     btn.onclick = (ev) => {
       ev.stopPropagation();
       const p = btn.getAttribute("data-qpanel");
-      const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
+      const activeBunkerId = getActiveWebsitePairedPulseId() || "";
       const activeBKey = getActiveWebsiteBunkerKey();
-      const localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || pulseId || "").trim();
-      const localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
-      const selfParams = localOwnId && localOwnId !== activePid
-        ? `&selfId=${encodeURIComponent(localOwnId)}${localOwnName ? `&selfName=${encodeURIComponent(localOwnName)}` : ""}`
-        : "";
-      const keyParam = activeBKey ? `&bunkerKey=${encodeURIComponent(activeBKey)}` : "";
-      const q = `?pulseId=${encodeURIComponent(activePid)}${selfParams}${keyParam}`;
+      let localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || "").trim();
+      let localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
+      if (!localOwnId) {
+        try {
+          const stId = JSON.parse(localStorage.getItem("PulseIdentity") || "{}");
+          localOwnId = String(stId?.userID || stId?.id || stId?.localId || localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+          if (!localOwnName) localOwnName = String(stId?.name || "").replace(/-\d+$/, "").trim();
+        } catch (_) {}
+      }
+      // Keep this device's REAL identity separate from the paired remote Bunker ID!
+      const qs = new URLSearchParams();
+      if (localOwnId) qs.set("pulseId", localOwnId);
+      if (localOwnName) qs.set("selfName", localOwnName);
+      if (activeBunkerId) qs.set("bunkerId", activeBunkerId);
+      if (activeBKey) qs.set("bunkerKey", activeBKey);
+      const q = qs.toString() ? `?${qs.toString()}` : "";
       if (p === "messenger") openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html${q}`);
-      if (p === "emails") openWebIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `https://www.pulseworld.net/PulseCheckEmails.html${q}`);
+      if (p === "emails") {
+        const emailQs = new URLSearchParams();
+        if (localOwnId) emailQs.set("pulseId", localOwnId);
+        if (activeBunkerId && activeBunkerId !== localOwnId) emailQs.set("bunkerId", activeBunkerId);
+        const eq = emailQs.toString() ? `?${emailQs.toString()}` : "";
+        openWebIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `https://www.pulseworld.net/PulseCheckEmails.html${eq}`);
+      }
       if (p === "admin") openWebIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", "https://www.pulseworld.net/PulseAdminDashboard.html");
     };
   });
@@ -13929,15 +13944,24 @@ function savePulseIdentityToHistory() {
     };
     document.getElementById("pwPillMessengerBtn").onclick = (ev) => {
       ev.stopPropagation();
-      const activePid = getActiveWebsitePairedPulseId() || String(pulseId);
+      const activeBunkerId = getActiveWebsitePairedPulseId() || "";
       const activeBKey = getActiveWebsiteBunkerKey();
-      const localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || pulseId || "").trim();
-      const localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
-      const selfParams = localOwnId && localOwnId !== activePid
-        ? `&selfId=${encodeURIComponent(localOwnId)}${localOwnName ? `&selfName=${encodeURIComponent(localOwnName)}` : ""}`
-        : "";
-      const keyParam = activeBKey ? `&bunkerKey=${encodeURIComponent(activeBKey)}` : "";
-      openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html?pulseId=${encodeURIComponent(activePid)}${selfParams}${keyParam}`);
+      let localOwnId = String(PulseRealm?.PulseIdentity?.userID || PulseRealm?.PulseIdentity?.id || "").trim();
+      let localOwnName = String(PulseRealm?.PulseIdentity?.name || PulseRealm?.PulseUser || "").replace(/-\d+$/, "").trim();
+      if (!localOwnId) {
+        try {
+          const stId = JSON.parse(localStorage.getItem("PulseIdentity") || "{}");
+          localOwnId = String(stId?.userID || stId?.id || stId?.localId || localStorage.getItem("pwSignalRouterPulseId") || "").trim();
+          if (!localOwnName) localOwnName = String(stId?.name || "").replace(/-\d+$/, "").trim();
+        } catch (_) {}
+      }
+      const qs = new URLSearchParams();
+      if (localOwnId) qs.set("pulseId", localOwnId);
+      if (localOwnName) qs.set("selfName", localOwnName);
+      if (activeBunkerId) qs.set("bunkerId", activeBunkerId);
+      if (activeBKey) qs.set("bunkerKey", activeBKey);
+      const q = qs.toString() ? `?${qs.toString()}` : "";
+      openWebIntegratedHalfFrame("💬 Pulse Messenger (Live Sync)", `https://www.pulseworld.net/PBMessenger.html${q}`);
     };
   }
 }

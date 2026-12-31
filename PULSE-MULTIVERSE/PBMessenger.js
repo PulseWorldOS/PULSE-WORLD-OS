@@ -26,6 +26,8 @@
   let resolvedUserId = "";
   let currentUserName = "PulseWorld User";
   let currentUserAvatarUrl = "";
+  let pairedBunkerId = "";
+  let pairedBunkerLabel = "";
   let currentBunkerKey = "";
   let ownDeviceId = "";
   let ownDeviceName = "";
@@ -33,6 +35,10 @@
   let pollTimer = null;
   let directoryPollTimer = null;
   let lastMessageId = 0;
+
+  function getActiveBunkerTargetId() {
+    return (pairedBunkerId || currentUserId || "").trim();
+  }
 
   function formatMsgBody(raw) {
     return esc(raw)
@@ -49,10 +55,16 @@
       if (profileStrong) profileStrong.textContent = currentUserName;
       if (rightStrong) rightStrong.textContent = currentUserName;
     }
-    const cleanOwn = String(ownDeviceName || "").replace(/-\d+$/, "").trim();
-    const cleanActive = String(currentUserName || "").replace(/-\d+$/, "").trim();
-    if (cleanOwn && cleanActive && cleanOwn.toLowerCase() !== cleanActive.toLowerCase()) {
-      const linkNote = `Bunker Active · Device: ${cleanOwn}`;
+    const bunkerTarget = getActiveBunkerTargetId();
+    const hasSeparateBunker = Boolean(
+      bunkerTarget &&
+      currentUserId &&
+      bunkerTarget.toLowerCase() !== currentUserId.toLowerCase() &&
+      bunkerTarget.toLowerCase() !== String(resolvedUserId || "").toLowerCase()
+    );
+    if (hasSeparateBunker) {
+      const bLabel = String(pairedBunkerLabel || bunkerTarget.slice(0, 14)).replace(/-\d+$/, "").trim();
+      const linkNote = `Remote Bunker Linked: ${bLabel}`;
       if (profileSub) profileSub.textContent = linkNote;
       if (rightSub) rightSub.textContent = linkNote;
     }
@@ -66,11 +78,13 @@
   async function detectIdentity() {
     const params = new URLSearchParams(window.location.search);
     const fromUrl = (params.get("pulseId") || params.get("userID") || "").trim();
+    const bunkerIdFromUrl = (params.get("bunkerId") || "").trim();
     const keyFromUrl = (params.get("bunkerKey") || params.get("bunkerCode") || params.get("pairingCode") || "").trim();
     const selfIdParam = (params.get("selfId") || params.get("ownId") || "").trim();
     const selfNameParam = (params.get("selfName") || "").trim();
     if (selfIdParam) ownDeviceId = selfIdParam;
     if (selfNameParam) ownDeviceName = selfNameParam.replace(/-\d+$/, "").trim();
+
     if (keyFromUrl) {
       currentBunkerKey = keyFromUrl;
       try { localStorage.setItem("pwPairedBunkerKey", keyFromUrl); } catch (_) {}
@@ -78,9 +92,26 @@
       try { currentBunkerKey = (localStorage.getItem("pwPairedBunkerKey") || "").trim(); } catch (_) {}
     }
 
-    // Always detect this device's own local PulseIdentity (e.g. Aldwyn-SignalRouter on mobile)
-    // so when linked to a Home Bunker (e.g. Aldwyns-AlterEgo), the device still knows itself
-    // and never lists its own identity as an offline contact!
+    // Separate paired Remote Bunker ID from THIS device's REAL PulseIdentity!
+    if (bunkerIdFromUrl) {
+      pairedBunkerId = bunkerIdFromUrl;
+      try { localStorage.setItem("pwPairedDesktopPulseId", bunkerIdFromUrl); } catch (_) {}
+    } else {
+      try { pairedBunkerId = (localStorage.getItem("pwPairedDesktopPulseId") || "").trim(); } catch (_) {}
+    }
+    if (pairedBunkerId) {
+      try {
+        const savedList = JSON.parse(localStorage.getItem("pwSavedBunkers") || "[]");
+        const hit = Array.isArray(savedList)
+          ? savedList.find((b) => b && (b.pulseId === pairedBunkerId || b.userID === pairedBunkerId))
+          : null;
+        if (hit?.label) pairedBunkerLabel = String(hit.label).replace(/-\d+$/, "").trim();
+        if (!currentBunkerKey && hit?.bunkerKey) currentBunkerKey = String(hit.bunkerKey).trim();
+      } catch (_) {}
+    }
+
+    // Always detect this device's OWN local PulseIdentity first (e.g. Aldwyn-SignalRouter on mobile)
+    // so connecting to a remote Bunker NEVER overwrites your real identity!
     try {
       const localStored = JSON.parse(localStorage.getItem("PulseIdentity") || "{}");
       const localOwnId = String(localStored?.userID || localStored?.id || localStored?.localId || "").trim();
@@ -89,10 +120,20 @@
       if (!ownDeviceName && localOwnName) ownDeviceName = localOwnName;
     } catch (_) {}
 
-    if (fromUrl) {
-      currentUserId = fromUrl;
-      localStorage.setItem("pwSignalRouterPulseId", fromUrl);
+    // If URL carried a legacy ?pulseId=<bunker>&selfId=<me> link, keep selfId as REAL identity and pulseId as pairedBunkerId
+    if (selfIdParam && fromUrl && selfIdParam !== fromUrl) {
+      if (!pairedBunkerId) pairedBunkerId = fromUrl;
+      currentUserId = selfIdParam;
+    } else if (fromUrl) {
+      // Only treat ?pulseId= as real identity if it isn't strictly a bunker-only pairing override when ownDeviceId exists
+      if (ownDeviceId && fromUrl !== ownDeviceId && keyFromUrl && !bunkerIdFromUrl) {
+        pairedBunkerId = fromUrl;
+        currentUserId = ownDeviceId;
+      } else {
+        currentUserId = fromUrl;
+      }
     }
+
     if (!currentUserId) {
       try {
         if (typeof chrome !== "undefined" && chrome.storage?.local) {
@@ -105,10 +146,13 @@
       } catch (_) {}
     }
     if (!currentUserId) {
-      currentUserId = (localStorage.getItem("pwSignalRouterPulseId") || ownDeviceId || "").trim();
+      currentUserId = (ownDeviceId || localStorage.getItem("pwSignalRouterPulseId") || pairedBunkerId || "").trim();
+    }
+    if (currentUserId && (!pairedBunkerId || currentUserId !== pairedBunkerId)) {
+      try { localStorage.setItem("pwSignalRouterPulseId", currentUserId); } catch (_) {}
     }
     if (!currentUserName || currentUserName === "PulseWorld User") {
-      if (ownDeviceName && (!currentUserId || currentUserId === ownDeviceId)) {
+      if (ownDeviceName) {
         currentUserName = ownDeviceName;
       }
     }
@@ -220,16 +264,19 @@
     }
     feedEl.innerHTML = messages.map((m) => {
       const sId = String(m.sender_id || "").toLowerCase();
+      const bunkerTargetLower = getActiveBunkerTargetId().toLowerCase();
       const isMe = (
         (resolvedUserId && sId === String(resolvedUserId).toLowerCase()) ||
-        (currentUserId && sId === String(currentUserId).toLowerCase())
+        (currentUserId && sId === String(currentUserId).toLowerCase()) ||
+        (activeContact?.isAI && bunkerTargetLower && sId === bunkerTargetLower)
       ) && m.message_type !== "ai_reply" && sId !== "ai-bunker";
       const time = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+      const displaySender = isMe ? (currentUserName || m.sender_name || "You") : (m.sender_name || activeContact?.name || "User");
       return `
         <div style="display:flex;align-items:flex-end;gap:8px;flex-direction:${isMe ? "row-reverse" : "row"};margin-bottom:8px;">
-          ${renderAvatarBadge(isMe ? { name: currentUserName, avatar: "🧑" } : (activeContact || { name: m.sender_name || "User", avatar: "⚡" }), 26)}
+          ${renderAvatarBadge(isMe ? { name: currentUserName, avatar: "🧑", avatarUrl: currentUserAvatarUrl } : (activeContact || { name: m.sender_name || "User", avatar: "⚡" }), 26)}
           <div style="max-width:82%;padding:9px 13px;border-radius:13px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:${isMe ? "linear-gradient(135deg,rgba(22,138,255,.38),rgba(32,217,255,.22))" : "rgba(6,22,48,.92)"};border:1px solid ${isMe ? "rgba(32,217,255,.55)" : "rgba(0,255,156,.32)"};color:#eef7ff;">
-            <div style="font-size:10px;color:#20d9ff;font-weight:700;margin-bottom:3px;">${esc(m.sender_name || (isMe ? "You" : activeContact?.name))} ${time ? "• " + esc(time) : ""}</div>
+            <div style="font-size:10px;color:#20d9ff;font-weight:700;margin-bottom:3px;">${esc(displaySender)} ${time ? "• " + esc(time) : ""}</div>
             ${formatMsgBody(m.body)}
           </div>
         </div>
@@ -239,18 +286,21 @@
   }
 
   async function refreshActiveThread() {
-    if (!activeContact || !currentUserId) return;
+    const threadOwnerId = activeContact?.isAI ? getActiveBunkerTargetId() : currentUserId;
+    if (!activeContact || !threadOwnerId) return;
     const feedEl = document.getElementById("pmLiveFeed");
     if (!feedEl) return;
     try {
-      const res = await fetch(`${MSG_API}?action=thread&userID=${encodeURIComponent(currentUserId)}&peerId=${encodeURIComponent(activeContact.id)}`).then((r) => r.json());
-      if (res?.resolvedUserId) resolvedUserId = String(res.resolvedUserId);
-      if (res?.resolvedUserName && currentUserName === "PulseWorld User") {
-        currentUserName = res.resolvedUserName;
-        const pStrong = document.querySelector(".top-user .mini-profile strong");
-        const rStrong = document.querySelector(".profile-info strong");
-        if (pStrong) pStrong.textContent = currentUserName;
-        if (rStrong) rStrong.textContent = currentUserName;
+      const res = await fetch(`${MSG_API}?action=thread&userID=${encodeURIComponent(threadOwnerId)}&peerId=${encodeURIComponent(activeContact.id)}`).then((r) => r.json());
+      if (!activeContact.isAI) {
+        if (res?.resolvedUserId) resolvedUserId = String(res.resolvedUserId);
+        if (res?.resolvedUserName && currentUserName === "PulseWorld User") {
+          currentUserName = res.resolvedUserName;
+          updateHeaderProfileUI();
+        }
+      } else if (res?.resolvedUserName && !pairedBunkerLabel && threadOwnerId !== currentUserId) {
+        pairedBunkerLabel = String(res.resolvedUserName).replace(/-\d+$/, "").trim();
+        updateHeaderProfileUI();
       }
       if (res?.ok && Array.isArray(res.messages)) {
         const newest = res.messages.length ? Number(res.messages[res.messages.length - 1].id || 0) : 0;
@@ -295,7 +345,7 @@
             <div style="font-size:11px;color:#9dbce1;">${esc(contact.isAI ? "Real Desktop Bunker AI Session • Commands execute on your PC" : (contact.handle || contact.id))}</div>
           </div>
         </div>
-        <a href="https://www.pulseworld.net/?pulseId=${encodeURIComponent(currentUserId)}" target="_blank" rel="noopener" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;white-space:nowrap;">🧠 Website AI</a>
+        <a href="https://www.pulseworld.net/${pairedBunkerId ? `?bunkerId=${encodeURIComponent(pairedBunkerId)}${currentBunkerKey ? `&bunkerKey=${encodeURIComponent(currentBunkerKey)}` : ""}` : ""}" target="_blank" rel="noopener" style="text-decoration:none;font-size:11px;font-weight:700;color:#00ff9c;border:1px solid rgba(0,255,156,.4);padding:5px 9px;border-radius:8px;white-space:nowrap;">🧠 Website AI</a>
       </div>
       <div id="pmLiveFeed" style="flex:1;width:100%;min-height:260px;max-height:420px;overflow-y:auto;padding:12px 4px;"></div>
       <div id="pmAiAssistBar" style="display:none;gap:6px;width:100%;padding:8px 0 4px;">
@@ -327,16 +377,21 @@
       inputEl.value = "";
       sendBtn.disabled = true;
       try {
+        const bunkerTarget = getActiveBunkerTargetId();
+        const effectiveSenderId = contact.isAI ? bunkerTarget : currentUserId;
         const res = await fetch(MSG_API, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "send",
-            senderId: currentUserId,
+            senderId: effectiveSenderId,
             senderName: currentUserName,
             recipientId: contact.id,
             recipientName: contact.name,
             body: txt,
+            meta: contact.isAI && currentUserId && currentUserId !== bunkerTarget
+              ? { fromDeviceId: currentUserId, fromDeviceName: currentUserName }
+              : {},
             ...(contact.isAI && currentBunkerKey ? { bunkerKey: currentBunkerKey } : {}),
           }),
         }).then((r) => r.json());
@@ -356,11 +411,12 @@
           await refreshActiveThread();
           if (contact.isAI && res.commandId) {
             showToast("Command relayed to Desktop Bunker AI…");
-            // Poll SQL getHigherResponse once reply arrives and refresh thread
+            // Poll SQL getHigherResponse on the paired Bunker target once reply arrives and refresh thread
             const idFields = {
-              userID: resolvedUserId || (/^[0-9a-f-]{36}$/i.test(currentUserId) ? currentUserId : undefined),
-              localId: currentUserId || undefined,
-              name: !currentUserId.startsWith("world-") && !/^[0-9a-f-]{36}$/i.test(currentUserId) ? currentUserId : undefined,
+              userID: (/^[0-9a-f-]{36}$/i.test(bunkerTarget) ? bunkerTarget : (bunkerTarget === currentUserId ? resolvedUserId : undefined)) || undefined,
+              localId: bunkerTarget || undefined,
+              name: !bunkerTarget.startsWith("world-") && !/^[0-9a-f-]{36}$/i.test(bunkerTarget) ? bunkerTarget : undefined,
+              ...(currentBunkerKey ? { bunkerKey: currentBunkerKey } : {}),
             };
             const cid = res.commandId;
             for (let i = 0; i < 30; i++) {

@@ -32,11 +32,24 @@ import {
   makeGpuSignature,
 } from "./PBHigherModels.js";
 import {
+  PB_TRANSFORMERS_CATALOG,
+  isTransformersModelKey,
+  resolveCatalogEntry,
+  formatTransformersLabel,
   initTransformersWebNN,
   getTransformersStatus,
+  checkModelHardwareFit,
+  loadPipeline,
+  unloadPipeline,
+  unloadAllPipelines,
+  runTransformersInference,
+  rerankSnippetsWebNN,
+  generateImageLocal,
+  transcribeAudioLocal,
   analyzeImageLocalVision,
   detectCachedWebLLMModels,
-  rerankSnippetsWebNN,
+  detectCachedTransformersModels,
+  detectAllCachedModels,
 } from "./PBTransformers.js";
 const SiteName = location.href;
 const SiteOrigin = location.origin;
@@ -172,17 +185,28 @@ const SWARM_REPORTS_STORAGE_KEY = "pulseSwarmReports_v1";
 const checkpointer = new MemorySaver();
 const PulseBrowserOSFrame = document.getElementById("PulseBrowserOSFrame");
 const PulseBrowserOSFrame2 = document.getElementById("PulseBrowserOSFrame2");
-let activeRunContext = null;
 let PulseFrameC = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame") : null;
 let PulseFrameD = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame2") : null;
 let PulseFrameE = typeof document !== "undefined" ? document.getElementById("PulseBrowserOSFrame3") : null;
 let worker = null;
 let rpcSeq = 0;
+let activeRunContext = null;
 let lastProgressStage = null;
 let lastProgressModelKey = null;
 let lastProgressPayload = null;
 let lastGpuInfo = null;
-let hostState = { enabled: false, userDisabled: false, modelKey: null };
+let hostState = { enabled: false, userDisabled: false, modelKey: null, engine: "webllm" };
+
+function isKnownHigherKey(k) {
+  return Boolean(k && (HIGHER_MODELS[k] || isTransformersModelKey(k)));
+}
+
+function getHigherModelLabel(k) {
+  if (!k) return null;
+  if (HIGHER_MODELS[k]) return HIGHER_MODELS[k].label;
+  if (isTransformersModelKey(k)) return formatTransformersLabel(k);
+  return String(k);
+}
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 let MellowHidden = true;
@@ -214,7 +238,7 @@ const PulseMellowEarner =
 
 console.log("SiteOrigin b4 Mellow: ", SiteOrigin);
 console.log("SiteOrigin b4 Mellow: ", (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin)));
-if (PulseMellowEarner && (isPulseWorld(SiteOrigin) || IsPartner(SiteOrigin))) {
+if (PulseMellowEarner) {
   (async () => {
     try {
       const isOpted = typeof PulseMellowEarner.getOptInStatus === "function"
@@ -475,10 +499,13 @@ function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
   const recommendedKey = pickModelForGPU(gpu, null);
   const recommendedEntry = HIGHER_MODELS[recommendedKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
-  const activeKey = (hostState.modelKey && HIGHER_MODELS[hostState.modelKey])
+  const activeKey = isKnownHigherKey(hostState.modelKey)
     ? hostState.modelKey
-    : (lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey] ? lastProgressModelKey : recommendedKey);
-  const activeEntry = HIGHER_MODELS[activeKey] || recommendedEntry;
+    : (isKnownHigherKey(lastProgressModelKey) ? lastProgressModelKey : recommendedKey);
+  const isTfActive = isTransformersModelKey(activeKey);
+  const activeLabel = isTfActive
+    ? formatTransformersLabel(activeKey)
+    : (HIGHER_MODELS[activeKey] || recommendedEntry).label;
   const isDisabled = Boolean(hostState.userDisabled || !hostState.enabled);
   const isLoading = loadingOverride !== null
     ? Boolean(loadingOverride)
@@ -491,15 +518,17 @@ function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
     ready: isReady,
     loading: isLoading,
     generating: false,
+    engine: isTfActive ? "transformers" : "webllm",
     phase: isDisabled ? "idle" : (isLoading ? "loading" : (isReady ? "ready" : "idle")),
     error: (!isDisabled && lastProgressStage === "error") ? (lastProgressPayload?.text || "AI failed to load") : null,
     lastProgress: isDisabled ? null : lastProgressPayload,
     modelKey: activeKey,
-    modelLabel: activeEntry.label,
+    modelLabel: activeLabel,
     recommendedKey,
     recommendedLabel: recommendedEntry.label,
     gpuInfo: gpu,
     models: serializeModelsList(gpu),
+    transformersStatus: getTransformersStatus(),
   };
 }
 
@@ -518,8 +547,9 @@ function mergeHostHydrateState(h) {
     if (typeof h.enabled === "boolean") hostState.enabled = h.enabled;
     if (typeof h.userDisabled === "boolean") hostState.userDisabled = h.userDisabled;
   }
-  if (h.modelKey && HIGHER_MODELS[h.modelKey]) {
+  if (h.modelKey && isKnownHigherKey(h.modelKey)) {
     hostState.modelKey = h.modelKey;
+    hostState.engine = isTransformersModelKey(h.modelKey) ? "transformers" : "webllm";
   }
 }
 
@@ -1343,9 +1373,13 @@ export class PBHigherChatModel extends BaseChatModel {
     this.temperature = fields.temperature ?? 0.2;
     this.maxTokens = fields.maxTokens;
     this.boundTools = fields.boundTools ?? [];
+    this.toolExecutors = fields.toolExecutors instanceof Map
+      ? fields.toolExecutors
+      : new Map(Object.entries(fields.toolExecutors || {}));
     this.toolChoice = fields.toolChoice;
     this.runContext = fields.runContext ?? null;
     this.baseSystemPrompt = fields.baseSystemPrompt ?? null;
+    this.maxVramMB = fields.maxVramMB ?? 2512; // HeroGPU guardrail cap
   }
 
   _llmType() {
@@ -1370,16 +1404,36 @@ export class PBHigherChatModel extends BaseChatModel {
   }
 
   bindTools(tools, kwargs = {}) {
-    const formattedTools = (tools || []).map((t) => this._formatToolSpec(t));
+    const nextExecutors = new Map(this.toolExecutors);
+    const formattedTools = (tools || []).map((t) => {
+      const spec = this._formatToolSpec(t);
+      const fn = t?.func || t?.execute || t?.invoke;
+      if (spec?.function?.name && typeof fn === "function") {
+        nextExecutors.set(spec.function.name, fn);
+      }
+      return spec;
+    });
+
     return new PBHigherChatModel({
       modelKey: this.modelKey,
       temperature: this.temperature,
       maxTokens: this.maxTokens,
       boundTools: formattedTools,
+      toolExecutors: nextExecutors,
       toolChoice: kwargs.tool_choice ?? this.toolChoice ?? "auto",
       runContext: this.runContext,
       baseSystemPrompt: this.baseSystemPrompt,
+      maxVramMB: this.maxVramMB,
     });
+  }
+
+  async executeBoundTool(name, args = {}) {
+    const fn = this.toolExecutors.get(name);
+    if (typeof fn !== "function") {
+      return JSON.stringify({ ok: false, error: `No bound executor for tool: ${name}` });
+    }
+    const raw = await fn(args);
+    return typeof raw === "string" ? raw : JSON.stringify(raw);
   }
 
   _extractMessagePayload(m) {
@@ -1394,34 +1448,33 @@ export class PBHigherChatModel extends BaseChatModel {
     return m.content;
   }
 
-    _compactToolParams(params) {
-      if (!params || typeof params !== "object") return {};
-      const props = params.properties && typeof params.properties === "object" ? params.properties : {};
-      const compactProps = {};
-      for (const [k, v] of Object.entries(props)) {
-        if (!v || typeof v !== "object") continue;
-        if (v.enum) {
-          compactProps[k] = { type: v.type || "string", enum: v.enum };
-        } else if (v.type === "array" && v.items) {
-          if (v.items.type === "object" && v.items.properties) {
-            compactProps[k] = {
-              type: "array",
-              items: { type: "object", keys: Object.keys(v.items.properties) },
-            };
-          } else {
-            compactProps[k] = { type: "array", items: v.items.type || "string" };
-          }
+  _compactToolParams(params) {
+    if (!params || typeof params !== "object") return {};
+    const props = params.properties && typeof params.properties === "object" ? params.properties : {};
+    const compactProps = {};
+    for (const [k, v] of Object.entries(props)) {
+      if (!v || typeof v !== "object") continue;
+      if (v.enum) {
+        compactProps[k] = { type: v.type || "string", enum: v.enum };
+      } else if (v.type === "array" && v.items) {
+        if (v.items.type === "object" && v.items.properties) {
+          compactProps[k] = {
+            type: "array",
+            items: { type: "object", keys: Object.keys(v.items.properties) },
+          };
         } else {
-          compactProps[k] = { type: v.type || "string" };
+          compactProps[k] = { type: "array", items: v.items.type || "string" };
         }
+      } else {
+        compactProps[k] = { type: v.type || "string" };
       }
-      const out = { properties: compactProps };
-      if (Array.isArray(params.required) && params.required.length > 0) {
-        out.required = params.required;
-      }
-      return out;
     }
-
+    const out = { properties: compactProps };
+    if (Array.isArray(params.required) && params.required.length > 0) {
+      out.required = params.required;
+    }
+    return out;
+  }
 
   _serializeMessages(messages, activeTools = [], trailingUserNote = "") {
     const systemBlocks = [];
@@ -1465,8 +1518,6 @@ export class PBHigherChatModel extends BaseChatModel {
             : String(payload ?? "");
 
       if (type === "system") {
-        // When baseSystemPrompt is explicitly supplied by buildHigherAgent, skip DeepAgents' 12K-char
-        // middleware prompt (which references task/write_todos and overflows 4K local models!).
         if (!this.baseSystemPrompt && textContent.trim()) {
           systemBlocks.push(textContent.trim());
         }
@@ -1501,8 +1552,6 @@ export class PBHigherChatModel extends BaseChatModel {
       conversation.push({ role: "user", content: trailingUserNote });
     }
 
-    // Merge all system blocks into ONE leading { role: "system" } at index 0
-    // (WebLLM throws SystemMessageOrderError if a second system message appears at index > 0!)
     const serialized = [];
     if (systemBlocks.length > 0) {
       serialized.push({ role: "system", content: systemBlocks.join("\n\n") });
@@ -1527,7 +1576,11 @@ export class PBHigherChatModel extends BaseChatModel {
     const rawContent = String(res?.message?.content ?? res?.text ?? "");
     const { think, cleanedText } = extractThinkAndText(rawContent, res?.think || "");
     const resolvedModelKey = res?.modelKey || this.modelKey || "auto";
-    const resolvedLabel = res?.modelLabel || HIGHER_MODELS[resolvedModelKey]?.label || resolvedModelKey;
+    const resolvedLabel =
+      res?.modelLabel ||
+      HIGHER_MODELS[resolvedModelKey]?.label ||
+      PB_TRANSFORMERS_CATALOG[resolvedModelKey]?.modelId ||
+      resolvedModelKey;
     const meta = { think, modelKey: resolvedModelKey, modelLabel: resolvedLabel, engine: res?.engine || "webllm" };
 
     let proposedCalls = [];
@@ -1562,7 +1615,6 @@ export class PBHigherChatModel extends BaseChatModel {
     }
 
     // Loop-breaker & deduplication for small local models (prevents GraphRecursionError)
-        // Loop-breaker & deduplication for small local models (prevents GraphRecursionError)
     const ctx = this.runContext || activeRunContext;
     if (proposedCalls.length > 0 && ctx) {
       const freshCalls = [];
@@ -1572,14 +1624,10 @@ export class PBHigherChatModel extends BaseChatModel {
           (tc.name === "manage_swarm_tasks" || tc.name === "swarm_scratchpad_memory") &&
           tc.args?.action === "list";
 
-        // Prevent repeating identical tool calls (except read-only list inspections)
         if (!isReadList && ctx.seenSignatures.has(sig)) continue;
-
-        // Prevent creating >4 tasks on a single run across both task tools
         if (tc.name === "manage_swarm_tasks" && tc.args?.action === "create" && ctx.runTaskIds.length >= 4) continue;
         if (tc.name === "execute_swarm_plan" && ctx.runTaskIds.length >= 4 && !tc.args?.runExistingPending) continue;
 
-        // Prevent write_file overwrite error on same path in same thread
         if (tc.name === "write_file" && tc.args?.file_path) {
           ctx.writtenFiles[tc.args.file_path] = {
             path: tc.args.file_path,
@@ -1600,10 +1648,8 @@ export class PBHigherChatModel extends BaseChatModel {
         ctx.toolRoundCount++;
         return new AIMessage({ content: "", tool_calls: freshCalls, additional_kwargs: meta });
       }
-      // All proposed calls were duplicates -> break the loop immediately!
       return new AIMessage({ content: "", additional_kwargs: { ...meta, loopBroken: true } });
     }
-
 
     if (proposedCalls.length > 0) {
       return new AIMessage({ content: "", tool_calls: proposedCalls, additional_kwargs: meta });
@@ -1612,7 +1658,81 @@ export class PBHigherChatModel extends BaseChatModel {
     return new AIMessage({ content: cleanedText, additional_kwargs: meta });
   }
 
+  // Direct handler for PB_TRANSFORMERS_CATALOG models (20B+ LLMs & Image Gen)
+  async _generateViaTransformers(messages, options = {}) {
+    const entry = PB_TRANSFORMERS_CATALOG[this.modelKey];
+    const maxVramMB = options?.maxVramMB ?? this.maxVramMB ?? 2512;
+    const fit = checkModelHardwareFit(this.modelKey, maxVramMB);
+
+    if (!fit.ok) {
+      const warnMsg = new AIMessage({
+        content: `⚠️ Hardware guardrail blocked ${entry.modelId}: ${fit.recommendation}`,
+        additional_kwargs: {
+          modelKey: this.modelKey,
+          modelLabel: entry.modelId,
+          engine: "transformers-guardrail",
+        },
+      });
+      return { generations: [{ text: warnMsg.content, message: warnMsg }] };
+    }
+
+    const stepStart = Date.now();
+    const lastUser = [...(messages || [])].reverse().find((m) => {
+      const t = typeof m._getType === "function" ? m._getType() : m.role;
+      return t === "human" || t === "user";
+    });
+    const prompt = lastUser ? String(this._extractMessagePayload(lastUser) || "") : "";
+
+    // Route Image Generation (SD-Turbo / Janus-Pro-1B)
+    if (entry.task === "text-to-image" || entry.task === "multimodal-generation") {
+      const imgRes = await generateImageLocal(prompt, { modelKey: this.modelKey, maxVramMB });
+      if (!imgRes.ok) throw new Error(imgRes.error || "Local image generation failed");
+      const content = imgRes.image
+        ? `Generated image with ${entry.modelId} (${imgRes.durationMs} ms on ${imgRes.device}).`
+        : "Image generation completed.";
+      const aiMsg = new AIMessage({
+        content,
+        additional_kwargs: {
+          modelKey: this.modelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${imgRes.device}`,
+          image: imgRes.image,
+          durationMs: Date.now() - stepStart,
+        },
+      });
+      return { generations: [{ text: aiMsg.content, message: aiMsg }] };
+    }
+
+    // Route 20B+ Text Generation via Transformers.js pipeline
+    const loaded = await loadPipeline(this.modelKey, { maxVramMB });
+    if (!loaded.ok) throw new Error(loaded.error || "Failed to load Transformers.js pipeline");
+
+    const out = await loaded.pipe(prompt, {
+      max_new_tokens: options?.max_tokens ?? this.maxTokens ?? 512,
+      temperature: options?.temperature ?? this.temperature ?? 0.2,
+    });
+    const rawText = Array.isArray(out)
+      ? out[0]?.generated_text ?? ""
+      : out?.generated_text ?? String(out ?? "");
+
+    const aiMsg = new AIMessage({
+      content: String(rawText).trim(),
+      additional_kwargs: {
+        modelKey: this.modelKey,
+        modelLabel: entry.modelId,
+        engine: `transformers-${loaded.device}`,
+        durationMs: Date.now() - stepStart,
+      },
+    });
+    return { generations: [{ text: aiMsg.content, message: aiMsg }] };
+  }
+
   async _generate(messages, options = {}) {
+    // Route directly to Transformers.js hub if modelKey belongs to PB_TRANSFORMERS_CATALOG
+    if (this.modelKey && PB_TRANSFORMERS_CATALOG[this.modelKey]) {
+      return this._generateViaTransformers(messages, options);
+    }
+
     const rawActiveTools =
       Array.isArray(options?.tools) && options.tools.length > 0
         ? options.tools.map((t) => this._formatToolSpec(t))
@@ -1665,7 +1785,6 @@ export class PBHigherChatModel extends BaseChatModel {
           ok: true,
         });
       } else if (aiMsg.additional_kwargs?.loopBroken) {
-        // Run one quick clean synthesis turn with tools disabled so user gets real prose
         const synthStart = Date.now();
         const synthRes = await invokeModelUnified({
           modelKey: this.modelKey,
@@ -1717,7 +1836,7 @@ export class PBHigherChatModel extends BaseChatModel {
 }
 
 // ============================================================================
-//  BUILT-IN SWARM & TASK MANAGEMENT TOOLS
+//  BUILT-IN SWARM & TASK MANAGEMENT TOOLS (Upgraded with Transformers.js Hub)
 // ============================================================================
 const listRegisteredModelsTool = tool(
   async () => {
@@ -1727,6 +1846,22 @@ const listRegisteredModelsTool = tool(
       checkChromeNanoAvailable(),
       detectCachedWebLLMModels().catch(() => []),
     ]);
+
+    const currentVramMB = Number(status?.gpuInfo?.vramMB) || 2512;
+    const transformersCatalog = Object.entries(PB_TRANSFORMERS_CATALOG || {}).map(([key, entry]) => {
+      const fit = checkModelHardwareFit(key, currentVramMB);
+      return {
+        key,
+        task: entry.task,
+        role: entry.role,
+        modelId: entry.modelId,
+        vramMB: entry.vramMB,
+        params: entry.params || null,
+        fitsHeroGpu: fit.ok,
+      };
+    });
+
+    const tfStatus = getTransformersStatus();
     const out = {
       nanoAvailable: nanoStatus.available,
       nanoState: nanoStatus.state,
@@ -1739,16 +1874,29 @@ const listRegisteredModelsTool = tool(
       activeWebllmModel: status?.modelKey || null,
       webllmReady: Boolean(status?.ready),
       gpuTier: status?.gpuInfo?.tier || "unknown",
-      gpuVramMB: status?.gpuInfo?.vramMB || 0,
-      transformersWebNN: getTransformersStatus(),
+      gpuVramMB: currentVramMB,
+      transformersWebNN: tfStatus,
+      transformersCatalog,
+      transformersCatalogCount: transformersCatalog.length,
+      imageGenModels: transformersCatalog.filter(
+        (m) => m.task === "text-to-image" || m.task === "multimodal-generation"
+      ),
+      heavy20BPlusModels: transformersCatalog.filter((m) => m.params && parseInt(m.params, 10) >= 20),
     };
+
     recordAuditStep(activeRunContext, {
       actor: "Model Registry",
       modelKey: "registry",
       engine: "system",
       action: "list_registered_models",
-      summary: `Found ${out.nanoModels.length} Nano profiles, ${out.cachedCount} cache-ready WebLLM models (${cachedModels.map((m) => m.key).join(", ") || "none"}), active: ${out.activeWebllmModel || "none"}`,
-      outputPreview: JSON.stringify({ nanoAvailable: out.nanoAvailable, activeWebllmModel: out.activeWebllmModel, cachedKeys: cachedModels.map((m) => m.key), webnn: out.transformersWebNN.preferredDevice }),
+      summary: `Found ${out.nanoModels.length} Nano profiles, ${out.cachedCount} cache-ready WebLLM models, ${out.transformersCatalogCount} Transformers.js models (${out.imageGenModels.length} image-gen, ${out.heavy20BPlusModels.length} 20B+), active: ${out.activeWebllmModel || "none"}`,
+      outputPreview: JSON.stringify({
+        nanoAvailable: out.nanoAvailable,
+        activeWebllmModel: out.activeWebllmModel,
+        cachedKeys: cachedModels.map((m) => m.key),
+        transformersKeys: transformersCatalog.map((m) => m.key),
+        webnn: tfStatus.preferredDevice,
+      }),
       durationMs: Date.now() - t0,
       ok: true,
     });
@@ -1757,14 +1905,232 @@ const listRegisteredModelsTool = tool(
   {
     name: "list_registered_models",
     description:
-      "Lists all 7 registered Gemini Nano profiles, ALL locally cache-ready WebLLM models (instant-load experts), active WebLLM model, Transformers.js/WebNN NPU readiness, and GPU info for swarm routing.",
+      "Lists all 7 registered Gemini Nano profiles, ALL locally cache-ready WebLLM models, the full Transformers.js v3/v4 catalog (20B+ LLMs, SD-Turbo/Janus-Pro image gen, Whisper STT, Kokoro TTS, MODNet, Depth Anything) with HeroGPU VRAM fit flags, WebNN NPU readiness, and GPU info for swarm routing.",
     schema: z.object({}),
   }
 );
 
-const dispatchModelTaskTool = tool(
-  async ({ targetModelKey, instruction }) => {
+await document.modelContext.registerTool({
+  name: 'list_registered_models',
+  description:
+    'Lists all 7 registered Gemini Nano profiles, ALL locally cache-ready WebLLM models, the full Transformers.js v3/v4 catalog (20B+ LLMs, SD-Turbo/Janus-Pro image gen, Whisper STT, Kokoro TTS, MODNet, Depth Anything) with HeroGPU VRAM fit flags, WebNN NPU readiness, and GPU info for swarm routing.',
+  inputSchema: {
+    type: 'object',
+    properties: {},
+  },
+  execute: async () => {
     const t0 = Date.now();
+    const [status, nanoStatus, cachedModels] = await Promise.all([
+      callWorkerRpc('status', {
+        autoResume: false,
+        verifiedRecord: readLocalVerifiedVramRecord(),
+      }),
+      checkChromeNanoAvailable(),
+      detectCachedWebLLMModels().catch(() => []),
+    ]);
+
+    const currentVramMB = Number(status?.gpuInfo?.vramMB) || 2512;
+    const transformersCatalog = Object.entries(PB_TRANSFORMERS_CATALOG || {}).map(
+      ([key, entry]) => {
+        const fit = checkModelHardwareFit(key, currentVramMB);
+        return {
+          key,
+          task: entry.task,
+          role: entry.role,
+          modelId: entry.modelId,
+          vramMB: entry.vramMB,
+          params: entry.params || null,
+          fitsHeroGpu: fit.ok,
+        };
+      }
+    );
+
+    const tfStatus = getTransformersStatus();
+    const out = {
+      nanoAvailable: nanoStatus.available,
+      nanoState: nanoStatus.state,
+      nanoModels: MODEL_REGISTRY.nano,
+      cachedWebllmModels: cachedModels,
+      cachedCount: cachedModels.length,
+      visionCached: cachedModels.some((m) => m.vision || m.key === 'phi-3.5-vision'),
+      featuredWebllmModels: Object.keys(HIGHER_MODELS).slice(0, 16),
+      totalWebllmModels: MODEL_REGISTRY.webllmModels.size,
+      activeWebllmModel: status?.modelKey || null,
+      webllmReady: Boolean(status?.ready),
+      gpuTier: status?.gpuInfo?.tier || 'unknown',
+      gpuVramMB: currentVramMB,
+      transformersWebNN: tfStatus,
+      transformersCatalog,
+      transformersCatalogCount: transformersCatalog.length,
+      imageGenModels: transformersCatalog.filter(
+        (m) => m.task === 'text-to-image' || m.task === 'multimodal-generation'
+      ),
+      heavy20BPlusModels: transformersCatalog.filter(
+        (m) => m.params && parseInt(m.params, 10) >= 20
+      ),
+    };
+
+    recordAuditStep(activeRunContext, {
+      actor: 'Model Registry',
+      modelKey: 'registry',
+      engine: 'system',
+      action: 'list_registered_models',
+      summary: `Found ${out.nanoModels.length} Nano profiles, ${out.cachedCount} cache-ready WebLLM models, ${out.transformersCatalogCount} Transformers.js models (${out.imageGenModels.length} image-gen, ${out.heavy20BPlusModels.length} 20B+), active: ${out.activeWebllmModel || 'none'}`,
+      outputPreview: JSON.stringify({
+        nanoAvailable: out.nanoAvailable,
+        activeWebllmModel: out.activeWebllmModel,
+        cachedKeys: cachedModels.map((m) => m.key),
+        transformersKeys: transformersCatalog.map((m) => m.key),
+        webnn: tfStatus.preferredDevice,
+      }),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify(out);
+  },
+});
+
+const dispatchModelTaskTool = tool(
+  async ({ targetModelKey, instruction, maxVramMB }) => {
+    const t0 = Date.now();
+    const effectiveVramMB = Number(maxVramMB) || 2512;
+
+    // ------------------------------------------------------------------------
+    // Route directly to PB_TRANSFORMERS_CATALOG if matched (20B+, Image Gen, etc.)
+    // ------------------------------------------------------------------------
+    if (PB_TRANSFORMERS_CATALOG && PB_TRANSFORMERS_CATALOG[targetModelKey]) {
+      const entry = PB_TRANSFORMERS_CATALOG[targetModelKey];
+      const fit = checkModelHardwareFit(targetModelKey, effectiveVramMB);
+
+      if (!fit.ok) {
+        const dur = Date.now() - t0;
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: "transformers-guardrail",
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: fit.recommendation,
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({ ok: false, error: fit.recommendation, fit });
+      }
+
+      // Image generation models (SD-Turbo / Janus-Pro-1B)
+      if (entry.task === "text-to-image" || entry.task === "multimodal-generation") {
+        const imgRes = await generateImageLocal(instruction, {
+          modelKey: targetModelKey,
+          maxVramMB: effectiveVramMB,
+        });
+        const dur = Date.now() - t0;
+        if (!imgRes.ok) {
+          recordAuditStep(activeRunContext, {
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: "transformers-webgpu",
+            action: `dispatch_model_task (${targetModelKey})`,
+            summary: instruction,
+            outputPreview: imgRes.error || "Local image generation failed",
+            durationMs: dur,
+            ok: false,
+          });
+          return JSON.stringify({ ok: false, error: imgRes.error || "Local image generation failed" });
+        }
+
+        const outSummary = `Generated image with ${entry.modelId} (${imgRes.durationMs} ms on ${imgRes.device}).`;
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: `transformers-${imgRes.device}`,
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: outSummary,
+          durationMs: dur,
+          ok: true,
+        });
+        if (activeRunContext) {
+          activeRunContext.subAiOutputs.push({
+            role: targetModelKey,
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: `transformers-${imgRes.device}`,
+            instruction,
+            output: outSummary,
+            image: imgRes.image || null,
+          });
+        }
+        return JSON.stringify({
+          ok: true,
+          modelKey: targetModelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${imgRes.device}`,
+          output: outSummary,
+          image: imgRes.image || null,
+        });
+      }
+
+      // 20B+ Text Generation / Other Transformers.js pipelines
+      const loaded = await loadPipeline(targetModelKey, { maxVramMB: effectiveVramMB });
+      const dur = Date.now() - t0;
+      if (!loaded.ok) {
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: "transformers-webgpu",
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: loaded.error || "Failed to load Transformers.js pipeline",
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({ ok: false, error: loaded.error || "Failed to load pipeline" });
+      }
+
+      try {
+        const out = await loaded.pipe(instruction, { max_new_tokens: 512, temperature: 0.2 });
+        const rawText = Array.isArray(out)
+          ? out[0]?.generated_text ?? ""
+          : out?.generated_text ?? String(out ?? "");
+        const cleanOut = String(rawText).trim();
+        const totalDur = Date.now() - t0;
+
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: `transformers-${loaded.device}`,
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: cleanOut,
+          durationMs: totalDur,
+          ok: true,
+        });
+        if (activeRunContext) {
+          activeRunContext.subAiOutputs.push({
+            role: targetModelKey,
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: `transformers-${loaded.device}`,
+            instruction,
+            output: cleanOut,
+          });
+        }
+        return JSON.stringify({
+          ok: true,
+          modelKey: targetModelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${loaded.device}`,
+          output: cleanOut,
+        });
+      } catch (err) {
+        return JSON.stringify({ ok: false, error: err?.message || String(err) });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Default path: Gemini Nano / WebLLM worker
+    // ------------------------------------------------------------------------
     const rpcRes = await invokeModelUnified({
       modelKey: targetModelKey,
       messages: [{ role: "user", content: instruction }],
@@ -1819,13 +2185,248 @@ const dispatchModelTaskTool = tool(
   {
     name: "dispatch_model_task",
     description:
-      "Assigns a single sub-task to a specific Gemini Nano profile (e.g. nano-coder, nano-critic, nano-planner) or WebLLM model key and returns its output.",
+      "Assigns a single sub-task to a Gemini Nano profile (e.g. nano-coder, nano-critic, nano-planner), a WebLLM model key, or a Transformers.js catalog key (e.g. img_sd_turbo, img_janus_pro_1b, llm_qwen_32b, llm_mistral_24b, llm_gemma_27b) and returns its output.",
     schema: z.object({
-      targetModelKey: z.string().describe("Registered Nano profile or WebLLM modelKey"),
-      instruction: z.string().describe("Specific task instruction for the target model"),
+      targetModelKey: z.string().describe("Registered Nano profile, WebLLM modelKey, or PB_TRANSFORMERS_CATALOG key"),
+      instruction: z.string().describe("Specific task instruction or image prompt for the target model"),
+      maxVramMB: z.number().optional().describe("Optional HeroGPU VRAM cap in MB (defaults to 2512)"),
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'dispatch_model_task',
+  description:
+    'Assigns a single sub-task to a Gemini Nano profile (e.g. nano-coder, nano-critic, nano-planner), a WebLLM model key, or a Transformers.js catalog key (e.g. img_sd_turbo, img_janus_pro_1b, llm_qwen_32b, llm_mistral_24b, llm_gemma_27b) and returns its output.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      targetModelKey: {
+        type: 'string',
+        description:
+          'Registered Nano profile, WebLLM modelKey, or PB_TRANSFORMERS_CATALOG key',
+      },
+      instruction: {
+        type: 'string',
+        description:
+          'Specific task instruction or image prompt for the target model',
+      },
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+    },
+    required: ['targetModelKey', 'instruction'],
+  },
+  execute: async ({ targetModelKey, instruction, maxVramMB }) => {
+    const t0 = Date.now();
+    const effectiveVramMB = Number(maxVramMB) || 2512;
+
+    // ------------------------------------------------------------------------
+    // Route directly to PB_TRANSFORMERS_CATALOG if matched (20B+, Image Gen, etc.)
+    // ------------------------------------------------------------------------
+    if (PB_TRANSFORMERS_CATALOG && PB_TRANSFORMERS_CATALOG[targetModelKey]) {
+      const entry = PB_TRANSFORMERS_CATALOG[targetModelKey];
+      const fit = checkModelHardwareFit(targetModelKey, effectiveVramMB);
+
+      if (!fit.ok) {
+        const dur = Date.now() - t0;
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: 'transformers-guardrail',
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: fit.recommendation,
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({ ok: false, error: fit.recommendation, fit });
+      }
+
+      // Image generation models (SD-Turbo / Janus-Pro-1B)
+      if (
+        entry.task === 'text-to-image' ||
+        entry.task === 'multimodal-generation'
+      ) {
+        const imgRes = await generateImageLocal(instruction, {
+          modelKey: targetModelKey,
+          maxVramMB: effectiveVramMB,
+        });
+        const dur = Date.now() - t0;
+        if (!imgRes.ok) {
+          recordAuditStep(activeRunContext, {
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: 'transformers-webgpu',
+            action: `dispatch_model_task (${targetModelKey})`,
+            summary: instruction,
+            outputPreview: imgRes.error || 'Local image generation failed',
+            durationMs: dur,
+            ok: false,
+          });
+          return JSON.stringify({
+            ok: false,
+            error: imgRes.error || 'Local image generation failed',
+          });
+        }
+
+        const outSummary = `Generated image with ${entry.modelId} (${imgRes.durationMs} ms on ${imgRes.device}).`;
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: `transformers-${imgRes.device}`,
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: outSummary,
+          durationMs: dur,
+          ok: true,
+        });
+        if (activeRunContext) {
+          activeRunContext.subAiOutputs.push({
+            role: targetModelKey,
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: `transformers-${imgRes.device}`,
+            instruction,
+            output: outSummary,
+            image: imgRes.image || null,
+          });
+        }
+        return JSON.stringify({
+          ok: true,
+          modelKey: targetModelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${imgRes.device}`,
+          output: outSummary,
+          image: imgRes.image || null,
+        });
+      }
+
+      // 20B+ Text Generation / Other Transformers.js pipelines
+      const loaded = await loadPipeline(targetModelKey, {
+        maxVramMB: effectiveVramMB,
+      });
+      const dur = Date.now() - t0;
+      if (!loaded.ok) {
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: 'transformers-webgpu',
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: loaded.error || 'Failed to load Transformers.js pipeline',
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({
+          ok: false,
+          error: loaded.error || 'Failed to load pipeline',
+        });
+      }
+
+      try {
+        const out = await loaded.pipe(instruction, {
+          max_new_tokens: 512,
+          temperature: 0.2,
+        });
+        const rawText = Array.isArray(out)
+          ? (out[0]?.generated_text ?? '')
+          : (out?.generated_text ?? String(out ?? ''));
+        const cleanOut = String(rawText).trim();
+        const totalDur = Date.now() - t0;
+
+        recordAuditStep(activeRunContext, {
+          actor: entry.modelId,
+          modelKey: targetModelKey,
+          engine: `transformers-${loaded.device}`,
+          action: `dispatch_model_task (${targetModelKey})`,
+          summary: instruction,
+          outputPreview: cleanOut,
+          durationMs: totalDur,
+          ok: true,
+        });
+        if (activeRunContext) {
+          activeRunContext.subAiOutputs.push({
+            role: targetModelKey,
+            actor: entry.modelId,
+            modelKey: targetModelKey,
+            engine: `transformers-${loaded.device}`,
+            instruction,
+            output: cleanOut,
+          });
+        }
+        return JSON.stringify({
+          ok: true,
+          modelKey: targetModelKey,
+          modelLabel: entry.modelId,
+          engine: `transformers-${loaded.device}`,
+          output: cleanOut,
+        });
+      } catch (err) {
+        return JSON.stringify({ ok: false, error: err?.message || String(err) });
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Default path: Gemini Nano / WebLLM worker
+    // ------------------------------------------------------------------------
+    const rpcRes = await invokeModelUnified({
+      modelKey: targetModelKey,
+      messages: [{ role: 'user', content: instruction }],
+      temperature: 0.2,
+    });
+    const dur = Date.now() - t0;
+    if (!rpcRes || rpcRes.ok === false) {
+      recordAuditStep(activeRunContext, {
+        actor: targetModelKey,
+        modelKey: targetModelKey,
+        engine: 'fallback',
+        action: 'dispatch_model_task',
+        summary: instruction,
+        outputPreview: rpcRes?.error || 'Sub-model task failed',
+        durationMs: dur,
+        ok: false,
+      });
+      return JSON.stringify({
+        ok: false,
+        error: rpcRes?.error || 'Sub-model task failed',
+      });
+    }
+    const actualKey = rpcRes.modelKey || targetModelKey;
+    const actualLabel =
+      rpcRes.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+    const rawOut = String(rpcRes.message?.content ?? rpcRes.text ?? '');
+    const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+    recordAuditStep(activeRunContext, {
+      actor: actualLabel,
+      modelKey: actualKey,
+      engine: rpcRes.engine || 'webllm',
+      action: `dispatch_model_task (${targetModelKey})`,
+      summary: instruction,
+      outputPreview: cleanOut,
+      durationMs: dur,
+      ok: true,
+    });
+    if (activeRunContext) {
+      activeRunContext.subAiOutputs.push({
+        role: targetModelKey,
+        actor: actualLabel,
+        modelKey: actualKey,
+        engine: rpcRes.engine || 'webllm',
+        instruction,
+        output: cleanOut,
+      });
+    }
+    return JSON.stringify({
+      ok: true,
+      modelKey: actualKey,
+      modelLabel: actualLabel,
+      engine: rpcRes.engine || 'webllm',
+      output: cleanOut,
+    });
+  },
+});
 
 const PULSE_NETLIFY_BASE = "https://www.pulseworld.net/.netlify/functions";
 
@@ -2172,50 +2773,275 @@ const webSearchTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'web_search',
+  description:
+    "Search the live web using zero-cost-first routing (realmSummary + Google-ranked realmIntelligence non-Google links + direct fetch + DuckDuckGo first at $0). Only set mode='research' when the user explicitly requests deep research or says yes to deeper Tavily details.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description: 'Concise keyword search query.',
+      },
+      maxResults: {
+        type: 'number',
+        description: 'Number of results to return (default 5, max 8).',
+      },
+      mode: {
+        type: 'string',
+        enum: ['free', 'auto', 'research'],
+        description:
+          "Default 'free' ($0 cost). Use 'research' ONLY when user asks for deep research or confirms Tavily.",
+      },
+      saveToMemory: {
+        type: 'boolean',
+        description:
+          'Set true to save verified findings to PulseWorld Long-Term Memory.',
+      },
+      namespace: {
+        type: 'string',
+        description: "Memory namespace if saving (e.g. 'belize' or 'pulseworld').",
+      },
+    },
+    required: ['query'],
+  },
+  execute: async ({
+    query,
+    maxResults = 5,
+    mode = 'free',
+    saveToMemory = false,
+    namespace = 'pulseworld',
+  }) => {
+    const t0 = Date.now();
+    const cleanQuery = String(query || '').trim();
+    const limit = Math.min(Math.max(Number(maxResults) || 5, 1), 8);
 
+    if (!cleanQuery) {
+      return JSON.stringify({ ok: false, error: 'Empty search query.' });
+    }
+
+    try {
+      const searchRes = await pulseFreeFirstWebSearch({
+        query: cleanQuery,
+        mode,
+        maxResults: limit,
+        realmLinks:
+          activeRunContext?.realmIntelligence || hostState.realmIntelligence || [],
+        realmSummary:
+          activeRunContext?.realmSummary || hostState.realmSummary || '',
+        saveToMemory: Boolean(saveToMemory),
+        namespace,
+      });
+
+      const results = searchRes.results || [];
+      const provider = searchRes.provider || 'free-first';
+      const dur = Date.now() - t0;
+      const summaryPreview = results
+        .map((r, i) => `[${i + 1}] ${r.title}: ${r.snippet}`)
+        .join('\n')
+        .slice(0, 1200);
+
+      // Offer the zero-cost-first "Would you like deeper details via Tavily? Reply yes" card when Tavily was NOT burned
+      if (!searchRes.tavilyUsed && searchRes.canDeepenWithTavily) {
+        broadcastRuntime({
+          type: 'PB_TAVILY_DEEPEN_OFFER',
+          query: cleanQuery,
+          provider,
+          namespace,
+        });
+      }
+
+      recordAuditStep(activeRunContext, {
+        actor: 'WebSearch',
+        modelKey: provider,
+        engine: 'network',
+        action: `web_search (${provider})`,
+        summary: cleanQuery,
+        outputPreview: summaryPreview || 'No results found.',
+        durationMs: dur,
+        ok: results.length > 0,
+      });
+
+      if (activeRunContext) {
+        activeRunContext.subAiOutputs.push({
+          role: 'web_search',
+          actor: `WebSearch (${provider})`,
+          modelKey: provider,
+          engine: 'network',
+          instruction: cleanQuery,
+          output: summaryPreview,
+        });
+      }
+
+      return JSON.stringify({
+        ok: true,
+        provider,
+        tavilyUsed: Boolean(searchRes.tavilyUsed),
+        canDeepenWithTavily: Boolean(searchRes.canDeepenWithTavily),
+        query: cleanQuery,
+        count: results.length,
+        results,
+        note: !searchRes.tavilyUsed
+          ? "Answered using $0 free sources (realmSummary + realmIntelligence + free web). End your response by asking: 'Would you like more detail via deep web research?'"
+          : undefined,
+        ...(searchRes.memorySaved ? { memorySaved: searchRes.memorySaved } : {}),
+      });
+    } catch (err) {
+      const dur = Date.now() - t0;
+      const errMsg = err?.message || String(err);
+
+      recordAuditStep(activeRunContext, {
+        actor: 'WebSearch',
+        modelKey: 'search-error',
+        engine: 'network',
+        action: 'web_search',
+        summary: cleanQuery,
+        outputPreview: errMsg,
+        durationMs: dur,
+        ok: false,
+      });
+
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+});
+
+// ============================================================================
+//  SHARED HUB DISPATCHER (Transformers.js Catalog + HeroGPU VRAM Guardrail)
+// ============================================================================
+async function runJobWithHub({ modelKey, prompt, temperature = 0.2, maxTokens = 512, maxVramMB = null }) {
+  const effectiveCapMB = maxVramMB || Math.max(4096, Number(lastGpuInfo?.vramMB) || 8192);
+  const catalogEntry = resolveCatalogEntry(modelKey);
+  if (!catalogEntry) {
+    const res = await invokeModelUnified({
+      modelKey,
+      messages: [{ role: "user", content: prompt }],
+      temperature,
+      max_tokens: maxTokens,
+    });
+    const actualKey = res?.modelKey || modelKey;
+    const actualLabel = res?.modelLabel || HIGHER_MODELS?.[actualKey]?.label || actualKey;
+    const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
+    const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+    return {
+      ok: res?.ok !== false,
+      actualKey,
+      actualLabel,
+      engine: res?.engine || "webllm",
+      output: cleanOut,
+      image: res?.image || null,
+    };
+  }
+
+  const fit = checkModelHardwareFit(catalogEntry.catalogKey, effectiveCapMB);
+  if (!fit.ok) {
+    return {
+      ok: false,
+      actualKey: catalogEntry.catalogKey,
+      actualLabel: catalogEntry.modelId,
+      engine: "transformers-guardrail",
+      output: `⚠️ Guardrail blocked ${catalogEntry.modelId}: ${fit.recommendation}`,
+      image: null,
+    };
+  }
+
+  if (catalogEntry.task === "text-to-image" || catalogEntry.task === "multimodal-generation") {
+    const imgRes = await generateImageLocal(prompt, { modelKey: catalogEntry.catalogKey, maxVramMB: effectiveCapMB });
+    if (!imgRes.ok) {
+      return {
+        ok: false,
+        actualKey: catalogEntry.catalogKey,
+        actualLabel: catalogEntry.modelId,
+        engine: "transformers-webgpu",
+        output: imgRes.error || "Local image generation failed",
+        image: null,
+      };
+    }
+    return {
+      ok: true,
+      actualKey: catalogEntry.catalogKey,
+      actualLabel: catalogEntry.modelId,
+      engine: `transformers-${imgRes.device}`,
+      output: `Generated image with ${catalogEntry.modelId} (${imgRes.durationMs} ms on ${imgRes.device}).`,
+      image: imgRes.dataUrl || imgRes.image || null,
+    };
+  }
+
+  const infRes = await runTransformersInference(catalogEntry.catalogKey, prompt, {
+    maxTokens,
+    temperature,
+    maxVramMB: effectiveCapMB,
+    ignoreHeroGpuGuardrail: true,
+  });
+  if (!infRes.ok) {
+    return {
+      ok: false,
+      actualKey: catalogEntry.catalogKey,
+      actualLabel: catalogEntry.modelId,
+      engine: "transformers-webgpu",
+      output: infRes.error || "Failed to execute Transformers.js pipeline",
+      image: null,
+    };
+  }
+  const cleanOut = extractThinkAndText(infRes.text || "").cleanedText || String(infRes.text || "").trim();
+  return {
+    ok: true,
+    actualKey: catalogEntry.catalogKey,
+    actualLabel: infRes.modelLabel || catalogEntry.modelId,
+    engine: `transformers-${infRes.device || "webgpu"}`,
+    output: cleanOut,
+    image: null,
+  };
+}
+
+// ============================================================================
+//  UPGRADED SWARM TOOLS
+// ============================================================================
 const runParallelModelCrewTool = tool(
-  async ({ jobs }) => {
+  async ({ jobs, maxVramMB = 2512 }) => {
     const results = await Promise.all(
       (jobs || []).map(async (job) => {
         const t0 = Date.now();
-        const res = await invokeModelUnified({
+        const res = await runJobWithHub({
           modelKey: job.modelKey,
-          messages: [{ role: "user", content: job.prompt }],
+          prompt: job.prompt,
           temperature: 0.2,
+          maxVramMB,
         });
         const dur = Date.now() - t0;
-        const actualKey = res?.modelKey || job.modelKey;
-        const actualLabel = res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
-        const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
-        const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
-        const ok = res?.ok !== false;
+
         recordAuditStep(activeRunContext, {
-          actor: `${job.role} (${actualLabel})`,
-          modelKey: actualKey,
-          engine: res?.engine || "webllm",
+          actor: `${job.role} (${res.actualLabel})`,
+          modelKey: res.actualKey,
+          engine: res.engine,
           action: "run_parallel_model_crew",
           summary: job.prompt,
-          outputPreview: cleanOut,
+          outputPreview: res.output,
           durationMs: dur,
-          ok,
+          ok: res.ok,
         });
-        if (activeRunContext && ok) {
+
+        if (activeRunContext && res.ok) {
           activeRunContext.subAiOutputs.push({
             role: job.role,
-            actor: actualLabel,
-            modelKey: actualKey,
-            engine: res?.engine || "webllm",
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
             instruction: job.prompt,
-            output: cleanOut,
+            output: res.output,
+            image: res.image || null,
           });
         }
+
         return {
           role: job.role,
-          modelKey: actualKey,
-          modelLabel: actualLabel,
-          engine: res?.engine || "webllm",
-          ok,
-          output: cleanOut,
+          modelKey: res.actualKey,
+          modelLabel: res.actualLabel,
+          engine: res.engine,
+          ok: res.ok,
+          output: res.output,
+          image: res.image || null,
         };
       })
     );
@@ -2224,21 +3050,108 @@ const runParallelModelCrewTool = tool(
   {
     name: "run_parallel_model_crew",
     description:
-      "Dispatches specialized sub-tasks to multiple Nano and/or WebLLM models in parallel so the swarm can collaborate and compare outputs.",
+      "Dispatches specialized sub-tasks to multiple Nano, WebLLM, and/or Transformers.js catalog models (20B+ LLMs, SD-Turbo/Janus-Pro image gen) in parallel with HeroGPU VRAM guardrails.",
     schema: z.object({
+      maxVramMB: z.number().optional().describe("Optional HeroGPU VRAM cap in MB (defaults to 2512)"),
       jobs: z.array(
         z.object({
-          role: z.string().describe("Role name, e.g. Architect, Critic, Coder"),
-          modelKey: z.string().describe("Exact Nano or WebLLM modelKey to run this job"),
-          prompt: z.string().describe("Specific task prompt for this model"),
+          role: z.string().describe("Role name, e.g. Architect, Critic, Coder, Illustrator"),
+          modelKey: z.string().describe("Exact Nano, WebLLM, or PB_TRANSFORMERS_CATALOG modelKey"),
+          prompt: z.string().describe("Specific task prompt or image prompt for this model"),
         })
       ),
     }),
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'run_parallel_model_crew',
+  description:
+    'Dispatches specialized sub-tasks to multiple Nano, WebLLM, and/or Transformers.js catalog models (20B+ LLMs, SD-Turbo/Janus-Pro image gen) in parallel with HeroGPU VRAM guardrails.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+      jobs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            role: {
+              type: 'string',
+              description: 'Role name, e.g. Architect, Critic, Coder, Illustrator',
+            },
+            modelKey: {
+              type: 'string',
+              description: 'Exact Nano, WebLLM, or PB_TRANSFORMERS_CATALOG modelKey',
+            },
+            prompt: {
+              type: 'string',
+              description: 'Specific task prompt or image prompt for this model',
+            },
+          },
+          required: ['role', 'modelKey', 'prompt'],
+        },
+      },
+    },
+    required: ['jobs'],
+  },
+  execute: async ({ jobs, maxVramMB = 2512 }) => {
+    const results = await Promise.all(
+      (jobs || []).map(async (job) => {
+        const t0 = Date.now();
+        const res = await runJobWithHub({
+          modelKey: job.modelKey,
+          prompt: job.prompt,
+          temperature: 0.2,
+          maxVramMB,
+        });
+        const dur = Date.now() - t0;
+
+        recordAuditStep(activeRunContext, {
+          actor: `${job.role} (${res.actualLabel})`,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          action: 'run_parallel_model_crew',
+          summary: job.prompt,
+          outputPreview: res.output,
+          durationMs: dur,
+          ok: res.ok,
+        });
+
+        if (activeRunContext && res.ok) {
+          activeRunContext.subAiOutputs.push({
+            role: job.role,
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
+            instruction: job.prompt,
+            output: res.output,
+            image: res.image || null,
+          });
+        }
+
+        return {
+          role: job.role,
+          modelKey: res.actualKey,
+          modelLabel: res.actualLabel,
+          engine: res.engine,
+          ok: res.ok,
+          output: res.output,
+          image: res.image || null,
+        };
+      })
+    );
+
+    return JSON.stringify(results);
+  },
+});
+
 const researchAndSynthesizeTool = tool(
-  async ({ topic, queries, workerModelKey, criticModelKey }) => {
+  async ({ topic, queries, workerModelKey, criticModelKey, maxVramMB = 2512 }) => {
     const t0 = Date.now();
     const cleanQueries = (queries || [])
       .map((q) => String(q || "").trim())
@@ -2249,34 +3162,35 @@ const researchAndSynthesizeTool = tool(
       return JSON.stringify({ ok: false, error: "Provide at least one search query." });
     }
 
-    // Helper: Fetch snippets for a single query via Free-First + realmIntelligence + secure Netlify proxy
-    const fetchSnippets = async (q) => {
+    const fetchAndRerankSnippets = async (q) => {
       try {
         const res = await pulseFreeFirstWebSearch({
           query: q,
           mode: "research",
-          maxResults: 3,
+          maxResults: 5,
           realmLinks: activeRunContext?.realmIntelligence || hostState.realmIntelligence || [],
         });
-        return (res.results || []).map((r) => ({
+        const mapped = (res.results || []).map((r) => ({
           title: r.title || "Untitled",
           url: r.url || "",
           snippet: String(r.snippet || "").slice(0, 420),
         }));
+        const reranked = await rerankSnippetsWebNN(`${topic} ${q}`, mapped).catch(() => mapped);
+        return reranked.slice(0, 3);
       } catch (err) {
         return [{ title: "Search Error", url: "", snippet: err?.message || String(err) }];
       }
     };
 
-    // Step 1: Run all web searches in parallel
+    // Step 1: Run all web searches in parallel + semantic re-ranking
     const searchBatches = await Promise.all(
       cleanQueries.map(async (q) => ({
         query: q,
-        hits: await fetchSnippets(q),
+        hits: await fetchAndRerankSnippets(q),
       }))
     );
 
-    // Step 2: Dispatch a parallel local model worker for each query angle (Map phase)
+    // Step 2: Dispatch a parallel worker for each query angle (Map phase)
     const workerBriefs = await Promise.all(
       searchBatches.map(async (batch, idx) => {
         const jobT0 = Date.now();
@@ -2292,47 +3206,43 @@ const researchAndSynthesizeTool = tool(
           `Extract only verified facts, numbers, and source URLs relevant to the topic. Keep it under 120 words.`,
         ].join("\n\n");
 
-        const res = await invokeModelUnified({
+        const res = await runJobWithHub({
           modelKey: workerModelKey,
-          messages: [{ role: "user", content: workerPrompt }],
+          prompt: workerPrompt,
           temperature: 0.1,
+          maxVramMB,
         });
-
         const dur = Date.now() - jobT0;
-        const actualKey = res?.modelKey || workerModelKey;
-        const actualLabel = res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
-        const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
-        const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
-        const ok = res?.ok !== false;
 
         recordAuditStep(activeRunContext, {
-          actor: `${role} (${actualLabel})`,
-          modelKey: actualKey,
-          engine: res?.engine || "webllm",
+          actor: `${role} (${res.actualLabel})`,
+          modelKey: res.actualKey,
+          engine: res.engine,
           action: "research_and_synthesize:worker",
           summary: batch.query,
-          outputPreview: cleanOut,
+          outputPreview: res.output,
           durationMs: dur,
-          ok,
+          ok: res.ok,
         });
 
-        if (activeRunContext && ok) {
+        if (activeRunContext && res.ok) {
           activeRunContext.subAiOutputs.push({
             role,
-            actor: actualLabel,
-            modelKey: actualKey,
-            engine: res?.engine || "webllm",
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
             instruction: batch.query,
-            output: cleanOut,
+            output: res.output,
           });
         }
 
         return {
           role,
           query: batch.query,
-          modelKey: actualKey,
-          ok,
-          brief: cleanOut,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          ok: res.ok,
+          brief: res.output,
           sources: batch.hits.map((h) => h.url).filter(Boolean),
         };
       })
@@ -2352,27 +3262,23 @@ const researchAndSynthesizeTool = tool(
         `Resolve any contradictions, flag weak claims, and produce a clean final synthesis with source URLs.`,
       ].join("\n\n");
 
-      const criticRes = await invokeModelUnified({
+      const criticRes = await runJobWithHub({
         modelKey: criticModelKey,
-        messages: [{ role: "user", content: criticPrompt }],
+        prompt: criticPrompt,
         temperature: 0.2,
+        maxVramMB,
       });
-
-      const dur = Date.now() - criticT0;
-      const actualKey = criticRes?.modelKey || criticModelKey;
-      const actualLabel = criticRes?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
-      const rawOut = String(criticRes?.message?.content ?? criticRes?.text ?? "");
-      consensusReport = extractThinkAndText(rawOut).cleanedText || rawOut;
+      consensusReport = criticRes.output;
 
       recordAuditStep(activeRunContext, {
-        actor: `FactChecker (${actualLabel})`,
-        modelKey: actualKey,
-        engine: criticRes?.engine || "webllm",
+        actor: `FactChecker (${criticRes.actualLabel})`,
+        modelKey: criticRes.actualKey,
+        engine: criticRes.engine,
         action: "research_and_synthesize:critic",
         summary: `Synthesize ${workerBriefs.length} web briefs`,
         outputPreview: consensusReport,
-        durationMs: dur,
-        ok: criticRes?.ok !== false,
+        durationMs: Date.now() - criticT0,
+        ok: criticRes.ok,
       });
     }
 
@@ -2387,7 +3293,7 @@ const researchAndSynthesizeTool = tool(
   {
     name: "research_and_synthesize",
     description:
-      "Runs multiple web searches in parallel, assigns each query's results to a parallel local model worker to extract facts, and optionally runs a critic model to merge them into a verified report.",
+      "Runs multiple web searches in parallel, re-ranks evidence with WebNN/MiniLM semantic scoring, assigns each batch to a parallel worker, and optionally runs a critic model to synthesize a verified report.",
     schema: z.object({
       topic: z.string().describe("Overall research question or goal"),
       queries: z
@@ -2395,18 +3301,214 @@ const researchAndSynthesizeTool = tool(
         .describe("2 to 4 distinct search queries covering different angles of the topic"),
       workerModelKey: z
         .string()
-        .describe("Fast Nano or lightweight WebLLM modelKey to summarize each search batch"),
+        .describe("Fast Nano, WebLLM, or Transformers.js modelKey to summarize each search batch"),
       criticModelKey: z
         .string()
         .optional()
-        .describe("Optional stronger modelKey to cross-check and merge all worker briefs"),
+        .describe("Optional stronger modelKey (including 20B+ catalog keys) to cross-check and merge briefs"),
+      maxVramMB: z.number().optional().describe("Optional HeroGPU VRAM cap in MB (defaults to 2512)"),
     }),
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'research_and_synthesize',
+  description:
+    'Runs multiple web searches in parallel, re-ranks evidence with WebNN/MiniLM semantic scoring, assigns each batch to a parallel worker, and optionally runs a critic model to synthesize a verified report.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      topic: {
+        type: 'string',
+        description: 'Overall research question or goal',
+      },
+      queries: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          '2 to 4 distinct search queries covering different angles of the topic',
+      },
+      workerModelKey: {
+        type: 'string',
+        description:
+          'Fast Nano, WebLLM, or Transformers.js modelKey to summarize each search batch',
+      },
+      criticModelKey: {
+        type: 'string',
+        description:
+          'Optional stronger modelKey (including 20B+ catalog keys) to cross-check and merge briefs',
+      },
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+    },
+    required: ['topic', 'queries', 'workerModelKey'],
+  },
+  execute: async ({
+    topic,
+    queries,
+    workerModelKey,
+    criticModelKey,
+    maxVramMB = 2512,
+  }) => {
+    const t0 = Date.now();
+    const cleanQueries = (queries || [])
+      .map((q) => String(q || '').trim())
+      .filter(Boolean)
+      .slice(0, 4);
+
+    if (!cleanQueries.length) {
+      return JSON.stringify({
+        ok: false,
+        error: 'Provide at least one search query.',
+      });
+    }
+
+    const fetchAndRerankSnippets = async (q) => {
+      try {
+        const res = await pulseFreeFirstWebSearch({
+          query: q,
+          mode: 'research',
+          maxResults: 5,
+          realmLinks:
+            activeRunContext?.realmIntelligence ||
+            hostState.realmIntelligence ||
+            [],
+        });
+        const mapped = (res.results || []).map((r) => ({
+          title: r.title || 'Untitled',
+          url: r.url || '',
+          snippet: String(r.snippet || '').slice(0, 420),
+        }));
+        const reranked = await rerankSnippetsWebNN(
+          `${topic} ${q}`,
+          mapped
+        ).catch(() => mapped);
+        return reranked.slice(0, 3);
+      } catch (err) {
+        return [
+          {
+            title: 'Search Error',
+            url: '',
+            snippet: err?.message || String(err),
+          },
+        ];
+      }
+    };
+
+    // Step 1: Run all web searches in parallel + semantic re-ranking
+    const searchBatches = await Promise.all(
+      cleanQueries.map(async (q) => ({
+        query: q,
+        hits: await fetchAndRerankSnippets(q),
+      }))
+    );
+
+    // Step 2: Dispatch a parallel worker for each query angle (Map phase)
+    const workerBriefs = await Promise.all(
+      searchBatches.map(async (batch, idx) => {
+        const jobT0 = Date.now();
+        const role = `Researcher_${idx + 1}`;
+        const evidenceText = batch.hits
+          .map((h, i) => `[${i + 1}] ${h.title} (${h.url}): ${h.snippet}`)
+          .join('\n');
+
+        const workerPrompt = [
+          `Main Topic: ${topic}`,
+          `Search Angle: ${batch.query}`,
+          `Web Evidence:\n${evidenceText || 'No results found.'}`,
+          'Extract only verified facts, numbers, and source URLs relevant to the topic. Keep it under 120 words.',
+        ].join('\n\n');
+
+        const res = await runJobWithHub({
+          modelKey: workerModelKey,
+          prompt: workerPrompt,
+          temperature: 0.1,
+          maxVramMB,
+        });
+        const dur = Date.now() - jobT0;
+
+        recordAuditStep(activeRunContext, {
+          actor: `${role} (${res.actualLabel})`,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          action: 'research_and_synthesize:worker',
+          summary: batch.query,
+          outputPreview: res.output,
+          durationMs: dur,
+          ok: res.ok,
+        });
+
+        if (activeRunContext && res.ok) {
+          activeRunContext.subAiOutputs.push({
+            role,
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
+            instruction: batch.query,
+            output: res.output,
+          });
+        }
+
+        return {
+          role,
+          query: batch.query,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          ok: res.ok,
+          brief: res.output,
+          sources: batch.hits.map((h) => h.url).filter(Boolean),
+        };
+      })
+    );
+
+    // Step 3: Optional Fact-Checker / Critic pass across all worker briefs (Reduce phase)
+    let consensusReport = null;
+    if (criticModelKey) {
+      const criticT0 = Date.now();
+      const combinedBriefs = workerBriefs
+        .map((w) => `### ${w.role} (${w.query})\n${w.brief}`)
+        .join('\n\n');
+
+      const criticPrompt = [
+        `Topic: ${topic}`,
+        `Review these parallel research briefs from the swarm:\n\n${combinedBriefs}`,
+        'Resolve any contradictions, flag weak claims, and produce a clean final synthesis with source URLs.',
+      ].join('\n\n');
+
+      const criticRes = await runJobWithHub({
+        modelKey: criticModelKey,
+        prompt: criticPrompt,
+        temperature: 0.2,
+        maxVramMB,
+      });
+      consensusReport = criticRes.output;
+
+      recordAuditStep(activeRunContext, {
+        actor: `FactChecker (${criticRes.actualLabel})`,
+        modelKey: criticRes.actualKey,
+        engine: criticRes.engine,
+        action: 'research_and_synthesize:critic',
+        summary: `Synthesize ${workerBriefs.length} web briefs`,
+        outputPreview: consensusReport,
+        durationMs: Date.now() - criticT0,
+        ok: criticRes.ok,
+      });
+    }
+
+    return JSON.stringify({
+      ok: true,
+      topic,
+      totalDurationMs: Date.now() - t0,
+      workerBriefs,
+      consensusReport,
+    });
+  },
+});
 
 const manageSwarmTasksTool = tool(
-  async ({ action, taskId, title, assignedModel, status, resultNote }) => {
+  async ({ action, taskId, title, assignedModel, status, resultNote, maxVramMB = 2512 }) => {
     const tasks = await loadSwarmTasks();
     if (action === "list") {
       return JSON.stringify({ ok: true, count: tasks.length, tasks });
@@ -2418,19 +3520,29 @@ const manageSwarmTasksTool = tool(
     if (action === "create") {
       const cleanTitle = title || "Untitled swarm task";
       const currentThread = activeRunContext?.threadId || null;
-      // Avoid creating duplicate tasks with the same title inside the same swarm run
       const existingInRun = currentThread
-        ? tasks.find((t) => t.threadId === currentThread && String(t.title || "").toLowerCase() === cleanTitle.toLowerCase())
+        ? tasks.find(
+            (t) =>
+              t.threadId === currentThread &&
+              String(t.title || "").toLowerCase() === cleanTitle.toLowerCase()
+          )
         : null;
       if (existingInRun) {
         return JSON.stringify({ ok: true, task: existingInRun, deduplicated: true, count: tasks.length });
       }
+
+      const modelKey = assignedModel || "auto";
+      const catalogEntry = PB_TRANSFORMERS_CATALOG?.[modelKey];
+      const fit = catalogEntry ? checkModelHardwareFit(modelKey, maxVramMB) : null;
+
       const id = taskId || `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const entry = {
         id,
         threadId: currentThread,
         title: cleanTitle,
-        assignedModel: assignedModel || "auto",
+        assignedModel: modelKey,
+        requiredVramMB: catalogEntry?.vramMB ?? null,
+        fitsHeroGpu: fit ? fit.ok : true,
         status: status || "in_progress",
         resultNote: resultNote || "",
         createdAt: Date.now(),
@@ -2445,7 +3557,7 @@ const manageSwarmTasksTool = tool(
         engine: "task-board",
         action: "manage_swarm_tasks:create",
         summary: `Created task "${entry.title}"`,
-        outputPreview: `id=${id}, status=${entry.status}`,
+        outputPreview: `id=${id}, status=${entry.status}, fitsHeroGpu=${entry.fitsHeroGpu}`,
         durationMs: 1,
         ok: true,
       });
@@ -2462,8 +3574,13 @@ const manageSwarmTasksTool = tool(
         return JSON.stringify({ ok: false, error: `Task not found: ${taskId || "(empty)"}` });
       }
       if (title) target.title = title;
-      if (assignedModel) target.assignedModel = assignedModel;
-      target.status = action === "complete" ? "completed" : (status || target.status);
+      if (assignedModel) {
+        target.assignedModel = assignedModel;
+        const catalogEntry = PB_TRANSFORMERS_CATALOG?.[assignedModel];
+        target.requiredVramMB = catalogEntry?.vramMB ?? null;
+        target.fitsHeroGpu = catalogEntry ? checkModelHardwareFit(assignedModel, maxVramMB).ok : true;
+      }
+      target.status = action === "complete" ? "completed" : status || target.status;
       if (resultNote) target.resultNote = resultNote;
       target.updatedAt = Date.now();
       await saveSwarmTasks(tasks);
@@ -2484,26 +3601,190 @@ const manageSwarmTasksTool = tool(
   {
     name: "manage_swarm_tasks",
     description:
-      "Creates, updates, completes, lists, or clears persistent swarm tasks shared across the PulseBrowser AI session.",
+      "Creates, updates, completes, lists, or clears persistent swarm tasks shared across the PulseBrowser AI session, with HeroGPU VRAM fit metadata.",
     schema: z.object({
       action: z.enum(["list", "create", "update", "complete", "clear"]).describe("Task board operation"),
       taskId: z.string().optional().describe("Existing task ID for update/complete"),
       title: z.string().optional().describe("Short task description"),
-      assignedModel: z.string().optional().describe("Assigned Nano profile or WebLLM modelKey"),
+      assignedModel: z.string().optional().describe("Assigned Nano profile, WebLLM, or Transformers.js modelKey"),
       status: z.enum(["pending", "in_progress", "completed", "blocked"]).optional().describe("Task status"),
       resultNote: z.string().optional().describe("Summary or output note for the task"),
+      maxVramMB: z.number().optional().describe("Optional HeroGPU VRAM cap in MB (defaults to 2512)"),
     }),
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'manage_swarm_tasks',
+  description:
+    'Creates, updates, completes, lists, or clears persistent swarm tasks shared across the PulseBrowser AI session, with HeroGPU VRAM fit metadata.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      action: {
+        type: 'string',
+        enum: ['list', 'create', 'update', 'complete', 'clear'],
+        description: 'Task board operation',
+      },
+      taskId: {
+        type: 'string',
+        description: 'Existing task ID for update/complete',
+      },
+      title: {
+        type: 'string',
+        description: 'Short task description',
+      },
+      assignedModel: {
+        type: 'string',
+        description: 'Assigned Nano profile, WebLLM, or Transformers.js modelKey',
+      },
+      status: {
+        type: 'string',
+        enum: ['pending', 'in_progress', 'completed', 'blocked'],
+        description: 'Task status',
+      },
+      resultNote: {
+        type: 'string',
+        description: 'Summary or output note for the task',
+      },
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+    },
+    required: ['action'],
+  },
+  execute: async ({
+    action,
+    taskId,
+    title,
+    assignedModel,
+    status,
+    resultNote,
+    maxVramMB = 2512,
+  }) => {
+    const tasks = await loadSwarmTasks();
+    if (action === 'list') {
+      return JSON.stringify({ ok: true, count: tasks.length, tasks });
+    }
+    if (action === 'clear') {
+      await saveSwarmTasks([]);
+      return JSON.stringify({ ok: true, count: 0, tasks: [] });
+    }
+    if (action === 'create') {
+      const cleanTitle = title || 'Untitled swarm task';
+      const currentThread = activeRunContext?.threadId || null;
+      const existingInRun = currentThread
+        ? tasks.find(
+            (t) =>
+              t.threadId === currentThread &&
+              String(t.title || '').toLowerCase() === cleanTitle.toLowerCase()
+          )
+        : null;
+      if (existingInRun) {
+        return JSON.stringify({
+          ok: true,
+          task: existingInRun,
+          deduplicated: true,
+          count: tasks.length,
+        });
+      }
+
+      const modelKey = assignedModel || 'auto';
+      const catalogEntry = PB_TRANSFORMERS_CATALOG?.[modelKey];
+      const fit = catalogEntry
+        ? checkModelHardwareFit(modelKey, maxVramMB)
+        : null;
+
+      const id =
+        taskId ||
+        `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const entry = {
+        id,
+        threadId: currentThread,
+        title: cleanTitle,
+        assignedModel: modelKey,
+        requiredVramMB: catalogEntry?.vramMB ?? null,
+        fitsHeroGpu: fit ? fit.ok : true,
+        status: status || 'in_progress',
+        resultNote: resultNote || '',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      tasks.push(entry);
+      await saveSwarmTasks(tasks);
+      if (activeRunContext) activeRunContext.runTaskIds.push(id);
+      recordAuditStep(activeRunContext, {
+        actor: entry.assignedModel,
+        modelKey: entry.assignedModel,
+        engine: 'task-board',
+        action: 'manage_swarm_tasks:create',
+        summary: `Created task "${entry.title}"`,
+        outputPreview: `id=${id}, status=${entry.status}, fitsHeroGpu=${entry.fitsHeroGpu}`,
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, task: entry, count: tasks.length });
+    }
+    if (action === 'update' || action === 'complete') {
+      const target =
+        tasks.find((t) => t.id === taskId) ||
+        (activeRunContext?.runTaskIds?.length
+          ? tasks.find(
+              (t) =>
+                t.id ===
+                activeRunContext.runTaskIds[
+                  activeRunContext.runTaskIds.length - 1
+                ]
+            )
+          : null) ||
+        tasks[tasks.length - 1];
+      if (!target) {
+        return JSON.stringify({
+          ok: false,
+          error: `Task not found: ${taskId || '(empty)'}`,
+        });
+      }
+      if (title) target.title = title;
+      if (assignedModel) {
+        target.assignedModel = assignedModel;
+        const catalogEntry = PB_TRANSFORMERS_CATALOG?.[assignedModel];
+        target.requiredVramMB = catalogEntry?.vramMB ?? null;
+        target.fitsHeroGpu = catalogEntry
+          ? checkModelHardwareFit(assignedModel, maxVramMB).ok
+          : true;
+      }
+      target.status =
+        action === 'complete' ? 'completed' : status || target.status;
+      if (resultNote) target.resultNote = resultNote;
+      target.updatedAt = Date.now();
+      await saveSwarmTasks(tasks);
+      recordAuditStep(activeRunContext, {
+        actor: target.assignedModel || 'Coordinator',
+        modelKey: target.assignedModel || 'auto',
+        engine: 'task-board',
+        action: `manage_swarm_tasks:${target.status}`,
+        summary: `Marked "${target.title}" as ${target.status}`,
+        outputPreview: target.resultNote || '',
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, task: target });
+    }
+    return JSON.stringify({
+      ok: false,
+      error: `Unknown task action: ${action}`,
+    });
+  },
+});
+
 const executeSwarmPlanTool = tool(
-  async ({ tasksToRun, runExistingPending = false }) => {
+  async ({ tasksToRun, runExistingPending = false, maxVramMB = 2512 }) => {
     const t0 = Date.now();
     const tasks = await loadSwarmTasks();
     const currentThread = activeRunContext?.threadId || null;
     const queue = [];
 
-    // 1. Register any newly supplied tasks onto the persistent board
     for (const item of tasksToRun || []) {
       const cleanTitle = String(item.title || "").trim();
       if (!cleanTitle) continue;
@@ -2542,7 +3823,6 @@ const executeSwarmPlanTool = tool(
       });
     }
 
-    // 2. Optionally sweep up existing "pending" tasks already sitting on the board
     if (runExistingPending) {
       for (const existing of tasks) {
         const alreadyQueued = queue.some((q) => q.taskEntry.id === existing.id);
@@ -2567,65 +3847,59 @@ const executeSwarmPlanTool = tool(
       });
     }
 
-    // Save "in_progress" states immediately so the UI task board reflects active work
     await saveSwarmTasks(tasks);
 
-    // 3. Execute all queued tasks in parallel across assigned Nano / WebLLM models
     const executionResults = await Promise.all(
       queue.map(async ({ taskEntry, prompt }) => {
         const jobT0 = Date.now();
-        const res = await invokeModelUnified({
+        const res = await runJobWithHub({
           modelKey: taskEntry.assignedModel,
-          messages: [{ role: "user", content: prompt }],
+          prompt,
           temperature: 0.2,
+          maxVramMB,
         });
-
         const dur = Date.now() - jobT0;
-        const actualKey = res?.modelKey || taskEntry.assignedModel;
-        const actualLabel = res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
-        const rawOut = String(res?.message?.content ?? res?.text ?? res?.error ?? "No output");
-        const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
-        const ok = res?.ok !== false;
 
-        // Mutate the persistent task board entry with the outcome
-        taskEntry.assignedModel = actualKey;
-        taskEntry.status = ok ? "completed" : "blocked";
-        taskEntry.resultNote = cleanOut.slice(0, 1500);
+        taskEntry.assignedModel = res.actualKey;
+        taskEntry.status = res.ok ? "completed" : "blocked";
+        taskEntry.resultNote = res.output.slice(0, 1500);
         taskEntry.updatedAt = Date.now();
 
         recordAuditStep(activeRunContext, {
-          actor: `${actualLabel} [${taskEntry.id}]`,
-          modelKey: actualKey,
-          engine: res?.engine || "webllm",
+          actor: `${res.actualLabel} [${taskEntry.id}]`,
+          modelKey: res.actualKey,
+          engine: res.engine,
           action: `execute_swarm_plan:${taskEntry.status}`,
           summary: taskEntry.title,
-          outputPreview: cleanOut,
+          outputPreview: res.output,
           durationMs: dur,
-          ok,
+          ok: res.ok,
         });
 
-        if (activeRunContext && ok) {
+        if (activeRunContext && res.ok) {
           activeRunContext.subAiOutputs.push({
             role: taskEntry.title,
-            actor: actualLabel,
-            modelKey: actualKey,
-            engine: res?.engine || "webllm",
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
             instruction: prompt,
-            output: cleanOut,
+            output: res.output,
+            image: res.image || null,
           });
         }
 
         return {
           taskId: taskEntry.id,
           title: taskEntry.title,
-          assignedModel: actualKey,
+          assignedModel: res.actualKey,
+          engine: res.engine,
           status: taskEntry.status,
-          output: cleanOut,
+          output: res.output,
+          image: res.image || null,
         };
       })
     );
 
-    // 4. Persist final completed/blocked states and resultNotes to storage
     await saveSwarmTasks(tasks);
 
     return JSON.stringify({
@@ -2638,14 +3912,15 @@ const executeSwarmPlanTool = tool(
   {
     name: "execute_swarm_plan",
     description:
-      "Creates tasks on the persistent PulseBrowser swarm board, dispatches each task to its assigned Nano or WebLLM model in parallel, and automatically saves each model's output into resultNote with completed/blocked status.",
+      "Creates tasks on the persistent PulseBrowser swarm board, dispatches each task across Nano, WebLLM, or Transformers.js catalog models in parallel, and saves outputs/status to the board.",
     schema: z.object({
+      maxVramMB: z.number().optional().describe("Optional HeroGPU VRAM cap in MB (defaults to 2512)"),
       tasksToRun: z
         .array(
           z.object({
             title: z.string().describe("Short task title shown on the swarm task board"),
-            assignedModel: z.string().describe("Exact Nano profile or WebLLM modelKey"),
-            prompt: z.string().describe("Detailed execution prompt for the assigned model"),
+            assignedModel: z.string().describe("Exact Nano profile, WebLLM, or Transformers.js modelKey"),
+            prompt: z.string().describe("Detailed execution prompt or image prompt for the assigned model"),
           })
         )
         .optional()
@@ -2657,6 +3932,181 @@ const executeSwarmPlanTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'execute_swarm_plan',
+  description:
+    'Creates tasks on the persistent PulseBrowser swarm board, dispatches each task across Nano, WebLLM, or Transformers.js catalog models in parallel, and saves outputs/status to the board.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      maxVramMB: {
+        type: 'number',
+        description: 'Optional HeroGPU VRAM cap in MB (defaults to 2512)',
+      },
+      tasksToRun: {
+        type: 'array',
+        description: 'Batch of tasks to create and run immediately',
+        items: {
+          type: 'object',
+          properties: {
+            title: {
+              type: 'string',
+              description: 'Short task title shown on the swarm task board',
+            },
+            assignedModel: {
+              type: 'string',
+              description: 'Exact Nano profile, WebLLM, or Transformers.js modelKey',
+            },
+            prompt: {
+              type: 'string',
+              description: 'Detailed execution prompt or image prompt for the assigned model',
+            },
+          },
+          required: ['title', 'assignedModel', 'prompt'],
+        },
+      },
+      runExistingPending: {
+        type: 'boolean',
+        description: "Set true to also execute any existing 'pending' tasks on the board",
+      },
+    },
+  },
+  execute: async ({
+    tasksToRun,
+    runExistingPending = false,
+    maxVramMB = 2512,
+  }) => {
+    const t0 = Date.now();
+    const tasks = await loadSwarmTasks();
+    const currentThread = activeRunContext?.threadId || null;
+    const queue = [];
+
+    for (const item of tasksToRun || []) {
+      const cleanTitle = String(item.title || '').trim();
+      if (!cleanTitle) continue;
+
+      let entry = currentThread
+        ? tasks.find(
+            (t) =>
+              t.threadId === currentThread &&
+              String(t.title || '').toLowerCase() === cleanTitle.toLowerCase()
+          )
+        : null;
+
+      if (!entry) {
+        const id = `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        entry = {
+          id,
+          threadId: currentThread,
+          title: cleanTitle,
+          assignedModel: item.assignedModel || 'auto',
+          status: 'in_progress',
+          resultNote: '',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+        tasks.push(entry);
+        if (activeRunContext) activeRunContext.runTaskIds.push(id);
+      } else {
+        entry.status = 'in_progress';
+        entry.assignedModel = item.assignedModel || entry.assignedModel;
+        entry.updatedAt = Date.now();
+      }
+
+      queue.push({
+        taskEntry: entry,
+        prompt: item.prompt || cleanTitle,
+      });
+    }
+
+    if (runExistingPending) {
+      for (const existing of tasks) {
+        const alreadyQueued = queue.some((q) => q.taskEntry.id === existing.id);
+        const matchesThread = !currentThread || existing.threadId === currentThread;
+        if (!alreadyQueued && matchesThread && existing.status === 'pending') {
+          existing.status = 'in_progress';
+          existing.updatedAt = Date.now();
+          queue.push({
+            taskEntry: existing,
+            prompt: existing.resultNote
+              ? `${existing.title}\nContext: ${existing.resultNote}`
+              : existing.title,
+          });
+        }
+      }
+    }
+
+    if (!queue.length) {
+      return JSON.stringify({
+        ok: false,
+        error: 'No new tasks provided and no pending tasks found on the board.',
+      });
+    }
+
+    await saveSwarmTasks(tasks);
+
+    const executionResults = await Promise.all(
+      queue.map(async ({ taskEntry, prompt }) => {
+        const jobT0 = Date.now();
+        const res = await runJobWithHub({
+          modelKey: taskEntry.assignedModel,
+          prompt,
+          temperature: 0.2,
+          maxVramMB,
+        });
+        const dur = Date.now() - jobT0;
+
+        taskEntry.assignedModel = res.actualKey;
+        taskEntry.status = res.ok ? 'completed' : 'blocked';
+        taskEntry.resultNote = res.output.slice(0, 1500);
+        taskEntry.updatedAt = Date.now();
+
+        recordAuditStep(activeRunContext, {
+          actor: `${res.actualLabel} [${taskEntry.id}]`,
+          modelKey: res.actualKey,
+          engine: res.engine,
+          action: `execute_swarm_plan:${taskEntry.status}`,
+          summary: taskEntry.title,
+          outputPreview: res.output,
+          durationMs: dur,
+          ok: res.ok,
+        });
+
+        if (activeRunContext && res.ok) {
+          activeRunContext.subAiOutputs.push({
+            role: taskEntry.title,
+            actor: res.actualLabel,
+            modelKey: res.actualKey,
+            engine: res.engine,
+            instruction: prompt,
+            output: res.output,
+            image: res.image || null,
+          });
+        }
+
+        return {
+          taskId: taskEntry.id,
+          title: taskEntry.title,
+          assignedModel: res.actualKey,
+          engine: res.engine,
+          status: taskEntry.status,
+          output: res.output,
+          image: res.image || null,
+        };
+      })
+    );
+
+    await saveSwarmTasks(tasks);
+
+    return JSON.stringify({
+      ok: true,
+      executedCount: executionResults.length,
+      totalDurationMs: Date.now() - t0,
+      results: executionResults,
+    });
+  },
+});
 
 const fetchAndReadPageTool = tool(
   async ({ url, focusQuestion, summarizerModelKey }) => {
@@ -2768,6 +4218,122 @@ const fetchAndReadPageTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'fetch_and_read_page',
+  description:
+    'Fetches a specific webpage URL, strips HTML clutter, and optionally uses a fast local model to extract answers to a specific question.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      url: {
+        type: 'string',
+        description: 'Full HTTP/HTTPS URL to read',
+      },
+      focusQuestion: {
+        type: 'string',
+        description: 'Specific question or data to extract from the page',
+      },
+      summarizerModelKey: {
+        type: 'string',
+        description: 'Optional fast Nano or WebLLM modelKey to distill the page text',
+      },
+    },
+    required: ['url'],
+  },
+  execute: async ({ url, focusQuestion, summarizerModelKey }) => {
+    const t0 = Date.now();
+    const cleanUrl = String(url || '').trim();
+    if (!cleanUrl.startsWith('http')) {
+      return JSON.stringify({ ok: false, error: 'Invalid HTTP/HTTPS URL.' });
+    }
+
+    try {
+      const res = await fetch(cleanUrl, {
+        headers: { Accept: 'text/html,application/xhtml+xml,text/plain' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+
+      // Strip noisy layout and script tags
+      doc
+        .querySelectorAll('script, style, nav, footer, header, aside, iframe, noscript')
+        .forEach((el) => el.remove());
+
+      const mainEl = doc.querySelector("article, main, [role='main']") || doc.body;
+      const rawText = (mainEl?.textContent || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      // Cap text to protect local model context windows
+      const clippedText = rawText.slice(0, 6000);
+      let finalContent = clippedText;
+      let actor = 'PageReader';
+      let modelKey = 'dom-parser';
+      let engine = 'network';
+
+      // Optional: Route through a fast Nano/WebLLM reader model to extract only relevant facts
+      if (summarizerModelKey && focusQuestion) {
+        const readPrompt = [
+          `Source URL: ${cleanUrl}`,
+          `Focus Question: ${focusQuestion}`,
+          `Page Text:\n${clippedText}`,
+          'Extract only the exact facts, steps, or code needed to answer the Focus Question. Keep it concise.',
+        ].join('\n\n');
+
+        const llmRes = await invokeModelUnified({
+          modelKey: summarizerModelKey,
+          messages: [{ role: 'user', content: readPrompt }],
+          temperature: 0.1,
+        });
+
+        if (llmRes?.ok !== false) {
+          const rawOut = String(llmRes.message?.content ?? llmRes.text ?? '');
+          finalContent = extractThinkAndText(rawOut).cleanedText || rawOut;
+          modelKey = llmRes.modelKey || summarizerModelKey;
+          actor = `PageReader (${llmRes.modelLabel || modelKey})`;
+          engine = llmRes.engine || 'webllm';
+        }
+      }
+
+      const dur = Date.now() - t0;
+      recordAuditStep(activeRunContext, {
+        actor,
+        modelKey,
+        engine,
+        action: 'fetch_and_read_page',
+        summary: cleanUrl,
+        outputPreview: finalContent.slice(0, 1000),
+        durationMs: dur,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        url: cleanUrl,
+        charLength: rawText.length,
+        content: finalContent,
+      });
+    } catch (err) {
+      const errMsg = err?.message || String(err);
+      recordAuditStep(activeRunContext, {
+        actor: 'PageReader',
+        modelKey: 'fetch-error',
+        engine: 'network',
+        action: 'fetch_and_read_page',
+        summary: cleanUrl,
+        outputPreview: errMsg,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+});
 
 const judgeAndMergeOutputsTool = tool(
   async ({ taskPrompt, candidateModelKeys, judgeModelKey, useRecentSwarmOutputs = false }) => {
@@ -2896,6 +4462,165 @@ const judgeAndMergeOutputsTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'judge_and_merge_outputs',
+  description:
+    'Runs multiple candidate models in parallel (or reviews recent swarm outputs) and uses a judge model to catch errors and merge the best final answer.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      taskPrompt: {
+        type: 'string',
+        description: 'The question or problem being evaluated',
+      },
+      candidateModelKeys: {
+        type: 'array',
+        items: { type: 'string' },
+        description: '2 to 4 Nano or WebLLM modelKeys to generate competing answers',
+      },
+      judgeModelKey: {
+        type: 'string',
+        description: 'ModelKey that evaluates all candidates and merges the final verdict',
+      },
+      useRecentSwarmOutputs: {
+        type: 'boolean',
+        description: 'Set true to judge outputs already collected in activeRunContext.subAiOutputs',
+      },
+    },
+    required: ['taskPrompt', 'judgeModelKey'],
+  },
+  execute: async ({
+    taskPrompt,
+    candidateModelKeys,
+    judgeModelKey,
+    useRecentSwarmOutputs = false,
+  }) => {
+    const t0 = Date.now();
+    let candidates = [];
+
+    // Option A: Reuse outputs already generated earlier in this run
+    if (useRecentSwarmOutputs && activeRunContext?.subAiOutputs?.length) {
+      candidates = activeRunContext.subAiOutputs.slice(-4).map((item, idx) => ({
+        label: `${item.actor || item.role || 'Worker'} #${idx + 1}`,
+        modelKey: item.modelKey || 'unknown',
+        output: String(item.output || '').slice(0, 2000),
+      }));
+    }
+
+    // Option B: Run fresh candidate models in parallel
+    const keys = (candidateModelKeys || [])
+      .map((k) => String(k || '').trim())
+      .filter(Boolean)
+      .slice(0, 4);
+    if (keys.length) {
+      const freshRuns = await Promise.all(
+        keys.map(async (modelKey, idx) => {
+          const jobT0 = Date.now();
+          const res = await invokeModelUnified({
+            modelKey,
+            messages: [{ role: 'user', content: taskPrompt }],
+            temperature: 0.35,
+          });
+          const dur = Date.now() - jobT0;
+          const actualKey = res?.modelKey || modelKey;
+          const actualLabel =
+            res?.modelLabel || HIGHER_MODELS[actualKey]?.label || actualKey;
+          const rawOut = String(
+            res?.message?.content ?? res?.text ?? res?.error ?? 'No output'
+          );
+          const cleanOut = extractThinkAndText(rawOut).cleanedText || rawOut;
+          const ok = res?.ok !== false;
+
+          recordAuditStep(activeRunContext, {
+            actor: `Candidate_${idx + 1} (${actualLabel})`,
+            modelKey: actualKey,
+            engine: res?.engine || 'webllm',
+            action: 'judge_and_merge:candidate',
+            summary: taskPrompt,
+            outputPreview: cleanOut,
+            durationMs: dur,
+            ok,
+          });
+
+          return ok
+            ? {
+                label: `${actualLabel} (#${idx + 1})`,
+                modelKey: actualKey,
+                output: cleanOut,
+              }
+            : null;
+        })
+      );
+      candidates.push(...freshRuns.filter(Boolean));
+    }
+
+    if (!candidates.length) {
+      return JSON.stringify({
+        ok: false,
+        error: 'No valid candidate outputs available to judge.',
+      });
+    }
+
+    // Judge / Synthesis pass
+    const judgeT0 = Date.now();
+    const formattedCandidates = candidates
+      .map((c) => `=== ${c.label} ===\n${c.output}`)
+      .join('\n\n');
+
+    const judgePrompt = [
+      `Original Task:\n${taskPrompt}`,
+      `Candidate Responses:\n\n${formattedCandidates}`,
+      'Act as an impartial technical judge. Compare the candidates, discard hallucinations or errors, merge the strongest parts, and output the single best final response.',
+    ].join('\n\n');
+
+    const judgeRes = await invokeModelUnified({
+      modelKey: judgeModelKey,
+      messages: [{ role: 'user', content: judgePrompt }],
+      temperature: 0.1,
+    });
+
+    const judgeDur = Date.now() - judgeT0;
+    const judgeActualKey = judgeRes?.modelKey || judgeModelKey;
+    const judgeLabel =
+      judgeRes?.modelLabel || HIGHER_MODELS[judgeActualKey]?.label || judgeActualKey;
+    const rawJudgeOut = String(
+      judgeRes?.message?.content ?? judgeRes?.text ?? judgeRes?.error ?? ''
+    );
+    const cleanJudgeOut = extractThinkAndText(rawJudgeOut).cleanedText || rawJudgeOut;
+    const judgeOk = judgeRes?.ok !== false;
+
+    recordAuditStep(activeRunContext, {
+      actor: `Judge (${judgeLabel})`,
+      modelKey: judgeActualKey,
+      engine: judgeRes?.engine || 'webllm',
+      action: 'judge_and_merge:verdict',
+      summary: `Judged ${candidates.length} candidate outputs`,
+      outputPreview: cleanJudgeOut,
+      durationMs: judgeDur,
+      ok: judgeOk,
+    });
+
+    if (activeRunContext && judgeOk) {
+      activeRunContext.subAiOutputs.push({
+        role: 'JudgeVerdict',
+        actor: judgeLabel,
+        modelKey: judgeActualKey,
+        engine: judgeRes?.engine || 'webllm',
+        instruction: taskPrompt,
+        output: cleanJudgeOut,
+      });
+    }
+
+    return JSON.stringify({
+      ok: judgeOk,
+      candidateCount: candidates.length,
+      judgeModel: judgeActualKey,
+      totalDurationMs: Date.now() - t0,
+      verdict: cleanJudgeOut,
+    });
+  },
+});
+
 const readActiveBrowserTabTool = tool(
   async ({ mode = "summary", maxChars = 5000 }) => {
     const t0 = Date.now();
@@ -2990,6 +4715,117 @@ const readActiveBrowserTabTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'read_active_browser_tab',
+  description:
+    "Reads the URL, page title, highlighted selection, or visible text of the user's currently active browser tab.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      mode: {
+        type: 'string',
+        enum: ['summary', 'selection', 'full_text'],
+        description:
+          'Whether to read highlighted selection, compact summary, or full visible text',
+      },
+      maxChars: {
+        type: 'number',
+        description: 'Maximum characters to return (default 5000, max 12000)',
+      },
+    },
+  },
+  execute: async ({ mode = 'summary', maxChars = 5000 }) => {
+    const t0 = Date.now();
+    const limit = Math.min(Math.max(Number(maxChars) || 5000, 500), 12000);
+
+    try {
+      // Request active tab snapshot from background service worker (PBCompanion)
+      const tabRes = await new Promise((resolve) => {
+        if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+          resolve({
+            ok: false,
+            error: 'chrome.runtime messaging unavailable in this context.',
+          });
+          return;
+        }
+        chrome.runtime.sendMessage(
+          {
+            type: 'PB_GET_ACTIVE_TAB_CONTEXT',
+            mode,
+            maxChars: limit,
+          },
+          (response) => {
+            if (chrome.runtime.lastError) {
+              resolve({ ok: false, error: chrome.runtime.lastError.message });
+            } else {
+              resolve(
+                response || {
+                  ok: false,
+                  error: 'No response from background tab bridge.',
+                }
+              );
+            }
+          }
+        );
+      });
+
+      const dur = Date.now() - t0;
+      if (!tabRes?.ok) {
+        recordAuditStep(activeRunContext, {
+          actor: 'TabBridge',
+          modelKey: 'browser-tab',
+          engine: 'extension-rpc',
+          action: `read_active_browser_tab:${mode}`,
+          summary: 'Read active browser tab',
+          outputPreview: tabRes?.error || 'Tab read failed',
+          durationMs: dur,
+          ok: false,
+        });
+        return JSON.stringify({
+          ok: false,
+          error: tabRes?.error || 'Unable to read active tab.',
+        });
+      }
+
+      const content = String(tabRes.content || tabRes.selection || '').slice(
+        0,
+        limit
+      );
+      recordAuditStep(activeRunContext, {
+        actor: 'TabBridge',
+        modelKey: 'browser-tab',
+        engine: 'extension-rpc',
+        action: `read_active_browser_tab:${mode}`,
+        summary: tabRes.title || tabRes.url || 'Active tab',
+        outputPreview: content.slice(0, 800),
+        durationMs: dur,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        url: tabRes.url || '',
+        title: tabRes.title || '',
+        mode,
+        content,
+      });
+    } catch (err) {
+      const errMsg = err?.message || String(err);
+      recordAuditStep(activeRunContext, {
+        actor: 'TabBridge',
+        modelKey: 'browser-tab',
+        engine: 'extension-rpc',
+        action: 'read_active_browser_tab',
+        summary: 'Tab bridge error',
+        outputPreview: errMsg,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: errMsg });
+    }
+  },
+});
+
 const swarmScratchpadMemoryTool = tool(
   async ({ action, key, value }) => {
     if (!activeRunContext) {
@@ -3066,6 +4902,106 @@ const swarmScratchpadMemoryTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'swarm_scratchpad_memory',
+  description:
+    'Stores, retrieves, lists, or deletes shared key-value notes, code drafts, or extracted data during the current swarm run to save prompt tokens.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      action: {
+        type: 'string',
+        enum: ['set', 'get', 'list', 'delete', 'clear'],
+        description: 'Scratchpad operation',
+      },
+      key: {
+        type: 'string',
+        description: 'Unique identifier for the stored note or artifact',
+      },
+      value: {
+        type: 'string',
+        description:
+          "Text, JSON, or code content to store when action is 'set'",
+      },
+    },
+    required: ['action'],
+  },
+  execute: async ({ action, key, value }) => {
+    if (!activeRunContext) {
+      return JSON.stringify({
+        ok: false,
+        error: 'No activeRunContext available.',
+      });
+    }
+    if (!activeRunContext.scratchpad) {
+      activeRunContext.scratchpad = {};
+    }
+
+    const cleanKey = String(key || '').trim();
+
+    if (action === 'list') {
+      const keys = Object.keys(activeRunContext.scratchpad);
+      const index = keys.map((k) => ({
+        key: k,
+        chars: String(activeRunContext.scratchpad[k] || '').length,
+        preview: String(activeRunContext.scratchpad[k] || '').slice(0, 120),
+      }));
+      return JSON.stringify({ ok: true, count: keys.length, entries: index });
+    }
+
+    if (action === 'clear') {
+      activeRunContext.scratchpad = {};
+      return JSON.stringify({ ok: true, cleared: true });
+    }
+
+    if (!cleanKey) {
+      return JSON.stringify({
+        ok: false,
+        error: 'A non-empty key is required for set/get/delete.',
+      });
+    }
+
+    if (action === 'set') {
+      const textVal = String(value ?? '').slice(0, 16000);
+      activeRunContext.scratchpad[cleanKey] = textVal;
+      recordAuditStep(activeRunContext, {
+        actor: 'Scratchpad',
+        modelKey: 'memory',
+        engine: 'scratchpad',
+        action: 'swarm_scratchpad:set',
+        summary: `Saved key "${cleanKey}" (${textVal.length} chars)`,
+        outputPreview: textVal.slice(0, 400),
+        durationMs: 1,
+        ok: true,
+      });
+      return JSON.stringify({ ok: true, key: cleanKey, chars: textVal.length });
+    }
+
+    if (action === 'get') {
+      if (!(cleanKey in activeRunContext.scratchpad)) {
+        return JSON.stringify({
+          ok: false,
+          error: `Key not found: ${cleanKey}`,
+        });
+      }
+      return JSON.stringify({
+        ok: true,
+        key: cleanKey,
+        value: activeRunContext.scratchpad[cleanKey],
+      });
+    }
+
+    if (action === 'delete') {
+      delete activeRunContext.scratchpad[cleanKey];
+      return JSON.stringify({ ok: true, deleted: cleanKey });
+    }
+
+    return JSON.stringify({
+      ok: false,
+      error: `Unsupported scratchpad action: ${action}`,
+    });
+  },
+});
 
 const queryLongTermMemoryTool = tool(
   async ({ query = "", namespace = "belize", limit = 6 }) => {
@@ -3112,6 +5048,69 @@ const queryLongTermMemoryTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'query_longterm_memory',
+  description:
+    'Queries PulseWorld Long-Term Memory (Supabase SQL) and live Belize San Pedro findings (weather, heat index, waves, sargassum, storms, wildlife, moon, BEL power updates).',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description:
+          "Search keywords or question (e.g. 'Belize weather waves' or 'Crocs Bar')",
+      },
+      namespace: {
+        type: 'string',
+        description:
+          "Memory namespace: 'belize' (default), 'pulseworld', or 'all'",
+      },
+      limit: {
+        type: 'number',
+        description: 'Max memory entries to return',
+      },
+    },
+  },
+  execute: async ({ query = '', namespace = 'belize', limit = 6 }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({
+        action: 'search',
+        namespace: String(namespace || 'belize'),
+        q: String(query || ''),
+        limit: String(Math.min(Math.max(Number(limit) || 6, 1), 15)),
+      });
+      const res = await fetch(
+        `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY?${params.toString()}`
+      );
+      const data = await res.json();
+      const preview = String(data?.aiContext || JSON.stringify(data)).slice(
+        0,
+        1200
+      );
+      recordAuditStep(activeRunContext, {
+        actor: 'LongTermMemory',
+        modelKey: 'supabase-sql',
+        engine: 'memory',
+        action: `query_longterm_memory (${namespace})`,
+        summary: query || 'Live Belize conditions',
+        outputPreview: preview,
+        durationMs: Date.now() - t0,
+        ok: Boolean(res.ok && data?.ok),
+      });
+      return JSON.stringify({
+        ok: Boolean(data?.ok),
+        namespace,
+        aiContext: data?.aiContext || '',
+        count: data?.count || 0,
+        items: (data?.items || []).slice(0, 6),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+});
 
 const saveLongTermMemoryTool = tool(
   async ({ namespace = "belize", topic, title, content, sourceUrl = "", tags = [] }) => {
@@ -3161,6 +5160,88 @@ const saveLongTermMemoryTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'save_longterm_memory',
+  description:
+    'Saves verified facts or research findings into PulseWorld Supabase Long-Term Memory so future AI sessions and Belize websites can recall them.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      namespace: {
+        type: 'string',
+        description: "Namespace such as 'belize' or 'pulseworld'",
+      },
+      topic: {
+        type: 'string',
+        description: "Short unique topic slug, e.g. 'crocs_bar_belize'",
+      },
+      title: {
+        type: 'string',
+        description: 'Human-readable title',
+      },
+      content: {
+        type: 'string',
+        description: 'Verified facts to remember',
+      },
+      sourceUrl: {
+        type: 'string',
+        description: 'Source URL if applicable',
+      },
+      tags: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Searchable tags',
+      },
+    },
+    required: ['topic', 'title', 'content'],
+  },
+  execute: async ({
+    namespace = 'belize',
+    topic,
+    title,
+    content,
+    sourceUrl = '',
+    tags = [],
+  }) => {
+    const t0 = Date.now();
+    try {
+      const res = await fetch(
+        `${PULSE_NETLIFY_BASE}/PULSE-SERVER-LONGTERM-MEMORY`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save',
+            namespace,
+            topic,
+            title,
+            content,
+            sourceUrl: sourceUrl || null,
+            tags,
+            createdBy: 'pb-higher-ai',
+          }),
+        }
+      );
+      const data = await res.json();
+      recordAuditStep(activeRunContext, {
+        actor: 'LongTermMemory',
+        modelKey: 'supabase-sql',
+        engine: 'memory',
+        action: `save_longterm_memory (${namespace})`,
+        summary: title || topic,
+        outputPreview: data?.ok
+          ? `Saved topic '${data?.item?.topic || topic}'`
+          : data?.error || 'Failed',
+        durationMs: Date.now() - t0,
+        ok: Boolean(data?.ok),
+      });
+      return JSON.stringify(data);
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+});
 
 const preparePulseEmailTool = tool(
   async ({ to, subject, text, cc = "fordfamilyevolution@gmail.com" }) => {
@@ -3214,6 +5295,79 @@ const preparePulseEmailTool = tool(
     }),
   }
 );
+
+await document.modelContext.registerTool({
+  name: 'prepare_pulse_email',
+  description:
+    'Prepares an outbound email draft (for one or multiple comma-separated recipients, e.g. user + partner) containing AI research or Swarm task results, and displays a 1-click Confirm & Send card via PulseRealm.SendEmail.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      to: {
+        type: 'string',
+        description:
+          'Recipient email address(es), comma-separated if sending to multiple people',
+      },
+      subject: {
+        type: 'string',
+        description: 'Clear email subject line',
+      },
+      text: {
+        type: 'string',
+        description: 'Plain-text email body or synthesized Swarm report',
+      },
+      cc: {
+        type: 'string',
+        description: 'Optional CC email address(es)',
+      },
+    },
+    required: ['to', 'subject', 'text'],
+  },
+  execute: async ({ to, subject, text, cc = 'fordfamilyevolution@gmail.com' }) => {
+    const rawToList = Array.isArray(to) ? to.join(', ') : String(to || '').trim();
+    const recipients = rawToList
+      .split(/[;,]+/)
+      .map((addr) => addr.trim())
+      .filter((addr) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr));
+    const draft = {
+      id: `email_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      to: recipients.join(', '),
+      recipients,
+      cc: String(cc || '').trim(),
+      subject: String(subject || 'PulseWorld AI Swarm Report').trim(),
+      text: String(text || '').trim(),
+      ts: Date.now(),
+    };
+    if (!recipients.length) {
+      return JSON.stringify({
+        ok: false,
+        error:
+          'At least one valid recipient email address is required (comma-separated supported for multiple recipients).',
+      });
+    }
+    if (!draft.text) {
+      return JSON.stringify({ ok: false, error: 'Email body text is required.' });
+    }
+    broadcastRuntime({ type: 'PB_EMAIL_CONFIRM_REQUEST', draft });
+    recordAuditStep(activeRunContext, {
+      actor: 'PulseRealm.SendEmail',
+      modelKey: 'email-draft',
+      engine: 'pulserealm',
+      action: 'prepare_pulse_email',
+      summary: `Prepared email draft to ${draft.to}: "${draft.subject}"`,
+      outputPreview:
+        'Awaiting 1-click user confirmation on PBFrontPage before sending via PulseRealm.SendEmail.',
+      durationMs: 1,
+      ok: true,
+    });
+    return JSON.stringify({
+      ok: true,
+      status: 'awaiting_user_confirmation',
+      draft,
+      note: `Draft card sent to the PulseBrowser console for ${recipients.length} recipient(s) (${draft.to}). Ask the user to click 'Confirm & Send Email' to dispatch it via PulseRealm.SendEmail.`,
+    });
+  },
+});
 
 const inspectRealmIntelligenceTool = tool(
   async ({ query = "", fetchTopLink = false, maxLinks = 10 }) => {
@@ -3301,6 +5455,136 @@ const inspectRealmIntelligenceTool = tool(
     }),
   }
 );
+await document.modelContext.registerTool({
+  name: 'inspect_realm_intelligence',
+  description:
+    "Reads PulseBrowser's free local realmSummary (active tab text) and realmIntelligence (non-Google links in exact Google importance order). Use this FIRST before web_search to answer questions at $0 cost!",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      query: {
+        type: 'string',
+        description:
+          'Optional keywords to rank matching links from realmIntelligence',
+      },
+      fetchTopLink: {
+        type: 'boolean',
+        description:
+          'Set true to fetch and read clean text from the top-ranked link',
+      },
+      maxLinks: {
+        type: 'number',
+        description: 'Max ranked links to return (default 10)',
+      },
+    },
+  },
+  execute: async ({ query = '', fetchTopLink = false, maxLinks = 10 }) => {
+    const t0 = Date.now();
+    let links =
+      activeRunContext?.realmIntelligence || hostState.realmIntelligence || [];
+    let summary =
+      activeRunContext?.realmSummary || hostState.realmSummary || '';
+
+    // Refresh live from PBCompanion SW if local cache is empty
+    if (
+      (!links.length || !summary) &&
+      typeof chrome !== 'undefined' &&
+      chrome.runtime?.sendMessage
+    ) {
+      try {
+        const live = await new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+            { type: 'PB_REALM_INTEL_GET' },
+            (res) => {
+              if (chrome.runtime.lastError) {
+                resolve(null);
+                return;
+              }
+              resolve(res || null);
+            }
+          );
+        });
+        if (live?.ok) {
+          if (
+            Array.isArray(live.realmIntelligence) &&
+            live.realmIntelligence.length
+          ) {
+            links = live.realmIntelligence;
+          }
+          if (live.realmSummary) summary = live.realmSummary;
+        }
+      } catch (_) {}
+    }
+
+    const cleanLinks = filterCleanRealmLinks(links);
+    summary = filterCleanRealmSummary(summary);
+    const cleanQ = String(query || '').trim();
+    const limit = Math.min(Math.max(Number(maxLinks) || 10, 1), 25);
+    const terms = cleanQ
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 2);
+    const ranked = cleanLinks
+      .filter((l) => l && l.href)
+      .map((l, idx) => {
+        const hay = `${l.href} ${l.text || ''}`.toLowerCase();
+        let score = Math.max(1, 25 - idx);
+        for (const term of terms) if (hay.includes(term)) score += 12;
+        return {
+          rank: l.rank || idx + 1,
+          text: l.text || l.host || '',
+          href: l.href,
+          host: l.host || '',
+          score,
+        };
+      })
+      .sort((a, b) => (terms.length ? b.score - a.score : a.rank - b.rank))
+      .slice(0, limit);
+
+    let topPageExcerpt = '';
+    if (fetchTopLink && ranked[0]?.href) {
+      try {
+        const res = await fetch(ranked[0].href);
+        if (res.ok) {
+          const raw = (await res.text()).slice(0, 50000);
+          topPageExcerpt = raw
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 1600);
+        }
+      } catch (_) {}
+    }
+
+    recordAuditStep(activeRunContext, {
+      actor: 'RealmIntelligence',
+      modelKey: 'realm-links',
+      engine: 'browser',
+      action: 'inspect_realm_intelligence',
+      summary:
+        cleanQ || 'Inspect active page summary & ranked non-Google links',
+      outputPreview: `${ranked.length} ranked links${topPageExcerpt ? ' + fetched #1 page excerpt' : ''}`,
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify({
+      ok: true,
+      hasRealmSummary: Boolean(summary),
+      realmSummary: summary.slice(0, 1500),
+      linkCount: ranked.length,
+      rankedLinks: ranked.map(({ rank, text, href, host }) => ({
+        rank,
+        text,
+        href,
+        host,
+      })),
+      ...(topPageExcerpt ? { topPageExcerpt } : {}),
+    });
+  },
+});
 
 const checkEmailSubjectsTool = tool(
   async ({ localId = "", stripeID = "", alias = "" }) => {
@@ -3371,6 +5655,99 @@ const checkEmailSubjectsTool = tool(
   }
 );
 
+await document.modelContext.registerTool({
+  name: 'check_email_subjects',
+  description:
+    "Reads privacy-first email subject lines (never private bodies) from both the user's PulseWorld alias inbox/sent log and any open local webmail tab (Gmail/Outlook/Yahoo) to alert the user about important messages.",
+  inputSchema: {
+    type: 'object',
+    properties: {
+      localId: {
+        type: 'string',
+        description: 'Optional PulseWorld localId',
+      },
+      stripeID: {
+        type: 'string',
+        description: 'Optional PulseWorld Stripe account ID',
+      },
+      alias: {
+        type: 'string',
+        description: 'Optional PulseWorld alias handle or email',
+      },
+    },
+  },
+  execute: async ({ localId = '', stripeID = '', alias = '' }) => {
+    const t0 = Date.now();
+    try {
+      const params = new URLSearchParams({ action: 'inbox' });
+      if (localId) params.set('localId', String(localId));
+      if (stripeID) params.set('stripeID', String(stripeID));
+      if (alias) params.set('alias', String(alias));
+
+      const [pulseInbox, localWebmail] = await Promise.all([
+        fetch(`${PULSE_NETLIFY_BASE}/PULSE-SERVER-EMAIL?${params.toString()}`)
+          .then((r) => (r.ok ? r.json() : { ok: false }))
+          .catch(() => ({ ok: false })),
+        new Promise((resolve) => {
+          if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) {
+            resolve({ ok: false, subjects: [] });
+            return;
+          }
+          chrome.runtime.sendMessage(
+            { type: 'PB_WEBMAIL_SUBJECTS_GET' },
+            (res) => {
+              if (chrome.runtime.lastError)
+                resolve({ ok: false, subjects: [] });
+              else resolve(res || { ok: false, subjects: [] });
+            }
+          );
+        }),
+      ]);
+
+      const pulseSubjects = Array.isArray(pulseInbox?.inboxSubjects)
+        ? pulseInbox.inboxSubjects
+        : [];
+      const webmailSubjects = Array.isArray(localWebmail?.subjects)
+        ? localWebmail.subjects
+        : [];
+      const sentSubjects = Array.isArray(pulseInbox?.sentSubjects)
+        ? pulseInbox.sentSubjects
+        : [];
+      const important = [
+        ...pulseSubjects.filter((s) => s.important),
+        ...webmailSubjects.filter((s) => s.important),
+      ];
+
+      recordAuditStep(activeRunContext, {
+        actor: 'EmailSubjectReader',
+        modelKey: 'email-triage',
+        engine: 'pulserealm',
+        action: 'check_email_subjects',
+        summary: `${pulseSubjects.length} PulseWorld + ${webmailSubjects.length} open webmail subjects (${important.length} important)`,
+        outputPreview:
+          important
+            .slice(0, 4)
+            .map((s) => `[IMPORTANT] ${s.subject}`)
+            .join(' | ') || 'No urgent subjects flagged.',
+        durationMs: Date.now() - t0,
+        ok: true,
+      });
+
+      return JSON.stringify({
+        ok: true,
+        aliasEmail: pulseInbox?.aliasEmail || null,
+        pulseInboxSubjects: pulseSubjects.slice(0, 12),
+        openWebmailSubjects: webmailSubjects.slice(0, 12),
+        recentSentSubjects: sentSubjects.slice(0, 8),
+        importantCount: important.length,
+        importantSubjects: important.slice(0, 8),
+      });
+    } catch (err) {
+      return JSON.stringify({ ok: false, error: err?.message || String(err) });
+    }
+  },
+});
+
 const getBelizePowerTelemetryTool = tool(
   async ({ zone = "", hours = 24 }) => {
     const t0 = Date.now();
@@ -3410,36 +5787,158 @@ const getBelizePowerTelemetryTool = tool(
     }),
   }
 );
-
 const inspectTransformersWebNNTool = tool(
-  async () => {
+  async ({ maxVramMB = 2512 } = {}) => {
     const t0 = Date.now();
     const status = await initTransformersWebNN();
     const cached = await detectCachedWebLLMModels().catch(() => []);
+    const capMB = Number(maxVramMB) || 2512;
+
+    const catalogEntries = Object.entries(PB_TRANSFORMERS_CATALOG || {});
+    const catalogFit = catalogEntries.map(([key, entry]) => {
+      const fit = checkModelHardwareFit(key, capMB);
+      return {
+        key,
+        task: entry.task,
+        role: entry.role,
+        modelId: entry.modelId,
+        vramMB: entry.vramMB,
+        params: entry.params || null,
+        fitsGuardrail: fit.ok,
+      };
+    });
+
+    const fitSummary = {
+      guardrailCapMB: capMB,
+      totalCatalogModels: catalogFit.length,
+      readyNowCount: catalogFit.filter((m) => m.fitsGuardrail).length,
+      blocked20BPlusCount: catalogFit.filter(
+        (m) => !m.fitsGuardrail && m.params && parseInt(m.params, 10) >= 20
+      ).length,
+      imageGenReady: catalogFit
+        .filter((m) => (m.task === "text-to-image" || m.task === "multimodal-generation") && m.fitsGuardrail)
+        .map((m) => m.key),
+    };
+
+    const payload = {
+      ok: true,
+      transformers: status,
+      cachedWebLLMModels: cached,
+      catalogFit,
+      fitSummary,
+      offscreenMellowtel: typeof offscreenMellowtelState !== "undefined" ? offscreenMellowtelState : null,
+    };
+
     recordAuditStep(activeRunContext, {
       actor: "TransformersWebNN",
       modelKey: status.preferredDevice,
       engine: "webnn",
       action: "inspect_transformers_webnn",
-      summary: `Device=${status.preferredDevice}, WebNN=${status.webnnSupported}, CachedWebLLM=${cached.length}`,
-      outputPreview: JSON.stringify(status),
+      summary: `Device=${status.preferredDevice}, WebNN=${status.webnnSupported}, CachedWebLLM=${cached.length}, HubReady=${fitSummary.readyNowCount}/${fitSummary.totalCatalogModels}`,
+      outputPreview: JSON.stringify({
+        preferredDevice: status.preferredDevice,
+        cachedCount: cached.length,
+        fitSummary,
+      }),
       durationMs: Date.now() - t0,
       ok: true,
     });
-    return JSON.stringify({
-      ok: true,
-      transformers: status,
-      cachedWebLLMModels: cached,
-      offscreenMellowtel: offscreenMellowtelState,
-    });
+
+    return JSON.stringify(payload);
   },
   {
     name: "inspect_transformers_webnn",
     description:
-      "Reports local Transformers.js / WebNN NPU / WebGPU accelerator status, cached WebLLM models, and hidden Offscreen Mellowtel status.",
-    schema: z.object({}),
+      "Reports local Transformers.js / WebNN NPU / WebGPU accelerator status, cached WebLLM models, HeroGPU VRAM fit for 20B+ & image-gen catalog models, and hidden Offscreen Mellowtel status.",
+    schema: z.object({
+      maxVramMB: z
+        .number()
+        .optional()
+        .describe("Optional HeroGPU VRAM guardrail cap in MB for fit checks (defaults to 2512)"),
+    }),
   }
 );
+await document.modelContext.registerTool({
+  name: 'inspect_transformers_webnn',
+  description:
+    'Reports local Transformers.js / WebNN NPU / WebGPU accelerator status, cached WebLLM models, HeroGPU VRAM fit for 20B+ & image-gen catalog models, and hidden Offscreen Mellowtel status.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      maxVramMB: {
+        type: 'number',
+        description:
+          'Optional HeroGPU VRAM guardrail cap in MB for fit checks (defaults to 2512)',
+      },
+    },
+  },
+  execute: async ({ maxVramMB = 2512 } = {}) => {
+    const t0 = Date.now();
+    const status = await initTransformersWebNN();
+    const cached = await detectCachedWebLLMModels().catch(() => []);
+    const capMB = Number(maxVramMB) || 2512;
+
+    const catalogEntries = Object.entries(PB_TRANSFORMERS_CATALOG || {});
+    const catalogFit = catalogEntries.map(([key, entry]) => {
+      const fit = checkModelHardwareFit(key, capMB);
+      return {
+        key,
+        task: entry.task,
+        role: entry.role,
+        modelId: entry.modelId,
+        vramMB: entry.vramMB,
+        params: entry.params || null,
+        fitsGuardrail: fit.ok,
+      };
+    });
+
+    const fitSummary = {
+      guardrailCapMB: capMB,
+      totalCatalogModels: catalogFit.length,
+      readyNowCount: catalogFit.filter((m) => m.fitsGuardrail).length,
+      blocked20BPlusCount: catalogFit.filter(
+        (m) => !m.fitsGuardrail && m.params && parseInt(m.params, 10) >= 20
+      ).length,
+      imageGenReady: catalogFit
+        .filter(
+          (m) =>
+            (m.task === 'text-to-image' ||
+              m.task === 'multimodal-generation') &&
+            m.fitsGuardrail
+        )
+        .map((m) => m.key),
+    };
+
+    const payload = {
+      ok: true,
+      transformers: status,
+      cachedWebLLMModels: cached,
+      catalogFit,
+      fitSummary,
+      offscreenMellowtel:
+        typeof offscreenMellowtelState !== 'undefined'
+          ? offscreenMellowtelState
+          : null,
+    };
+
+    recordAuditStep(activeRunContext, {
+      actor: 'TransformersWebNN',
+      modelKey: status.preferredDevice,
+      engine: 'webnn',
+      action: 'inspect_transformers_webnn',
+      summary: `Device=${status.preferredDevice}, WebNN=${status.webnnSupported}, CachedWebLLM=${cached.length}, HubReady=${fitSummary.readyNowCount}/${fitSummary.totalCatalogModels}`,
+      outputPreview: JSON.stringify({
+        preferredDevice: status.preferredDevice,
+        cachedCount: cached.length,
+        fitSummary,
+      }),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify(payload);
+  },
+});
 
 const verifyEvidenceClaimTool = tool(
   async ({ claim, sourceRef, submittedBy, isIndependentlyVerified }) => {
@@ -3765,6 +6264,236 @@ const conveneTrialDocketTool = tool(
   }
 );
 
+// ============================================================================
+//  NEW TRANSFORMERS.JS v3/v4 + WEBNN HUB TOOLS (Append to DEFAULT_SWARM_TOOLS)
+// ============================================================================
+
+const generateImageLocalTool = tool(
+  async ({ prompt, modelKey = "img_sd_turbo", maxVramMB = 3072 }) => {
+    const t0 = Date.now();
+    const fit = checkModelHardwareFit(modelKey, Number(maxVramMB) || 3072);
+    if (!fit.ok) {
+      recordAuditStep(activeRunContext, {
+        actor: modelKey,
+        modelKey,
+        engine: "transformers-guardrail",
+        action: "generate_image_local",
+        summary: prompt,
+        outputPreview: fit.recommendation,
+        durationMs: Date.now() - t0,
+        ok: false,
+      });
+      return JSON.stringify({ ok: false, error: fit.recommendation, fit });
+    }
+
+    const res = await generateImageLocal(prompt, {
+      modelKey,
+      maxVramMB: Number(maxVramMB) || 3072,
+    });
+    const dur = Date.now() - t0;
+
+    recordAuditStep(activeRunContext, {
+      actor: res.modelId || modelKey,
+      modelKey,
+      engine: res.ok ? `transformers-${res.device}` : "transformers-error",
+      action: "generate_image_local",
+      summary: prompt,
+      outputPreview: res.ok ? `Generated in ${res.durationMs}ms` : res.error,
+      durationMs: dur,
+      ok: Boolean(res.ok),
+    });
+
+    if (activeRunContext && res.ok) {
+      activeRunContext.subAiOutputs.push({
+        role: "Illustrator",
+        actor: res.modelId || modelKey,
+        modelKey,
+        engine: `transformers-${res.device}`,
+        instruction: prompt,
+        output: `Generated local image (${res.durationMs}ms).`,
+        image: res.image || null,
+      });
+    }
+
+    return JSON.stringify(res);
+  },
+  {
+    name: "generate_image_local",
+    description:
+      "Generates an image locally via Transformers.js / WebGPU (img_sd_turbo or img_janus_pro_1b) after checking the HeroGPU VRAM guardrail.",
+    schema: z.object({
+      prompt: z.string().describe("Image generation prompt"),
+      modelKey: z.enum(["img_sd_turbo", "img_janus_pro_1b"]).optional(),
+      maxVramMB: z.number().optional().describe("VRAM guardrail cap in MB (defaults to 3072)"),
+    }),
+  }
+);
+
+const transcribeAudioLocalTool = tool(
+  async ({ audioInput, maxVramMB = 2512 }) => {
+    const t0 = Date.now();
+    const res = await transcribeAudioLocal(audioInput, { maxVramMB: Number(maxVramMB) || 2512 });
+    recordAuditStep(activeRunContext, {
+      actor: "Whisper-Turbo",
+      modelKey: "stt_whisper",
+      engine: res.ok ? `transformers-${res.device}` : "transformers-error",
+      action: "transcribe_audio_local",
+      summary: "Local speech-to-text",
+      outputPreview: res.ok ? res.text.slice(0, 240) : res.error,
+      durationMs: Date.now() - t0,
+      ok: Boolean(res.ok),
+    });
+    return JSON.stringify(res);
+  },
+  {
+    name: "transcribe_audio_local",
+    description:
+      "Transcribes audio locally using Whisper-Large-v3-Turbo via the Transformers.js pipeline bridge.",
+    schema: z.object({
+      audioInput: z.string().describe("Audio URL, Float32Array base64/data URI, or worker audio ref"),
+      maxVramMB: z.number().optional(),
+    }),
+  }
+);
+
+const synthesizeSpeechLocalTool = tool(
+  async ({ text, maxVramMB = 2512 }) => {
+    const t0 = Date.now();
+    const loaded = await loadPipeline("tts_kokoro", { maxVramMB: Number(maxVramMB) || 2512 });
+    if (!loaded.ok) {
+      return JSON.stringify({ ok: false, error: loaded.error });
+    }
+    const audio = await loaded.pipe(text);
+    recordAuditStep(activeRunContext, {
+      actor: "Kokoro-82M",
+      modelKey: "tts_kokoro",
+      engine: `transformers-${loaded.device}`,
+      action: "synthesize_speech_local",
+      summary: text.slice(0, 120),
+      outputPreview: "Synthesized local speech buffer",
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+    return JSON.stringify({ ok: true, device: loaded.device, audio });
+  },
+  {
+    name: "synthesize_speech_local",
+    description: "Synthesizes neural speech locally using Kokoro-82M via Transformers.js.",
+    schema: z.object({
+      text: z.string().describe("Text to speak locally"),
+      maxVramMB: z.number().optional(),
+    }),
+  }
+);
+
+const visionPreanalyzeAndCutoutTool = tool(
+  async ({ imageDataUrl, removeBackgroundIfAvatar = true, maxVramMB = 2512 }) => {
+    const t0 = Date.now();
+    const analysis = await analyzeImageLocalVision(imageDataUrl);
+    if (!analysis.ok) return JSON.stringify(analysis);
+
+    let cutout = null;
+    const shouldCutout =
+      removeBackgroundIfAvatar && analysis.inferredCategory === "square_avatar_or_icon";
+
+    if (shouldCutout) {
+      const loaded = await loadPipeline("vision_bg_remove", { maxVramMB: Number(maxVramMB) || 2512 });
+      if (loaded.ok) {
+        try {
+          cutout = await loaded.pipe(imageDataUrl);
+        } catch (err) {
+          cutout = { error: err?.message || String(err) };
+        }
+      }
+    }
+
+    recordAuditStep(activeRunContext, {
+      actor: "LocalVision",
+      modelKey: analysis.engine,
+      engine: "offscreen-vision+modnet",
+      action: "vision_preanalyze_and_cutout",
+      summary: analysis.summary,
+      outputPreview: JSON.stringify({ category: analysis.inferredCategory, cutoutApplied: Boolean(cutout) }),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+
+    return JSON.stringify({ ok: true, analysis, cutout });
+  },
+  {
+    name: "vision_preanalyze_and_cutout",
+    description:
+      "Runs zero-upload OffscreenCanvas vision pre-analysis and optionally removes backgrounds on avatars/icons using MODNet.",
+    schema: z.object({
+      imageDataUrl: z.string().describe("data:image/* URL"),
+      removeBackgroundIfAvatar: z.boolean().optional(),
+      maxVramMB: z.number().optional(),
+    }),
+  }
+);
+
+const estimateDepthLocalTool = tool(
+  async ({ imageDataUrl, maxVramMB = 2512 }) => {
+    const t0 = Date.now();
+    const loaded = await loadPipeline("vision_depth", { maxVramMB: Number(maxVramMB) || 2512 });
+    if (!loaded.ok) return JSON.stringify({ ok: false, error: loaded.error });
+    const depth = await loaded.pipe(imageDataUrl);
+    recordAuditStep(activeRunContext, {
+      actor: "DepthAnything-v2",
+      modelKey: "vision_depth",
+      engine: `transformers-${loaded.device}`,
+      action: "estimate_depth_local",
+      summary: "Estimated local depth map",
+      outputPreview: `device=${loaded.device}`,
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+    return JSON.stringify({ ok: true, device: loaded.device, depth });
+  },
+  {
+    name: "estimate_depth_local",
+    description: "Generates a local depth map using Depth-Anything-v2-small for 3D parallax UI effects.",
+    schema: z.object({
+      imageDataUrl: z.string().describe("data:image/* URL"),
+      maxVramMB: z.number().optional(),
+    }),
+  }
+);
+
+const smartSemanticRerankTool = tool(
+  async ({ query, items }) => {
+    const t0 = Date.now();
+    const ranked = await rerankSnippetsWebNN(query, items || []);
+    recordAuditStep(activeRunContext, {
+      actor: "SemanticReranker",
+      modelKey: ranked[0]?.semanticDevice || "webnn",
+      engine: "transformers-smart-rerank",
+      action: "smart_semantic_rerank",
+      summary: `Re-ranked ${ranked.length} items for "${query.slice(0, 80)}"`,
+      outputPreview: JSON.stringify(ranked.slice(0, 3).map((r) => ({ title: r.title, score: r.semanticScore }))),
+      durationMs: Date.now() - t0,
+      ok: true,
+    });
+    return JSON.stringify({ ok: true, count: ranked.length, ranked });
+  },
+  {
+    name: "smart_semantic_rerank",
+    description:
+      "Re-ranks candidate snippets, notes, or memory entries locally using MiniLM embeddings when loaded, with WebNN MLGraph cosine fallback.",
+    schema: z.object({
+      query: z.string(),
+      items: z.array(
+        z.object({
+          title: z.string().optional(),
+          text: z.string().optional(),
+          snippet: z.string().optional(),
+          href: z.string().optional(),
+        })
+      ),
+    }),
+  }
+);
+
 export const tribunalTools = [
   verifyEvidenceClaimTool,
   submitJurorEvaluationTool,
@@ -3808,8 +6537,65 @@ export const DEFAULT_SWARM_TOOLS = [
   fetchAndReadPageTool,
   judgeAndMergeOutputsTool,
   readActiveBrowserTabTool,
-  swarmScratchpadMemoryTool
+  swarmScratchpadMemoryTool,
+  generateImageLocalTool,
+  transcribeAudioLocalTool,
+  synthesizeSpeechLocalTool,
+  visionPreanalyzeAndCutoutTool,
+  estimateDepthLocalTool,
+  smartSemanticRerankTool
 ];
+
+// ============================================================================
+//  DEEP AGENT BUILDER & TASK RUNNER
+// ============================================================================
+// ============================================================================
+//  PULSE NANO TOOLS ADAPTER FOR HIGHER AI
+// ============================================================================
+export function buildPulseNanoHigherTools(
+  registry = globalThis.PulseNanoTools,
+  { includeSignIn = false, remoteExec = null } = {}
+) {
+  if (!registry || typeof registry !== "object") return [];
+
+  return Object.values(registry)
+    .filter((tool) => tool && typeof tool.name === "string")
+    .filter((tool) => includeSignIn || tool.name !== "sign_in")
+    .filter((tool) => typeof tool.execute === "function" || typeof remoteExec === "function")
+    .map((tool) => {
+      const properties = {};
+      const required = [];
+
+      for (const [key, rawDesc] of Object.entries(tool.params || {})) {
+        const desc = String(rawDesc || "");
+        const typeMatch = desc.match(/^\s*(string|number|boolean|object|array)\b/i);
+        properties[key] = {
+          type: typeMatch ? typeMatch[1].toLowerCase() : "string",
+          description: desc,
+        };
+        if (/\brequired\b/i.test(desc)) required.push(key);
+      }
+
+      const description = `${tool.shortDesc || tool.name}${
+        Array.isArray(tool.triggers) && tool.triggers.length
+          ? ` Triggers: ${tool.triggers.join(", ")}.`
+          : ""
+      }`;
+
+      return {
+        name: tool.name,
+        description,
+        schema: { type: "object", properties, required },
+        func: async (args = {}) => {
+          const raw =
+            typeof tool.execute === "function"
+              ? await tool.execute(args)
+              : await remoteExec(tool.name, args);
+          return typeof raw === "string" ? raw : JSON.stringify(raw ?? { ok: false });
+        },
+      };
+    });
+}
 
 // ============================================================================
 //  DEEP AGENT BUILDER & TASK RUNNER
@@ -3817,6 +6603,10 @@ export const DEFAULT_SWARM_TOOLS = [
 export function buildHigherAgent({
   modelKey = null,
   tools = [],
+  includeNanoTools = true,
+  nanoRegistry = globalThis.PulseNanoTools,
+  includeNanoSignIn = false,
+  nanoRemoteExec = null,
   systemPrompt = [
     "You are Higher AI (AI Overmind / PBHigherAI), a local WebGPU DeepAgent specialist inside PulseBrowser OS collaborating with Nano Prime and cached models.",
     "Rules:",
@@ -3831,6 +6621,7 @@ export function buildHigherAgent({
     "   - Use judge_and_merge_outputs to compare competing answers and produce a verified verdict.",
     "   - Use swarm_scratchpad_memory to store large drafts or data between steps.",
     "   - Use write_file with file_path and full markdown content if asked to save a file (such as /notes.md).",
+    "   - For Gmail UI compose/send, Calendar quick-add, AI Overview SERP extraction, or opening named tabs, use the bound PulseNanoTools.",
     "3. Once tasks and files are saved, respond with a concise plain-text summary (never output raw tool_calls JSON as your final answer).",
   ].join("\n"),
   sharedContext = "",
@@ -3839,6 +6630,20 @@ export function buildHigherAgent({
   const fullSystemPrompt = sharedContext
     ? `${systemPrompt}\n\n[SHARED DUAL-AI SESSION CONTEXT]\n${sharedContext}`
     : systemPrompt;
+
+  const nanoTools = includeNanoTools
+    ? buildPulseNanoHigherTools(nanoRegistry, {
+        includeSignIn: includeNanoSignIn,
+        remoteExec: nanoRemoteExec,
+      })
+    : [];
+
+  // Deduplicate by tool name: explicit `tools` override Nano tools, which override defaults
+  const mergedByName = new Map();
+  for (const t of [...DEFAULT_SWARM_TOOLS, ...nanoTools, ...tools]) {
+    if (t?.name) mergedByName.set(t.name, t);
+  }
+  const mergedTools = Array.from(mergedByName.values());
 
   const model = new PBHigherChatModel({
     modelKey,
@@ -3851,7 +6656,7 @@ export function buildHigherAgent({
     model,
     checkpointer,
     backend: (config) => new StateBackend(config),
-    tools: [...DEFAULT_SWARM_TOOLS, ...tools],
+    tools: mergedTools,
     systemPrompt: fullSystemPrompt,
   });
 }
@@ -4988,21 +7793,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "transformers_status") {
         const tfStatus = await initTransformersWebNN();
-        const cachedModels = await detectCachedWebLLMModels().catch(() => []);
+        const [cachedModels, cachedTransformers] = await Promise.all([
+          detectAllCachedModels().catch(() => []),
+          detectCachedTransformersModels().catch(() => []),
+        ]);
         sendResponse({
           ok: true,
           transformers: tfStatus,
           cachedModels,
+          cachedTransformers,
           offscreenMellowtel: { ...offscreenMellowtelState },
         });
         return;
       }
 
       if (msg.op === "cached_models") {
-        const cachedModels = await detectCachedWebLLMModels().catch(() => []);
+        const [cachedModels, cachedTransformers] = await Promise.all([
+          detectAllCachedModels().catch(() => []),
+          detectCachedTransformersModels().catch(() => []),
+        ]);
         sendResponse({
           ok: true,
           cachedModels,
+          cachedTransformers,
           count: cachedModels.length,
           visionCached: cachedModels.some((m) => m.vision || m.key === "phi-3.5-vision"),
         });
@@ -5043,18 +7856,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "select") {
         const res = await enqueueControl(async () => {
-          if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) {
+          if (msg.modelKey && isKnownHigherKey(msg.modelKey)) {
             hostState.modelKey = msg.modelKey;
+            hostState.engine = isTransformersModelKey(msg.modelKey) ? "transformers" : "webllm";
           }
           if (msg.hydrateState && typeof msg.hydrateState === "object") {
             mergeHostHydrateState(msg.hydrateState);
           }
-          if (!worker) {
-            return { ok: true, modelKey: hostState.modelKey };
+          if (hostState.engine === "transformers" || !worker) {
+            return { ok: true, modelKey: hostState.modelKey, engine: hostState.engine };
           }
           return await callWorkerRpc("select", { modelKey: hostState.modelKey });
         });
-        sendResponse(res || { ok: true, modelKey: hostState.modelKey });
+        sendResponse(res || { ok: true, modelKey: hostState.modelKey, engine: hostState.engine });
         return;
       }
 
@@ -5063,6 +7877,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           mergeHostHydrateState(msg.hydrateState);
         }
         const nanoStatus = await checkChromeNanoAvailable();
+        // Fast path 0: Active Transformers.js model — never block on or spawn a WebLLM worker!
+        if (hostState.engine === "transformers" || isTransformersModelKey(hostState.modelKey)) {
+          sendResponse({
+            ...buildFastStatusSnapshot(),
+            nano: nanoStatus,
+            deepAgentReady: true,
+            registry: MODEL_REGISTRY.getCounts(),
+          });
+          return;
+        }
         // Fast path 1: If disabled and no worker is running, answer immediately without spawning a worker!
         if (hostState.userDisabled && !worker) {
           sendResponse({
@@ -5102,6 +7926,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const finalStatus = (res && res.ok) ? res : buildFastStatusSnapshot();
         sendResponse({
           ...finalStatus,
+          transformersStatus: getTransformersStatus(),
           nano: nanoStatus,
           deepAgentReady: true,
           registry: MODEL_REGISTRY.getCounts(),
@@ -5127,6 +7952,91 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           });
           return;
         }
+
+        // Real local Transformers.js v4 ONNX / WebGPU / WebNN pipeline enable path
+        const tfRequested =
+          (msg.modelKey && isTransformersModelKey(msg.modelKey))
+            ? msg.modelKey
+            : (hostState.modelKey && isTransformersModelKey(hostState.modelKey) ? hostState.modelKey : null);
+        if (tfRequested) {
+          const tfLabel = formatTransformersLabel(tfRequested);
+          resetWorker("Switching offscreen GPU to Transformers.js: " + tfRequested);
+          const tfRes = await enqueueControl(async () => {
+            hostState.enabled = true;
+            hostState.userDisabled = false;
+            hostState.modelKey = tfRequested;
+            hostState.engine = "transformers";
+            lastProgressStage = "loading";
+            lastProgressModelKey = tfRequested;
+            lastProgressPayload = {
+              stage: "loading",
+              modelKey: tfRequested,
+              modelLabel: tfLabel,
+              progress: 0.02,
+              text: `Initializing ${tfLabel} on ONNX WebGPU/WebNN…`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+
+            const loaded = await loadPipeline(tfRequested, {
+              ignoreHeroGpuGuardrail: true,
+              maxVramMB: lastGpuInfo?.vramMB || 32768,
+              onProgress: (evt) => {
+                if (hostState.userDisabled || hostState.modelKey !== tfRequested) return;
+                lastProgressStage = evt.stage === "ready" ? "ready" : "loading";
+                lastProgressModelKey = tfRequested;
+                lastProgressPayload = {
+                  stage: lastProgressStage,
+                  modelKey: tfRequested,
+                  modelLabel: tfLabel,
+                  progress: typeof evt.progress === "number" ? evt.progress : 0,
+                  text: evt.text || `Loading ${tfLabel}…`,
+                };
+                broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              },
+            });
+
+            if (!loaded.ok) {
+              lastProgressStage = "error";
+              lastProgressPayload = {
+                stage: "error",
+                modelKey: tfRequested,
+                modelLabel: tfLabel,
+                progress: 0,
+                text: loaded.error || "Transformers model failed to load",
+              };
+              broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              return { ok: false, engine: "transformers", modelKey: tfRequested, modelLabel: tfLabel, error: loaded.error };
+            }
+
+            lastProgressStage = "ready";
+            lastProgressPayload = {
+              stage: "ready",
+              modelKey: loaded.catalogKey || tfRequested,
+              modelLabel: loaded.label || tfLabel,
+              progress: 1,
+              text: `${loaded.label || tfLabel} Ready on ${String(loaded.device || "webgpu").toUpperCase()} 🧠`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+            return {
+              ok: true,
+              engine: "transformers",
+              device: loaded.device,
+              modelKey: loaded.catalogKey || tfRequested,
+              modelLabel: loaded.label || tfLabel,
+              ready: true,
+              loading: false,
+              gpuInfo: lastGpuInfo,
+              transformersStatus: getTransformersStatus(),
+            };
+          });
+          sendResponse(tfRes);
+          return;
+        }
+
+        // Switching back to WebLLM — unload any heavy Transformers pipelines to free VRAM
+        await unloadAllPipelines().catch(() => {});
+        hostState.engine = "webllm";
+
         const requestedPre = (msg.modelKey && HIGHER_MODELS[msg.modelKey])
           ? msg.modelKey
           : (hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? hostState.modelKey : null);
@@ -5138,6 +8048,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const requestedKey = requestedPre;
           hostState.enabled = true;
           hostState.userDisabled = false;
+          hostState.engine = "webllm";
           if (requestedKey) hostState.modelKey = requestedKey;
 
           if (
@@ -5172,10 +8083,88 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "switch") {
         const newKey = msg.modelKey;
-        if (!newKey || !HIGHER_MODELS[newKey]) {
+        if (!newKey || !isKnownHigherKey(newKey)) {
           sendResponse({ ok: false, error: "Unknown model: " + newKey });
           return;
         }
+        if (isTransformersModelKey(newKey)) {
+          const tfLabel = formatTransformersLabel(newKey);
+          resetWorker("Switching offscreen GPU to Transformers.js: " + newKey);
+          const tfRes = await enqueueControl(async () => {
+            hostState.enabled = true;
+            hostState.userDisabled = false;
+            hostState.modelKey = newKey;
+            hostState.engine = "transformers";
+            lastProgressStage = "loading";
+            lastProgressModelKey = newKey;
+            lastProgressPayload = {
+              stage: "loading",
+              modelKey: newKey,
+              modelLabel: tfLabel,
+              progress: 0.02,
+              text: `Switching to ${tfLabel} (ONNX WebGPU/WebNN)…`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+
+            const loaded = await loadPipeline(newKey, {
+              ignoreHeroGpuGuardrail: true,
+              maxVramMB: lastGpuInfo?.vramMB || 32768,
+              onProgress: (evt) => {
+                if (hostState.userDisabled || hostState.modelKey !== newKey) return;
+                lastProgressStage = evt.stage === "ready" ? "ready" : "loading";
+                lastProgressModelKey = newKey;
+                lastProgressPayload = {
+                  stage: lastProgressStage,
+                  modelKey: newKey,
+                  modelLabel: tfLabel,
+                  progress: typeof evt.progress === "number" ? evt.progress : 0,
+                  text: evt.text || `Loading ${tfLabel}…`,
+                };
+                broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              },
+            });
+
+            if (!loaded.ok) {
+              lastProgressStage = "error";
+              lastProgressPayload = {
+                stage: "error",
+                modelKey: newKey,
+                modelLabel: tfLabel,
+                progress: 0,
+                text: loaded.error || "Transformers model failed to load",
+              };
+              broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              return { ok: false, engine: "transformers", modelKey: newKey, modelLabel: tfLabel, error: loaded.error };
+            }
+
+            lastProgressStage = "ready";
+            lastProgressPayload = {
+              stage: "ready",
+              modelKey: loaded.catalogKey || newKey,
+              modelLabel: loaded.label || tfLabel,
+              progress: 1,
+              text: `${loaded.label || tfLabel} Ready on ${String(loaded.device || "webgpu").toUpperCase()} 🧠`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+            return {
+              ok: true,
+              engine: "transformers",
+              device: loaded.device,
+              modelKey: loaded.catalogKey || newKey,
+              modelLabel: loaded.label || tfLabel,
+              ready: true,
+              loading: false,
+              transformersStatus: getTransformersStatus(),
+            };
+          });
+          sendResponse(tfRes);
+          return;
+        }
+
+        // Switching back to WebLLM — release Transformers VRAM cleanly
+        await unloadAllPipelines().catch(() => {});
+        hostState.engine = "webllm";
+
         // HARD PREEMPT: Whenever switching to ANY DIFFERENT model (whether the old one was loading, ready, or errored),
         // terminate and respawn a fresh clean worker immediately so old WebGPU buffers, background shard downloads,
         // and stale engines can NEVER stall the new model ("Starting to Build His DNA 🧬") or answer as the wrong model!
@@ -5187,6 +8176,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           hostState.enabled = true;
           hostState.userDisabled = false;
           hostState.modelKey = newKey;
+          hostState.engine = "webllm";
 
           if (lastProgressStage === "error" || (lastProgressModelKey && lastProgressModelKey !== newKey)) {
             resetWorker("Respawning fresh worker for " + newKey);
@@ -5235,16 +8225,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         // HARD PREEMPTIVE CANCEL — NEVER wait behind enqueueControl or a busy downloading worker!
         hostState.enabled = false;
         hostState.userDisabled = true;
-        if (msg.hydrateState && msg.hydrateState.modelKey && HIGHER_MODELS[msg.hydrateState.modelKey]) {
+        if (msg.hydrateState && msg.hydrateState.modelKey && isKnownHigherKey(msg.hydrateState.modelKey)) {
           hostState.modelKey = msg.hydrateState.modelKey;
+          hostState.engine = isTransformersModelKey(msg.hydrateState.modelKey) ? "transformers" : "webllm";
         }
-        // Terminate worker immediately (stops any download & settles any blocked RPC in <1ms)
+        // Terminate WebLLM worker AND dispose any loaded Transformers ONNX pipelines immediately
         resetWorker("Disabled by user");
+        await unloadAllPipelines().catch(() => {});
         broadcastRuntime({
           type: "PB_HIGHER_PROGRESS",
           stage: "disabled",
           modelKey: hostState.modelKey,
-          modelLabel: hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? HIGHER_MODELS[hostState.modelKey].label : null,
+          modelLabel: getHigherModelLabel(hostState.modelKey),
           progress: 0,
           text: "AI disabled by user.",
         });
@@ -5254,31 +8246,58 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.hydrateState && typeof msg.hydrateState === "object") {
         mergeHostHydrateState(msg.hydrateState);
-        await callWorkerRpc("hydrate", { ...hostState, force: Boolean(msg.hydrateState.force), verifiedRecord });
+        if (hostState.engine !== "transformers") {
+          await callWorkerRpc("hydrate", { ...hostState, force: Boolean(msg.hydrateState.force), verifiedRecord });
+        }
       }
 
       if (msg.op === "ask") {
-        // Strict Model Integrity Guard: If the user's chosen Higher AI model is currently downloading/loading
-        // (and not yet ready in GPU memory), NEVER fake an instant reply with Gemini Nano or a stale model!
-        const activeAskKey = hostState.modelKey || lastProgressModelKey || null;
-        const activeAskEntry = activeAskKey && HIGHER_MODELS[activeAskKey] ? HIGHER_MODELS[activeAskKey] : null;
+        // Strict Model Integrity Guard: Verify live worker ready/loading state BEFORE blocking,
+        // so a stale "loading (80%)" progress tick can NEVER block a model that already finished loading!
+        const requestedAskKey =
+          (msg.modelKey && HIGHER_MODELS[msg.modelKey])
+            ? msg.modelKey
+            : (hostState.modelKey || lastProgressModelKey || null);
+        const activeAskEntry = requestedAskKey && HIGHER_MODELS[requestedAskKey] ? HIGHER_MODELS[requestedAskKey] : null;
         if (hostState.enabled && !hostState.userDisabled && lastProgressStage === "loading" && activeAskEntry) {
-          const pct = Math.round((lastProgressPayload?.progress || 0) * 100);
-          const loadingNote =
-            `⏳ **${activeAskEntry.label}** is currently downloading/loading (${pct > 0 ? pct + "%" : "initializing"}). ` +
-            `Please wait until it shows **Ready** before chatting with it — or pick one of your **💾 Cache-Ready AIs** from the dropdown for instant answers!`;
-          broadcastRuntime({
-            type: "PB_HIGHER_REPLY",
-            id: msg.promptId,
-            prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
-            text: loadingNote,
-            modelKey: activeAskKey,
-            modelLabel: `${activeAskEntry.label} (Loading)`,
-            error: false,
-            ts: Date.now(),
-          });
-          sendResponse({ ok: true, id: msg.promptId, loadingBlocked: true });
-          return;
+          let workerStatus = null;
+          if (worker) {
+            try {
+              workerStatus = await callWorkerRpc("status", {}, 1800);
+            } catch (_) {}
+          }
+          if (workerStatus && workerStatus.ready && (!requestedAskKey || workerStatus.modelKey === requestedAskKey)) {
+            // Heal stale progress flag immediately — model is actually Ready in GPU memory!
+            lastProgressStage = "ready";
+            lastProgressModelKey = workerStatus.modelKey || requestedAskKey;
+            lastProgressPayload = {
+              stage: "ready",
+              modelKey: lastProgressModelKey,
+              modelLabel: activeAskEntry.label,
+              progress: 1,
+              text: `${activeAskEntry.label} Ready 🧠`,
+            };
+          } else if (!workerStatus || (workerStatus.loading && !workerStatus.ready)) {
+            const pct = Math.round((workerStatus?.lastProgress?.progress ?? lastProgressPayload?.progress ?? 0) * 100);
+            const loadingNote =
+              `⏳ **${activeAskEntry.label}** is currently downloading/loading (${pct > 0 ? pct + "%" : "initializing"}). ` +
+              `Please wait until it shows **Ready** before chatting with it — or pick one of your **💾 Cache-Ready AIs** from the dropdown for instant answers!`;
+            broadcastRuntime({
+              type: "PB_HIGHER_REPLY",
+              id: msg.promptId,
+              prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+              text: loadingNote,
+              modelKey: requestedAskKey,
+              modelLabel: `${activeAskEntry.label} (Loading)`,
+              error: false,
+              ts: Date.now(),
+            });
+            sendResponse({ ok: true, id: msg.promptId, loadingBlocked: true });
+            return;
+          } else if (workerStatus && !workerStatus.loading) {
+            // Worker is idle (not downloading) — clear stale loading stage and let runAsk load cleanly
+            lastProgressStage = workerStatus.ready ? "ready" : null;
+          }
         }
 
         if (typeof msg.realmSummary === "string" && msg.realmSummary) {
@@ -5369,6 +8388,81 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
         }
 
+        // Route directly to real local Transformers.js v4 ONNX inference when a Transformers model is active!
+        const activeTfKey =
+          (msg.modelKey && isTransformersModelKey(msg.modelKey))
+            ? msg.modelKey
+            : (hostState.engine === "transformers" && isTransformersModelKey(hostState.modelKey) ? hostState.modelKey : null);
+        if (activeTfKey) {
+          const tfLabel = formatTransformersLabel(activeTfKey);
+          let lastEmitAt = 0;
+          const tfInfRes = await runTransformersInference(activeTfKey, msg.prompt, {
+            sharedContext: enrichedSharedContext,
+            recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
+            systemPrompt: msg.systemPrompt || undefined,
+            maxVramMB: lastGpuInfo?.vramMB || 32768,
+            ignoreHeroGpuGuardrail: true,
+            onProgress: (evt) => {
+              broadcastRuntime({
+                type: "PB_HIGHER_PROGRESS",
+                stage: evt.stage === "ready" ? "ready" : "loading",
+                modelKey: activeTfKey,
+                modelLabel: tfLabel,
+                progress: typeof evt.progress === "number" ? evt.progress : 0,
+                text: evt.text || `Loading ${tfLabel}…`,
+              });
+            },
+            onToken: (_chunk, fullSoFar) => {
+              const now = Date.now();
+              if (now - lastEmitAt < 120) return;
+              lastEmitAt = now;
+              const { think, cleanedText } = extractThinkAndText(fullSoFar);
+              broadcastRuntime({
+                type: "PB_HIGHER_STREAM",
+                id: msg.promptId,
+                prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+                text: cleanedText || fullSoFar,
+                think: think || "",
+                modelKey: activeTfKey,
+                modelLabel: tfLabel,
+                ts: now,
+              });
+            },
+          });
+
+          const rawReply = tfInfRes.ok
+            ? String(tfInfRes.text || "").trim()
+            : `❌ ${tfInfRes.error || "Transformers inference failed"}`;
+          const { think, cleanedText } = extractThinkAndText(rawReply);
+          const finalReply = cleanedText || rawReply || "(Empty response)";
+
+          broadcastRuntime({
+            type: "PB_HIGHER_REPLY",
+            id: msg.promptId,
+            prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+            text: finalReply,
+            think: think || "",
+            image: tfInfRes.dataUrl || tfInfRes.imageUrl || null,
+            modelKey: activeTfKey,
+            modelLabel: tfInfRes.modelLabel || tfLabel,
+            engine: "transformers",
+            device: tfInfRes.device || "webgpu",
+            error: !tfInfRes.ok,
+            ts: Date.now(),
+          });
+          sendResponse({
+            ok: tfInfRes.ok,
+            id: msg.promptId,
+            engine: "transformers",
+            device: tfInfRes.device || "webgpu",
+            modelKey: activeTfKey,
+            modelLabel: tfInfRes.modelLabel || tfLabel,
+            text: finalReply,
+            error: tfInfRes.ok ? undefined : tfInfRes.error,
+          });
+          return;
+        }
+
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
@@ -5384,10 +8478,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.op === "roster") {
         const [nanoStatus, cachedModels] = await Promise.all([
           checkChromeNanoAvailable(),
-          detectCachedWebLLMModels().catch(() => []),
+          detectAllCachedModels().catch(() => []),
         ]);
         const activeHigherKey = hostState.modelKey || lastProgressModelKey || null;
         const activeHigherEntry = activeHigherKey ? HIGHER_MODELS[activeHigherKey] : null;
+        const activeHigherLabel = activeHigherEntry
+          ? activeHigherEntry.label
+          : (activeHigherKey && isTransformersModelKey(activeHigherKey) ? formatTransformersLabel(activeHigherKey) : null);
         const extensionNanos = Object.entries(NANO_PROFILE_CONFIGS)
           .filter(([, cfg]) => cfg.category === "extension")
           .map(([id, cfg]) => ({
@@ -5418,11 +8515,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           higherAI: {
             enabled: Boolean(hostState.enabled && !hostState.userDisabled),
             userDisabled: Boolean(hostState.userDisabled),
+            engine: hostState.engine || "webllm",
             modelKey: activeHigherKey,
-            modelLabel: activeHigherEntry ? activeHigherEntry.label : null,
-            role: activeHigherEntry ? activeHigherEntry.role : null,
+            modelLabel: activeHigherLabel,
+            role: activeHigherEntry ? activeHigherEntry.role : (activeHigherKey && isTransformersModelKey(activeHigherKey) ? (resolveCatalogEntry(activeHigherKey)?.role || "transformers") : null),
             stage: lastProgressStage,
             webllmCatalogCount: Object.keys(HIGHER_MODELS).length,
+            transformersCatalogCount: Object.keys(PB_TRANSFORMERS_CATALOG || {}).length,
             cachedModels,
             cachedCount: cachedModels.length,
           },
@@ -5721,3 +8820,5 @@ export function extractToolCallsFromText(text) {
 
   return null;
 }
+
+  

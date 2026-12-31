@@ -5072,16 +5072,27 @@ let higherCachedModelKeys = new Set();
 let _higherCacheScanInFlight = null;
 
 async function scanCachedHigherModels(models = []) {
-  if (!Array.isArray(models) || models.length === 0) return higherCachedModelKeys;
+  const pbApi = globalThis.pbApi || {};
+  const tfCatalog = pbApi.PB_TRANSFORMERS_CATALOG || {};
+  const combinedModels = [
+    ...(Array.isArray(models) ? models : []),
+    ...Object.entries(tfCatalog).map(([key, cfg]) => ({
+      key,
+      id: cfg?.modelId || key,
+      label: typeof pbApi.formatTransformersLabel === "function" ? pbApi.formatTransformersLabel(key) : key,
+      engine: "transformers",
+    })),
+  ];
+  if (combinedModels.length === 0) return higherCachedModelKeys;
   if (_higherCacheScanInFlight) return _higherCacheScanInFlight;
   _higherCacheScanInFlight = (async () => {
     const found = new Set();
     try {
       if (typeof caches !== "undefined" && typeof caches.keys === "function") {
         const cacheNames = await caches.keys();
-        const webllmCaches = cacheNames.filter((n) => /webllm|mlc/i.test(n));
+        const modelCaches = cacheNames.filter((n) => /webllm|mlc|transformers|huggingface|onnx/i.test(n));
         const allUrls = [];
-        for (const name of webllmCaches) {
+        for (const name of modelCaches) {
           try {
             const c = await caches.open(name);
             const reqs = await c.keys();
@@ -5092,7 +5103,7 @@ async function scanCachedHigherModels(models = []) {
         }
         if (allUrls.length > 0) {
           const joined = allUrls.join("\n");
-          for (const m of models) {
+          for (const m of combinedModels) {
             const idLow = String(m.id || "").toLowerCase();
             const keyLow = String(m.key || "").toLowerCase();
             if (!idLow && !keyLow) continue;
@@ -5105,6 +5116,12 @@ async function scanCachedHigherModels(models = []) {
               found.add(m.key);
             }
           }
+        }
+      }
+      if (typeof pbApi.detectCachedTransformersModels === "function") {
+        const tfCached = await pbApi.detectCachedTransformersModels().catch(() => []);
+        for (const tm of tfCached) {
+          if (tm?.key) found.add(tm.key);
         }
       }
     } catch (_) {}
@@ -5123,7 +5140,18 @@ async function scanCachedHigherModels(models = []) {
 }
 
 function updateHigherCachedSummaryDOM(status) {
-  const models = Array.isArray(status?.models) ? status.models : [];
+  const pbApi = globalThis.pbApi || {};
+  const tfCatalog = pbApi.PB_TRANSFORMERS_CATALOG || {};
+  const webllmModels = Array.isArray(status?.models) ? status.models : [];
+  const seenKeys = new Set(webllmModels.map((m) => m.key));
+  const tfModels = Object.entries(tfCatalog)
+    .filter(([key]) => !seenKeys.has(key))
+    .map(([key, cfg]) => ({
+      key,
+      label: typeof pbApi.formatTransformersLabel === "function" ? pbApi.formatTransformersLabel(key) : `${key} (${cfg?.dtype || "onnx"})`,
+      engine: "transformers",
+    }));
+  const models = [...webllmModels, ...tfModels];
   const cachedLine = document.getElementById("higherCachedLine");
   const selectEl = document.getElementById("higherModelSelect");
   const cachedEntries = models.filter((m) => higherCachedModelKeys.has(m.key));
@@ -5131,8 +5159,9 @@ function updateHigherCachedSummaryDOM(status) {
     if (cachedEntries.length > 0) {
       const names = cachedEntries.map((m) => {
         const shortName = escapeHTML((m.label || m.key).split(" (")[0]);
+        const engineBadge = m.engine === "transformers" ? " 🧩" : "";
         const isLive = status?.ready && m.key === status?.modelKey;
-        return isLive ? `<b style="color:#5dff9e;">${shortName} [Live]</b>` : `<span style="color:#7ce8ff;">${shortName} [Cached]</span>`;
+        return isLive ? `<b style="color:#5dff9e;">${shortName}${engineBadge} [Live]</b>` : `<span style="color:#7ce8ff;">${shortName}${engineBadge} [Cached]</span>`;
       });
       cachedLine.style.display = "block";
       cachedLine.innerHTML = `💾 Cache-Ready AIs (${cachedEntries.length}): ${names.join(" • ")}`;
@@ -6206,10 +6235,7 @@ function renderHigherStatusPanel(status, checkingText) {
       : undefined;
 
     if (picked?.engine === "transformers") {
-      if (typeof pbApi.loadPipeline !== "function") {
-        throw new Error("Transformers pipeline loader (pbApi.loadPipeline) is unavailable.");
-      }
-
+      // Soft advisory check only: pass a numeric cap/budget (never an object)
       const resolvedMaxVramMB =
         typeof gpuCapabilitySize === "number" &&
         Number.isFinite(gpuCapabilitySize) &&
@@ -6221,55 +6247,72 @@ function renderHigherStatusPanel(status, checkingText) {
             ? gpuContext.capacity.vramMB
             : undefined;
 
-      // Soft advisory check only: pass a numeric cap/budget (never an object)
       if (typeof pbApi.checkModelHardwareFit === "function") {
         try {
           const fit = await pbApi.checkModelHardwareFit(chosen, resolvedMaxVramMB);
-
           if (fit && fit.ok === false) {
-            const capMB =
-              typeof fit.availableCapMB === "number"
-                ? fit.availableCapMB
-                : fit.availableCapMB?.vramMB ??
-                  fit.availableCapMB?.capMB ??
-                  resolvedMaxVramMB;
-
-            const capSummary = typeof capMB === "number" ? `${capMB}MB` : "unbounded";
-            const reqSummary =
-              typeof fit.requiredMB === "number" ? `${fit.requiredMB}MB` : "unknown";
-
             console.warn(
-              `[HigherAI] Hardware fit advisory for TF model: ${chosen} (req=${reqSummary}, cap=${capSummary})`,
+              `[HigherAI] Hardware fit advisory for TF model: ${chosen} (req=${fit.requiredMB}MB, cap=${fit.availableCapMB}MB)`,
               fit
             );
           }
-        } catch (fitErr) {
-          console.warn("[HigherAI] checkModelHardwareFit skipped:", fitErr);
-        }
+        } catch (_) {}
       }
 
       const stateEl = document.getElementById("higherStateLine");
       if (stateEl) {
-        stateEl.innerHTML = `⏳ Loading: <b>${escapeHTML(picked.label || chosen)}</b> (Transformers)…`;
+        stateEl.innerHTML = `⏳ Loading: <b>${escapeHTML(picked.label || chosen)}</b> (Transformers ONNX)…`;
         stateEl.style.color = "#ffd166";
       }
 
-      await pbApi.loadPipeline(chosen, {
+      // Host persistently in the MV3 Offscreen AI Host (PBHigherAI.js) so Transformers.js models
+      // stream progress cleanly, persist across tab switches, AND answer all Higher AI + Mobile Bunker prompts!
+      if (typeof chrome !== "undefined" && chrome.runtime?.sendMessage) {
+        const liveStatus = await checkHigherAIStatus(false);
+        const isActuallyEnabled = Boolean(liveStatus?.enabled && !liveStatus?.userDisabled);
+        higherAIEnabled = isActuallyEnabled;
+        if (higherLastStatus) {
+          higherLastStatus.modelKey = chosen;
+          higherLastStatus.modelLabel = picked.label || chosen;
+          higherLastStatus.engine = "transformers";
+          higherLastStatus.userChosen = true;
+          higherLastStatus.ready = false;
+          higherLastStatus.loading = true;
+          higherLastStatus.error = null;
+        }
+        const ok = (mode === "enable" || !isActuallyEnabled)
+          ? await enableHigherAI(chosen, routeOpts)
+          : await switchHigherModel(chosen, routeOpts);
+        if (!ok) {
+          throw new Error(`Failed to load Transformers model ${picked.label || chosen}`);
+        }
+        scanCachedHigherModels(webllmModels).catch(() => {});
+        return;
+      }
+
+      // Non-extension fallback: load directly in page context
+      if (typeof pbApi.loadPipeline !== "function") {
+        throw new Error("Transformers pipeline loader (pbApi.loadPipeline) is unavailable.");
+      }
+      const directRes = await pbApi.loadPipeline(chosen, {
         ...routeOpts,
         ignoreHeroGpuGuardrail: true,
         ...(resolvedMaxVramMB ? { maxVramMB: resolvedMaxVramMB } : {}),
+        onProgress: (evt) => showHigherProgress(evt),
       });
+      if (!directRes?.ok) {
+        throw new Error(directRes?.error || "Transformers model failed to load.");
+      }
       higherAIEnabled = true;
-
-      const refreshed = await checkHigherAIStatus?.(false);
       const nextStatus = {
-        ...(refreshed || higherLastStatus || status),
+        ...(higherLastStatus || status),
         enabled: true,
         ready: true,
         loading: false,
         error: null,
+        engine: "transformers",
         modelKey: chosen,
-        modelLabel: picked.label || chosen,
+        modelLabel: directRes.label || picked.label || chosen,
         userChosen: true,
       };
       higherLastStatus = nextStatus;
@@ -8759,9 +8802,11 @@ if (CompanionConsoleSend) {
       const mellow = tfRes?.offscreenMellowtel || {};
       const report = [
         `**⚡ Transformers.js + WebNN Engine Status**`,
+        `- **ONNX Runtime:** \`${tf.transformersRuntimeDetected ? `LIVE (@huggingface/transformers v${tf.transformersVersion || "4.4.0"})` : "Initializing local MV3 bundle..."}\` (${tf.catalogCount || 0} catalog models)`,
         `- **Active Device:** \`${tf.preferredDevice || "wasm"}\` (WebNN API: \`${tf.webnnSupported ? "ENABLED" : "off"}\`, WebGPU: \`${tf.webgpuSupported ? "READY" : "off"}\`)`,
         `- **WebNN MLGraph:** \`${tf.webnnGraphReady ? "Compiled & Ready" : "Fallback F32"}\` (${tf.webnnBackend || "auto"})`,
-        `- **Cached Instant-Click Models (${cached.length}):** ${cached.length ? cached.map((m) => `\`${m.key}\``).join(", ") : "None detected yet"}`,
+        `- **Loaded ONNX Pipelines (${Array.isArray(tf.activePipelines) ? tf.activePipelines.length : 0}):** ${Array.isArray(tf.activePipelines) && tf.activePipelines.length ? tf.activePipelines.map((k) => `\`${k}\``).join(", ") : "Ready on demand"}`,
+        `- **Cached Instant-Click Models (${cached.length}):** ${cached.length ? cached.map((m) => `\`${m.key}\`${m.engine === "transformers" ? " 🧩" : ""}`).join(", ") : "None detected yet"}`,
         `- **Hidden Offscreen Mellowtel:** \`${mellow.active ? "Running in Background" : (mellow.hiddenOffscreen ? "Armed (Offscreen)" : "Standby")}\``
       ].join("\n");
       if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
@@ -9211,9 +9256,9 @@ if (CompanionConsoleSend) {
       const selectedKey =
         document.getElementById("higherModelSelect")?.value || null;
       const isVisionSelected =
-        selectedKey && /vision/i.test(selectedKey);
+        selectedKey && /(vision|vlm_|_vl_|florence|moondream|trocr)/i.test(selectedKey);
 
-      // Auto-select Phi-3.5 Vision when an image is attached
+      // Auto-select Phi-3.5 Vision when an image is attached (unless user already selected a Transformers Vision/VLM model!)
       const targetModelKey =
         visionPayload.hasImage && !isVisionSelected
           ? "phi-3.5-vision"
@@ -9254,11 +9299,11 @@ if (CompanionConsoleSend) {
             { persist: false }
           );
         }
-        // Switch automatically to Phi-3.5 Vision if an image was attached while another model was loaded
+        // Switch automatically to Phi-3.5 Vision if an image was attached while a non-vision model was loaded
         if (
           visionPayload.hasImage &&
           typeof switchHigherModel === "function" &&
-          !/vision/i.test(activeLoadedKey)
+          !/(vision|vlm_|_vl_|florence|moondream|trocr)/i.test(activeLoadedKey)
         ) {
           appendHigherMessage(
             consoleOvermindCognition,

@@ -17,6 +17,23 @@ import {
   buildOvermindMessages,
 } from "./PBHigherModels.js";
 
+import {
+  PB_TRANSFORMERS_CATALOG,
+  isTransformersModelKey,
+  formatTransformersLabel,
+} from "./PBTransformers.js";
+
+function isKnownHigherKey(key) {
+  return Boolean(key && (HIGHER_MODELS[key] || isTransformersModelKey(key)));
+}
+
+function getHigherLabelByKey(key) {
+  if (!key) return null;
+  if (HIGHER_MODELS[key]) return HIGHER_MODELS[key].label;
+  if (isTransformersModelKey(key)) return formatTransformersLabel(key);
+  return String(key);
+}
+
 import "./MellowEarner.js";
 
 // import { pipeline } from '@huggingface/transformers';
@@ -4292,13 +4309,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     case "PB_HIGHER_SELECT_MODEL": {
       const pickedKey = msg.modelKey;
-      if (!pickedKey || !HIGHER_MODELS[pickedKey]) {
+      if (!pickedKey || !isKnownHigherKey(pickedKey)) {
         sendResponse({ ok: false, error: "Unknown model: " + pickedKey });
         break;
       }
       enqueueHigherControl(async () => {
         await higherInitStoragePromise;
-        // Always remember user's hand-picked model choice persistently (never loses OLMo 7B etc.)
+        // Always remember user's hand-picked model choice persistently (WebLLM OR Transformers.js!)
         higherActiveModelKey = pickedKey;
         higherUserChosen = true;
         await persistHigherState({ higherActiveModelKey: pickedKey, higherUserChosen: true });
@@ -4321,10 +4338,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       enqueueHigherControl(async () => {
         try {
           await higherInitStoragePromise;
-          // Always honor explicit choice first, then saved hand-picked model, NEVER overturning it
-          const requestedKey = (msg.modelKey && HIGHER_MODELS[msg.modelKey])
+          // Always honor explicit choice first, then saved hand-picked model (WebLLM OR Transformers.js!)
+          const requestedKey = isKnownHigherKey(msg.modelKey)
             ? msg.modelKey
-            : (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey] ? higherActiveModelKey : null);
+            : (isKnownHigherKey(higherActiveModelKey) ? higherActiveModelKey : null);
 
           higherEnabled = true;
           higherUserDisabled = false;
@@ -4350,7 +4367,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             });
             if (offRes && offRes.ok) {
               higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
-              if (!higherUserDisabled && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
+              if (!higherUserDisabled && offRes.modelKey && isKnownHigherKey(offRes.modelKey)) {
                 higherActiveModelKey = offRes.modelKey;
                 higherUserChosen = true;
                 await persistHigherState({
@@ -4427,10 +4444,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             higherGpuInfo = offRes.gpuInfo || higherGpuInfo;
             // Authoritative Off-state protection: stale offscreen response can NEVER undo userDisabled=true!
             if (higherUserDisabled) {
-              const preferredKey = (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey])
+              const preferredKey = isKnownHigherKey(higherActiveModelKey)
                 ? higherActiveModelKey
                 : offRes.modelKey;
-              const preferredEntry = HIGHER_MODELS[preferredKey] || HIGHER_MODELS[offRes.recommendedKey];
+              const preferredLabel = getHigherLabelByKey(preferredKey) || offRes.modelLabel;
               sendResponse({
                 ...offRes,
                 enabled: false,
@@ -4439,24 +4456,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 ready: false,
                 loading: false,
                 modelKey: preferredKey,
-                modelLabel: preferredEntry ? preferredEntry.label : offRes.modelLabel,
+                modelLabel: preferredLabel,
               });
               return;
             }
             // Authoritative user-choice lock: never let recommendedKey overwrite user's locked model pick!
-            if (higherUserChosen && higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey]) {
-              const lockedEntry = HIGHER_MODELS[higherActiveModelKey];
+            if (higherUserChosen && isKnownHigherKey(higherActiveModelKey)) {
               sendResponse({
                 ...offRes,
                 userChosen: true,
                 modelKey: higherActiveModelKey,
-                modelLabel: lockedEntry ? lockedEntry.label : offRes.modelLabel,
+                modelLabel: getHigherLabelByKey(higherActiveModelKey) || offRes.modelLabel,
               });
               return;
             }
-            if (offRes.enabled && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
+            if (offRes.enabled && offRes.modelKey && isKnownHigherKey(offRes.modelKey)) {
               higherActiveModelKey = offRes.modelKey;
-            } else if (!higherActiveModelKey && offRes.modelKey && HIGHER_MODELS[offRes.modelKey]) {
+            } else if (!higherActiveModelKey && offRes.modelKey && isKnownHigherKey(offRes.modelKey)) {
               higherActiveModelKey = offRes.modelKey;
             }
             sendResponse({ ...offRes, userChosen: higherUserChosen });
@@ -4468,12 +4484,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const gpuInfo = await detectGPUCapacity(Boolean(msg.refreshGpu));
         const recommendedKey = pickModelForGPU(gpuInfo, null);
         const recommendedEntry = HIGHER_MODELS[recommendedKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
-        const modelKey = (higherActiveModelKey && HIGHER_MODELS[higherActiveModelKey])
+        const modelKey = isKnownHigherKey(higherActiveModelKey)
           ? higherActiveModelKey
           : recommendedKey;
-        const entry = HIGHER_MODELS[modelKey] || recommendedEntry;
+        const modelLabel = getHigherLabelByKey(modelKey) || recommendedEntry.label;
 
-        if (!canUseHigherOffscreen() && msg.autoResume && higherEnabled && !higherUserDisabled && !higherEnginePromise && !higherEngineLoading) {
+        if (!canUseHigherOffscreen() && msg.autoResume && higherEnabled && !higherUserDisabled && !higherEnginePromise && !higherEngineLoading && HIGHER_MODELS[modelKey]) {
           higherActiveModelKey = modelKey;
           getHigherEngine().catch((err) => console.error("🧠 Auto-resume failed:", err));
         }
@@ -4483,12 +4499,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           enabled: higherUserDisabled ? false : higherEnabled,
           userDisabled: higherUserDisabled,
           userChosen: higherUserChosen,
+          engine: isTransformersModelKey(modelKey) ? "transformers" : "webllm",
           ready: higherUserDisabled ? false : higherEngineReady,
           loading: higherUserDisabled ? false : higherEngineLoading,
           error: higherUserDisabled ? null : higherEngineError,
           lastProgress: higherUserDisabled ? null : higherLastProgress,
           modelKey,
-          modelLabel: entry.label,
+          modelLabel,
           recommendedKey,
           recommendedLabel: recommendedEntry.label,
           gpuInfo,
@@ -4500,7 +4517,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
     case "PB_HIGHER_SWITCH_MODEL": {
       const newKey = msg.modelKey;
-      if (!newKey || !HIGHER_MODELS[newKey]) {
+      if (!newKey || !isKnownHigherKey(newKey)) {
         sendResponse({ ok: false, error: "Unknown model: " + newKey });
         break;
       }

@@ -7,10 +7,17 @@
 // ============================================================================
 import {
   PB_TRANSFORMERS_CATALOG,
+  ensureTransformersRuntime,
+  isTransformersModelKey,
+  resolveCatalogEntry,
+  formatTransformersLabel,
   initTransformersWebNN,
   getTransformersStatus,
   checkModelHardwareFit,
   loadPipeline,
+  unloadPipeline,
+  unloadAllPipelines,
+  runTransformersInference,
   scoreTextSimilaritySmart,
   scoreTextSimilarityWebNN,
   rerankSnippetsWebNN,
@@ -18,6 +25,8 @@ import {
   transcribeAudioLocal,
   analyzeImageLocalVision,
   detectCachedWebLLMModels,
+  detectCachedTransformersModels,
+  detectAllCachedModels,
   isWebNNAvailable,
 } from "./PBTransformers.js";
 
@@ -27,6 +36,22 @@ const pbApi =
       typeof PB_TRANSFORMERS_CATALOG !== "undefined"
         ? PB_TRANSFORMERS_CATALOG
         : {},
+    ensureTransformersRuntime:
+      typeof ensureTransformersRuntime === "function"
+        ? ensureTransformersRuntime
+        : null,
+    isTransformersModelKey:
+      typeof isTransformersModelKey === "function"
+        ? isTransformersModelKey
+        : null,
+    resolveCatalogEntry:
+      typeof resolveCatalogEntry === "function"
+        ? resolveCatalogEntry
+        : null,
+    formatTransformersLabel:
+      typeof formatTransformersLabel === "function"
+        ? formatTransformersLabel
+        : null,
     initTransformersWebNN:
       typeof initTransformersWebNN === "function"
         ? initTransformersWebNN
@@ -41,6 +66,14 @@ const pbApi =
         : null,
     loadPipeline:
       typeof loadPipeline === "function" ? loadPipeline : null,
+    unloadPipeline:
+      typeof unloadPipeline === "function" ? unloadPipeline : null,
+    unloadAllPipelines:
+      typeof unloadAllPipelines === "function" ? unloadAllPipelines : null,
+    runTransformersInference:
+      typeof runTransformersInference === "function"
+        ? runTransformersInference
+        : null,
     scoreTextSimilarityWebNN:
       typeof scoreTextSimilarityWebNN === "function"
         ? scoreTextSimilarityWebNN
@@ -68,6 +101,14 @@ const pbApi =
     detectCachedWebLLMModels:
       typeof detectCachedWebLLMModels === "function"
         ? detectCachedWebLLMModels
+        : null,
+    detectCachedTransformersModels:
+      typeof detectCachedTransformersModels === "function"
+        ? detectCachedTransformersModels
+        : null,
+    detectAllCachedModels:
+      typeof detectAllCachedModels === "function"
+        ? detectAllCachedModels
         : null,
     isWebNNAvailable:
       typeof isWebNNAvailable === "function"

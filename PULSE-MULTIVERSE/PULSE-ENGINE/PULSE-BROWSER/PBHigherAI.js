@@ -33,15 +33,23 @@ import {
 } from "./PBHigherModels.js";
 import {
   PB_TRANSFORMERS_CATALOG,
+  isTransformersModelKey,
+  resolveCatalogEntry,
+  formatTransformersLabel,
   initTransformersWebNN,
   getTransformersStatus,
   checkModelHardwareFit,
   loadPipeline,
+  unloadPipeline,
+  unloadAllPipelines,
+  runTransformersInference,
   rerankSnippetsWebNN,
   generateImageLocal,
   transcribeAudioLocal,
   analyzeImageLocalVision,
   detectCachedWebLLMModels,
+  detectCachedTransformersModels,
+  detectAllCachedModels,
 } from "./PBTransformers.js";
 const SiteName = location.href;
 const SiteOrigin = location.origin;
@@ -187,7 +195,18 @@ let lastProgressStage = null;
 let lastProgressModelKey = null;
 let lastProgressPayload = null;
 let lastGpuInfo = null;
-let hostState = { enabled: false, userDisabled: false, modelKey: null };
+let hostState = { enabled: false, userDisabled: false, modelKey: null, engine: "webllm" };
+
+function isKnownHigherKey(k) {
+  return Boolean(k && (HIGHER_MODELS[k] || isTransformersModelKey(k)));
+}
+
+function getHigherModelLabel(k) {
+  if (!k) return null;
+  if (HIGHER_MODELS[k]) return HIGHER_MODELS[k].label;
+  if (isTransformersModelKey(k)) return formatTransformersLabel(k);
+  return String(k);
+}
 let controlChain = Promise.resolve();
 const pendingRpcs = new Map();
 let MellowHidden = true;
@@ -480,10 +499,13 @@ function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
   const gpu = lastGpuInfo || { supported: true, vramMB: 4096, hasF16: true, tier: "standard" };
   const recommendedKey = pickModelForGPU(gpu, null);
   const recommendedEntry = HIGHER_MODELS[recommendedKey] || HIGHER_MODELS[HIGHER_DEFAULT_KEY];
-  const activeKey = (hostState.modelKey && HIGHER_MODELS[hostState.modelKey])
+  const activeKey = isKnownHigherKey(hostState.modelKey)
     ? hostState.modelKey
-    : (lastProgressModelKey && HIGHER_MODELS[lastProgressModelKey] ? lastProgressModelKey : recommendedKey);
-  const activeEntry = HIGHER_MODELS[activeKey] || recommendedEntry;
+    : (isKnownHigherKey(lastProgressModelKey) ? lastProgressModelKey : recommendedKey);
+  const isTfActive = isTransformersModelKey(activeKey);
+  const activeLabel = isTfActive
+    ? formatTransformersLabel(activeKey)
+    : (HIGHER_MODELS[activeKey] || recommendedEntry).label;
   const isDisabled = Boolean(hostState.userDisabled || !hostState.enabled);
   const isLoading = loadingOverride !== null
     ? Boolean(loadingOverride)
@@ -496,15 +518,17 @@ function buildFastStatusSnapshot({ loadingOverride = null } = {}) {
     ready: isReady,
     loading: isLoading,
     generating: false,
+    engine: isTfActive ? "transformers" : "webllm",
     phase: isDisabled ? "idle" : (isLoading ? "loading" : (isReady ? "ready" : "idle")),
     error: (!isDisabled && lastProgressStage === "error") ? (lastProgressPayload?.text || "AI failed to load") : null,
     lastProgress: isDisabled ? null : lastProgressPayload,
     modelKey: activeKey,
-    modelLabel: activeEntry.label,
+    modelLabel: activeLabel,
     recommendedKey,
     recommendedLabel: recommendedEntry.label,
     gpuInfo: gpu,
     models: serializeModelsList(gpu),
+    transformersStatus: getTransformersStatus(),
   };
 }
 
@@ -523,8 +547,9 @@ function mergeHostHydrateState(h) {
     if (typeof h.enabled === "boolean") hostState.enabled = h.enabled;
     if (typeof h.userDisabled === "boolean") hostState.userDisabled = h.userDisabled;
   }
-  if (h.modelKey && HIGHER_MODELS[h.modelKey]) {
+  if (h.modelKey && isKnownHigherKey(h.modelKey)) {
     hostState.modelKey = h.modelKey;
+    hostState.engine = isTransformersModelKey(h.modelKey) ? "transformers" : "webllm";
   }
 }
 
@@ -2885,8 +2910,9 @@ await document.modelContext.registerTool({
 // ============================================================================
 //  SHARED HUB DISPATCHER (Transformers.js Catalog + HeroGPU VRAM Guardrail)
 // ============================================================================
-async function runJobWithHub({ modelKey, prompt, temperature = 0.2, maxTokens = 512, maxVramMB = 2512 }) {
-  const catalogEntry = PB_TRANSFORMERS_CATALOG?.[modelKey];
+async function runJobWithHub({ modelKey, prompt, temperature = 0.2, maxTokens = 512, maxVramMB = null }) {
+  const effectiveCapMB = maxVramMB || Math.max(4096, Number(lastGpuInfo?.vramMB) || 8192);
+  const catalogEntry = resolveCatalogEntry(modelKey);
   if (!catalogEntry) {
     const res = await invokeModelUnified({
       modelKey,
@@ -2908,11 +2934,11 @@ async function runJobWithHub({ modelKey, prompt, temperature = 0.2, maxTokens = 
     };
   }
 
-  const fit = checkModelHardwareFit(modelKey, maxVramMB);
+  const fit = checkModelHardwareFit(catalogEntry.catalogKey, effectiveCapMB);
   if (!fit.ok) {
     return {
       ok: false,
-      actualKey: modelKey,
+      actualKey: catalogEntry.catalogKey,
       actualLabel: catalogEntry.modelId,
       engine: "transformers-guardrail",
       output: `⚠️ Guardrail blocked ${catalogEntry.modelId}: ${fit.recommendation}`,
@@ -2921,11 +2947,11 @@ async function runJobWithHub({ modelKey, prompt, temperature = 0.2, maxTokens = 
   }
 
   if (catalogEntry.task === "text-to-image" || catalogEntry.task === "multimodal-generation") {
-    const imgRes = await generateImageLocal(prompt, { modelKey, maxVramMB });
+    const imgRes = await generateImageLocal(prompt, { modelKey: catalogEntry.catalogKey, maxVramMB: effectiveCapMB });
     if (!imgRes.ok) {
       return {
         ok: false,
-        actualKey: modelKey,
+        actualKey: catalogEntry.catalogKey,
         actualLabel: catalogEntry.modelId,
         engine: "transformers-webgpu",
         output: imgRes.error || "Local image generation failed",
@@ -2934,36 +2960,37 @@ async function runJobWithHub({ modelKey, prompt, temperature = 0.2, maxTokens = 
     }
     return {
       ok: true,
-      actualKey: modelKey,
+      actualKey: catalogEntry.catalogKey,
       actualLabel: catalogEntry.modelId,
       engine: `transformers-${imgRes.device}`,
       output: `Generated image with ${catalogEntry.modelId} (${imgRes.durationMs} ms on ${imgRes.device}).`,
-      image: imgRes.image || null,
+      image: imgRes.dataUrl || imgRes.image || null,
     };
   }
 
-  const loaded = await loadPipeline(modelKey, { maxVramMB });
-  if (!loaded.ok) {
+  const infRes = await runTransformersInference(catalogEntry.catalogKey, prompt, {
+    maxTokens,
+    temperature,
+    maxVramMB: effectiveCapMB,
+    ignoreHeroGpuGuardrail: true,
+  });
+  if (!infRes.ok) {
     return {
       ok: false,
-      actualKey: modelKey,
+      actualKey: catalogEntry.catalogKey,
       actualLabel: catalogEntry.modelId,
       engine: "transformers-webgpu",
-      output: loaded.error || "Failed to load Transformers.js pipeline",
+      output: infRes.error || "Failed to execute Transformers.js pipeline",
       image: null,
     };
   }
-
-  const out = await loaded.pipe(prompt, { max_new_tokens: maxTokens, temperature });
-  const rawText = Array.isArray(out)
-    ? out[0]?.generated_text ?? ""
-    : out?.generated_text ?? String(out ?? "");
+  const cleanOut = extractThinkAndText(infRes.text || "").cleanedText || String(infRes.text || "").trim();
   return {
     ok: true,
-    actualKey: modelKey,
-    actualLabel: catalogEntry.modelId,
-    engine: `transformers-${loaded.device}`,
-    output: String(rawText).trim(),
+    actualKey: catalogEntry.catalogKey,
+    actualLabel: infRes.modelLabel || catalogEntry.modelId,
+    engine: `transformers-${infRes.device || "webgpu"}`,
+    output: cleanOut,
     image: null,
   };
 }
@@ -7766,21 +7793,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "transformers_status") {
         const tfStatus = await initTransformersWebNN();
-        const cachedModels = await detectCachedWebLLMModels().catch(() => []);
+        const [cachedModels, cachedTransformers] = await Promise.all([
+          detectAllCachedModels().catch(() => []),
+          detectCachedTransformersModels().catch(() => []),
+        ]);
         sendResponse({
           ok: true,
           transformers: tfStatus,
           cachedModels,
+          cachedTransformers,
           offscreenMellowtel: { ...offscreenMellowtelState },
         });
         return;
       }
 
       if (msg.op === "cached_models") {
-        const cachedModels = await detectCachedWebLLMModels().catch(() => []);
+        const [cachedModels, cachedTransformers] = await Promise.all([
+          detectAllCachedModels().catch(() => []),
+          detectCachedTransformersModels().catch(() => []),
+        ]);
         sendResponse({
           ok: true,
           cachedModels,
+          cachedTransformers,
           count: cachedModels.length,
           visionCached: cachedModels.some((m) => m.vision || m.key === "phi-3.5-vision"),
         });
@@ -7821,18 +7856,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "select") {
         const res = await enqueueControl(async () => {
-          if (msg.modelKey && HIGHER_MODELS[msg.modelKey]) {
+          if (msg.modelKey && isKnownHigherKey(msg.modelKey)) {
             hostState.modelKey = msg.modelKey;
+            hostState.engine = isTransformersModelKey(msg.modelKey) ? "transformers" : "webllm";
           }
           if (msg.hydrateState && typeof msg.hydrateState === "object") {
             mergeHostHydrateState(msg.hydrateState);
           }
-          if (!worker) {
-            return { ok: true, modelKey: hostState.modelKey };
+          if (hostState.engine === "transformers" || !worker) {
+            return { ok: true, modelKey: hostState.modelKey, engine: hostState.engine };
           }
           return await callWorkerRpc("select", { modelKey: hostState.modelKey });
         });
-        sendResponse(res || { ok: true, modelKey: hostState.modelKey });
+        sendResponse(res || { ok: true, modelKey: hostState.modelKey, engine: hostState.engine });
         return;
       }
 
@@ -7841,6 +7877,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           mergeHostHydrateState(msg.hydrateState);
         }
         const nanoStatus = await checkChromeNanoAvailable();
+        // Fast path 0: Active Transformers.js model — never block on or spawn a WebLLM worker!
+        if (hostState.engine === "transformers" || isTransformersModelKey(hostState.modelKey)) {
+          sendResponse({
+            ...buildFastStatusSnapshot(),
+            nano: nanoStatus,
+            deepAgentReady: true,
+            registry: MODEL_REGISTRY.getCounts(),
+          });
+          return;
+        }
         // Fast path 1: If disabled and no worker is running, answer immediately without spawning a worker!
         if (hostState.userDisabled && !worker) {
           sendResponse({
@@ -7880,6 +7926,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const finalStatus = (res && res.ok) ? res : buildFastStatusSnapshot();
         sendResponse({
           ...finalStatus,
+          transformersStatus: getTransformersStatus(),
           nano: nanoStatus,
           deepAgentReady: true,
           registry: MODEL_REGISTRY.getCounts(),
@@ -7905,6 +7952,91 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           });
           return;
         }
+
+        // Real local Transformers.js v4 ONNX / WebGPU / WebNN pipeline enable path
+        const tfRequested =
+          (msg.modelKey && isTransformersModelKey(msg.modelKey))
+            ? msg.modelKey
+            : (hostState.modelKey && isTransformersModelKey(hostState.modelKey) ? hostState.modelKey : null);
+        if (tfRequested) {
+          const tfLabel = formatTransformersLabel(tfRequested);
+          resetWorker("Switching offscreen GPU to Transformers.js: " + tfRequested);
+          const tfRes = await enqueueControl(async () => {
+            hostState.enabled = true;
+            hostState.userDisabled = false;
+            hostState.modelKey = tfRequested;
+            hostState.engine = "transformers";
+            lastProgressStage = "loading";
+            lastProgressModelKey = tfRequested;
+            lastProgressPayload = {
+              stage: "loading",
+              modelKey: tfRequested,
+              modelLabel: tfLabel,
+              progress: 0.02,
+              text: `Initializing ${tfLabel} on ONNX WebGPU/WebNN…`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+
+            const loaded = await loadPipeline(tfRequested, {
+              ignoreHeroGpuGuardrail: true,
+              maxVramMB: lastGpuInfo?.vramMB || 32768,
+              onProgress: (evt) => {
+                if (hostState.userDisabled || hostState.modelKey !== tfRequested) return;
+                lastProgressStage = evt.stage === "ready" ? "ready" : "loading";
+                lastProgressModelKey = tfRequested;
+                lastProgressPayload = {
+                  stage: lastProgressStage,
+                  modelKey: tfRequested,
+                  modelLabel: tfLabel,
+                  progress: typeof evt.progress === "number" ? evt.progress : 0,
+                  text: evt.text || `Loading ${tfLabel}…`,
+                };
+                broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              },
+            });
+
+            if (!loaded.ok) {
+              lastProgressStage = "error";
+              lastProgressPayload = {
+                stage: "error",
+                modelKey: tfRequested,
+                modelLabel: tfLabel,
+                progress: 0,
+                text: loaded.error || "Transformers model failed to load",
+              };
+              broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              return { ok: false, engine: "transformers", modelKey: tfRequested, modelLabel: tfLabel, error: loaded.error };
+            }
+
+            lastProgressStage = "ready";
+            lastProgressPayload = {
+              stage: "ready",
+              modelKey: loaded.catalogKey || tfRequested,
+              modelLabel: loaded.label || tfLabel,
+              progress: 1,
+              text: `${loaded.label || tfLabel} Ready on ${String(loaded.device || "webgpu").toUpperCase()} 🧠`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+            return {
+              ok: true,
+              engine: "transformers",
+              device: loaded.device,
+              modelKey: loaded.catalogKey || tfRequested,
+              modelLabel: loaded.label || tfLabel,
+              ready: true,
+              loading: false,
+              gpuInfo: lastGpuInfo,
+              transformersStatus: getTransformersStatus(),
+            };
+          });
+          sendResponse(tfRes);
+          return;
+        }
+
+        // Switching back to WebLLM — unload any heavy Transformers pipelines to free VRAM
+        await unloadAllPipelines().catch(() => {});
+        hostState.engine = "webllm";
+
         const requestedPre = (msg.modelKey && HIGHER_MODELS[msg.modelKey])
           ? msg.modelKey
           : (hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? hostState.modelKey : null);
@@ -7916,6 +8048,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           const requestedKey = requestedPre;
           hostState.enabled = true;
           hostState.userDisabled = false;
+          hostState.engine = "webllm";
           if (requestedKey) hostState.modelKey = requestedKey;
 
           if (
@@ -7950,10 +8083,88 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.op === "switch") {
         const newKey = msg.modelKey;
-        if (!newKey || !HIGHER_MODELS[newKey]) {
+        if (!newKey || !isKnownHigherKey(newKey)) {
           sendResponse({ ok: false, error: "Unknown model: " + newKey });
           return;
         }
+        if (isTransformersModelKey(newKey)) {
+          const tfLabel = formatTransformersLabel(newKey);
+          resetWorker("Switching offscreen GPU to Transformers.js: " + newKey);
+          const tfRes = await enqueueControl(async () => {
+            hostState.enabled = true;
+            hostState.userDisabled = false;
+            hostState.modelKey = newKey;
+            hostState.engine = "transformers";
+            lastProgressStage = "loading";
+            lastProgressModelKey = newKey;
+            lastProgressPayload = {
+              stage: "loading",
+              modelKey: newKey,
+              modelLabel: tfLabel,
+              progress: 0.02,
+              text: `Switching to ${tfLabel} (ONNX WebGPU/WebNN)…`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+
+            const loaded = await loadPipeline(newKey, {
+              ignoreHeroGpuGuardrail: true,
+              maxVramMB: lastGpuInfo?.vramMB || 32768,
+              onProgress: (evt) => {
+                if (hostState.userDisabled || hostState.modelKey !== newKey) return;
+                lastProgressStage = evt.stage === "ready" ? "ready" : "loading";
+                lastProgressModelKey = newKey;
+                lastProgressPayload = {
+                  stage: lastProgressStage,
+                  modelKey: newKey,
+                  modelLabel: tfLabel,
+                  progress: typeof evt.progress === "number" ? evt.progress : 0,
+                  text: evt.text || `Loading ${tfLabel}…`,
+                };
+                broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              },
+            });
+
+            if (!loaded.ok) {
+              lastProgressStage = "error";
+              lastProgressPayload = {
+                stage: "error",
+                modelKey: newKey,
+                modelLabel: tfLabel,
+                progress: 0,
+                text: loaded.error || "Transformers model failed to load",
+              };
+              broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+              return { ok: false, engine: "transformers", modelKey: newKey, modelLabel: tfLabel, error: loaded.error };
+            }
+
+            lastProgressStage = "ready";
+            lastProgressPayload = {
+              stage: "ready",
+              modelKey: loaded.catalogKey || newKey,
+              modelLabel: loaded.label || tfLabel,
+              progress: 1,
+              text: `${loaded.label || tfLabel} Ready on ${String(loaded.device || "webgpu").toUpperCase()} 🧠`,
+            };
+            broadcastRuntime({ type: "PB_HIGHER_PROGRESS", ...lastProgressPayload });
+            return {
+              ok: true,
+              engine: "transformers",
+              device: loaded.device,
+              modelKey: loaded.catalogKey || newKey,
+              modelLabel: loaded.label || tfLabel,
+              ready: true,
+              loading: false,
+              transformersStatus: getTransformersStatus(),
+            };
+          });
+          sendResponse(tfRes);
+          return;
+        }
+
+        // Switching back to WebLLM — release Transformers VRAM cleanly
+        await unloadAllPipelines().catch(() => {});
+        hostState.engine = "webllm";
+
         // HARD PREEMPT: Whenever switching to ANY DIFFERENT model (whether the old one was loading, ready, or errored),
         // terminate and respawn a fresh clean worker immediately so old WebGPU buffers, background shard downloads,
         // and stale engines can NEVER stall the new model ("Starting to Build His DNA 🧬") or answer as the wrong model!
@@ -7965,6 +8176,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           hostState.enabled = true;
           hostState.userDisabled = false;
           hostState.modelKey = newKey;
+          hostState.engine = "webllm";
 
           if (lastProgressStage === "error" || (lastProgressModelKey && lastProgressModelKey !== newKey)) {
             resetWorker("Respawning fresh worker for " + newKey);
@@ -8013,16 +8225,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         // HARD PREEMPTIVE CANCEL — NEVER wait behind enqueueControl or a busy downloading worker!
         hostState.enabled = false;
         hostState.userDisabled = true;
-        if (msg.hydrateState && msg.hydrateState.modelKey && HIGHER_MODELS[msg.hydrateState.modelKey]) {
+        if (msg.hydrateState && msg.hydrateState.modelKey && isKnownHigherKey(msg.hydrateState.modelKey)) {
           hostState.modelKey = msg.hydrateState.modelKey;
+          hostState.engine = isTransformersModelKey(msg.hydrateState.modelKey) ? "transformers" : "webllm";
         }
-        // Terminate worker immediately (stops any download & settles any blocked RPC in <1ms)
+        // Terminate WebLLM worker AND dispose any loaded Transformers ONNX pipelines immediately
         resetWorker("Disabled by user");
+        await unloadAllPipelines().catch(() => {});
         broadcastRuntime({
           type: "PB_HIGHER_PROGRESS",
           stage: "disabled",
           modelKey: hostState.modelKey,
-          modelLabel: hostState.modelKey && HIGHER_MODELS[hostState.modelKey] ? HIGHER_MODELS[hostState.modelKey].label : null,
+          modelLabel: getHigherModelLabel(hostState.modelKey),
           progress: 0,
           text: "AI disabled by user.",
         });
@@ -8032,7 +8246,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
       if (msg.hydrateState && typeof msg.hydrateState === "object") {
         mergeHostHydrateState(msg.hydrateState);
-        await callWorkerRpc("hydrate", { ...hostState, force: Boolean(msg.hydrateState.force), verifiedRecord });
+        if (hostState.engine !== "transformers") {
+          await callWorkerRpc("hydrate", { ...hostState, force: Boolean(msg.hydrateState.force), verifiedRecord });
+        }
       }
 
       if (msg.op === "ask") {
@@ -8172,6 +8388,81 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           }
         }
 
+        // Route directly to real local Transformers.js v4 ONNX inference when a Transformers model is active!
+        const activeTfKey =
+          (msg.modelKey && isTransformersModelKey(msg.modelKey))
+            ? msg.modelKey
+            : (hostState.engine === "transformers" && isTransformersModelKey(hostState.modelKey) ? hostState.modelKey : null);
+        if (activeTfKey) {
+          const tfLabel = formatTransformersLabel(activeTfKey);
+          let lastEmitAt = 0;
+          const tfInfRes = await runTransformersInference(activeTfKey, msg.prompt, {
+            sharedContext: enrichedSharedContext,
+            recentTurns: Array.isArray(msg.recentTurns) ? msg.recentTurns : [],
+            systemPrompt: msg.systemPrompt || undefined,
+            maxVramMB: lastGpuInfo?.vramMB || 32768,
+            ignoreHeroGpuGuardrail: true,
+            onProgress: (evt) => {
+              broadcastRuntime({
+                type: "PB_HIGHER_PROGRESS",
+                stage: evt.stage === "ready" ? "ready" : "loading",
+                modelKey: activeTfKey,
+                modelLabel: tfLabel,
+                progress: typeof evt.progress === "number" ? evt.progress : 0,
+                text: evt.text || `Loading ${tfLabel}…`,
+              });
+            },
+            onToken: (_chunk, fullSoFar) => {
+              const now = Date.now();
+              if (now - lastEmitAt < 120) return;
+              lastEmitAt = now;
+              const { think, cleanedText } = extractThinkAndText(fullSoFar);
+              broadcastRuntime({
+                type: "PB_HIGHER_STREAM",
+                id: msg.promptId,
+                prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+                text: cleanedText || fullSoFar,
+                think: think || "",
+                modelKey: activeTfKey,
+                modelLabel: tfLabel,
+                ts: now,
+              });
+            },
+          });
+
+          const rawReply = tfInfRes.ok
+            ? String(tfInfRes.text || "").trim()
+            : `❌ ${tfInfRes.error || "Transformers inference failed"}`;
+          const { think, cleanedText } = extractThinkAndText(rawReply);
+          const finalReply = cleanedText || rawReply || "(Empty response)";
+
+          broadcastRuntime({
+            type: "PB_HIGHER_REPLY",
+            id: msg.promptId,
+            prompt: typeof msg.prompt === "string" ? msg.prompt : "[Prompt]",
+            text: finalReply,
+            think: think || "",
+            image: tfInfRes.dataUrl || tfInfRes.imageUrl || null,
+            modelKey: activeTfKey,
+            modelLabel: tfInfRes.modelLabel || tfLabel,
+            engine: "transformers",
+            device: tfInfRes.device || "webgpu",
+            error: !tfInfRes.ok,
+            ts: Date.now(),
+          });
+          sendResponse({
+            ok: tfInfRes.ok,
+            id: msg.promptId,
+            engine: "transformers",
+            device: tfInfRes.device || "webgpu",
+            modelKey: activeTfKey,
+            modelLabel: tfInfRes.modelLabel || tfLabel,
+            text: finalReply,
+            error: tfInfRes.ok ? undefined : tfInfRes.error,
+          });
+          return;
+        }
+
         const res = await callWorkerRpc("ask", {
           promptId: msg.promptId,
           prompt: msg.prompt,
@@ -8187,10 +8478,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.op === "roster") {
         const [nanoStatus, cachedModels] = await Promise.all([
           checkChromeNanoAvailable(),
-          detectCachedWebLLMModels().catch(() => []),
+          detectAllCachedModels().catch(() => []),
         ]);
         const activeHigherKey = hostState.modelKey || lastProgressModelKey || null;
         const activeHigherEntry = activeHigherKey ? HIGHER_MODELS[activeHigherKey] : null;
+        const activeHigherLabel = activeHigherEntry
+          ? activeHigherEntry.label
+          : (activeHigherKey && isTransformersModelKey(activeHigherKey) ? formatTransformersLabel(activeHigherKey) : null);
         const extensionNanos = Object.entries(NANO_PROFILE_CONFIGS)
           .filter(([, cfg]) => cfg.category === "extension")
           .map(([id, cfg]) => ({
@@ -8221,11 +8515,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           higherAI: {
             enabled: Boolean(hostState.enabled && !hostState.userDisabled),
             userDisabled: Boolean(hostState.userDisabled),
+            engine: hostState.engine || "webllm",
             modelKey: activeHigherKey,
-            modelLabel: activeHigherEntry ? activeHigherEntry.label : null,
-            role: activeHigherEntry ? activeHigherEntry.role : null,
+            modelLabel: activeHigherLabel,
+            role: activeHigherEntry ? activeHigherEntry.role : (activeHigherKey && isTransformersModelKey(activeHigherKey) ? (resolveCatalogEntry(activeHigherKey)?.role || "transformers") : null),
             stage: lastProgressStage,
             webllmCatalogCount: Object.keys(HIGHER_MODELS).length,
+            transformersCatalogCount: Object.keys(PB_TRANSFORMERS_CATALOG || {}).length,
             cachedModels,
             cachedCount: cachedModels.length,
           },

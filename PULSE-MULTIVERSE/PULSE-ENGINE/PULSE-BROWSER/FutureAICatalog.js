@@ -1,9 +1,14 @@
-import { prebuiltAppConfig } from "./OvermindPrimes.js";
+import { prebuiltAppConfig } from "./PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/PULSE-AI/OVERMIND-PRIMES/OvermindPrimes.js";
 
 const HF_CACHE_KEY = "pulse_overmind_hf_models_v2";
 const CACHE_KEY = "pulse_overmind_webllm_prebuilt_v1";
+const MLC_CACHE_KEY = "pulse_overmind_mlc_ai_prebuilt_v1";
 const PRECISION_STORAGE_KEY = "pulse_overmind_precision_v1";
 const CATEGORY_STORAGE_KEY = "pulse_overmind_category_v1";
+
+const MLC_AI_SOURCES = [
+  "https://esm.run/@mlc-ai/web-llm"
+];
 
 export const PB_TRANSFORMERS_CATALOG = {
   // --- Neural Embeddings & Re-ranking (Replaces Hash Vectors when loaded) ---
@@ -85,6 +90,20 @@ export const PB_TRANSFORMERS_CATALOG = {
   nlp_translate_nllb: { task: "translation", modelId: "Xenova/nllb-200-distilled-600M", dtype: "q4", vramMB: 680, role: "offline_localization" },
   nlp_summarizer_distilbart: { task: "summarization", modelId: "Xenova/distilbart-cnn-12-6", dtype: "q8", vramMB: 480, role: "tab_digest" }
 };
+
+function normalizeModelId(entry) {
+  if (!entry) return "";
+  if (typeof entry === "string") return entry.trim().toLowerCase();
+  return String(entry.model_id || entry.modelId || entry.id || entry.repo_id || "")
+    .trim()
+    .toLowerCase();
+}
+
+function sourcePriority(source = "") {
+  if (source === "webllm_prebuilt") return 3;
+  if (source === "pb_catalog") return 2;
+  return 1;
+}
 
 function resolveCatalogSource(explicitCatalog) {
   if (explicitCatalog && typeof explicitCatalog === "object") {
@@ -310,28 +329,82 @@ function filterModels(models, search = "") {
 }
 
 function mergeRegistryModels(primaryList = [], secondaryList = []) {
-  const byKey = new Map();
-  for (const model of primaryList) {
-    if (!model?.id) continue;
-    const runtime = model.runtime || "webllm";
-    byKey.set(`${runtime}:${model.id.toLowerCase()}`, { ...model, runtime });
-  }
-  for (const model of secondaryList) {
-    if (!model?.id) continue;
-    const runtime = model.runtime || "webllm";
-    const key = `${runtime}:${model.id.toLowerCase()}`;
-    const existing = byKey.get(key);
-    if (!existing) {
-      byKey.set(key, { ...model, runtime });
-    } else if (existing.source !== "pb_catalog" && model.source === "pb_catalog") {
-      byKey.set(key, { ...existing, ...model, runtime });
+  const byId = new Map();
+  const ingest = list => {
+    for (const model of Array.isArray(list) ? list : []) {
+      const key = normalizeModelId(model);
+      if (!key) continue;
+      const candidate = { ...model, runtime: model.runtime || "webllm" };
+      const existing = byId.get(key);
+      if (!existing) {
+        byId.set(key, candidate);
+      } else if (sourcePriority(candidate.source) >= sourcePriority(existing.source)) {
+        byId.set(key, { ...existing, ...candidate });
+      }
     }
-  }
-  return Array.from(byKey.values());
+  };
+  ingest(primaryList);
+  ingest(secondaryList);
+  return Array.from(byId.values());
 }
 
 function mergeCatalogAndRemote(catalogModels, remoteModels) {
   return mergeRegistryModels(catalogModels, remoteModels);
+}
+
+function extractMlcModelList(payload) {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.prebuiltAppConfig?.model_list)) {
+    return payload.prebuiltAppConfig.model_list;
+  }
+  if (Array.isArray(payload?.model_list)) {
+    return payload.model_list;
+  }
+  return [];
+}
+
+export async function loadMlcAiPrebuiltModels(options = {}) {
+  const { forceRefresh = false } = options;
+
+  const injected = extractMlcModelList(globalThis?.pbApi?.mlcPrebuiltModelList);
+  if (injected.length) return injected;
+
+  let cached = [];
+  try {
+    cached = extractMlcModelList(JSON.parse(localStorage.getItem(MLC_CACHE_KEY) || "[]"));
+  } catch {
+    cached = [];
+  }
+
+  if (!forceRefresh && cached.length) return cached;
+
+  for (const url of MLC_AI_SOURCES) {
+    try {
+      if (url.endsWith(".ts")) {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const text = await res.text();
+        const ids = [...text.matchAll(/model_id\s*:\s*["']([^"']+)["']/g)].map(m => ({ model_id: m[1] }));
+        if (ids.length) {
+          try { localStorage.setItem(MLC_CACHE_KEY, JSON.stringify(ids)); } catch {}
+          return ids;
+        }
+        continue;
+      }
+
+      const mod = await import(/* @vite-ignore */ url);
+      const list = extractMlcModelList(mod);
+      if (list.length) {
+        try { localStorage.setItem(MLC_CACHE_KEY, JSON.stringify(list)); } catch {}
+        return list;
+      }
+    } catch {
+      // Try next MLC-AI source
+    }
+  }
+
+  return cached;
 }
 
 export async function syncTransformersCatalog(search = "", limit = 120, options = {}) {
@@ -610,6 +683,11 @@ let activeBuildout = null;
 let hardwareSupportsF16 = false;
 let recommendedPrecision = "fp32";
 let sourceLabel = `Seed + PB Catalog (${MODELS.length})`;
+let latestMlcBaselineIds = new Set(
+  (Array.isArray(prebuiltAppConfig?.model_list) ? prebuiltAppConfig.model_list : [])
+    .map(normalizeModelId)
+    .filter(Boolean)
+);
 
 const chipsEl = document.getElementById("familyChips");
 const rootEl = document.getElementById("registryRoot");
@@ -714,16 +792,16 @@ function normalizeModelList(rawList) {
     if (runtime === "transformers" && !entry.model_id && !entry.vram_required_MB) {
       const [norm] = normalizeTransformersModels([entry]);
       if (!norm) return null;
-      const key = `transformers:${norm.id.toLowerCase()}`;
-      if (seen.has(key)) return null;
+      const key = normalizeModelId(norm);
+      if (!key || seen.has(key)) return null;
       seen.add(key);
       ensureFamilyInfo(norm.family);
       return norm;
     }
 
     const id = entry.model_id || entry.id;
-    const key = `${runtime}:${String(id || "").toLowerCase()}`;
-    if (!id || seen.has(key)) return null;
+    const key = normalizeModelId(id);
+    if (!id || !key || seen.has(key)) return null;
     seen.add(key);
 
     const family = entry.family || inferFamily(id);
@@ -832,7 +910,128 @@ function renderBuildouts() {
   }).join("");
 }
 
-function replaceModels(list, label) {
+function ensureNewModelsSection() {
+  let section = document.getElementById("newModelsSection");
+  if (!section && rootEl?.parentNode) {
+    section = document.createElement("section");
+    section.id = "newModelsSection";
+    section.className = "new-models-panel";
+    section.setAttribute("aria-label", "New models diff against MLC-AI");
+    section.style.cssText = [
+      "margin-top:32px",
+      "background:var(--bg-panel)",
+      "border:1px solid rgba(0,255,166,0.34)",
+      "border-left:4px solid var(--emerald)",
+      "border-radius:14px",
+      "padding:20px 22px",
+      "backdrop-filter:blur(12px)"
+    ].join(";");
+    section.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+          <h2 style="font-size:1.15rem;font-weight:700;color:#fff;">New Models (MLC-AI Delta Only)</h2>
+          <span id="newModelsCount" style="font-family:var(--font-mono);font-size:0.72rem;padding:3px 9px;border-radius:999px;color:var(--emerald);background:rgba(0,255,166,0.12);border:1px solid rgba(0,255,166,0.35);">0 diff</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-copy" id="refreshNewModelsBtn">Check Delta</button>
+          <button type="button" class="btn-copy" id="copyNewModelsBtn">Copy Diff IDs</button>
+        </div>
+      </div>
+      <p id="newModelsStatus" style="font-size:0.85rem;color:var(--text-dim);margin-bottom:14px;"></p>
+      <div id="newModelsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;"></div>
+    `;
+    rootEl.insertAdjacentElement("afterend", section);
+  }
+  return section;
+}
+
+export function computeMlcDelta(models = MODELS, baselineIds = latestMlcBaselineIds) {
+  const deduped = mergeRegistryModels(Array.isArray(models) ? models : [], []);
+  const missing = deduped.filter(m => !baselineIds.has(normalizeModelId(m)));
+  return {
+    baselineCount: baselineIds.size,
+    catalogCount: deduped.length,
+    missing
+  };
+}
+
+export function renderNewModelsDelta(baselineIds = latestMlcBaselineIds) {
+  latestMlcBaselineIds = baselineIds instanceof Set ? baselineIds : new Set(baselineIds);
+  const section = ensureNewModelsSection();
+  const listEl = document.getElementById("newModelsList");
+  const badgeEl = document.getElementById("newModelsCount");
+  const statusEl = document.getElementById("newModelsStatus");
+  const copyBtn = document.getElementById("copyNewModelsBtn");
+  const refreshBtn = document.getElementById("refreshNewModelsBtn");
+
+  const { baselineCount, catalogCount, missing } = computeMlcDelta(MODELS, latestMlcBaselineIds);
+  const missingIds = missing.map(m => m.id).filter(Boolean);
+
+  window.PulseWorldNewModels = { missingIds, baselineCount, catalogCount };
+
+  if (badgeEl) {
+    badgeEl.textContent = `${missing.length} diff • ${baselineCount} baseline / ${catalogCount} unique`;
+  }
+  if (statusEl) {
+    statusEl.innerHTML =
+      `Diff only: unique registry (<strong>${catalogCount}</strong>) minus <code>OvermindPrimes.js</code> + MLC-AI baseline (<strong>${baselineCount}</strong>) = <strong>${missing.length}</strong> new.`;
+  }
+
+  if (copyBtn && !copyBtn.dataset.bound) {
+    copyBtn.dataset.bound = "1";
+    copyBtn.addEventListener("click", async () => {
+      const ids = window.PulseWorldNewModels?.missingIds || [];
+      if (!ids.length) return;
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(ids, null, 2));
+        const prev = copyBtn.textContent;
+        copyBtn.textContent = "Copied ✓";
+        setTimeout(() => (copyBtn.textContent = prev), 1200);
+      } catch {
+        copyBtn.textContent = "Select manually";
+      }
+    });
+  }
+
+  if (refreshBtn && !refreshBtn.dataset.bound) {
+    refreshBtn.dataset.bound = "1";
+    refreshBtn.addEventListener("click", () => {
+      syncCatalog({ forceRefresh: true });
+    });
+  }
+
+  if (!listEl || !section) return missing;
+
+  if (!missing.length) {
+    listEl.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">0 diff — all ${catalogCount} unique models are in the MLC-AI baseline.</div>`;
+    return missing;
+  }
+
+  listEl.innerHTML = missing.map(m => `
+    <article class="model-card">
+      <div>
+        <div class="model-top">
+          <div class="model-id" style="overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(m.id)}</div>
+          ${getTierBadge(m)}
+        </div>
+        <div class="model-meta" style="margin-top:8px;flex-wrap:wrap;">
+          <span>Family: <strong>${escapeHtml(m.family || "Other")}</strong></span>
+          <span>Runtime: <strong>${escapeHtml(m.runtime || "webllm")}</strong></span>
+          <span>VRAM: <strong>${formatVram(m)}</strong></span>
+        </div>
+        <p class="model-notes" style="margin-top:8px;">${escapeHtml(m.note || m.role || "Diff-only entry")}</p>
+      </div>
+      <div class="card-actions">
+        <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--emerald);">DIFF ONLY</span>
+        <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+      </div>
+    </article>
+  `).join("");
+
+  return missing;
+}
+
+function replaceModels(list, label, baselineIds = latestMlcBaselineIds) {
   const normalized = normalizeModelList(list);
   if (!normalized.length) return;
   MODELS.length = 0;
@@ -842,6 +1041,7 @@ function replaceModels(list, label) {
   populateCategoryDropdown();
   renderBuildouts();
   renderModels();
+  renderNewModelsDelta(baselineIds);
 }
 
 function getFamilies() {
@@ -977,9 +1177,12 @@ function renderModels() {
                   </div>
                   <p class="model-notes">${escapeHtml(m.note)}</p>
                 </div>
-                <div class="card-actions">
+                <div class="card-actions" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                   <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);">${escapeHtml(m.req)}</span>
-                  <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <button class="btn-load-ai" data-key="${escapeHtml(m.key || m.id)}" data-id="${escapeHtml(m.id)}" data-runtime="${escapeHtml(m.runtime || "webllm")}" style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid rgba(0,255,156,0.55);background:rgba(0,255,156,0.14);color:#7ef9d4;font-weight:700;font-size:0.72rem;">⚡ Load in AI</button>
+                    <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+                  </div>
                 </div>
               </article>
             `;
@@ -994,14 +1197,26 @@ async function syncCatalog(options = {}) {
   const { includeRemoteHF = true, forceRefresh = false } = options;
 
   let webllmModels = [];
+  const baselineIds = new Set();
+  for (const entry of Array.isArray(prebuiltAppConfig?.model_list) ? prebuiltAppConfig.model_list : []) {
+    const id = normalizeModelId(entry);
+    if (id) baselineIds.add(id);
+  }
+
   try {
     const cached = localStorage.getItem(CACHE_KEY);
     if (cached) {
-      webllmModels = normalizeModelList(JSON.parse(cached));
+      const parsed = JSON.parse(cached);
+      for (const entry of Array.isArray(parsed) ? parsed : []) {
+        const id = normalizeModelId(entry);
+        if (id) baselineIds.add(id);
+      }
+      webllmModels = normalizeModelList(parsed);
       if (webllmModels.length) {
         replaceModels(
           mergeRegistryModels(mergeRegistryModels(SEED_MODELS, webllmModels), CATALOG_SEED),
-          "Cached Snapshot + PB Catalog"
+          "Cached Snapshot + PB Catalog",
+          baselineIds
         );
       }
     }
@@ -1009,7 +1224,7 @@ async function syncCatalog(options = {}) {
     // Ignore malformed cache
   }
 
-  const [webllmRes, hfRes] = await Promise.allSettled([
+  const [webllmRes, mlcRes, hfRes] = await Promise.allSettled([
     (async () => {
       const list = prebuiltAppConfig?.model_list;
       if (!Array.isArray(list) || !list.length) return webllmModels;
@@ -1020,12 +1235,21 @@ async function syncCatalog(options = {}) {
       }
       return normalizeModelList(list);
     })(),
+    loadMlcAiPrebuiltModels({ forceRefresh }),
     syncTransformersCatalog("", 120, { includeRemoteHF, forceRefresh, catalog: PB_TRANSFORMERS_CATALOG })
   ]);
 
   const liveWebllm = webllmRes.status === "fulfilled" && webllmRes.value?.length
     ? webllmRes.value
     : webllmModels;
+  const mlcAiList = mlcRes.status === "fulfilled" && Array.isArray(mlcRes.value)
+    ? mlcRes.value
+    : [];
+  for (const entry of mlcAiList) {
+    const id = normalizeModelId(entry);
+    if (id) baselineIds.add(id);
+  }
+
   const hfModels = hfRes.status === "fulfilled" && Array.isArray(hfRes.value)
     ? hfRes.value
     : CATALOG_SEED;
@@ -1037,10 +1261,11 @@ async function syncCatalog(options = {}) {
 
   const labels = [];
   if (liveWebllm.length) labels.push(`WebLLM (${liveWebllm.length})`);
+  if (mlcAiList.length) labels.push(`MLC-AI (${mlcAiList.length})`);
   if (hfModels.length) labels.push(`HF/Catalog (${hfModels.length})`);
   const finalLabel = labels.length ? labels.join(" + ") : sourceLabel;
 
-  replaceModels(combined, finalLabel);
+  replaceModels(combined, finalLabel, baselineIds);
 }
 
 async function initPrecisionDropdown() {
@@ -1174,9 +1399,59 @@ chipsEl?.addEventListener("click", event => {
   renderModels();
 });
 
-rootEl?.addEventListener("click", async event => {
+const handleCopyClick = async event => {
+  const loadBtn = event.target.closest(".btn-load-ai");
+  if (loadBtn) {
+    const modelKey = loadBtn.dataset.key || loadBtn.dataset.id;
+    const modelId = loadBtn.dataset.id || modelKey;
+    const runtime = loadBtn.dataset.runtime || "transformers";
+    const orig = loadBtn.textContent;
+    loadBtn.disabled = true;
+    loadBtn.textContent = "Loading…";
+    try {
+      if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+        const res = await new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+            { type: "PB_HIGHER_SWITCH_MODEL", modelKey, modelId, engine: runtime },
+            (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || "No response" })
+          );
+        });
+        if (res && res.ok) {
+          loadBtn.textContent = "Loaded ✓";
+        } else {
+          // Fallback to PB_HIGHER_ENABLE if switch rejected an off state
+          const enRes = await new Promise((resolve) => {
+            chrome.runtime.sendMessage(
+              { type: "PB_HIGHER_ENABLE", modelKey, modelId, engine: runtime },
+              (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || "Enable failed" })
+            );
+          });
+          loadBtn.textContent = enRes?.ok ? "Loaded ✓" : "Error";
+          if (!enRes?.ok) loadBtn.title = enRes?.error || res?.error || "Load failed";
+        }
+      } else {
+        try {
+          localStorage.setItem("pwSelectedCatalogModel", JSON.stringify({ modelKey, modelId, runtime, ts: Date.now() }));
+        } catch (_) {}
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "PW_SELECT_CATALOG_MODEL", modelKey, modelId, runtime }, "*");
+        }
+        loadBtn.textContent = "Selected ✓";
+      }
+    } catch (err) {
+      loadBtn.textContent = "Failed";
+      loadBtn.title = err?.message || String(err);
+    } finally {
+      setTimeout(() => {
+        loadBtn.textContent = orig;
+        loadBtn.disabled = false;
+      }, 2200);
+    }
+    return;
+  }
+
   const btn = event.target.closest(".btn-copy");
-  if (!btn) return;
+  if (!btn || !btn.dataset.id) return;
   try {
     await navigator.clipboard.writeText(btn.dataset.id);
     const orig = btn.textContent;
@@ -1185,12 +1460,22 @@ rootEl?.addEventListener("click", async event => {
   } catch {
     btn.textContent = "Select manually";
   }
+};
+
+rootEl?.addEventListener("click", handleCopyClick);
+document.addEventListener("click", event => {
+  if (event.target.closest("#newModelsList")) handleCopyClick(event);
+});
+
+window.addEventListener("pulseworld:check-new-models", () => {
+  syncCatalog({ forceRefresh: true });
 });
 
 renderChips();
 populateCategoryDropdown();
 renderBuildouts();
 renderModels();
+renderNewModelsDelta();
 initPrecisionDropdown().then(() => renderModels());
 syncCatalog();
 
@@ -1201,6 +1486,9 @@ window.PulseOvermindRegistry = {
   PB_TRANSFORMERS_CATALOG,
   getHardwarePrecision: () => ({ supportsF16: hardwareSupportsF16, recommended: recommendedPrecision }),
   getModelCategory,
+  loadMlcAiPrebuiltModels,
+  computeMlcDelta,
+  renderNewModelsDelta,
   replaceModels,
   syncCatalog,
   syncTransformersCatalog

@@ -128,9 +128,15 @@
       return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    // Auto-fill from URL (?pulseId=... / ?alias=...) or localStorage
+    // Auto-fill from THIS device's own identity (?selfId= / ?alias= / ?pulseId= / localStorage PulseIdentity)
+    // NEVER overwrite the user's real email identity with a remote Bunker ID!
     const params = new URLSearchParams(window.location.search);
-    const savedId = params.get("alias") || params.get("pulseId") || localStorage.getItem("pwSignalRouterPulseId") || "";
+    let ownLocal = "";
+    try {
+      const pi = JSON.parse(localStorage.getItem("PulseIdentity") || "{}");
+      ownLocal = String(pi?.userID || pi?.id || pi?.localId || "").trim();
+    } catch (_) {}
+    const savedId = params.get("alias") || params.get("selfId") || params.get("pulseId") || ownLocal || localStorage.getItem("pwSignalRouterPulseId") || "";
     if (savedId) $("identityInput").value = savedId;
 
     async function fetchInbox() {

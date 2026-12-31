@@ -1177,9 +1177,12 @@ function renderModels() {
                   </div>
                   <p class="model-notes">${escapeHtml(m.note)}</p>
                 </div>
-                <div class="card-actions">
+                <div class="card-actions" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                   <span style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);">${escapeHtml(m.req)}</span>
-                  <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <button class="btn-load-ai" data-key="${escapeHtml(m.key || m.id)}" data-id="${escapeHtml(m.id)}" data-runtime="${escapeHtml(m.runtime || "webllm")}" style="cursor:pointer;padding:5px 10px;border-radius:6px;border:1px solid rgba(0,255,156,0.55);background:rgba(0,255,156,0.14);color:#7ef9d4;font-weight:700;font-size:0.72rem;">⚡ Load in AI</button>
+                    <button class="btn-copy" data-id="${escapeHtml(m.id)}">Copy ID</button>
+                  </div>
                 </div>
               </article>
             `;
@@ -1397,6 +1400,56 @@ chipsEl?.addEventListener("click", event => {
 });
 
 const handleCopyClick = async event => {
+  const loadBtn = event.target.closest(".btn-load-ai");
+  if (loadBtn) {
+    const modelKey = loadBtn.dataset.key || loadBtn.dataset.id;
+    const modelId = loadBtn.dataset.id || modelKey;
+    const runtime = loadBtn.dataset.runtime || "transformers";
+    const orig = loadBtn.textContent;
+    loadBtn.disabled = true;
+    loadBtn.textContent = "Loading…";
+    try {
+      if (typeof chrome !== "undefined" && chrome.runtime && typeof chrome.runtime.sendMessage === "function") {
+        const res = await new Promise((resolve) => {
+          chrome.runtime.sendMessage(
+            { type: "PB_HIGHER_SWITCH_MODEL", modelKey, modelId, engine: runtime },
+            (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || "No response" })
+          );
+        });
+        if (res && res.ok) {
+          loadBtn.textContent = "Loaded ✓";
+        } else {
+          // Fallback to PB_HIGHER_ENABLE if switch rejected an off state
+          const enRes = await new Promise((resolve) => {
+            chrome.runtime.sendMessage(
+              { type: "PB_HIGHER_ENABLE", modelKey, modelId, engine: runtime },
+              (r) => resolve(r || { ok: false, error: chrome.runtime.lastError?.message || "Enable failed" })
+            );
+          });
+          loadBtn.textContent = enRes?.ok ? "Loaded ✓" : "Error";
+          if (!enRes?.ok) loadBtn.title = enRes?.error || res?.error || "Load failed";
+        }
+      } else {
+        try {
+          localStorage.setItem("pwSelectedCatalogModel", JSON.stringify({ modelKey, modelId, runtime, ts: Date.now() }));
+        } catch (_) {}
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: "PW_SELECT_CATALOG_MODEL", modelKey, modelId, runtime }, "*");
+        }
+        loadBtn.textContent = "Selected ✓";
+      }
+    } catch (err) {
+      loadBtn.textContent = "Failed";
+      loadBtn.title = err?.message || String(err);
+    } finally {
+      setTimeout(() => {
+        loadBtn.textContent = orig;
+        loadBtn.disabled = false;
+      }, 2200);
+    }
+    return;
+  }
+
   const btn = event.target.closest(".btn-copy");
   if (!btn || !btn.dataset.id) return;
   try {
