@@ -739,8 +739,10 @@ export const ProtocolPulsePort = {
         return;
       }
 
-      const origin = 
-          `https://${PulseRealm.CurrentHost || "www.pulseworld.net"}`;
+      const origin =
+        (typeof globalThis.location !== "undefined" && globalThis.location.origin && globalThis.location.origin !== "null")
+          ? globalThis.location.origin
+          : `https://${PulseRealm.CurrentHost || "www.pulseworld.net"}`;
       const defaultFile =
         `${origin}/PULSE-UNIVERSE/PULSE-GALAXY/PULSE-WORLD/PULSE-PHYSICS/X-PULSE-X/3RDPARTY/PulseWorldEmailTemplate-v30.js`;
 
