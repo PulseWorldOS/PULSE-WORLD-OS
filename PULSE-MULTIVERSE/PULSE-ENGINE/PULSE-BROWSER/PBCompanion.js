@@ -834,7 +834,7 @@ async function handlePulseRequest(req) {
     if (
       net &&
       net.ok &&
-      (!req.url.startsWith('chrome-extension:/') && !req.url.includes("/mlc-ai/") && !req.url.includes("huggingface"))
+      (!req.url.startsWith('chrome-extension://') && !req.url.includes("/mlc-ai/") && !req.url.includes("huggingface"))
     ) {
       const pwoffline = makeOfflineKey(req.url);
       let netclone = net.clone();
@@ -857,7 +857,7 @@ async function handlePulseRequest(req) {
     pulseSetFlag(PULSE_SHARED_INDEX.ONLINE_FLAG, 0);
 
     
-    if (req.url.startsWith('chrome-extension:/')) {
+    if (req.url.startsWith('chrome-extension://')) {
       let originalUrl = req.url
       // Replaces "chrome-extension://[any-id]" with "https://www.pulseworld.net" (no trailing slash)
       const pulseworldURL = originalUrl.replace(/^chrome-extension:\/\/[^/]+/, "https://www.pulseworld.net");
@@ -1330,7 +1330,7 @@ self.addEventListener('fetch', event => {
   // Skip extension & WebLLM/HuggingFace model CDN URLs so AI downloads never stall in SW fetch cache
   if (
     req.url.includes('chrome://extensions') ||
-    // req.url.startsWith('chrome-extension:/') ||
+    req.url.startsWith('chrome-extension://') ||
     req.url.includes('huggingface.co') ||
     req.url.includes('hf.co') ||
     req.url.includes('/mlc-ai/') ||
@@ -2825,7 +2825,7 @@ async function pbPrefetch(urls = []) {
     if (
       !url ||
       (url.startsWith("chrome://") && !url.includes("newtab")) ||
-      (url.startsWith("chrome-extension:/")) || (url.includes("chromewebstore.google.com"))
+      (url.startsWith("chrome-extension://")) || (url.includes("chromewebstore.google.com"))
     ) {
       continue;
     }
@@ -2878,7 +2878,7 @@ async function pbPreload(origin) {
     if (
       !url ||
       (url.startsWith("chrome://") && !url.includes("newtab")) ||
-      (url.startsWith("chrome-extension:/")) || (url.includes("chromewebstore.google.com"))
+      (url.startsWith("chrome-extension://")) || (url.includes("chromewebstore.google.com"))
     ) {
       continue;
     }
@@ -3035,7 +3035,7 @@ async function pbWarmPath(origin) {
   if (
     !origin ||
     (origin.startsWith("chrome://") && !origin.includes("newtab")) ||
-    origin.startsWith("chrome-extension:/")
+    origin.startsWith("chrome-extension://")
   ) {
     return;
   }
@@ -3372,7 +3372,7 @@ async function fetchWithYourQueryStringCache(url) {
     const OfflineCache = makeOfflineKey(url);
     const net =  await fetch(OfflineCache, { cache: 'no-store' });
 
-    if (net && net.ok && (!req.url.startsWith('chrome-extension:/'))) {
+    if (net && net.ok && (!req.url.startsWith('chrome-extension://'))) {
       PULSE_ONLINE = true;
       pulseSetFlag(PULSE_SHARED_INDEX.ONLINE_FLAG, 1);
       pulseInc(PULSE_SHARED_INDEX.CACHE_MISS_COUNT);
