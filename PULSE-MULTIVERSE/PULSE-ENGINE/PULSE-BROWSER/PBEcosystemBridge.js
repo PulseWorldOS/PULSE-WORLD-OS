@@ -1056,6 +1056,7 @@
     h2.innerHTML = `
       <div style="color:#0FF;font-size:10px;font-weight:800;letter-spacing:0.08em;border-bottom:1px solid rgba(0,234,255,0.28);padding-bottom:4px;margin-bottom:6px;">⚡ QUICK CONTROLS</div>
       <div style="display:flex;flex-direction:column;gap:6px;">
+        <button type="button" data-home-act="catalog" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,255,156,0.4);background:rgba(0,255,156,0.1);color:#c9ffe9;font-size:11px;font-weight:700;">🧑‍🎨 AI Overmind Catalog (Half Frame)</button>
         <button type="button" data-home-act="talk" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,234,255,0.45);background:rgba(0,200,255,0.14);color:#eaf8ff;font-size:11px;font-weight:700;">💬 Open Live Messages</button>
         <button type="button" data-home-act="emails" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(0,255,156,0.4);background:rgba(0,255,156,0.1);color:#c9ffe9;font-size:11px;font-weight:700;">📬 Check Emails (Half Frame)</button>
         <button type="button" data-home-act="admin" style="cursor:pointer;text-align:left;padding:7px 9px;border-radius:8px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#e2e8f0;font-size:11px;font-weight:700;">🛡️ Admin Dashboard (Half Frame)</button>
@@ -1069,6 +1070,7 @@
         if (act === "talk") document.getElementById("PulseMessengerMessages")?.click();
         else if (act === "emails") openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${pid ? `?pulseId=${encodeURIComponent(pid)}` : ""}`);
         else if (act === "admin") openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
+        else if (act === "catalog") openIntegratedHalfFrame("🛡️ PulseWorld AI Overmind Catalog", `${SITE_ORIGIN}/FutureAICatalog.html`);
         else if (act === "copy") {
           const freshKey = await ensureDesktopBunkerKey();
           const link = `${SITE_ORIGIN}/${pid ? `?bunkerId=${encodeURIComponent(pid)}${freshKey ? `&bunkerKey=${encodeURIComponent(freshKey)}` : ""}` : ""}`;
@@ -1386,6 +1388,7 @@
     wrap.innerHTML = `
       <div id="pwEcosystemMenu" style="display:none;position:absolute;right:0;bottom:44px;width:248px;background:rgba(5,16,36,0.96);border:1px solid rgba(32,217,255,0.5);border-radius:12px;padding:8px;box-shadow:0 12px 32px rgba(0,0,0,0.75);backdrop-filter:blur(10px);">
         <div style="font-size:11px;font-weight:800;color:#20d9ff;letter-spacing:0.05em;padding:4px 6px 6px;border-bottom:1px solid rgba(32,217,255,0.2);margin-bottom:6px;">⚡ PULSEWORLD FRONT-PAGE HUB</div>
+        <button type="button" data-eco="catalog" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">🧑‍🎨 AI Overmind Catalog (Half Frame)</button>
         <button type="button" data-eco="messenger" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">💬 Pulse Messenger (Front Popup)</button>
         <button type="button" data-eco="emails" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">📬 Check Emails (Half Frame)</button>
         <button type="button" data-eco="admin" style="display:block;width:100%;text-align:left;cursor:pointer;background:transparent;border:none;color:#eaf6ff;padding:6px 8px;border-radius:7px;font-size:12px;font-weight:600;">🛡️ Admin Dashboard (Half Frame)</button>
