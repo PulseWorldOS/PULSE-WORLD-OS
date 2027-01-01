@@ -1423,6 +1423,8 @@
           openIntegratedHalfFrame("📬 Check Emails & AI Subject Monitor", `${SITE_ORIGIN}/PulseCheckEmails.html${q}`);
         } else if (kind === "admin") {
           openIntegratedHalfFrame("🛡️ PulseWorld Admin Reporting Dashboard", `${SITE_ORIGIN}/PulseAdminDashboard.html`);
+        } else if (kind === "catalog") {
+          openIntegratedHalfFrame("🛡️ PulseWorld AI Overmind Catalog", `${SITE_ORIGIN}/FutureAICatalog.html`);
         } else if (kind === "copy-mobile") {
           const bKey = await ensureDesktopBunkerKey();
           const link = `${SITE_ORIGIN}/${pulseId ? `?bunkerId=${encodeURIComponent(pulseId)}${bKey ? `&bunkerKey=${encodeURIComponent(bKey)}` : ""}` : ""}`;
