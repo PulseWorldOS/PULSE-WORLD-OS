@@ -12040,6 +12040,37 @@ const PulseWebsiteHigherAI = (() => {
         list.unshift(custom);
       }
     }
+    // Also merge any synced FutureAICatalog models (up to 355+ HuggingFace ONNX models including Muse & FP16!)
+    try {
+      const raw = localStorage.getItem("pulse_overmind_hf_models_v2");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.models) ? parsed.models : [];
+        const existing = new Set(list.map((m) => m.key));
+        for (const item of arr) {
+          const id = String(item?.id || item?.modelId || "").trim();
+          if (!id || existing.has(id)) continue;
+          existing.add(id);
+          const task = item?.pipeline_tag || item?.task || "text-generation";
+          const isVision = /image|vision|vl/i.test(`${id} ${task}`);
+          const isAudio = /audio|music|muse|whisper|tts|speech/i.test(`${id} ${task}`);
+          list.push({
+            key: id,
+            id,
+            label: `${id}${/fp16|f16/i.test(id) ? " (FP16)" : ""}`,
+            vramMinMB: isAudio ? 1500 : isVision ? 3200 : 2800,
+            highRam: false,
+            extremeRam: false,
+            vision: isVision,
+            task,
+            role: isAudio ? "Audio/Muse" : isVision ? "Vision" : "Catalog ONNX",
+            why: `FutureAICatalog ONNX model (${task})`,
+            group: "catalog",
+            engine: "transformers",
+          });
+        }
+      }
+    } catch (_) {}
     return list;
   }
 
@@ -13137,13 +13168,18 @@ function getNextBiggerModelKey(currentKey) {
 function getHighRamWarningText(modelEntry, gpu) {
   if (!modelEntry || (!modelEntry.highRam && (modelEntry.vramMinMB || 0) < 4000)) return "";
   const gb = (modelEntry.vramMinMB / 1000).toFixed(1);
-  const vramNote = (gpu && gpu.supported && gpu.vramMB && modelEntry.vramMinMB > gpu.vramMB)
-    ? ` (exceeds detected ${gpu.vramMB}MB buffer)`
+  const effectiveVramMB = Math.max(Number(gpu?.vramMB) || 0, Number(gpuCapabilitySize) || 0);
+  const vramNote = (gpu && gpu.supported && effectiveVramMB && modelEntry.vramMinMB > effectiveVramMB)
+    ? ` (exceeds detected ${effectiveVramMB}MB VRAM)`
     : "";
   if (modelEntry.vramMinMB >= 10000) {
-    return `⚠️ Very High RAM/VRAM (~${gb} GB)${vramNote} — only for high-memory workstations; lighter PCs may lag or fail.`;
+    return effectiveVramMB >= modelEntry.vramMinMB
+      ? `✅ Fits your detected ${(effectiveVramMB / 1024).toFixed(0)}GB GPU (~${gb} GB model; tip: use Standalone 32GB Tier 3 for zero Chrome 4GB tab cap).`
+      : `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — great for 16GB–32GB systems or Standalone Tier 3.`;
   }
-  return `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — great for heavy decisions, may slow down lighter devices.`;
+  return effectiveVramMB >= modelEntry.vramMinMB
+    ? `✅ Fits your detected ${(effectiveVramMB / 1024).toFixed(0)}GB GPU (~${gb} GB quantized model).`
+    : `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — great for 8GB–16GB+ cards; smaller PCs should pick a compact q4f16 model.`;
 }
 
 function syncHigherTitle(statusOrInfo) {
@@ -13314,14 +13350,32 @@ function renderHigherStatusPanel(status, checkingText) {
 
   const bestFitKeys = new Set(bestFitModels.map((m) => m.key));
 
+  const family16GBSet = new Set([
+    "llm_gemma3_12b",
+    "llm_qwen3_14b",
+    "llm_phi4_14b",
+    "llm_gpt_oss_20b",
+    "vlm_qwen25_vl_7b",
+    "vlm_qwen25_vl_3b",
+    "vlm_smolvlm2_2b",
+    "audio_muse_musicgen",
+    "audio_muse_musicgen_fp16",
+  ]);
+  const familyModels = visibleModels.filter(
+    (m) => family16GBSet.has(m.key) && !bestFitKeys.has(m.key)
+  );
+  const familyKeySet = new Set(familyModels.map((m) => m.key));
+  const catalogSyncedModels = visibleModels.filter(
+    (m) => m.group === "catalog" && !bestFitKeys.has(m.key)
+  );
   const visionModels = visibleModels.filter(
-    (m) => m.group === "vision" && !bestFitKeys.has(m.key)
+    (m) => m.group === "vision" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
   );
   const featuredModels = visibleModels.filter(
-    (m) => m.group !== "all" && m.group !== "vision" && !bestFitKeys.has(m.key)
+    (m) => m.group !== "all" && m.group !== "vision" && m.group !== "catalog" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
   );
   const allOtherModels = visibleModels.filter(
-    (m) => m.group === "all" && !bestFitKeys.has(m.key)
+    (m) => m.group === "all" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
   );
 
   let optionsHtml = "";
@@ -13330,6 +13384,11 @@ function renderHigherStatusPanel(status, checkingText) {
       gpuCapabilitySize || "?"
     }MB)">${bestFitModels.map(renderOpt).join("")}</optgroup>`;
   }
+  if (familyModels.length > 0) {
+    optionsHtml += `<optgroup label="👨‍👩‍👧‍👦 16GB Family-Friendly Quantized &amp; Muse (${familyModels.length})">${familyModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
+  }
   if (visionModels.length > 0) {
     optionsHtml += `<optgroup label="👁️ Vision &amp; ReVision Models">${visionModels
       .map(renderOpt)
@@ -13337,6 +13396,11 @@ function renderHigherStatusPanel(status, checkingText) {
   }
   if (featuredModels.length > 0) {
     optionsHtml += `<optgroup label="${status.source === "website" ? "🧠 Chat, Coding &amp; Reasoning (Transformers.js v4)" : "⭐ Curated Tiers"}">${featuredModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
+  }
+  if (catalogSyncedModels.length > 0) {
+    optionsHtml += `<optgroup label="🌐 Full Catalog + Muse / FP16 (${catalogSyncedModels.length})">${catalogSyncedModels
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
@@ -13413,6 +13477,7 @@ function renderHigherStatusPanel(status, checkingText) {
         <button id="higherModeNativeBtn" type="button" title="Standalone Device AI via Tier 3 Bridge (Ollama / LM Studio) — unlocks full 32GB AMD GPU outside Chrome's 4GB tab cap!" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "native" ? "#c084fc" : "rgba(192,132,252,0.4)"};background:${engineMode === "native" ? "rgba(192,132,252,0.24)" : "rgba(8,20,38,0.8)"};color:${engineMode === "native" ? "#f3e8ff" : "#d8b4fe"};">⚡ Standalone 32GB (Tier 3)</button>
         <button id="higherModeBunkerBtn" type="button" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid ${engineMode === "bunker" ? "#fbbf24" : "rgba(251,191,36,0.35)"};background:${engineMode === "bunker" ? "rgba(251,191,36,0.22)" : "rgba(8,20,38,0.8)"};color:${engineMode === "bunker" ? "#fde68a" : "#cbd5e1"};">🏠 Bunker${pairedBunkerPid ? " ✓" : ""}</button>
         <button id="higherOpenCatalogBtn" type="button" title="Browse &amp; load models from FutureAICatalog" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,0.55);background:rgba(56,189,248,0.14);color:#bae6fd;">📚 Catalog</button>
+        <button id="higherSyncCatalogBtn" type="button" title="Sync all 355+ HuggingFace ONNX models (including Muse &amp; FP16) into dropdown" style="cursor:pointer;font-size:0.53rem;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid rgba(192,132,252,0.55);background:rgba(192,132,252,0.16);color:#e9d5ff;">🔄 +355/FP16${catalogSyncedModels.length ? ` (${catalogSyncedModels.length})` : ""}</button>
       </div>`
     : "";
   const cachedPillsHtml = cachedList.length
@@ -13529,6 +13594,33 @@ function renderHigherStatusPanel(status, checkingText) {
         openWebIntegratedHalfFrame("📚 Future AI Overmind Catalog", "./FutureAICatalog.html");
       } else {
         window.open("./FutureAICatalog.html", "_blank", "noopener");
+      }
+    };
+  }
+  const webSyncCatalogBtn = document.getElementById("higherSyncCatalogBtn");
+  if (webSyncCatalogBtn) {
+    webSyncCatalogBtn.onclick = async () => {
+      webSyncCatalogBtn.disabled = true;
+      webSyncCatalogBtn.textContent = "⏳ Syncing…";
+      try {
+        const res = await fetch("https://huggingface.co/api/models?library=transformers.js&sort=downloads&direction=-1&limit=355");
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            const compact = list.map((m) => ({
+              id: m.id || m.modelId,
+              pipeline_tag: m.pipeline_tag || "text-generation",
+              downloads: m.downloads || 0,
+            })).filter((m) => m.id);
+            localStorage.setItem("pulse_overmind_hf_models_v2", JSON.stringify({ ts: Date.now(), models: compact }));
+          }
+        }
+        const refreshed = await checkHigherAIStatus(false);
+        if (refreshed) renderHigherStatusPanel(refreshed);
+      } catch (_) {
+        webSyncCatalogBtn.textContent = "⚠️ Retry";
+      } finally {
+        webSyncCatalogBtn.disabled = false;
       }
     };
   }
@@ -15294,16 +15386,55 @@ if (CompanionConsoleSend) {
 
     if (!text && !hasPendingVisionImage) return;
 
-    // Slash shortcuts (/camera, /tier3, /desktop, /cua, /stop, /transformers, /webnn) work cleanly on BOTH consoles!
-    if (/^\/stop\b/i.test(text) && text.length <= 12) {
+    // Natural Voice & Plain-English Command Router (lets voiceRecog & chat control Tier 3, Native 32GB AI, Camera & /mem without speaking "/")
+    const webSpokenTrim = String(text || "").trim();
+    const webNormCmd = (() => {
+      if (webSpokenTrim.startsWith("/")) return webSpokenTrim;
+      if (/^(?:emergency\s+stop|stop\s+(?:desktop|agent|cua|flash\s*cua|everything)|halt\s+(?:desktop|agent))$/i.test(webSpokenTrim)) return "/stop";
+      if (/^(?:open|show|check|connect|pair)\s+(?:tier\s*3|flash\s*cua|desktop\s+bridge)$/i.test(webSpokenTrim)) return "/tier3";
+      const spDesk = webSpokenTrim.match(/^(?:desktop|computer|windows|tier\s*3|flash\s*cua)[\s,:-]+(.+)$/i);
+      if (spDesk) return `/desktop ${spDesk[1].trim()}`;
+      const spNat = webSpokenTrim.match(/^(?:native\s*ai|standalone\s*ai|32\s*gb\s*ai|ollama|lm\s*studio)[\s,:-]+(.+)$/i);
+      if (spNat) return `/nativeai ${spNat[1].trim()}`;
+      if (/^(?:open\s+(?:the\s+)?camera|take\s+a\s+(?:photo|picture|selfie)|snap\s+a\s+(?:photo|picture|cartoon|avatar))$/i.test(webSpokenTrim)) {
+        return /cartoon|avatar/i.test(webSpokenTrim) ? "/camera cartoon" : "/camera";
+      }
+      if (/^(?:check|show)\s+(?:tab\s+)?(?:memory|ram)(?:\s+breakdown)?$/i.test(webSpokenTrim)) return "/mem";
+      return webSpokenTrim;
+    })();
+
+    if (/^\/mem$/i.test(webNormCmd)) {
       CompanionConsoleInput.value = "";
-      if (window.PulseTier3FlashCUA?.isRunning?.()) {
-        await window.PulseTier3FlashCUA.emergencyStop("Stopped via /stop command.");
+      const mem = performance?.memory;
+      const heapLine = mem
+        ? `${(mem.usedJSHeapSize / 1048576).toFixed(1)} MB used / ${(mem.totalJSHeapSize / 1048576).toFixed(1)} MB allocated`
+        : "Unavailable";
+      const vids = Array.from(document.querySelectorAll("video"));
+      const playingVids = vids.filter((v) => !v.paused && v.readyState >= 2);
+      const report = [
+        `**📊 Website Tab Memory Breakdown**`,
+        `- **V8 JS Heap:** \`${heapLine}\``,
+        `- **Video Decoders:** \`${playingVids.length} playing / ${vids.length} total\``,
+        `- **DOM Nodes:** \`${document.getElementsByTagName("*").length.toLocaleString()}\``,
+      ].join("\n");
+      if (HigherAuthorityShown && consoleOvermindCognition) {
+        appendHigherMessage(consoleOvermindCognition, "📊 Memory Profiler", report, { persist: false });
+      } else if (CompanionDetailsMessage) {
+        appendCompanionMessage(CompanionDetailsMessage, "📊 Memory Profiler", renderAIMarkdown(report), { persist: false });
       }
       return;
     }
 
-    if (/^\/tier3\b/i.test(text) && text.length <= 20) {
+    // Slash shortcuts (/camera, /tier3, /desktop, /cua, /stop, /transformers, /webnn) work cleanly on BOTH consoles!
+    if (/^\/stop\b/i.test(webNormCmd) && webNormCmd.length <= 12) {
+      CompanionConsoleInput.value = "";
+      if (window.PulseTier3FlashCUA?.isRunning?.()) {
+        await window.PulseTier3FlashCUA.emergencyStop("Stopped via stop command.");
+      }
+      return;
+    }
+
+    if (/^\/tier3\b/i.test(webNormCmd) && webNormCmd.length <= 20) {
       CompanionConsoleInput.value = "";
       if (typeof window.getPulseWebsiteTier3 === "function") {
         const ctrl = await window.getPulseWebsiteTier3();
@@ -15312,7 +15443,7 @@ if (CompanionConsoleSend) {
       return;
     }
 
-    const webDesktopMatch = text.match(/^\/(?:desktop|cua|flashcua)(?:\s+([\s\S]+))?$/i);
+    const webDesktopMatch = webNormCmd.match(/^\/(?:desktop|cua|flashcua)(?:\s+([\s\S]+))?$/i);
     if (webDesktopMatch) {
       CompanionConsoleInput.value = "";
       if (typeof window.getPulseWebsiteTier3 === "function") {
@@ -15322,7 +15453,7 @@ if (CompanionConsoleSend) {
       return;
     }
 
-    const webNativeAiMatch = text.match(/^\/(?:nativeai|ollama|lmstudio|32gb)(?:\s+([\s\S]+))?$/i);
+    const webNativeAiMatch = webNormCmd.match(/^\/(?:nativeai|ollama|lmstudio|32gb)(?:\s+([\s\S]+))?$/i);
     if (webNativeAiMatch) {
       CompanionConsoleInput.value = "";
       const promptStr = (webNativeAiMatch[1] || "").trim();
@@ -15338,7 +15469,7 @@ if (CompanionConsoleSend) {
         if (!promptStr) {
           const modelsRes = await ctrl.listNativeModels();
           if (modelsRes?.ok && modelsRes.models?.length) {
-            postOut("⚡ Standalone 32GB Device AI", `**Detected Native Models (outside Chrome 4GB cap):**\n${modelsRes.models.map((m) => `- \`${m.id}\` (${m.backend})`).join("\n")}\n\nType \`/nativeai <question>\` or click **⚡ Standalone 32GB (Tier 3)** in Higher AI!`);
+            postOut("⚡ Standalone 32GB Device AI", `**Detected Native Models (outside Chrome 4GB cap):**\n${modelsRes.models.map((m) => `- \`${m.id}\` (${m.backend})`).join("\n")}\n\nType \`/nativeai <question>\`, speak **"native AI ..."**, or click **⚡ Standalone 32GB (Tier 3)** in Higher AI!`);
           } else {
             await ctrl.openConnectionDrawer();
           }
@@ -15355,13 +15486,14 @@ if (CompanionConsoleSend) {
       return;
     }
 
-    if (/^\/?(?:camera|snap|webcam)\b/i.test(text) && text.length <= 24) {
+    if (/^\/?(?:camera|snap|webcam)(?:\s+(cartoon|avatar|receipt|vision))?$/i.test(webNormCmd) && webNormCmd.length <= 28) {
+      const presetArg = /cartoon|avatar/i.test(webNormCmd) ? "recreate" : /receipt/i.test(webNormCmd) ? "receipt" : "analyze";
       CompanionConsoleInput.value = "";
       if (!HigherAuthorityShown && HigherAuthority && typeof HigherAuthority.click === "function") {
         await HigherAuthority.click();
       }
       if (typeof window.openPulseVisionCameraModal === "function") {
-        window.openPulseVisionCameraModal();
+        window.openPulseVisionCameraModal({ presetMode: presetArg });
       }
       return;
     }

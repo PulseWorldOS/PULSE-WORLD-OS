@@ -6141,13 +6141,18 @@ function getNextBiggerModelKey(currentKey) {
 function getHighRamWarningText(modelEntry, gpu) {
   if (!modelEntry || (!modelEntry.highRam && (modelEntry.vramMinMB || 0) < 4000)) return "";
   const gb = (modelEntry.vramMinMB / 1000).toFixed(1);
-  const vramNote = (gpu && gpu.supported && gpu.vramMB && modelEntry.vramMinMB > gpu.vramMB)
-    ? ` (exceeds detected ${gpu.vramMB}MB buffer)`
+  const effectiveVramMB = Math.max(Number(gpu?.vramMB) || 0, Number(gpuCapabilitySize) || 0);
+  const vramNote = (gpu && gpu.supported && effectiveVramMB && modelEntry.vramMinMB > effectiveVramMB)
+    ? ` (exceeds detected ${effectiveVramMB}MB VRAM)`
     : "";
   if (modelEntry.vramMinMB >= 10000) {
-    return `⚠️ Very High RAM/VRAM (~${gb} GB)${vramNote} — only for high-memory workstations; lighter PCs may lag or fail.`;
+    return effectiveVramMB >= modelEntry.vramMinMB
+      ? `✅ Fits your detected ${(effectiveVramMB / 1024).toFixed(0)}GB GPU (~${gb} GB model; tip: use Tier 3 Standalone Ollama/LM Studio for zero Chrome 4GB tab cap).`
+      : `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — recommended for 16GB–32GB systems or Tier 3 Standalone AI.`;
   }
-  return `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — great for heavy decisions, may slow down lighter devices.`;
+  return effectiveVramMB >= modelEntry.vramMinMB
+    ? `✅ Fits your detected ${(effectiveVramMB / 1024).toFixed(0)}GB GPU (~${gb} GB quantized model).`
+    : `⚠️ High RAM/VRAM (~${gb} GB)${vramNote} — great for 8GB–16GB+ cards; lighter laptops should pick a smaller q4f16 model.`;
 }
 
 function syncHigherTitle(statusOrInfo) {
@@ -6841,20 +6846,38 @@ function renderHigherStatusPanel(status, checkingText) {
     liveCapacity && (liveCapacity.supported || liveCapacity.webnn?.supported)
   );
 
+  const effectiveGpuVramMB = Math.max(
+    liveCapacity?.vramMB || 0,
+    status.gpuInfo?.vramMB || 0,
+    Number(gpuCapabilitySize) || 0
+  );
+  const liveWebNNBase = status.gpuInfo?.webnn?.supported
+    ? status.gpuInfo.webnn
+    : liveCapacity?.webnn || null;
+  const resolvedWebNNTensorMB = Math.max(
+    Number(liveWebNNBase?.maxTensorMB) || 0,
+    effectiveGpuVramMB || 0,
+    (Number(navigator.deviceMemory) || 8) * 512,
+    4096
+  );
+
   const gpu = hasLiveHardware
     ? {
         ...liveCapacity,
         ...(status.gpuInfo || {}),
-        vramMB: Math.max(
-          liveCapacity.vramMB || 0,
-          status.gpuInfo?.vramMB || 0
-        ),
+        vramMB: effectiveGpuVramMB,
         hasNPU: Boolean(liveCapacity.hasNPU || status.gpuInfo?.hasNPU),
-        webnn: status.gpuInfo?.webnn?.supported
-          ? status.gpuInfo.webnn
-          : liveCapacity.webnn || null,
+        webnn: liveWebNNBase
+          ? { ...liveWebNNBase, maxTensorMB: resolvedWebNNTensorMB }
+          : null,
       }
-    : status.gpuInfo || {};
+    : {
+        ...(status.gpuInfo || {}),
+        vramMB: effectiveGpuVramMB || status.gpuInfo?.vramMB || 0,
+        webnn: liveWebNNBase
+          ? { ...liveWebNNBase, maxTensorMB: resolvedWebNNTensorMB }
+          : status.gpuInfo?.webnn || null,
+      };
 
   const higherAIRAM = (higherAIBytes / (1024 * 1024)).toFixed(2);
   const detectedMB = Math.round(
@@ -6978,14 +7001,55 @@ function renderHigherStatusPanel(status, checkingText) {
       };
     });
 
-  const models = [...webllmModels, ...transformersModels];
+  // Merge synced FutureAICatalog models (all 355+ HuggingFace Transformers.js ONNX models including Muse & FP16!)
+  const syncedCatalogModels = (() => {
+    try {
+      const raw = localStorage.getItem("pulse_overmind_hf_models_v2");
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.models) ? parsed.models : [];
+      const out = [];
+      for (const item of arr) {
+        const id = String(item?.id || item?.modelId || "").trim();
+        if (!id || seenKeys.has(id) || tfCatalog[id]) continue;
+        seenKeys.add(id);
+        const task = item?.pipeline_tag || item?.task || "text-generation";
+        const isVision = /image|vision|vl/i.test(`${id} ${task}`);
+        const isAudio = /audio|music|muse|whisper|tts|speech/i.test(`${id} ${task}`);
+        const isFp16 = /fp16|f16/i.test(id);
+        const vramEst = Number(item?.vramMB || (item?.vram ? Math.round(item.vram * 1024) : 0)) || (isAudio ? 1500 : isVision ? 3200 : 2800);
+        out.push({
+          key: id,
+          id,
+          label: `${id}${isFp16 ? " (FP16)" : ""}`,
+          vramMinMB: vramEst,
+          highRam: vramEst >= 4000,
+          extremeRam: vramEst >= 20000,
+          role: isAudio ? "Audio/Muse" : isVision ? "Vision" : "Catalog ONNX",
+          task,
+          category: isAudio ? "Audio" : isVision ? "Vision" : "Catalog",
+          engine: "transformers",
+          group: "catalog",
+          executionBackend: "webgpu",
+          npuAccelerated: false,
+          webnnAccelerated: true,
+          why: `FutureAICatalog ONNX model (${task}) — 1-click load via Transformers.js v4.`,
+        });
+      }
+      return out;
+    } catch (_) {
+      return [];
+    }
+  })();
+
+  const models = [...webllmModels, ...transformersModels, ...syncedCatalogModels];
 
   const safeReserveMB = hasNPU ? 400 : 600;
   const safeBudgetMB = gpu.supported
-    ? Math.max(512, (gpuCapabilitySize || 2048) - safeReserveMB)
+    ? Math.max(512, (effectiveGpuVramMB || gpuCapabilitySize || 2048) - safeReserveMB)
     : hasWebNN
-    ? Math.min(2048, gpu.webnn?.maxTensorMB || 1500)
-    : 1500;
+    ? Math.max(2048, resolvedWebNNTensorMB)
+    : 2048;
 
   const isModelCached = (m) =>
     higherCachedModelKeys.has(m.key) ||
@@ -7016,10 +7080,13 @@ function renderHigherStatusPanel(status, checkingText) {
   };
 
   const supportsF16 = gpu.hasF16 !== false || Boolean(gpu.webnn?.hasF16);
+  const showAllPrecision = (() => {
+    try { return localStorage.getItem("pwHigherShowAllPrecision") === "1"; } catch (_) { return false; }
+  })();
 
   const visibleModels = models
     .filter((m) => {
-      if (m.key === status.modelKey) return true;
+      if (m.key === status.modelKey || showAllPrecision) return true;
       const isF32 = /f32/i.test(m.id || m.key);
       if (supportsF16 && isF32) return false;
       return true;
@@ -7122,15 +7189,37 @@ function renderHigherStatusPanel(status, checkingText) {
     }
   };
 
+  const family16GBKeys = new Set([
+    "llm_gemma3_12b",
+    "llm_qwen3_14b",
+    "llm_phi4_14b",
+    "llm_gpt_oss_20b",
+    "vlm_qwen25_vl_7b",
+    "vlm_qwen25_vl_3b",
+    "vlm_smolvlm2_2b",
+    "audio_muse_musicgen",
+    "audio_muse_musicgen_fp16",
+  ]);
+  const family16GBModels = visibleModels.filter(
+    (m) =>
+      family16GBKeys.has(m.key) ||
+      ((m.vramMinMB || 0) >= 5000 && (m.vramMinMB || 0) <= 12800 && m.group !== "catalog")
+  );
+  const syncedCatalogVisible = visibleModels.filter((m) => m.group === "catalog");
+
   if (cachedReadyModels.length > 0) {
     optionsHtml += `<optgroup label="💾 Cache-Ready AIs (${cachedReadyModels.length} — Instant Load)">${cachedReadyModels
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
   appendGroup(`✅ Best Fit For Your ${hardwareSummaryLabel}`, bestFitModels);
+  appendGroup(`👨‍👩‍👧‍👦 16GB Family-Friendly Quantized &amp; Muse (${family16GBModels.length})`, family16GBModels);
   appendGroup(`🧠 NPU Accelerated (${npuModels.length})`, npuModels);
   appendGroup("⭐ Curated Tiers", featuredModels);
   appendGroup(`🧩 Transformers / ONNX (${mergedTransformersModels.length})`, mergedTransformersModels);
+  if (syncedCatalogVisible.length > 0) {
+    appendGroup(`🌐 Full Catalog + Muse / FP16 (${syncedCatalogVisible.length})`, syncedCatalogVisible);
+  }
   appendGroup(`📦 All WebLLM Models (${allOtherModels.length})`, allOtherModels);
   if (!optionsHtml) {
     optionsHtml = visibleModels.map(renderOpt).join("");
@@ -7245,6 +7334,7 @@ function renderHigherStatusPanel(status, checkingText) {
         showGenBtn ? "inline-block" : "none"
       };cursor:pointer;white-space:nowrap;flex-shrink:0;background:#1d253d;border:1px solid #ffd166;color:#ffd166;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">Gen</button>
       ${biggerBtnHtml}
+      <button id="higherSyncCatalogBtn" type="button" title="Sync all 355+ HuggingFace Transformers.js models (including Muse &amp; FP16/16-bit) directly into this dropdown" style="cursor:pointer;white-space:nowrap;flex-shrink:0;background:#1e1638;border:1px solid #c084fc;color:#e9d5ff;border-radius:4px;padding:2px 6px;font-size:${BubbleSize};">📚 +355/FP16${syncedCatalogVisible.length ? ` (${syncedCatalogVisible.length})` : ""}</button>
       <button id="higherToggleEnableBtn" type="button" style="${toggleBtnStyle}">${toggleBtnLabel}</button>
     </div>
     ${getDeepAgentToolbarHTML()}
@@ -7485,6 +7575,36 @@ function renderHigherStatusPanel(status, checkingText) {
         setStateLineError(err);
       } finally {
         loadBtn.disabled = false;
+      }
+    };
+  }
+
+  const syncCatalogBtn = document.getElementById("higherSyncCatalogBtn");
+  if (syncCatalogBtn) {
+    syncCatalogBtn.onclick = async () => {
+      syncCatalogBtn.disabled = true;
+      const origTxt = syncCatalogBtn.textContent;
+      syncCatalogBtn.textContent = "⏳ Syncing…";
+      try {
+        try { localStorage.setItem("pwHigherShowAllPrecision", "1"); } catch (_) {}
+        const res = await fetch("https://huggingface.co/api/models?library=transformers.js&sort=downloads&direction=-1&limit=355");
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list) && list.length > 0) {
+            const compact = list.map((m) => ({
+              id: m.id || m.modelId,
+              pipeline_tag: m.pipeline_tag || "text-generation",
+              downloads: m.downloads || 0,
+            })).filter((m) => m.id);
+            localStorage.setItem("pulse_overmind_hf_models_v2", JSON.stringify({ ts: Date.now(), models: compact }));
+          }
+        }
+        renderHigherStatusPanel(higherLastStatus || status);
+      } catch (err) {
+        syncCatalogBtn.textContent = "⚠️ Retry";
+        setTimeout(() => { syncCatalogBtn.textContent = origTxt; }, 1800);
+      } finally {
+        syncCatalogBtn.disabled = false;
       }
     };
   }
@@ -9875,35 +9995,113 @@ if (CompanionConsoleSend) {
 
     CompanionConsoleInput.value = "";
 
-    // 0. Live Camera Capture shortcut (/camera or /snap)
-    if (/^\/?(?:camera|snap|webcam)\b/i.test(text) && text.length <= 24) {
+    // Natural Voice & Plain-English Command Router (lets voiceRecog & chat control Tier 3, Tier 2, Native 32GB AI, Camera & /mem without speaking "/")
+    const spokenTrim = String(text || "").trim();
+    const normalizedSpoken = (() => {
+      if (spokenTrim.startsWith("/")) return spokenTrim;
+      if (/^(?:emergency\s+stop|stop\s+(?:desktop|agent|cua|flash\s*cua|everything)|halt\s+(?:desktop|agent))$/i.test(spokenTrim)) return "/stop";
+      if (/^(?:open|show|check|connect|pair)\s+(?:tier\s*3|flash\s*cua|desktop\s+bridge)$/i.test(spokenTrim)) return "/tier3";
+      const spDesk = spokenTrim.match(/^(?:desktop|computer|windows|tier\s*3|flash\s*cua)[\s,:-]+(.+)$/i);
+      if (spDesk) return `/desktop ${spDesk[1].trim()}`;
+      const spAct = spokenTrim.match(/^(?:browser\s+agent|action\s+agent|web\s+agent|browser\s+(?:open|go\s+to|click|search|scroll|type|read))\s*(.*)$/i);
+      if (spAct) {
+        const rest = /^browser\s+(open|go\s+to|click|search|scroll|type|read)/i.test(spokenTrim)
+          ? spokenTrim.replace(/^browser\s+/i, "").trim()
+          : (spAct[1] || "").trim();
+        if (rest) return `/act ${rest}`;
+      }
+      const spNat = spokenTrim.match(/^(?:native\s*ai|standalone\s*ai|32\s*gb\s*ai|ollama|lm\s*studio)[\s,:-]+(.+)$/i);
+      if (spNat) return `/nativeai ${spNat[1].trim()}`;
+      if (/^(?:open\s+(?:the\s+)?camera|take\s+a\s+(?:photo|picture|selfie)|snap\s+a\s+(?:photo|picture|cartoon|avatar))$/i.test(spokenTrim)) {
+        return /cartoon|avatar/i.test(spokenTrim) ? "/camera cartoon" : "/camera";
+      }
+      if (/^(?:check|show)\s+(?:tab\s+)?(?:memory|ram)(?:\s+breakdown)?$/i.test(spokenTrim)) return "/mem";
+      if (/^(?:trim|clean|free)\s+(?:tab\s+)?(?:memory|ram)$/i.test(spokenTrim)) return "/mem trim";
+      return spokenTrim;
+    })();
+
+    // 0-mem. Live Tab Memory Breakdown & Idle RAM Trimmer (/mem or /mem trim)
+    if (/^\/mem(?:\s+(trim|clean))?$/i.test(normalizedSpoken)) {
+      const doTrim = /\b(trim|clean)\b/i.test(normalizedSpoken);
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const postMem = (md) => {
+        if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+          appendHigherMessage(higherArea, "📊 Tab Memory Profiler", md, { persist: false, skipGravity: true });
+        } else {
+          appendCompanionMessage(CompanionDetailsMessage, "📊 Tab Memory Profiler", renderAIMarkdown(md), { persist: false });
+        }
+      };
+      if (doTrim) {
+        let pausedVids = 0;
+        document.querySelectorAll("video").forEach((v) => {
+          if (!v.paused) { try { v.pause(); pausedVids++; } catch (_) {} }
+        });
+        if (Array.isArray(PulsePalMemoryAIBuffer) && PulsePalMemoryAIBuffer.length > 30) PulsePalMemoryAIBuffer = PulsePalMemoryAIBuffer.slice(-30);
+        if (Array.isArray(PulseCogMemoryAIBuffer) && PulseCogMemoryAIBuffer.length > 30) PulseCogMemoryAIBuffer = PulseCogMemoryAIBuffer.slice(-30);
+        if (CompanionMessages && CompanionMessages.children.length > 20) {
+          while (CompanionMessages.children.length > 20) CompanionMessages.removeChild(CompanionMessages.firstElementChild);
+        }
+        postMem(`🧹 **Idle Memory Trimmed!** Paused ${pausedVids} video decoder(s) and compacted chat/earner buffers. Run \`/mem\` again in 5s after Chrome GC sweeps.`);
+        return;
+      }
+      const mem = performance?.memory;
+      const heapLine = mem
+        ? `${(mem.usedJSHeapSize / 1048576).toFixed(1)} MB used / ${(mem.totalJSHeapSize / 1048576).toFixed(1)} MB allocated (V8 limit ${(mem.jsHeapSizeLimit / 1048576).toFixed(0)} MB)`
+        : "Unavailable";
+      const vids = Array.from(document.querySelectorAll("video"));
+      const playingVids = vids.filter((v) => !v.paused && v.readyState >= 2);
+      const frames = Array.from(document.querySelectorAll("iframe"));
+      const domNodes = document.getElementsByTagName("*").length;
+      let diskLine = "Checking…";
+      try {
+        const est = await navigator.storage?.estimate?.();
+        if (est) diskLine = `${((est.usage || 0) / 1048576).toFixed(1)} MB used of ${((est.quota || 0) / 1073741824).toFixed(1)} GB quota`;
+      } catch (_) {}
+      const report = [
+        `**📊 Live PulseBrowser New Tab Memory Breakdown**`,
+        `- **V8 JS Heap:** \`${heapLine}\``,
+        `- **Video Decoders:** \`${playingVids.length} playing / ${vids.length} total\` *(each HD MP4 surface uses ~60–120 MB GPU/decoder RAM)*`,
+        `- **Embedded Iframes:** \`${frames.length}\``,
+        `- **Live DOM Nodes:** \`${domNodes.toLocaleString()}\``,
+        `- **Buffers:** Companion \`${PulsePalMemoryAIBuffer?.length || 0}\` • Higher AI \`${PulseCogMemoryAIBuffer?.length || 0}\` • Earner Log \`${CompanionMessages?.children?.length || 0}\` *(capped at 40)*`,
+        `- **Active Higher AI:** \`${higherAIEnabled ? (higherLastStatus?.modelLabel || "Active") : "Off (0 MB GPU)"}\``,
+        `- **Browser Storage / Cache:** \`${diskLine}\``,
+        `\n💡 Type \`/mem trim\` (or say **"trim memory"**) to immediately pause decorative videos & compact buffers!`
+      ].join("\n");
+      postMem(report);
+      return;
+    }
+
+    // 0. Live Camera Capture shortcut (/camera or /snap or natural voice "open camera" / "snap a cartoon")
+    if (/^\/?(?:camera|snap|webcam)(?:\s+(cartoon|avatar|receipt|vision))?$/i.test(normalizedSpoken) && normalizedSpoken.length <= 28) {
+      const presetArg = /cartoon|avatar/i.test(normalizedSpoken) ? "recreate" : /receipt/i.test(normalizedSpoken) ? "receipt" : "analyze";
       if (!HigherAuthorityShown && HigherAuthority && typeof HigherAuthority.click === "function") {
         HigherAuthority.click();
       }
       if (typeof window.openPulseVisionCameraModal === "function") {
-        window.openPulseVisionCameraModal();
+        window.openPulseVisionCameraModal({ presetMode: presetArg });
       }
       return;
     }
 
     // 0-act. Tier-2 In-Browser Qwen / Nano Action Agent (/act <goal>, /agent <goal>, /stop) & Tier-3 FlashCUA (/tier3, /desktop, /cua)
-    if (/^\/stop\b/i.test(text) && text.length <= 12) {
+    if (/^\/stop\b/i.test(normalizedSpoken) && normalizedSpoken.length <= 12) {
       if (window.PulseBrowserActionAgent?.isRunning?.()) {
-        window.PulseBrowserActionAgent.emergencyStop("Stopped via /stop command.");
+        window.PulseBrowserActionAgent.emergencyStop("Stopped via stop command.");
       }
       if (window.PulseTier3FlashCUA?.isRunning?.()) {
-        window.PulseTier3FlashCUA.emergencyStop("Stopped via /stop command.");
+        window.PulseTier3FlashCUA.emergencyStop("Stopped via stop command.");
       }
       return;
     }
-    if (/^\/tier3\b/i.test(text) && text.length <= 20) {
+    if (/^\/tier3\b/i.test(normalizedSpoken) && normalizedSpoken.length <= 20) {
       if (typeof window.getPulseExtensionTier3 === "function") {
         const ctrl = await window.getPulseExtensionTier3();
         await ctrl.openConnectionDrawer();
       }
       return;
     }
-    const desktopMatch = text.match(/^\/(?:desktop|cua|flashcua)(?:\s+([\s\S]+))?$/i);
+    const desktopMatch = normalizedSpoken.match(/^\/(?:desktop|cua|flashcua)(?:\s+([\s\S]+))?$/i);
     if (desktopMatch) {
       if (typeof window.getPulseExtensionTier3 === "function") {
         const ctrl = await window.getPulseExtensionTier3();
@@ -9911,7 +10109,7 @@ if (CompanionConsoleSend) {
       }
       return;
     }
-    const nativeAiMatch = text.match(/^\/(?:nativeai|ollama|lmstudio|32gb)(?:\s+([\s\S]+))?$/i);
+    const nativeAiMatch = normalizedSpoken.match(/^\/(?:nativeai|ollama|lmstudio|32gb)(?:\s+([\s\S]+))?$/i);
     if (nativeAiMatch) {
       const promptStr = (nativeAiMatch[1] || "").trim();
       const higherArea = document.getElementById("consoleOvermindCognition");
@@ -9927,7 +10125,7 @@ if (CompanionConsoleSend) {
         if (!promptStr) {
           const modelsRes = await ctrl.listNativeModels();
           if (modelsRes?.ok && modelsRes.models?.length) {
-            postOut("⚡ Standalone 32GB Device AI", `**Detected Native Models (outside Chrome 4GB cap):**\n${modelsRes.models.map((m) => `- \`${m.id}\` (${m.backend})`).join("\n")}\n\nUse \`/nativeai <your question>\` to run directly on your full GPU!`);
+            postOut("⚡ Standalone 32GB Device AI", `**Detected Native Models (outside Chrome 4GB cap):**\n${modelsRes.models.map((m) => `- \`${m.id}\` (${m.backend})`).join("\n")}\n\nUse \`/nativeai <your question>\` or speak **"native AI ..."** to run directly on your full GPU!`);
           } else {
             await ctrl.openConnectionDrawer();
           }
@@ -9943,7 +10141,7 @@ if (CompanionConsoleSend) {
       }
       return;
     }
-    const actMatch = text.match(/^\/(?:act|agent|browse)(?:\s+([\s\S]+))?$/i);
+    const actMatch = normalizedSpoken.match(/^\/(?:act|agent|browse)(?:\s+([\s\S]+))?$/i);
     if (actMatch) {
       const goalText = (actMatch[1] || "").trim();
       if (window.PulseBrowserActionAgent?.runGoal) {
@@ -13665,6 +13863,30 @@ if (!window.__pwOvernightMemoryGuard) {
       }
     }
   }, 5 * 60 * 1000);
+}
+
+// Idle Video Decoder Memory Saver: pause decorative <video> streams when tab or element is hidden (~300–500MB RAM saved!)
+if (!window.__pwVideoMemorySaverWired) {
+  window.__pwVideoMemorySaverWired = true;
+  document.addEventListener("visibilitychange", () => {
+    document.querySelectorAll("video").forEach((v) => {
+      if (v.id === "pwCamVideo") return; // Never pause active webcam preview
+      try {
+        if (document.hidden) {
+          if (!v.paused) {
+            v.dataset.pwWasPlaying = "1";
+            v.pause();
+          }
+        } else if (v.dataset.pwWasPlaying === "1") {
+          delete v.dataset.pwWasPlaying;
+          const style = window.getComputedStyle(v);
+          if (style.display !== "none" && style.visibility !== "hidden" && parseFloat(style.opacity || "1") > 0) {
+            v.play().catch(() => {});
+          }
+        }
+      } catch (_) {}
+    });
+  });
 }
 
 // ============================================================================

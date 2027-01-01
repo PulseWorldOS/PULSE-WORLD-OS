@@ -414,6 +414,22 @@ export const PB_TRANSFORMERS_CATALOG = {
     vramMB: 340,
     role: "sound_event_tagging",
   },
+  audio_muse_musicgen: {
+    task: "text-to-audio",
+    modelId: "Xenova/musicgen-small",
+    dtype: "q8",
+    vramMB: 1400,
+    params: "300M",
+    role: "muse_music_generation",
+  },
+  audio_muse_musicgen_fp16: {
+    task: "text-to-audio",
+    modelId: "onnx-community/musicgen-small",
+    dtype: "fp16",
+    vramMB: 1900,
+    params: "300M",
+    role: "muse_music_fp16",
+  },
 
   // --- Vision, OCR, Segmentation & 3D Power-Ups ---
   vision_bg_remove: {
@@ -1399,7 +1415,7 @@ export async function runTransformersInference(catalogKey, promptOrMessages, opt
     if (entry.task === "text-to-image" || entry.task === "multimodal-generation") {
       return generateImageLocal(userPrompt, {
         modelKey: entry.catalogKey,
-        maxVramMB: opts.maxVramMB || 16384,
+        maxVramMB: opts.maxVramMB || 32768,
         onProgress: opts.onProgress || null,
       });
     }
@@ -1523,7 +1539,7 @@ export async function rerankSnippetsWebNN(query, items = []) {
 // ----------------------------------------------------------------------------
 export async function generateImageLocal(
   promptOrOpts,
-  { modelKey = "img_sd_turbo", maxVramMB = 16384, onProgress = null } = {}
+  { modelKey = "img_sd_turbo", maxVramMB = 32768, onProgress = null } = {}
 ) {
   const isObj = promptOrOpts && typeof promptOrOpts === "object";
   const prompt = isObj ? String(promptOrOpts.prompt || "").trim() : String(promptOrOpts || "").trim();
