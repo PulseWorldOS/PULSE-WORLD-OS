@@ -4764,7 +4764,7 @@ const REALM_MAP = {
 
 window.addEventListener("message", (event) => {
   // Verify the message came from a Chrome extension
-  if (!event.origin.startsWith("chrome-extension://")) {
+  if (!event.origin.startsWith("chrome-extension:/")) {
     return;
   }
   

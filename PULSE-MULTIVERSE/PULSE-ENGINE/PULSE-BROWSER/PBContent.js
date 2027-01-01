@@ -3047,7 +3047,7 @@ async function saveVideoToMemory(videoElement) {
     if (!videoElement.src) return;
     // if (videoElement.src.startsWith("chrome-extension://")) return;
     const source = videoElement.src;
-    if (!source.startsWith("http://") && !source.startsWith("https://") && !source.startsWith("chrome-extension://")) return;
+    if (!source.startsWith("http://") && !source.startsWith("https://") && !source.startsWith("chrome-extension:/")) return;
     const response = await fetch(source);
     let blob = null;
     let blobUrl = source;

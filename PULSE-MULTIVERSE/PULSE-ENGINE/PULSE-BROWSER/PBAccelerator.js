@@ -247,7 +247,7 @@ async function pbWarmPath(origin) {
   if (
     !origin ||
     (origin.startsWith("chrome://") && !origin.includes("newtab")) ||
-    origin.startsWith("chrome-extension://")
+    origin.startsWith("chrome-extension:/")
   ) {
     return;
   }
