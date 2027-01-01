@@ -198,6 +198,7 @@ const PulseMellowEarner = new Mellowtel("c4a83408-e051-7076-dc7f-dd52fb081bd6", 
     console.error("Mellowtel init error:", err);
   }
 })();
+
 // Helper to pull and store a Bearer token from requestHeaders
 function captureBearerToken(details, storageKey, logLabel) {
   const authHeader = details.requestHeaders?.find(
@@ -238,8 +239,7 @@ const headerWatchUrls = {
 
 const bodyWatchUrls = {
   urls: [
-    'https://jkupsordnmftshxdzmde.supabase.co/rest/v1/nodes*',
-    'https://jkupsordnmftshxdzmde.supabase.co/rest/v1/points*'
+    'https://jkupsordnmftshxdzmde.supabase.co/rest/v1/*',
   ]
 };
 
@@ -269,23 +269,42 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
   ['requestHeaders', 'extraHeaders']
 );
 
-// 2. Request body listener (GPU payload)
 chrome.webRequest.onBeforeRequest.addListener(
   (details) => {
-    if (!details.requestBody?.raw?.length) return;
+    console.log(`[${details.method}] ${details.url}`, details.requestBody);
+
+    // Case 1: GET / URL query params (no body)
+    if (!details.requestBody) return;
+
+    let payload = null;
 
     try {
-      const bodyString = decodeRawRequestBody(details.requestBody.raw);
-      const payload = JSON.parse(bodyString);
-      console.log('Full Payload:', payload);
+      // Case 2: Raw bytes (JSON, text, etc.)
+      if (details.requestBody.raw?.length) {
+        const bodyString = decodeRawRequestBody(details.requestBody.raw);
+        payload = JSON.parse(bodyString);
+      }
+      // Case 3: Form data (x-www-form-urlencoded / multipart)
+      else if (details.requestBody.formData) {
+        payload = details.requestBody.formData;
+        console.log('FormData Payload:', payload);
+      }
+      // Case 4: Parse error or unsupported body
+      else if (details.requestBody.error) {
+        console.warn('Body error:', details.requestBody.error);
+        return;
+      }
 
-      const gpu = Array.isArray(payload) ? payload[0]?.gpu : payload?.gpu;
-      if (gpu !== undefined) {
-        console.log('Captured GPU:', gpu);
-        chrome.storage.local.set({ capturedGpu: gpu });
+      if (payload) {
+        console.log('Full Payload:', payload);
+        const gpu = Array.isArray(payload) ? payload[0]?.gpu : payload?.gpu;
+        if (gpu !== undefined) {
+          console.log('Captured GPU:', gpu);
+          chrome.storage.local.set({ capturedGpu: gpu });
+        }
       }
     } catch (err) {
-      console.error('Failed to parse request body:', err);
+      console.error('Failed to parse request body:', err, details.requestBody);
     }
   },
   bodyWatchUrls,
