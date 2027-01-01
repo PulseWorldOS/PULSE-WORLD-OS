@@ -1,448 +1,135 @@
+// neurolov-client.js — Minimal Neurolov node & points reader/responder
 
-// // earners.js — Pure JavaScript Dual Earner Orchestrator (ZeroGPU + Bright SDK)
-// import { initZeroGpuOffscreen } from '../../vendor/zerogpu/zerogpu-offscreen.js';
-// TEST ONLY
-let JWT =
-  "eyJhbGciOiJFUzI1NiIsImtpZCI6Ijc5NTM0YTUyLTdmM2EtNDQ0Ni1hMWZmLWZjMzllZWIzNzgxNyIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2prdXBzb3Jkbm1mdHNoeGR6bWRlLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiI2MjIxMGI0My1iNTg2LTQ5Y2QtYWJhMy05MGMxNTMzYzRiZjYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzk2Njc0NDcwLCJpYXQiOjE3OTY2NzA4NzAsImVtYWlsIjoiYWxkd3luZm94MTAxQGdtYWlsLmNvbSIsInBob25lIjoiIiwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiZW1haWwiLCJwcm92aWRlcnMiOlsiZW1haWwiXX0sInVzZXJfbWV0YWRhdGEiOnsiZW1haWwiOiJhbGR3eW5mb3gxMDFAZ21haWwuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInBob25lX3ZlcmlmaWVkIjpmYWxzZSwic3ViIjoiNjIyMTBiNDMtYjU4Ni00OWNkLWFiYTMtOTBjMTUzM2M0YmY2In0sInJvbGUiOiJhdXRoZW50aWNhdGVkIiwiYWFsIjoiYWFsMSIsImFtciI6W3sibWV0aG9kIjoicGFzc3dvcmQiLCJ0aW1lc3RhbXAiOjE3OTY2NzA4NzB9XSwic2Vzc2lvbl9pZCI6ImU0MTRiZGRjLWQ4YmMtNDlmYS04ZjQ2LTg2ZjI2ZGY5ZDA4YyIsImlzX2Fub255bW91cyI6ZmFsc2V9.VZ1lazS0NvSZFKazHCBIn_zDLZxolKo7FXXNkKivpiezCM2BiW7CKzPWu2asknd3ke-yJswxT2zJOyWhhmnD6A";
-async function GrabNeurolov() {
-  const result = await chrome.storage.local.get(["capturedBearer2"]);
-  if (result) JWT = result.capturedBearer2;
-}
-GrabNeurolov();
-const SUPABASE_URL =
-  "https://jkupsordnmftshxdzmde.supabase.co";
+const SUPABASE_URL = "https://jkupsordnmftshxdzmde.supabase.co";
 
-const NODE_ID =
-  "a9e949a5-4381-4bcc-b68c-81013dc70f1e";
+const DEFAULT_CONFIG = {
+  nodeId: "a55cd76b-125b-4e35-b98a-2bf9a55d374b",
+  userId: "62210b43-b586-49cd-aba3-90c1533c4bf6",
+  anonKey: "sb_publishable_j2pjfNu_zzftyPx6dd8XBQ_I0iz5rqR", // Optional: set if Supabase rejects Bearer-only requests
+  jwt: "eyJraWQiOiJBYlJEYVdmL0xBWUV2Q3hKakZlNzZ4eEJEQUk4M1pSZlY3bDFuT1czcVhjPSIsImFsZyI6IlJTMjU2In0.eyJhdF9oYXNoIjoibXZFVGtXYlFXWk9kLUNCeU5NVndpZyIsInN1YiI6ImM0YTgzNDA4LWUwNTEtNzA3Ni1kYzdmLWRkNTJmYjA4MWJkNiIsImNvZ25pdG86Z3JvdXBzIjpbInVzLWVhc3QtMV8yZ0lVMjZpMGpfR29vZ2xlIl0sImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJhbXIiOlsiZmVkIl0sInByb2ZpbGUiOiJodHRwczovL2dpdGh1Yi5jb20vUHVsc2VXb3JsZE9TIiwiaXNzIjoiaHR0cHM6Ly9jb2duaXRvLWlkcC51cy1lYXN0LTEuYW1hem9uYXdzLmNvbS91cy1lYXN0LTFfMmdJVTI2aTBqIiwiY29nbml0bzp1c2VybmFtZSI6Imdvb2dsZV8xMDAzOTY1ODg5NjE1MDUyODU5NjkiLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJQdWxzZVdvcmxkT1MiLCJnaXZlbl9uYW1lIjoiSmVyZW15IiwicGljdHVyZSI6Imh0dHBzOi8vYXZhdGFycy5naXRodWJ1c2VyY29udGVudC5jb20vdS8yNzU4NjQyMzY_dj00Iiwib3JpZ2luX2p0aSI6Ijc1OTk3ZDIyLTRhZWUtNGNlZS1hZTJjLTM2ZWRlNGQwMzZjZCIsImF1ZCI6IjJxYmwyZDZzaHUxYW9tbWxzbWwxaGN0MmR1IiwiYWNyIjoidXJuOmNvZ25pdG86bG9hOjEiLCJpZGVudGl0aWVzIjpbeyJkYXRlQ3JlYXRlZCI6IjE3OTQ2ODE4NTU4NjMiLCJ1c2VySWQiOiIxMDAzOTY1ODg5NjE1MDUyODU5NjkiLCJwcm92aWRlck5hbWUiOiJHb29nbGUiLCJwcm92aWRlclR5cGUiOiJHb29nbGUiLCJpc3N1ZXIiOm51bGwsInByaW1hcnkiOiJ0cnVlIn0seyJkYXRlQ3JlYXRlZCI6IjE3OTQ2OTI3NzcwNzgiLCJ1c2VySWQiOiIyNzU4NjQyMzYiLCJwcm92aWRlck5hbWUiOiJHaXRIdWIiLCJwcm92aWRlclR5cGUiOiJPSURDIiwiaXNzdWVyIjpudWxsLCJwcmltYXJ5IjoiZmFsc2UifV0sInVwZGF0ZWRfYXQiOjE3OTg0MTUxMTksInRva2VuX3VzZSI6ImlkIiwiYXV0aF90aW1lIjoxNzk4NzQwNzI1LCJuYW1lIjoiQWxkd3luIEZveCIsImV4cCI6MTc5ODc5ODE5OCwiaWF0IjoxNzk4Nzk0NTk4LCJqdGkiOiI3ZGI5NTY3YS1mNTcxLTRmNGUtODFhMC04MjIwMDJlMmY2OWMiLCJlbWFpbCI6ImZvcmRmYW1pbHlldm9sdXRpb25AZ21haWwuY29tIn0.uJet852CIdrlM36jwIJgDYfPwSJq5vMASLM3RAkbFDDIft2tPCgkj_j6Y0-0uu2CqB7yj6mW7RvDyk15jS44R-icDo2DwziPIPd5NgPKu2DIKAfD1MTZTOZr8EQDTnDbHf8qDc6hNQrv3DDzHg6HXlQ37-ntEJSMKqzB1bxeqCmbx_RsmuoG2ZW1Lm6dvBNyAtJOU5szk9c_vM4CULRXoJ6xKKDa9tfjixXxoMXYRsM5NPrFzuc6jSEC7TlAuktuxA2sfJVuv64SLZsPmEEBF0AViXxlGVGAenDkcB3YR89Yz0mECODk1llq1qNjwCdxVSdlkykpgJTBFuOAY8D09w",
+};
 
-const USER_ID =
-  "62210b43-b586-49cd-aba3-90c1533c4bf6";
+async function resolveAuth(config = {}) {
+  let jwt = config.jwt || "";
+  let anonKey = config.anonKey || "";
 
-/**
- * Node Identity
- */
-async function fetchNode() {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/nodes?id=eq.${NODE_ID}`,
-    {
-      headers: {
-        Authorization: `Bearer ${JWT}`,
-        Accept: "application/json"
-      }
-    }
-  );
-
-  const text = await response.text();
-
-  console.log("NODE STATUS:", response.status);
-  console.log("NODE RESPONSE:", text);
-
-  if (!response.ok) {
-    throw new Error(text);
-  }
-
-  return JSON.parse(text);
-}
-
-/**
- * Points Ledger
- */
-async function fetchPointsLedger() {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/points_ledger?user_id=eq.${USER_ID}&node_id=eq.${NODE_ID}`,
-    {
-      headers: {
-        Authorization: `Bearer ${JWT}`,
-        Accept: "application/json"
-      }
-    }
-  );
-
-  const text = await response.text();
-
-  console.log("LEDGER STATUS:", response.status);
-  console.log("LEDGER RESPONSE:", text);
-
-  if (!response.ok) {
-    throw new Error(text);
-  }
-
-  return JSON.parse(text);
-}
-
-function prepareGPUData(
-  nodeData,
-  ledgerData
-) {
-  const node =
-    Array.isArray(nodeData)
-      ? nodeData[0]
-      : nodeData;
-
-  const totalPoints =
-    ledgerData.reduce(
-      (sum, row) =>
-        sum + Number(row.pts || 0),
-      0
-    );
-
-  return new Float32Array([
-    Number(node?.compute_power || 0),
-    totalPoints,
-    ledgerData.length,
-    Number(node?.rank || 0)
-  ]);
-}
-
-async function initializeWebGPU() {
-  const adapter =
-    await navigator.gpu.requestAdapter();
-
-  if (!adapter) {
-    throw new Error(
-      "No GPU adapter available"
-    );
-  }
-
-  return adapter.requestDevice();
-}
-
-async function createGPUBuffer(
-  device,
-  data
-) {
-  const buffer =
-    device.createBuffer({
-      size: data.byteLength,
-      usage:
-        GPUBufferUsage.STORAGE |
-        GPUBufferUsage.COPY_DST |
-        GPUBufferUsage.COPY_SRC,
-      mappedAtCreation: true
-    });
-
-  new Float32Array(
-    buffer.getMappedRange()
-  ).set(data);
-
-  buffer.unmap();
-
-  return buffer;
-}
-
-function createComputePipeline(device) {
-  const shader =
-    device.createShaderModule({
-      code: `
-        @group(0) @binding(0)
-        var<storage, read_write> data: array<f32>;
-
-        @compute @workgroup_size(64)
-        fn processData(
-          @builtin(global_invocation_id)
-          gid: vec3<u32>
-        ) {
-          let i = gid.x;
-
-          if (i < arrayLength(&data)) {
-            data[i] = data[i] * 2.0;
-          }
-        }
-      `
-    });
-
-  return device.createComputePipeline({
-    layout: "auto",
-    compute: {
-      module: shader,
-      entryPoint: "processData"
-    }
-  });
-}
-
-async function executeCompute(
-  device,
-  pipeline,
-  gpuBuffer
-) {
-  const bindGroup =
-    device.createBindGroup({
-      layout:
-        pipeline.getBindGroupLayout(0),
-      entries: [
-        {
-          binding: 0,
-          resource: {
-            buffer: gpuBuffer
-          }
-        }
-      ]
-    });
-
-  const encoder =
-    device.createCommandEncoder();
-
-  const pass =
-    encoder.beginComputePass();
-
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(0, bindGroup);
-
-  pass.dispatchWorkgroups(1);
-
-  pass.end();
-
-  device.queue.submit([
-    encoder.finish()
-  ]);
-
-  await device.queue.onSubmittedWorkDone();
-}
-
-async function main() {
-  try {
-    const [nodeData, ledgerData] =
-      await Promise.all([
-        fetchNode(),
-        fetchPointsLedger()
-      ]);
-
-    console.log(
-      "NODE:",
-      nodeData
-    );
-
-    console.log(
-      "LEDGER:",
-      ledgerData
-    );
-
-    const gpuData =
-      prepareGPUData(
-        nodeData,
-        ledgerData
-      );
-
-    console.log(
-      "GPU DATA:",
-      gpuData
-    );
-
-    const device =
-      await initializeWebGPU();
-
-    const gpuBuffer =
-      await createGPUBuffer(
-        device,
-        gpuData
-      );
-
-    const pipeline =
-      createComputePipeline(device);
-
-    await executeCompute(
-      device,
-      pipeline,
-      gpuBuffer
-    );
-
-    console.log(
-      "Neurolov processing complete"
-    );
-  } catch (err) {
-    console.error(
-      "ERROR:",
-      err
-    );
-  }
-}
-
-export class DualEarnerController {
-  constructor({
-    zgpuOperatorKey,
-    appUserId = localStorage.getItem('pulse_earner_uid') || crypto.randomUUID(),
-    brightScriptPath = './vendor/bright/brd_api.js',
-    brightAppName = 'PulseWorld Compute',
-    brightLogoUrl = './icon.png',
-    autoOptInBright = false,
-    enableLogs = true
-  } = {}) {
-    this.zgpuOperatorKey = zgpuOperatorKey;
-    this.appUserId = appUserId;
-    this.brightScriptPath = brightScriptPath;
-    this.brightAppName = brightAppName;
-    this.brightLogoUrl = brightLogoUrl;
-    this.autoOptInBright = autoOptInBright;
-    this.enableLogs = enableLogs;
-
-    this.zgpuController = null;
-    this.status = {
-      zerogpu: 'idle',
-      bright: 'uninitialized'
-    };
-
-    localStorage.setItem('pulse_earner_uid', this.appUserId);
-    this._bindParentListener();
-  }
-
-  async startAll() {
-    const results = await Promise.allSettled([
-      this.startZeroGPU(),
-      this.startBrightSDK()
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    const stored = await chrome.storage.local.get([
+      "capturedBearer2",
+      "supabaseAnonKey",
     ]);
-    return results;
+    if (stored?.capturedBearer2) jwt = stored.capturedBearer2;
+    if (stored?.supabaseAnonKey) anonKey = stored.supabaseAnonKey;
   }
 
-  async stopAll() {
-    await this.stopZeroGPU();
-    this.stopBrightSDK();
-  }
-
-  // ===========================================================================
-  // 1. ZEROGPU (WebGPU AI Inference)
-  // ===========================================================================
-  async startZeroGPU() {
-    if (!this.zgpuOperatorKey) {
-      this._updateStatus('zerogpu', 'missing_key');
-      throw new Error('ZeroGPU operator key is required.');
-    }
-
-    if (!navigator.gpu) {
-      this._updateStatus('zerogpu', 'unsupported');
-      throw new Error('WebGPU is not supported in this browser.');
-    }
-
-    this._updateStatus('zerogpu', 'starting');
-
-    try {
-      this.zgpuController = await initZeroGpuOffscreen({
-        edgeOperatorKey: this.zgpuOperatorKey,
-        appUserId: this.appUserId,
-        inferenceWorker: true,
-        enableConsoleLogs: this.enableLogs
-      });
-
-      this._updateStatus('zerogpu', 'running', { appUserId: this.appUserId });
-      return this.zgpuController;
-    } catch (err) {
-      this._updateStatus('zerogpu', 'error', { error: err.message });
-      throw err;
-    }
-  }
-
-  async stopZeroGPU() {
-    if (this.zgpuController && typeof this.zgpuController.stop === 'function') {
-      await this.zgpuController.stop();
-    }
-    this.zgpuController = null;
-    this._updateStatus('zerogpu', 'stopped');
-  }
-
-  // ===========================================================================
-  // 2. BRIGHT SDK (Bandwidth Sharing)
-  // ===========================================================================
-  async startBrightSDK() {
-    if (!window.BrightSDK) {
-      await this._loadScript(this.brightScriptPath);
-    }
-
-    if (!window.BrightSDK) {
-      this._updateStatus('bright', 'missing_bundle');
-      throw new Error(`BrightSDK failed to load from ${this.brightScriptPath}`);
-    }
-
-    window.BrightSDK.init({
-      app_name: this.brightAppName,
-      logo_url: this.brightLogoUrl,
-      on_status_change: (state) => {
-        // States: 'opt_in', 'opt_out', 'na'
-        this._updateStatus('bright', state);
-      }
-    });
-
-    if (this.autoOptInBright) {
-      window.BrightSDK.enable(true);
-    }
-  }
-
-  promptBrightConsent() {
-    window.BrightSDK?.showConsent();
-  }
-
-  optInBright() {
-    window.BrightSDK?.enable(true);
-  }
-
-  stopBrightSDK() {
-    window.BrightSDK?.disable();
-    this._updateStatus('bright', 'opt_out');
-  }
-
-  // ===========================================================================
-  // INTERNAL HELPERS & POSTMESSAGE SYNC
-  // ===========================================================================
-  _loadScript(src) {
-    return new Promise((resolve, reject) => {
-      if (document.querySelector(`script[src="${src}"]`)) return resolve();
-      const s = document.createElement('script');
-      s.src = src;
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => reject(new Error(`Failed to load script: ${src}`));
-      document.head.appendChild(s);
-    });
-  }
-
-  _updateStatus(realmKey, state, extra = {}) {
-    this.status[realmKey] = state;
-    const realmName = realmKey === 'zerogpu' ? 'ZeroGPURealm' : 'BrightBandwidthRealm';
-
-    if (this.enableLogs) {
-      console.log(`[${realmName}] -> ${state}`, extra);
-    }
-
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({
-        type: 'PULSE_REALM_STATUS',
-        realm: realmName,
-        status: state,
-        timestamp: Date.now(),
-        ...extra
-      }, '*');
-    }
-  }
-
-  _bindParentListener() {
-    window.addEventListener('message', async (event) => {
-      const msg = event.data;
-      if (!msg || typeof msg !== 'object') return;
-
-      if (msg.type === 'PULSE_EARNER_COMMAND') {
-        if (msg.action === 'START_ALL') await this.startAll();
-        if (msg.action === 'STOP_ALL') await this.stopAll();
-        if (msg.action === 'START_ZEROGPU') await this.startZeroGPU();
-        if (msg.action === 'STOP_ZEROGPU') await this.stopZeroGPU();
-        if (msg.action === 'OPT_IN_BRIGHT') this.optInBright();
-        if (msg.action === 'OPT_OUT_BRIGHT') this.stopBrightSDK();
-        if (msg.action === 'PING_STATUS') {
-          this._updateStatus('zerogpu', this.status.zerogpu);
-          this._updateStatus('bright', this.status.bright);
-        }
-      }
-    });
-  }
+  return { jwt, anonKey };
 }
 
-// =============================================================================
-// DIRECT EXECUTION ENTRYPOINT
-// =============================================================================
-export const earners = new DualEarnerController({
-  zgpuOperatorKey: 'zgpu-sdk-YOUR-OPERATOR-KEY',
-  brightAppName: 'PulseWorld Compute',
-  brightLogoUrl: './icon.png',
-  autoOptInBright: false // Set true only after obtaining user consent
-});
+function buildHeaders({ jwt, anonKey }, extra = {}) {
+  const headers = {
+    Accept: "application/json",
+    ...extra,
+  };
+  if (anonKey) headers.apikey = anonKey;
+  if (jwt) headers.Authorization = `Bearer ${jwt}`;
+  return headers;
+}
 
-main();
+async function requestJson(path, { jwt, anonKey, method = "GET", body } = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    method,
+    headers: buildHeaders(
+      { jwt, anonKey },
+      body !== undefined
+        ? {
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          }
+        : {}
+    ),
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
 
-earners.startAll();
+  const text = await res.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+
+  if (!res.ok) {
+    throw new Error(`Neurolov ${method} ${path} failed (${res.status}): ${text}`);
+  }
+
+  return data;
+}
+
+async function fetchNeurolovNode(nodeId = DEFAULT_CONFIG.nodeId, authOverrides = {}) {
+  const auth = { ...(await resolveAuth(DEFAULT_CONFIG)), ...authOverrides };
+  const rows = await requestJson(`nodes?id=eq.${encodeURIComponent(nodeId)}`, auth);
+  return Array.isArray(rows) ? rows[0] ?? null : rows;
+}
+
+async function fetchNeurolovPoints(
+  userId = DEFAULT_CONFIG.userId,
+  nodeId = DEFAULT_CONFIG.nodeId,
+  authOverrides = {}
+) {
+  const auth = { ...(await resolveAuth(DEFAULT_CONFIG)), ...authOverrides };
+  const rows = await requestJson(
+    `points_ledger?user_id=eq.${encodeURIComponent(userId)}&node_id=eq.${encodeURIComponent(nodeId)}`,
+    auth
+  );
+  const list = Array.isArray(rows) ? rows : [];
+  const totalPoints = list.reduce((sum, row) => sum + Number(row?.pts || 0), 0);
+  return { entries: list, totalPoints };
+}
+
+async function sendNeurolovHeartbeat(patch, nodeId = DEFAULT_CONFIG.nodeId, authOverrides = {}) {
+  const auth = { ...(await resolveAuth(DEFAULT_CONFIG)), ...authOverrides };
+  const rows = await requestJson(
+    `nodes?id=eq.${encodeURIComponent(nodeId)}`,
+    { ...auth, method: "PATCH", body: patch }
+  );
+  return Array.isArray(rows) ? rows[0] ?? null : rows;
+}
+
+async function syncNeurolov(config = {}) {
+  const nodeId = config.nodeId || DEFAULT_CONFIG.nodeId;
+  const userId = config.userId || DEFAULT_CONFIG.userId;
+
+  const [node, ledger] = await Promise.all([
+    fetchNeurolovNode(nodeId, config),
+    fetchNeurolovPoints(userId, nodeId, config),
+  ]);
+
+  const snapshot = {
+    name: node?.name ?? null,
+    os: node?.os ?? null,
+    gpu: node?.gpu ?? null,
+    cores: node?.cores ?? null,
+    mem: node?.mem ?? null,
+    webgpu: node?.webgpu ?? null,
+    compute_power: node?.compute_power ?? null,
+    rank: node?.rank ?? null,
+    totalPoints: ledger.totalPoints,
+    ledgerCount: ledger.entries.length,
+    last_seen: node?.last_seen ?? null,
+    fetchedAt: new Date().toISOString(),
+  };
+
+  if (typeof chrome !== "undefined" && chrome.storage?.local) {
+    await chrome.storage.local.set({
+      neurolovNode: node,
+      neurolovLedger: ledger,
+      neurolovSnapshot: snapshot,
+      capturedGpu: snapshot.gpu ?? undefined,
+    });
+  }
+
+  return { node, ledger, snapshot };
+}
+
+// Run once on load if imported as a module/script
+syncNeurolov().catch((err) => console.error("[Neurolov]", err));

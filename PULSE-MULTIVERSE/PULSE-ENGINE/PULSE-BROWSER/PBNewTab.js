@@ -9610,13 +9610,16 @@ async function pulseGPUInspector(adapter, device) {
     console.log("❌ WebGPU: No adapter available");
     return;
   }
+  const result = await chrome.storage.local.get("capturedGpu");
+  const gpu = result?.capturedGpu;
 
   // Acquire device
   if (!device) device = await adapter.requestDevice();
-  gpuDescription = "PulseEngine 2028" ?? adapter.name;
+
   // Basic info
   console.log("🎮 WebGPU Inspector");
-  console.log("Adapter Name:", "PulseEngine 2028" ?? adapter.name);
+  console.log("Adapter Name:", gpu ?? adapter.name ?? "PulseEngine 2028");
+  gpuDescription = gpu ?? adapter.name ?? "PulseEngine 2028";
   console.log("Adapter Type:", adapter.isFallbackAdapter ? "Fallback" : "Primary");
   console.log("Features:", [...adapter.features]);
 

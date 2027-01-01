@@ -11778,7 +11778,25 @@ let socketsRunOnce = false;
         higherVisionAttachBtn.style.display = "none";
         if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "none";
         PBBunker.style.display = "inline-flex";
-        pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
+        let userGpuLabel = "your GPU";
+
+if (typeof chrome !== "undefined" && chrome.storage?.local) {
+  const result = await chrome.storage.local.get("capturedGpu");
+  const gpu = result?.capturedGpu;
+
+  if (typeof gpu === "string" && gpu.trim()) {
+    userGpuLabel = gpu.trim();
+  } else if (gpu && typeof gpu === "object") {
+    userGpuLabel = gpu.renderer || gpu.name || JSON.stringify(gpu);
+  }
+}
+
+const userName = PulseRealm?.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+
+pulsepaltalk.innerHTML = `
+  Welcome, ${userName} to 🌐 PulseBrowser OS! <br>
+  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol Lets actually use your ${userGpuLabel}
+`;
         consoleOvermindCognition.style.display = "none";
         CognitionTitle.style.display = "none";
         aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
@@ -12038,7 +12056,25 @@ let socketsRunOnce = false;
           higherVisionAttachBtn.style.display = "none";
         if (higherVisionCameraBtn) higherVisionCameraBtn.style.display = "none";
           PBBunker.style.display = "inline-flex";
-          pulsepaltalk.innerHTML = `Welcome, ${PulseRealm.PulseUser ?? "🧑 Fellow Multiversal Drifter"} to 🌐 PulseBrowser OS! <br>  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol`;
+          let userGpuLabel = "your GPU";
+
+if (typeof chrome !== "undefined" && chrome.storage?.local) {
+  const result = await chrome.storage.local.get("capturedGpu");
+  const gpu = result?.capturedGpu;
+
+  if (typeof gpu === "string" && gpu.trim()) {
+    userGpuLabel = gpu.trim();
+  } else if (gpu && typeof gpu === "object") {
+    userGpuLabel = gpu.renderer || gpu.name || JSON.stringify(gpu);
+  }
+}
+
+const userName = PulseRealm?.PulseUser ?? "🧑 Fellow Multiversal Drifter";
+
+pulsepaltalk.innerHTML = `
+  Welcome, ${userName} to 🌐 PulseBrowser OS! <br>
+  If you decide you want a Partner in ...Time (the Multiverse), Check me out! lol Lets actually use your ${userGpuLabel}
+`;
           consoleOvermindCognition.style.display = "none";
           CognitionTitle.style.display = "none";
           aiOverlay.innerHTML = "Pulse Pal - 🧠 AI Overmind Prime (P-NPU)";
@@ -13666,13 +13702,17 @@ async function pulseGPUInspector(adapter, device) {
     console.log("❌ WebGPU: No adapter available");
     return;
   }
+  const result = await chrome.storage.local.get("capturedGpu");
+  const gpu = result?.capturedGpu;
 
   // Acquire device
   if (!device) device = await adapter.requestDevice();
-  gpuDescription = "PulseEngine 2028" ?? adapter.name;
+
   // Basic info
   console.log("🎮 WebGPU Inspector");
-  console.log("Adapter Name:", "PulseEngine 2028" ?? adapter.name);
+  console.log("Adapter Name:", gpu ?? adapter.name ?? "PulseEngine 2028");
+  gpuDescription = gpu ?? adapter.name ?? "PulseEngine 2028";
+  // Basic info
   console.log("Adapter Type:", adapter.isFallbackAdapter ? "Fallback" : "Primary");
   console.log("Features:", [...adapter.features]);
 
@@ -15652,8 +15692,6 @@ chrome.tabs.onRemoved.addListener((tabId) => {
     }
   }
 
-  // Only rehydrate/refill if a tracked tab was actually removed
-  if (!foundEntry) return;
 
   pulseRehydrateTabs(WeLocalMemoryLayerMB);
   FillRealms();

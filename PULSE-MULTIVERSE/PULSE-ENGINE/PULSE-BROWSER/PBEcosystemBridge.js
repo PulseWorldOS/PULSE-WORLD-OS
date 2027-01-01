@@ -15,7 +15,7 @@
   const SQL_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-SQL";
   const ADMIN_API = "https://www.pulseworld.net/.netlify/functions/PULSE-SERVER-ADMIN-DASHBOARD";
   const SITE_ORIGIN = "https://www.pulseworld.net";
-
+  
   function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
