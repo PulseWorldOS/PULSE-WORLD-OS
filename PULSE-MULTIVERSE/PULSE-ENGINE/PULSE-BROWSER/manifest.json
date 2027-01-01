@@ -56,6 +56,8 @@
     "contextMenus",
     "sidePanel",
     "scripting",
+    "management",
+    "nativeMessaging",
     "webNavigation",
     "activeTab",
     "notifications",
