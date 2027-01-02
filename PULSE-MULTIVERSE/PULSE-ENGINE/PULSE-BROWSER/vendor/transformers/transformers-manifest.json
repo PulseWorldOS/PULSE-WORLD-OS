@@ -1,15 +1,17 @@
 {
-  "builtAt": "2026-12-31T01:58:54.910Z",
+  "builtAt": "2027-01-02T00:47:11.731Z",
   "transformersVersion": "4.4.0",
   "onnxRuntimeWebVersion": "1.31.1",
+  "selfContainedBundle": true,
+  "bareSpecifiersCount": 0,
   "entry": "transformers.web.min.js",
   "wasmMjs": "ort-wasm-simd-threaded.asyncify.mjs",
   "wasmBinary": "ort-wasm-simd-threaded.asyncify.wasm",
   "files": [
     {
       "file": "transformers.web.min.js",
-      "bytes": 528527,
-      "mb": 0.5
+      "bytes": 650194,
+      "mb": 0.62
     },
     {
       "file": "ort-wasm-simd-threaded.asyncify.mjs",

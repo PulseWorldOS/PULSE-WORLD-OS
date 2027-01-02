@@ -11922,26 +11922,34 @@ function isPulseExtHigherRuntime() {
 }
 
 // ============================================================================
-//  WEBSITE HIGHER AI ENGINE (Transformers.js v4.4.0 WebGPU/WebNN + Bunker Mode)
-//  Powers Higher AI directly on pulseworld.net with zero extension dependency!
+//  WEBSITE HIGHER AI ENGINE (DUAL-ENGINE: WebLLM + Transformers.js v4 + Bunker)
+//  Powers BOTH WebLLM (140+ MLC WebGPU models) AND Transformers.js v4 (WebGPU /
+//  WebNN / WASM CPU) directly on pulseworld.net with zero extension dependency!
 // ============================================================================
 const PulseWebsiteHigherAI = (() => {
   const STORAGE_MODEL_KEY = "pwWebsiteHigherModelKey";
-  const STORAGE_ENGINE_MODE = "pwWebsiteHigherEngineMode"; // "local" | "bunker"
+  const STORAGE_ENGINE_MODE = "pwWebsiteHigherEngineMode"; // "local" | "native" | "bunker"
 
   const state = {
     tfMod: null,
     tfLoadPromise: null,
+    hmMod: null,
+    hmLoadPromise: null,
+    webllmMod: null,
+    webllmLoadPromise: null,
+    mlcEngine: null,
+    activeEngineKind: null, // "webllm" | "transformers"
+    activeWebLLMModelId: null,
     gpuInfo: null,
     engineMode: (() => {
       try { return localStorage.getItem(STORAGE_ENGINE_MODE) || "local"; } catch (_) { return "local"; }
     })(),
     modelKey: (() => {
-      try { return localStorage.getItem(STORAGE_MODEL_KEY) || "llm_qwen3_0_6b"; } catch (_) { return "llm_qwen3_0_6b"; }
+      try { return localStorage.getItem(STORAGE_MODEL_KEY) || "llm_smollm2_360m"; } catch (_) { return "llm_smollm2_360m"; }
     })(),
-    modelLabel: "Qwen3 0.6B (Transformers ONNX)",
-    recommendedKey: "llm_qwen3_0_6b",
-    recommendedLabel: "Qwen3 0.6B (Transformers ONNX)",
+    modelLabel: "SmolLM2 360M (Transformers • WASM/WebGPU)",
+    recommendedKey: "llm_smollm2_360m",
+    recommendedLabel: "SmolLM2 360M (Transformers • WASM/WebGPU)",
     enabled: false,
     userDisabled: true,
     userChosen: false,
@@ -11967,6 +11975,34 @@ const PulseWebsiteHigherAI = (() => {
       throw err;
     });
     return state.tfLoadPromise;
+  }
+
+  async function ensureHigherModelsModule() {
+    if (state.hmMod) return state.hmMod;
+    if (state.hmLoadPromise) return state.hmLoadPromise;
+    state.hmLoadPromise = (async () => {
+      const mod = await import("./PULSE-ENGINE/PULSE-BROWSER/PBHigherModels.js");
+      state.hmMod = mod;
+      return mod;
+    })().catch((err) => {
+      state.hmLoadPromise = null;
+      return null;
+    });
+    return state.hmLoadPromise;
+  }
+
+  async function ensureWebLLMModule() {
+    if (state.webllmMod) return state.webllmMod;
+    if (state.webllmLoadPromise) return state.webllmLoadPromise;
+    state.webllmLoadPromise = (async () => {
+      const mod = await import("./PULSE-ENGINE/PULSE-BROWSER/OvermindPrimes.js");
+      state.webllmMod = mod;
+      return mod;
+    })().catch((err) => {
+      state.webllmLoadPromise = null;
+      throw err;
+    });
+    return state.webllmLoadPromise;
   }
 
   async function probeGpu() {
@@ -11999,22 +12035,46 @@ const PulseWebsiteHigherAI = (() => {
           if (!gpuDescription && info.description) gpuDescription = info.description;
           if (!gpuCapabilitySize && info.vramMB) gpuCapabilitySize = info.vramMB;
         } else {
-          info.reason = "No WebGPU adapter — WASM/WebNN fallback active";
+          info.reason = "No WebGPU adapter — Transformers WASM/WebNN active";
         }
       } else {
-        info.reason = "WebGPU unavailable — WASM/WebNN fallback active";
+        info.reason = "WebGPU unavailable — Transformers WASM/WebNN active";
       }
     } catch (err) {
-      info.reason = err?.message || "WebGPU probe failed — WASM fallback";
+      info.reason = err?.message || "WebGPU probe failed — Transformers WASM active";
     }
     state.gpuInfo = info;
     return info;
   }
 
-  function buildModelsList(tfMod) {
-    const catalog = tfMod?.PB_TRANSFORMERS_CATALOG || {};
+  function buildModelsList(tfMod, hmMod, gpuInfo) {
     const list = [];
+    const seen = new Set();
+
+    // 1. ALL WebLLM Curated + Prebuilt MLC Models (Phi-3.5 Vision, Qwen 2.5/3, Gemma 2, Llama 3.2, DeepSeek R1, etc.)
+    if (hmMod && typeof hmMod.serializeModelsList === "function") {
+      try {
+        const webllmArr = hmMod.serializeModelsList(gpuInfo);
+        for (const m of webllmArr) {
+          if (!m?.key || seen.has(m.key)) continue;
+          seen.add(m.key);
+          const isVision = Boolean(m.vision) || /vision/i.test(`${m.key} ${m.role || ""}`);
+          list.push({
+            ...m,
+            label: `${m.label || m.key} [WebLLM]`,
+            vision: isVision,
+            group: isVision ? "vision" : (m.group === "all" ? "webllm_all" : "webllm_curated"),
+            engine: "webllm",
+          });
+        }
+      } catch (_) {}
+    }
+
+    // 2. ALL Built-In Transformers.js v4 Models (WebGPU / WebNN / WASM CPU — works even without WebGPU!)
+    const catalog = tfMod?.PB_TRANSFORMERS_CATALOG || {};
     for (const [key, entry] of Object.entries(catalog)) {
+      if (seen.has(key)) continue;
+      seen.add(key);
       const task = entry.task || "text-generation";
       const isVision = /image|vision/i.test(task) || /^vlm_|^vision_/i.test(key);
       const isChat = task === "text-generation" || task === "image-text-to-text";
@@ -12035,22 +12095,24 @@ const PulseWebsiteHigherAI = (() => {
         engine: "transformers",
       });
     }
+
     for (const custom of state.customModels) {
-      if (!list.some((m) => m.key === custom.key || m.id === custom.id)) {
+      if (!seen.has(custom.key)) {
+        seen.add(custom.key);
         list.unshift(custom);
       }
     }
-    // Also merge any synced FutureAICatalog models (up to 355+ HuggingFace ONNX models including Muse & FP16!)
+
+    // 3. Merge synced FutureAICatalog models (up to 355+ HuggingFace ONNX models including Muse & FP16!)
     try {
       const raw = localStorage.getItem("pulse_overmind_hf_models_v2");
       if (raw) {
         const parsed = JSON.parse(raw);
         const arr = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.models) ? parsed.models : [];
-        const existing = new Set(list.map((m) => m.key));
         for (const item of arr) {
           const id = String(item?.id || item?.modelId || "").trim();
-          if (!id || existing.has(id)) continue;
-          existing.add(id);
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
           const task = item?.pipeline_tag || item?.task || "text-generation";
           const isVision = /image|vision|vl/i.test(`${id} ${task}`);
           const isAudio = /audio|music|muse|whisper|tts|speech/i.test(`${id} ${task}`);
@@ -12074,17 +12136,26 @@ const PulseWebsiteHigherAI = (() => {
     return list;
   }
 
+  function isWebLLMKey(models, key) {
+    const found = models.find((m) => m.key === key || m.id === key);
+    if (found) return found.engine === "webllm";
+    if (state.hmMod?.HIGHER_MODELS?.[key]) return true;
+    return /-MLC$/i.test(String(key || ""));
+  }
+
   function resolveModelLabel(models, key) {
     const found = models.find((m) => m.key === key || m.id === key);
     if (found) return found.label;
     if (state.tfMod?.formatTransformersLabel) return state.tfMod.formatTransformersLabel(key);
-    return String(key || "Qwen3 0.6B");
+    return String(key || "SmolLM2 360M");
   }
 
   async function refreshCached() {
     try {
       const tfMod = await ensureTfModule();
-      if (typeof tfMod.detectCachedTransformersModels === "function") {
+      if (typeof tfMod.detectAllCachedModels === "function") {
+        state.cachedModels = await tfMod.detectAllCachedModels();
+      } else if (typeof tfMod.detectCachedTransformersModels === "function") {
         state.cachedModels = await tfMod.detectCachedTransformersModels();
       }
     } catch (_) {}
@@ -12092,11 +12163,18 @@ const PulseWebsiteHigherAI = (() => {
   }
 
   async function getStatus() {
-    const [gpuInfo, tfMod] = await Promise.all([probeGpu(), ensureTfModule().catch(() => null)]);
-    const models = buildModelsList(tfMod);
+    const [gpuInfo, tfMod, hmMod] = await Promise.all([
+      probeGpu(),
+      ensureTfModule().catch(() => null),
+      ensureHigherModelsModule().catch(() => null),
+    ]);
+    const models = buildModelsList(tfMod, hmMod, gpuInfo);
     await refreshCached().catch(() => {});
 
-    const recommendedKey = gpuInfo.vramMB >= 6000 ? "llm_qwen3_1_7b" : "llm_qwen3_0_6b";
+    // On WebGPU PCs recommend Qwen 1.5B (WebLLM) or Qwen3 1.7B; on non-WebGPU PCs recommend SmolLM2 360M (Transformers WASM — works everywhere!)
+    const recommendedKey = gpuInfo.supported
+      ? (gpuInfo.vramMB >= 4000 ? "qwen-1.5b" : "qwen-0.5b")
+      : "llm_smollm2_360m";
     state.recommendedKey = recommendedKey;
     state.recommendedLabel = resolveModelLabel(models, recommendedKey);
     if (!state.modelKey || (!models.some((m) => m.key === state.modelKey) && !state.modelKey.includes("/"))) {
@@ -12110,6 +12188,7 @@ const PulseWebsiteHigherAI = (() => {
       ok: true,
       source: "website",
       engineMode: state.engineMode,
+      activeEngineKind: state.activeEngineKind,
       enabled: state.enabled,
       userDisabled: state.userDisabled,
       userChosen: state.userChosen,
@@ -12142,24 +12221,48 @@ const PulseWebsiteHigherAI = (() => {
     state.userChosen = true;
     higherCurrentModelKey = modelKey;
     try { localStorage.setItem(STORAGE_MODEL_KEY, modelKey); } catch (_) {}
-    if (state.tfMod) {
-      state.modelLabel = state.tfMod.formatTransformersLabel(modelKey);
+  }
+
+  async function unloadAllEngines() {
+    if (state.mlcEngine) {
+      try { await state.mlcEngine.unload(); } catch (_) {}
+      state.mlcEngine = null;
+      state.activeWebLLMModelId = null;
     }
+    if (state.tfMod && typeof state.tfMod.unloadAllPipelines === "function") {
+      try { await state.tfMod.unloadAllPipelines(); } catch (_) {}
+    }
+    state.activeEngineKind = null;
   }
 
   async function enable(modelKey = null) {
-    const tfMod = await ensureTfModule();
-    const gpuInfo = await probeGpu();
-    const models = buildModelsList(tfMod);
+    const [gpuInfo, tfMod, hmMod] = await Promise.all([
+      probeGpu(),
+      ensureTfModule().catch(() => null),
+      ensureHigherModelsModule().catch(() => null),
+    ]);
+    const models = buildModelsList(tfMod, hmMod, gpuInfo);
     const chosenKey = modelKey || state.modelKey || state.recommendedKey;
+    const useWebLLM = isWebLLMKey(models, chosenKey);
 
     if (state.ready && state.modelKey === chosenKey && !state.loading) {
       return { ok: true, modelKey: chosenKey, modelLabel: state.modelLabel, gpuInfo };
     }
 
-    // Free previous ONNX VRAM before switching models
-    if (state.modelKey && state.modelKey !== chosenKey && typeof tfMod.unloadAllPipelines === "function") {
-      try { await tfMod.unloadAllPipelines(); } catch (_) {}
+    if (useWebLLM && !gpuInfo.supported) {
+      const msg = "WebLLM models require WebGPU (this PC has no WebGPU adapter). Pick any 🧩 Transformers model (like SmolLM2 360M or Qwen3 0.6B — runs via WASM/WebNN!) or switch to Desktop Bunker / Tier 3!";
+      state.loading = false;
+      state.ready = false;
+      state.enabled = false;
+      state.error = msg;
+      higherAIEnabled = false;
+      showHigherProgress({ stage: "error", text: msg, modelKey: chosenKey, modelLabel: resolveModelLabel(models, chosenKey) });
+      return { ok: false, error: msg, gpuInfo };
+    }
+
+    // Free previous GPU/WASM model before switching
+    if (state.modelKey !== chosenKey || state.activeEngineKind !== (useWebLLM ? "webllm" : "transformers")) {
+      await unloadAllEngines();
     }
 
     selectModel(chosenKey);
@@ -12175,7 +12278,7 @@ const PulseWebsiteHigherAI = (() => {
     const initialProg = {
       stage: "loading",
       progress: 0.02,
-      text: `Loading ${state.modelLabel} via Transformers.js v4…`,
+      text: `Loading ${state.modelLabel} via ${useWebLLM ? "WebLLM (WebGPU)" : "Transformers.js v4"}…`,
       modelKey: chosenKey,
       modelLabel: state.modelLabel,
     };
@@ -12183,30 +12286,51 @@ const PulseWebsiteHigherAI = (() => {
     showHigherProgress(initialProg);
 
     try {
-      await tfMod.initTransformersWebNN();
-      const vramCapMB = Math.max(gpuInfo.vramMB || 4096, gpuCapabilitySize || 4096);
-      const res = await tfMod.loadPipeline(
-        chosenKey,
-        (evt) => {
-          const pct = typeof evt?.progress === "number"
-            ? (evt.progress > 1 ? evt.progress / 100 : evt.progress)
-            : 0;
-          const fileHint = evt?.file ? ` ${String(evt.file).split("/").pop()}` : "";
-          const prog = {
-            stage: "loading",
-            progress: Math.max(0.03, Math.min(0.99, pct || 0.05)),
-            text: `Downloading${fileHint}…`,
-            modelKey: chosenKey,
-            modelLabel: state.modelLabel,
-          };
-          state.lastProgress = prog;
-          showHigherProgress(prog);
-        },
-        vramCapMB
-      );
-
-      if (!res?.ok) {
-        throw new Error(res?.error || "Model pipeline failed to initialize");
+      if (useWebLLM) {
+        const webllm = await ensureWebLLMModule();
+        const entry = models.find((m) => m.key === chosenKey || m.id === chosenKey);
+        const rawId = entry?.id || hmMod?.HIGHER_MODELS?.[chosenKey]?.id || chosenKey;
+        const resolvedId = hmMod?.resolveModelIdForGPU ? hmMod.resolveModelIdForGPU(rawId, gpuInfo) : rawId;
+        state.mlcEngine = await webllm.CreateMLCEngine(resolvedId, {
+          initProgressCallback: (report) => {
+            const prog = {
+              stage: "loading",
+              progress: Math.max(0.03, Math.min(0.99, Number(report?.progress || 0))),
+              text: report?.text || `Loading ${state.modelLabel}…`,
+              modelKey: chosenKey,
+              modelLabel: state.modelLabel,
+            };
+            state.lastProgress = prog;
+            showHigherProgress(prog);
+          },
+        });
+        state.activeEngineKind = "webllm";
+        state.activeWebLLMModelId = resolvedId;
+      } else {
+        if (!tfMod) throw new Error("PBTransformers.js failed to load");
+        await tfMod.initTransformersWebNN();
+        const vramCapMB = Math.max(gpuInfo.vramMB || 4096, gpuCapabilitySize || 4096);
+        const res = await tfMod.loadPipeline(
+          chosenKey,
+          (evt) => {
+            const pct = typeof evt?.progress === "number"
+              ? (evt.progress > 1 ? evt.progress / 100 : evt.progress)
+              : 0;
+            const fileHint = evt?.file ? ` ${String(evt.file).split("/").pop()}` : "";
+            const prog = {
+              stage: "loading",
+              progress: Math.max(0.03, Math.min(0.99, pct || 0.05)),
+              text: `Downloading${fileHint}…`,
+              modelKey: chosenKey,
+              modelLabel: state.modelLabel,
+            };
+            state.lastProgress = prog;
+            showHigherProgress(prog);
+          },
+          vramCapMB
+        );
+        if (!res?.ok) throw new Error(res?.error || "Model pipeline failed to initialize");
+        state.activeEngineKind = "transformers";
       }
 
       state.loading = false;
@@ -12246,9 +12370,7 @@ const PulseWebsiteHigherAI = (() => {
     state.phase = "idle";
     state.error = null;
     higherAIEnabled = false;
-    if (state.tfMod && typeof state.tfMod.unloadAllPipelines === "function") {
-      try { await state.tfMod.unloadAllPipelines(); } catch (_) {}
-    }
+    await unloadAllEngines();
     showHigherProgress({ stage: "disabled", modelKey: state.modelKey, modelLabel: state.modelLabel });
     return { ok: true };
   }
@@ -12281,7 +12403,7 @@ const PulseWebsiteHigherAI = (() => {
           appendHigherMessage(
             area,
             "⚡ Standalone Device AI",
-            `⚠️ ${res?.error || "Make sure START-PULSE-TIER3.bat and Ollama/LM Studio are running on Windows, or switch back to Local Browser AI above."}`,
+            `⚠️ ${res?.error || "Make sure START-PULSE-TIER3.bat and Ollama/LM Studio are running on Windows, or switch back to Browser AI above."}`,
             { persist: false }
           );
         }
@@ -12297,11 +12419,11 @@ const PulseWebsiteHigherAI = (() => {
       const pairedPid = typeof getActiveWebsitePairedPulseId === "function" ? getActiveWebsitePairedPulseId() : "";
       if (!pairedPid) {
         hideHigherThinking();
-        appendHigherMessage(area, "🌐 Overmind", "⚠️ No Desktop Bunker is paired yet. Tap **🔐 Link Bunker** in the top bar or switch Higher AI back to **🧩 Local Browser AI** above!", { persist: false });
+        appendHigherMessage(area, "🌐 Overmind", "⚠️ No Desktop Bunker is paired yet. Tap **🔐 Link Bunker** in the top bar or switch Higher AI back to **🧩 Browser AI** above!", { persist: false });
         return;
       }
       if (visionPayload.hasImage) {
-        appendHigherMessage(area, "🌐 Overmind", "💡 Image Vision runs locally in your browser! Switching this Vision turn to Local Transformers.js Vision…", { persist: false });
+        appendHigherMessage(area, "🌐 Overmind", "💡 Image Vision runs locally in your browser! Switching this Vision turn to Local Vision AI…", { persist: false });
       } else {
         hideHigherThinking();
         await relayCommandToDesktopBunker(typeof promptOrContent === "string" ? promptOrContent : opts.userDisplayPrompt || "", { pulseId: pairedPid });
@@ -12309,11 +12431,15 @@ const PulseWebsiteHigherAI = (() => {
       }
     }
 
-    const tfMod = await ensureTfModule();
+    const [gpuInfo, tfMod, hmMod] = await Promise.all([
+      probeGpu(),
+      ensureTfModule().catch(() => null),
+      ensureHigherModelsModule().catch(() => null),
+    ]);
     let targetKey = state.modelKey || state.recommendedKey;
     if (visionPayload.hasImage && !/^vlm_|^vision_|vision/i.test(targetKey)) {
-      targetKey = "vlm_smolvlm2_2b";
-      appendHigherMessage(area, "🌐 Overmind", "👁️ Auto-selecting **SmolVLM2 2.2B Vision (ONNX)** for live Vision / ReVision analysis…", { persist: false });
+      targetKey = gpuInfo.supported ? "phi-3.5-vision" : "vlm_smolvlm2_2b";
+      appendHigherMessage(area, "🌐 Overmind", `👁️ Auto-selecting **${gpuInfo.supported ? "Phi-3.5 Vision [WebLLM]" : "SmolVLM2 2.2B Vision [Transformers]"}** for live Vision / ReVision analysis…`, { persist: false });
     }
 
     if (!state.ready || state.modelKey !== targetKey) {
@@ -12344,21 +12470,53 @@ const PulseWebsiteHigherAI = (() => {
         promptText = String(promptOrContent || "");
       }
 
-      const messages = imageDataUrl
-        ? promptOrContent
-        : [
-            { role: "system", content: "You are PulseWorld AI Overmind running locally in the browser via Transformers.js v4. Be accurate, clear, and helpful." },
-            { role: "user", content: promptText },
-          ];
+      if (state.activeEngineKind === "webllm" && state.mlcEngine) {
+        const entry = hmMod?.HIGHER_MODELS?.[targetKey] || { vision: Boolean(visionPayload.hasImage) };
+        const messages = hmMod?.buildOvermindMessages
+          ? hmMod.buildOvermindMessages(imageDataUrl ? promptOrContent : promptText, entry)
+          : [
+              { role: "system", content: "You are PulseWorld AI Overmind running locally via WebLLM. Be accurate, clear, and helpful." },
+              { role: "user", content: imageDataUrl ? promptOrContent : promptText },
+            ];
+        const stream = await state.mlcEngine.chat.completions.create({
+          messages,
+          stream: true,
+          temperature: 0.7,
+          max_tokens: 1536,
+        });
+        let fullText = "";
+        for await (const chunk of stream) {
+          const delta = chunk?.choices?.[0]?.delta?.content || "";
+          if (delta) {
+            fullText += delta;
+            state.phase = "generating";
+            updateHigherStream({ text: fullText, modelLabel: state.modelLabel, phase: "generating" });
+          }
+        }
+        state.generating = false;
+        state.phase = "ready";
+        showHigherReply({
+          id: "web-webllm-" + Date.now(),
+          text: fullText.trim() || "✅ Done.",
+          prompt: promptText || opts.userDisplayPrompt || "chat",
+        });
+        return;
+      }
 
-      const res = await tfMod.runTransformersInference(targetKey, messages, {
-        imageDataUrl,
-        maxNewTokens: 768,
-        onToken: (partial) => {
-          state.phase = "generating";
-          updateHigherStream({ text: partial, modelLabel: state.modelLabel, phase: "generating" });
-        },
-      });
+      const res = await tfMod.runTransformersInference(
+        targetKey,
+        imageDataUrl ? promptOrContent : promptText,
+        {
+          imageDataUrl,
+          systemPrompt:
+            "You are PulseWorld AI Overmind running locally in the browser via Transformers.js v4. Be accurate, clear, and helpful.",
+          maxTokens: 768,
+          onToken: (chunk, fullText) => {
+            state.phase = "generating";
+            updateHigherStream({ text: fullText || chunk, modelLabel: state.modelLabel, phase: "generating" });
+          },
+        }
+      );
 
       state.generating = false;
       state.phase = "ready";
@@ -13368,11 +13526,17 @@ function renderHigherStatusPanel(status, checkingText) {
   const catalogSyncedModels = visibleModels.filter(
     (m) => m.group === "catalog" && !bestFitKeys.has(m.key)
   );
+  const webllmCuratedModels = visibleModels.filter(
+    (m) => m.group === "webllm_curated" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
+  );
+  const webllmAllModels = visibleModels.filter(
+    (m) => m.group === "webllm_all" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
+  );
   const visionModels = visibleModels.filter(
     (m) => m.group === "vision" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
   );
   const featuredModels = visibleModels.filter(
-    (m) => m.group !== "all" && m.group !== "vision" && m.group !== "catalog" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
+    (m) => m.group === "featured" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
   );
   const allOtherModels = visibleModels.filter(
     (m) => m.group === "all" && !bestFitKeys.has(m.key) && !familyKeySet.has(m.key)
@@ -13384,18 +13548,23 @@ function renderHigherStatusPanel(status, checkingText) {
       gpuCapabilitySize || "?"
     }MB)">${bestFitModels.map(renderOpt).join("")}</optgroup>`;
   }
+  if (webllmCuratedModels.length > 0) {
+    optionsHtml += `<optgroup label="🚀 WebLLM Curated Models — WebGPU (${webllmCuratedModels.length})">${webllmCuratedModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
+  }
   if (familyModels.length > 0) {
     optionsHtml += `<optgroup label="👨‍👩‍👧‍👦 16GB Family-Friendly Quantized &amp; Muse (${familyModels.length})">${familyModels
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
   if (visionModels.length > 0) {
-    optionsHtml += `<optgroup label="👁️ Vision &amp; ReVision Models">${visionModels
+    optionsHtml += `<optgroup label="👁️ Vision &amp; ReVision Models (${visionModels.length})">${visionModels
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
   if (featuredModels.length > 0) {
-    optionsHtml += `<optgroup label="${status.source === "website" ? "🧠 Chat, Coding &amp; Reasoning (Transformers.js v4)" : "⭐ Curated Tiers"}">${featuredModels
+    optionsHtml += `<optgroup label="🧩 Transformers.js v4 Chat &amp; Coding — WebGPU / WebNN / WASM (${featuredModels.length})">${featuredModels
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
@@ -13404,8 +13573,13 @@ function renderHigherStatusPanel(status, checkingText) {
       .map(renderOpt)
       .join("")}</optgroup>`;
   }
+  if (webllmAllModels.length > 0) {
+    optionsHtml += `<optgroup label="📦 All WebLLM MLC Models (${webllmAllModels.length})">${webllmAllModels
+      .map(renderOpt)
+      .join("")}</optgroup>`;
+  }
   if (allOtherModels.length > 0) {
-    optionsHtml += `<optgroup label="${status.source === "website" ? `⚡ Audio, Image Gen &amp; Utilities (${allOtherModels.length})` : `📦 All WebLLM Models (${visibleModels.length})`}">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
+    optionsHtml += `<optgroup label="⚡ Audio, Image Gen &amp; Utilities (${allOtherModels.length})">${allOtherModels.map(renderOpt).join("")}</optgroup>`;
   }
   if (!optionsHtml) {
     optionsHtml = visibleModels.map(renderOpt).join("");
@@ -15402,6 +15576,25 @@ if (CompanionConsoleSend) {
       if (/^(?:check|show)\s+(?:tab\s+)?(?:memory|ram)(?:\s+breakdown)?$/i.test(webSpokenTrim)) return "/mem";
       return webSpokenTrim;
     })();
+
+    if (/^\/(?:help|examples|guide)\b/i.test(webNormCmd)) {
+      CompanionConsoleInput.value = "";
+      const guideMd = [
+        "**📚 PulseWorld OS AI Command & Capabilities Cheat Sheet**",
+        "- **Local Browser Higher AI (WebLLM + Transformers v4):** Click 🧠 -> pick any **WebLLM** (WebGPU) or **Transformers.js** (WebGPU/WebNN/WASM — works even without WebGPU!) model -> click **Load**.",
+        "- **Live Camera Vision & ReVision Cartoon:** Click 🎥 or type `/camera` (or say *\"open camera\"* / *\"snap a cartoon\"*).",
+        "- **Tier 3 Windows FlashCUA Desktop Control:** Click 🖥️ or type `/tier3` to pair, then `/desktop open notepad` or say *\"desktop take a screenshot\"*.",
+        "- **Standalone 32GB Device AI (Ollama / LM Studio):** Click **⚡ Standalone 32GB (Tier 3)** or type `/nativeai <question>`.",
+        "- **Diagnostics:** `/transformers`, `/webnn`, `/mem`, `/stop` (instant emergency stop).",
+        "- **Full Written Guide & Examples:** Open [PULSE_AI_GUIDE.md](./PULSE_AI_GUIDE.md)!"
+      ].join("\n");
+      if (HigherAuthorityShown && consoleOvermindCognition) {
+        appendHigherMessage(consoleOvermindCognition, "📚 PulseWorld Guide", guideMd, { persist: false });
+      } else if (CompanionDetailsMessage) {
+        appendCompanionMessage(CompanionDetailsMessage, "📚 PulseWorld Guide", renderAIMarkdown(guideMd), { persist: false });
+      }
+      return;
+    }
 
     if (/^\/mem$/i.test(webNormCmd)) {
       CompanionConsoleInput.value = "";

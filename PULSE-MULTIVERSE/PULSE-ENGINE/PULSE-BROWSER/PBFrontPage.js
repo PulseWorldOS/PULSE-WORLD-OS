@@ -10020,6 +10020,28 @@ if (CompanionConsoleSend) {
       return spokenTrim;
     })();
 
+    // 0-help. Quick Capabilities & Copy-Paste Examples Guide (/help, /examples, /guide)
+    if (/^\/(?:help|examples|guide)\b/i.test(normalizedSpoken)) {
+      const higherArea = document.getElementById("consoleOvermindCognition");
+      const guideMd = [
+        "**📚 PulseBrowser OS AI Commands & Examples Cheat Sheet**",
+        "- **Higher AI (WebLLM + Transformers v4 + 355/FP16):** Click 🧠 -> pick WebLLM, Transformers.js, 16GB Family Quantized, or Muse -> click **Load** (click `📚 +355/FP16` to sync all live HuggingFace models).",
+        "- **DeepAgents & Swarm:** Type `/swarm research latest solar panel prices and write a 3-bullet summary` (runs multi-agent Research -> Draft -> Verify!).",
+        "- **Live Camera Vision & ReVision Cartoon:** Click 🎥 or type `/camera` (or say *\"snap a cartoon\"*).",
+        "- **Tier 2 In-Browser Action Agent (🤖):** Type `/act open wikipedia.org and search WebGPU` (or say *\"browser open wikipedia.org\"* — highlights & asks approval before clicking!).",
+        "- **Tier 3 Windows FlashCUA Bridge (🖥️):** Type `/tier3` to pair, then `/desktop open notepad` or say *\"desktop list my files\"*.",
+        "- **Standalone 32GB Device AI (Ollama / LM Studio):** Type `/nativeai explain quantum computing simply` (runs outside Chrome's 4GB cap!).",
+        "- **Memory & Diagnostics:** `/mem`, `/mem trim`, `/transformers`, `/webnn`, `/stop` (instant emergency stop).",
+        "- **Full Guide with Examples:** Open `PULSE_AI_GUIDE.md` in your repo or at `https://www.pulseworld.net/PULSE_AI_GUIDE.md`!"
+      ].join("\n");
+      if (HigherAuthorityShown && higherArea && typeof appendHigherMessage === "function") {
+        appendHigherMessage(higherArea, "📚 PulseBrowser Guide", guideMd, { persist: false, skipGravity: true });
+      } else {
+        appendCompanionMessage(CompanionDetailsMessage, "📚 PulseBrowser Guide", renderAIMarkdown(guideMd), { persist: false });
+      }
+      return;
+    }
+
     // 0-mem. Live Tab Memory Breakdown & Idle RAM Trimmer (/mem or /mem trim)
     if (/^\/mem(?:\s+(trim|clean))?$/i.test(normalizedSpoken)) {
       const doTrim = /\b(trim|clean)\b/i.test(normalizedSpoken);

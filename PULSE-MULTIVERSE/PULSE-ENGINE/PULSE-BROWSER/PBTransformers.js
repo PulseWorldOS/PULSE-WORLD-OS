@@ -942,21 +942,28 @@ function buildDtypeCandidates(entry, device) {
     if (!list.includes(v)) list.push(v);
   };
   if (entry.dtype) {
-    // On pure WASM CPU, q4f16 may not be supported for some ops; prefer q4/q8 fallback if needed
-    if (device === "wasm" && entry.dtype === "q4f16") {
-      pushUnique("q4");
+    // On pure WASM CPU, fp16/q4f16 may not be supported for all ops; prefer q8/q4/fp32 fallback first!
+    if (device === "wasm" && (entry.dtype === "q4f16" || entry.dtype === "fp16")) {
       pushUnique("q8");
+      pushUnique("q4");
+      pushUnique("fp32");
     }
     pushUnique(entry.dtype);
   }
   if (entry.task === "text-generation" || entry.task === "image-text-to-text") {
-    pushUnique("q4f16");
-    pushUnique("q4");
-    pushUnique("fp16");
+    if (device === "wasm") {
+      pushUnique("q4");
+      pushUnique("q8");
+      pushUnique("fp32");
+    } else {
+      pushUnique("q4f16");
+      pushUnique("q4");
+      pushUnique("fp16");
+    }
   } else {
     pushUnique("q8");
-    pushUnique("fp16");
     pushUnique("fp32");
+    pushUnique("fp16");
   }
   pushUnique(undefined);
   return list;
@@ -1099,8 +1106,9 @@ export async function loadPipeline(catalogKey, optionsOrProgress = null, legacyM
 
     for (const device of deviceCandidates) {
       const dtypeCandidates = buildDtypeCandidates(entry, device);
-      // Try at most 2 precision variants per device so failed remote repos don't stall
-      for (const dtype of dtypeCandidates.slice(0, 2)) {
+      // Try up to 3 precision variants on WASM (2 on GPU) so non-WebGPU PCs fall back cleanly
+      const maxTries = device === "wasm" ? 3 : 2;
+      for (const dtype of dtypeCandidates.slice(0, maxTries)) {
         try {
           const pipeOpts = {
             device,
